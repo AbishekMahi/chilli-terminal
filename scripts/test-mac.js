@@ -30,10 +30,11 @@ function toMac(s, rel) {
     .replace(/(sp\.start|root|dir) \+ "\\\\\.\."/g, '$1 + "/.."');
   // is this program keeping the Mac awake? (Windows: the power state)
   s = s.replace(
-    /\[System\.Runtime\.InteropServices\.DllImport\("powrprof"\)\] static extern (uint CallNtPowerInformation\([^)]*\));/,
+    /\[System\.Runtime\.InteropServices\.DllImport\("powrprof"\)\]\s+static extern (uint CallNtPowerInformation\([^)]*\));/,
     (m, f) =>
       `static ${f} { using (var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("/usr/bin/pmset", "-g assertions") { RedirectStandardOutput = true })) { state = p.StandardOutput.ReadToEnd().Contains("pid " + Environment.ProcessId + "(") ? 1u : 0u; return 0; } }`,
   );
+  if (s.includes("powrprof")) throw new Error("The Windows power state is still in a test: its pattern above no longer matches");
   if (rel) s = s.replace(/(?<=")\\\\(?=[\w.])|(?<=[\w.])\\\\(?=[\w.])/g, "/"); // "src\\a.js", root + "\\a.txt"
   return s;
 }
