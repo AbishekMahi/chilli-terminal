@@ -51,10 +51,11 @@ cp "$work/Chilli.icns" "$resources/"
 find "$new" \( -name .DS_Store -o -name '*.pdb' \) -delete
 xattr -cr "$new"
 # the libraries first, the app last: "codesign --deep" does not reach the MonoBundle folder
-# no time from Apple's server: it says nothing in a signature without an account, and a clock that is off would stop the build
-find "$new/Contents/MonoBundle" -name '*.dylib' -print0 | xargs -0 codesign -f -s - --timestamp=none
+# Microsoft's signature is removed first: replacing the one of libclrgc.dylib fails with "timestamps differ"
+find "$new/Contents/MonoBundle" -name '*.dylib' -print0 | xargs -0 codesign --remove-signature
+find "$new/Contents/MonoBundle" -name '*.dylib' -print0 | xargs -0 codesign -f -s -
 # "runtime": other programs cannot put their code into this one through DYLD_ variables
-codesign -f -s - --timestamp=none -o runtime --entitlements app-mac/Chilli.entitlements "$new"
+codesign -f -s - -o runtime --entitlements app-mac/Chilli.entitlements "$new"
 codesign --verify --strict "$new"
 
 rm -rf "${app:?}"
