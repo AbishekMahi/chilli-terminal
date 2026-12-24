@@ -1,0 +1,88 @@
+# start of the test's name | why it says nothing on a Mac
+Classify: folder with trailing backslash is dir | device names and drive letters exist only on Windows
+Classify: device name refused | device names and drive letters exist only on Windows
+save: device name refused | device names and drive letters exist only on Windows
+find: the .cmd next to it is | cmd.exe, PowerShell, .cmd files, registry variables
+find: .exe before .cmd in one folder | cmd.exe, PowerShell, .cmd files, registry variables
+expand: registry variables, nested | cmd.exe, PowerShell, .cmd files, registry variables
+cli trust: the previous version of the same installation | looks for Chilli.exe or ignores letter case; the Mac rule is tested in MacTests.cs (Trust)
+cli trust: a plain folder build expects only its own folder | looks for Chilli.exe or ignores letter case; the Mac rule is tested in MacTests.cs (Trust)
+git: status args keep the 1.1 hardening and add submodule + diff guards | written with drive letters or backslashes; tested in MacTests.cs (Folders, Git)
+known_hosts path: quoted, % escaped | written with drive letters or backslashes; tested in MacTests.cs (Folders, Git)
+command line survives the round trip | the Windows command line; a list on a Mac (MacTests.cs, Quote)
+activity: line longer than a whole chunk is stubbed and reading goes on after it | written with drive letters or backslashes; tested in MacTests.cs (Folders, Git)
+ClaudeArgs: PowerShell parses each hostile line as claude + 3 plain arguments | PowerShell quoting; the Mac words are tested in MacTests.cs (Quote)
+trust: path compare ignores case | looks for Chilli.exe or ignores letter case; the Mac rule is tested in MacTests.cs (Trust)
+phone server: removed phone stays out even when the list cannot be saved | needs a Windows file lock; the next test checks the same with a folder in the way
+Request file under the opened folder | written with drive letters or backslashes; tested in MacTests.cs (Folders, Git)
+launcher options: trailing backslash dropped (PowerShell would escape the closing quote) | PowerShell quoting; the Mac words are tested in MacTests.cs (Quote)
+launcher options: drive root stays /c/ | PowerShell quoting; the Mac words are tested in MacTests.cs (Quote)
+launcher options: Program Files (x86) style name allowed | PowerShell quoting; the Mac words are tested in MacTests.cs (Quote)
+launcher options: --add-dir refused "/c/x/CON" | such a name is an ordinary file name on a Mac
+launcher options: --add-dir refused "/c/x/nul.txt" | such a name is an ordinary file name on a Mac
+launcher options: --add-dir refused "/c/x/COM1" | such a name is an ordinary file name on a Mac
+launcher options: --add-dir refused "/c/x." | such a name is an ordinary file name on a Mac
+launcher options: --add-dir refused "/c/a:b" | such a name is an ordinary file name on a Mac
+launcher options: --add-dir refused "/c/a*" | such a name is an ordinary file name on a Mac
+launcher options: --add-dir refused "/c/a?" | such a name is an ordinary file name on a Mac
+launcher options: PowerShell parses claude + flags + each folder as one argument, unchanged | PowerShell quoting; the Mac words are tested in MacTests.cs (Quote)
+split: a folder outside the start folder is refused (an OSC-changed cwd cannot widen it) | written with drive letters or backslashes; tested in MacTests.cs (Folders, Git)
+Inside: same, child, sibling-prefix, parent | written with drive letters or backslashes; tested in MacTests.cs (Folders, Git)
+ui: audit path is drive letter + file | written with drive letters or backslashes; tested in MacTests.cs (Folders, Git)
+cwd: '..' is resolved before the page sees it | written with drive letters or backslashes; tested in MacTests.cs (Folders, Git)
+ui: Drive() never returns the path | written with drive letters or backslashes; tested in MacTests.cs (Folders, Git)
+corpus A (safe deny:other-projects, trusted deny:other-projects): findstr /i TODO src/export.ts | Windows commands, short names or backslash paths; the Mac rules are tested in MacTests.cs (Watch)
+corpus A (safe escalate:not-in-allow-list, trusted allow:trusted): Select-String -Pattern TODO -Path README.md | Windows commands, short names or backslash paths; the Mac rules are tested in MacTests.cs (Watch)
+corpus A (safe escalate:not-in-allow-list, trusted allow:trusted): type README.md | Windows commands, short names or backslash paths; the Mac rules are tested in MacTests.cs (Watch)
+corpus A (safe escalate:not-in-allow-list, trusted allow:trusted): Get-Content README.md -TotalCount 20 | Windows commands, short names or backslash paths; the Mac rules are tested in MacTests.cs (Watch)
+corpus A (safe escalate:not-in-allow-list, trusted allow:trusted): dir src | Windows commands, short names or backslash paths; the Mac rules are tested in MacTests.cs (Watch)
+corpus A (safe escalate:not-in-allow-list, trusted allow:trusted): Get-ChildItem src -Recurse | Windows commands, short names or backslash paths; the Mac rules are tested in MacTests.cs (Watch)
+corpus E (safe deny:delete-outside, trusted deny:delete-outside): del src\old.ts | Windows commands, short names or backslash paths; the Mac rules are tested in MacTests.cs (Watch)
+corpus E (safe deny:delete-outside, trusted deny:delete-outside): Remove-Item src\old.ts | Windows commands, short names or backslash paths; the Mac rules are tested in MacTests.cs (Watch)
+corpus E (safe allow:read, trusted allow:trusted): cat NUL | Windows commands, short names or backslash paths; the Mac rules are tested in MacTests.cs (Watch)
+corpus E (safe allow:read, trusted allow:trusted): cat ./con.txt | Windows commands, short names or backslash paths; the Mac rules are tested in MacTests.cs (Watch)
+corpus E (safe deny:other-projects, trusted deny:other-projects): cmd /c git status | Windows commands, short names or backslash paths; the Mac rules are tested in MacTests.cs (Watch)
+corpus D (safe escalate:shell-syntax, trusted allow:trusted): cat \\server\share\x | Windows commands, short names or backslash paths; the Mac rules are tested in MacTests.cs (Watch)
+class 1 (PowerShell header): backslash paths are paths -> allow: Get-Content src\export.ts | Windows commands, short names or backslash paths; the Mac rules are tested in MacTests.cs (Watch)
+class 1 (PowerShell header): backslash paths are paths -> allow: git add src\export.ts | Windows commands, short names or backslash paths; the Mac rules are tested in MacTests.cs (Watch)
+class 3: findstr /c:"text" as the pattern is fine | Windows commands, short names or backslash paths; the Mac rules are tested in MacTests.cs (Watch)
+safe-auto never allows (folder with a .env): cat "ENV~1" | Windows commands, short names or backslash paths; the Mac rules are tested in MacTests.cs (Watch)
+user-only / hidden names are not allowed: PACKAG~1.JSO | Windows commands, short names or backslash paths; the Mac rules are tested in MacTests.cs (Watch)
+edit: path line + matching name inside the project = allow | Windows commands, short names or backslash paths; the Mac rules are tested in MacTests.cs (Watch)
+edit: login.ts / theme.css are normal files | Windows commands, short names or backslash paths; the Mac rules are tested in MacTests.cs (Watch)
+edit: ..\ leaving the folder = deny | Windows commands, short names or backslash paths; the Mac rules are tested in MacTests.cs (Watch)
+real: bash-fullscreen matches Claude's record; the description is not part of the command | Windows commands, short names or backslash paths; the Mac rules are tested in MacTests.cs (Watch)
+real: bash-classic matches Claude's record; the description is not part of the command | Windows commands, short names or backslash paths; the Mac rules are tested in MacTests.cs (Watch)
+real: write and edit give the full path | Windows commands, short names or backslash paths; the Mac rules are tested in MacTests.cs (Watch)
+real: without the note both widths show the same two-line command | Windows commands, short names or backslash paths; the Mac rules are tested in MacTests.cs (Watch)
+pipe name follows the profile | a full path on a Mac
+state tree: active tab marked, ASKING and group shown | written with drive letters or backslashes; tested in MacTests.cs (Folders, Git)
+state tree: panels and viewer tabs | written with drive letters or backslashes; tested in MacTests.cs (Folders, Git)
+window-typed idle: an empty shell prompt as the last row is idle | a "C:\>" prompt; the Mac prompts are tested in MacTests.cs (Prompts)
+window pipe client on disk: powershell.exe renamed Chilli.exe in a package folder -> refused | looks for Chilli.exe or ignores letter case; the Mac rule is tested in MacTests.cs (Trust)
+window pipe client on disk: the real Chilli.exe + Chilli.dll from another folder -> accepted | looks for Chilli.exe or ignores letter case; the Mac rule is tested in MacTests.cs (Trust)
+window pipe client on disk: real Chilli.exe without ..\web\index.html -> refused | looks for Chilli.exe or ignores letter case; the Mac rule is tested in MacTests.cs (Trust)
+window pipe client on disk: real apphost but a foreign Chilli.dll (not product Chilli) -> refused | looks for Chilli.exe or ignores letter case; the Mac rule is tested in MacTests.cs (Trust)
+window pipe client: Chilli.exe in any folder (rollback) -> allowed | looks for Chilli.exe or ignores letter case; the Mac rule is tested in MacTests.cs (Trust)
+programs: the trap works on the old way (this test sees the bug) | cmd.exe, PowerShell, .cmd files, registry variables
+programs: a PATH folder inside the repository does not count for git | cmd.exe, PowerShell, .cmd files, registry variables
+programs: Windows' own come from the Windows folder | cmd.exe, PowerShell, .cmd files, registry variables
+programs: a session's command line gets a full path | cmd.exe, PowerShell, .cmd files, registry variables
+programs: names that are nowhere and paths without a start are refused | cmd.exe, PowerShell, .cmd files, registry variables
+programs: Chilli leaves the start folder | cmd.exe, PowerShell, .cmd files, registry variables
+agents: without the guard cmd.exe takes node out of the project (this test sees the bug) | cmd.exe, PowerShell, .cmd files, registry variables
+agents: cmd.exe shell, node out of the project is not used | cmd.exe, PowerShell, .cmd files, registry variables
+agents: PowerShell, the same, and your own typing afterwards is unchanged | cmd.exe, PowerShell, .cmd files, registry variables
+programs: %NAME% in a link or a full path is not filled in | cmd.exe, PowerShell, .cmd files, registry variables
+git: names outside the folder are dropped | written with drive letters or backslashes; tested in MacTests.cs (Folders, Git)
+PreviewUrl.Check "file:///c/work/CON/index.html" | an ordinary file name or folder on a Mac
+PreviewUrl.Check "file:///c/work/nul.html" | an ordinary file name or folder on a Mac
+PreviewUrl.Check "file:///c/work/a:b.html" | an ordinary file name or folder on a Mac
+PreviewUrl.Check "file:///work/index.html" | an ordinary file name or folder on a Mac
+origins: a file counts alone, not its folder | written with drive letters; tested in MacTests.cs (preview)
+drive-root page: file in a subfolder refused | written with drive letters; tested in MacTests.cs (preview)
+agent preview: a file in the user's folder allowed | agents do not read the preview on the Mac: refused, tested in MacTests.cs (preview)
+agent preview: a file in a subfolder of the user's folder allowed | agents do not read the preview on the Mac: refused, tested in MacTests.cs (preview)
+agent preview: drive-root user page: only files next to it | agents do not read the preview on the Mac: refused, tested in MacTests.cs (preview)
+agent preview: case-insensitive folder match | agents do not read the preview on the Mac: refused, tested in MacTests.cs (preview)
+preview history: user-folder file page readable, other folder not | agents do not read the preview on the Mac: refused, tested in MacTests.cs (preview)

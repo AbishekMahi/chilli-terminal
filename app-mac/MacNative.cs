@@ -1,0 +1,220 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Pipes;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+
+// The functions of native/chillipty.c, the C library and the Objective-C runtime that Chilli calls.
+static class MacNative
+{
+    const string Lib = "libchillipty.dylib";
+    const int MaxPath = 4200,
+        MaxProgramPath = 4096, // macOS refuses a larger buffer
+        MaxArguments = 256 * 1024,
+        MaxProcesses = 8192,
+        VolumeIdSize = 16,
+        OtherComputer = -2;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct Proc
+    {
+        public int Pid,
+            Parent,
+            Sid;
+        public fixed byte Name[64];
+    }
+
+    [DllImport(Lib)]
+    public static extern int chilli_pty_spawn(
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string path,
+        IntPtr[] argv,
+        IntPtr[] envp,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string cwd,
+        int cols,
+        int rows,
+        int errfd,
+        out int master
+    );
+
+    [DllImport(Lib)]
+    public static extern int chilli_pty_resize(int master, int cols, int rows);
+
+    [DllImport(Lib)]
+    public static extern int chilli_wait(int pid);
+
+    [DllImport(Lib)]
+    public static extern int chilli_proc(int pid, out int ppid, out int uid, out long start);
+
+    [DllImport(Lib)]
+    public static extern long chilli_footprint(int pid);
+
+    [DllImport(Lib)]
+    public static extern int chilli_peer(int fd, out int pid, out int uid);
+
+    [DllImport(Lib)]
+    static extern int chilli_path(int pid, byte[] buf, int cap);
+
+    [DllImport(Lib)]
+    static extern unsafe int chilli_procs(Proc* list, int cap);
+
+    [DllImport(Lib)]
+    static extern int chilli_final(
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string dir,
+        byte[] path,
+        int cap,
+        byte[] volume,
+        out ulong inode,
+        out long born
+    );
+
+    // The real path of a folder with links and letter case resolved, "" = on another computer, null = cannot be told.
+    public static string Final(string dir, out string id)
+    {
+        id = "";
+        var p = new byte[MaxPath];
+        var v = new byte[VolumeIdSize];
+        int n = chilli_final(dir, p, p.Length, v, out ulong ino, out long born);
+        if (n == OtherComputer)
+            return "";
+        if (n <= 0)
+            return null;
+        id = Convert.ToHexString(v).ToLowerInvariant() + ":" + ino.ToString("x") + ":" + born.ToString("x");
+        return Encoding.UTF8.GetString(p, 0, n);
+    }
+
+    [DllImport(Lib)]
+    public static extern int chilli_kill_session(int sid, int sig);
+
+    [DllImport(Lib)]
+    public static extern uint chilli_awake([MarshalAs(UnmanagedType.LPUTF8Str)] string why);
+
+    [DllImport(Lib)]
+    public static extern int chilli_awake_end(uint id);
+
+    [DllImport(Lib)]
+    public static extern int chilli_plugged();
+
+    [DllImport("libc")]
+    public static extern int getuid();
+
+    [DllImport("libc")]
+    public static extern int close(int fd);
+
+    [DllImport("libc")]
+    public static extern int pipe(int[] fds);
+
+    [DllImport(Lib)]
+    static extern int chilli_detach([MarshalAs(UnmanagedType.LPUTF8Str)] string path, [MarshalAs(UnmanagedType.LPUTF8Str)] string arg);
+
+    public static void StartHost(string exe)
+    {
+        int pid = chilli_detach(exe, "--daemon");
+        if (pid <= 0)
+            return;
+        // somebody has to wait for it, or it stays in the process list after it ends
+        new Thread(() => chilli_wait(pid), 256 * 1024) { IsBackground = true, Name = "host-wait" }.Start();
+    }
+
+    [DllImport(Lib)]
+    static extern int chilli_args(int pid, byte[] buf, int cap);
+
+    [DllImport(Lib)]
+    public static extern long chilli_free();
+
+    public static int FreeMb()
+    {
+        long b = chilli_free();
+        return b < 0 ? -1 : (int)Math.Min(int.MaxValue, b >> 20);
+    }
+
+    // The words a process was started with, each in double quotes as the shared rules expect; null = not readable.
+    public static string CommandLine(int pid)
+    {
+        var b = new byte[MaxArguments];
+        int n = chilli_args(pid, b, b.Length);
+        if (n <= 0)
+            return null;
+        var sb = new StringBuilder();
+        foreach (var w in Encoding.UTF8.GetString(b, 0, n).Split('\0', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (w.IndexOf('"') >= 0)
+                return null;
+            sb.Append(sb.Length > 0 ? " " : "").Append('"').Append(w).Append('"');
+        }
+        return sb.ToString();
+    }
+
+    [DllImport("/usr/lib/libobjc.dylib")]
+    static extern IntPtr sel_registerName(string n);
+
+    [DllImport("/usr/lib/libobjc.dylib", EntryPoint = "objc_msgSend")]
+    static extern bool Has(IntPtr o, IntPtr sel, IntPtr arg);
+
+    [DllImport("/usr/lib/libobjc.dylib", EntryPoint = "objc_msgSend")]
+    static extern byte GetBool(IntPtr o, IntPtr sel);
+
+    // 1 or 0, or -1 when the object does not know the question.
+    public static int Ask(IntPtr o, string name)
+    {
+        IntPtr s = sel_registerName(name);
+        return Has(o, sel_registerName("respondsToSelector:"), s) ? GetBool(o, s) : -1;
+    }
+
+    [DllImport("/usr/lib/libobjc.dylib", EntryPoint = "objc_msgSend")]
+    static extern void SetBool(IntPtr o, IntPtr sel, [MarshalAs(UnmanagedType.I1)] bool v);
+
+    // For hidden test windows only: macOS slows down a page that is on no screen.
+    public static void KeepDrawing(IntPtr web)
+    {
+        IntPtr s = sel_registerName("_setWindowOcclusionDetectionEnabled:");
+        if (Has(web, sel_registerName("respondsToSelector:"), s))
+            SetBool(web, s, false);
+    }
+
+    public const int HUP = 1,
+        KILL = 9;
+
+    public static string PathOf(int pid)
+    {
+        var b = new byte[MaxProgramPath];
+        int n = chilli_path(pid, b, b.Length);
+        return n > 0 ? Encoding.UTF8.GetString(b, 0, n) : null;
+    }
+
+    public static unsafe List<MemInfo.P> Processes()
+    {
+        var res = new List<MemInfo.P>();
+        var buf = new Proc[MaxProcesses];
+        fixed (Proc* p = buf)
+        {
+            int n = chilli_procs(p, buf.Length);
+            for (int i = 0; i < n; i++)
+                res.Add(
+                    new MemInfo.P
+                    {
+                        Id = p[i].Pid,
+                        Parent = p[i].Parent,
+                        Name = Canonical(Marshal.PtrToStringUTF8((IntPtr)p[i].Name), p[i].Pid),
+                    }
+                );
+        }
+        return res;
+    }
+
+    // "claude.exe" for Claude Code, whose program file is called after its version
+    // (~/.local/share/claude/versions/2.1.355).
+    internal static string Canonical(string name, int pid)
+    {
+        // a login shell is "-zsh"
+        name = (name ?? "").TrimStart('-');
+        if (name.Length > 0 && char.IsDigit(name[0]))
+        {
+            string path = PathOf(pid);
+            if (path != null && path.Contains("/claude/versions/", StringComparison.Ordinal))
+                name = "claude";
+        }
+        return name + ".exe";
+    }
+}

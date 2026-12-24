@@ -1,0 +1,65 @@
+MACHINES: DESIGN AND SECURITY
+
+WHAT IT IS
+Reach your own servers and laptops from Chilli: terminals and files. No account, no third party, no server of ours.
+Nothing new runs on the other machine: it only needs the normal SSH server (built into Linux, optional in Windows).
+
+HOW IT WORKS
+  Encryption, login   the ssh.exe that ships with Windows (System32\OpenSSH, never one found on PATH). Chilli has no crypto.
+  Terminal           one ssh per session, started by the WINDOW, not by the background session host. If tmux is on the other
+                      side the work lives in tmux: a lost connection or a closed window does not stop it. Without tmux
+                      Chilli says so: a lost connection ends what was running.
+  Files               one long-lived "ssh -s <machine> sftp" per machine. Chilli speaks the standard SFTP messages over it.
+                      Why not sftp.exe: it prints text for people. File names with line breaks or odd letters cannot be
+                      read back safely from it, and it has no "write only if unchanged". It is a file format on top of
+                      ssh, not a protocol of our own.
+  One connection for everything is not possible: Windows OpenSSH cannot share a connection (ControlMaster).
+                      So: one connection for files, one per terminal.
+  Passphrase window   ssh asks Chilli.exe (SSH_ASKPASS), which asks the window over a private pipe.
+
+WHAT AN ATTACKER COULD TRY                         WHAT STOPS IT
+Stolen laptop, switched off or logged out          Key files are encrypted with your passphrase (ed25519, bcrypt). No
+                                                   passwords are stored. The passphrase is only kept in memory.
+Stolen key file                                    Useless without the passphrase. One key per machine, so you remove one
+                                                   line on one machine. The line says "restrict,pty": no tunnels.
+Fake server / someone in the middle                Host key checking is always on. First contact shows the fingerprint and
+                                                   waits for you. A changed key blocks: no "continue anyway" button.
+                                                   The key is tied to the machine entry, not to the address.
+A hacked server attacks your PC                    No agent, port or X11 forwarding. Its output cannot change folders, open
+                                                   local files or change the type of the session. File names with control or
+                                                   direction-changing characters are shown cleaned and cannot be opened.
+                                                   "." "..", "/" in names are dropped. Sizes and counts are capped. Nothing
+                                                   is ever run or opened with a Windows program. Downloads get a safe name,
+                                                   the Windows save dialog asks before replacing; they carry the "from the internet" mark.
+Someone else edits the file while you do           Content is compared before saving; changed = not saved, you choose.
+An AI agent in Chilli                              chilli-cli, window control and the watcher get no list, no read, no
+                                                   typing, no picture. Machine sessions have their own number range and never
+                                                   reach the session host, so its command pipe cannot see them. The phone
+                                                   page does not see them either. The passphrase helper answers only the ssh
+                                                   that this window started (one-time ticket + parent process + exact exe).
+
+"ONLY THESE FOLDERS"
+A normal login always reaches everything its user can read. Hiding folders in Chilli would be a lie, so the other machine
+must enforce it: a separate user, a root-owned folder it is locked into (ChrootDirectory), files only (ForceCommand
+internal-sftp), key list kept outside that folder, chosen folders mounted inside. Chilli prints the exact lines; they
+check everything first, never touch an existing user, and refuse home folders and folders that hold a .ssh. Before it
+shows files it checks: a command must not run and the top folder must not be the whole disk. If not, it refuses.
+A key line with only command="internal-sftp" is NOT a folder limit: it still sees all files of that user, and writing
+~/.bashrc or ~/.ssh/authorized_keys gives a full login. Chilli never offers that as a limit.
+
+WHAT STAYS RISKY (nothing is unattackable)
+- A bad program running as you on this PC can read Chilli's memory, watch your typing or change Chilli. While a machine is
+  unlocked it can get in. "Lock" forgets the passphrase; closing the window does too.
+- An AI agent in a normal session is a program running as you. Chilli gives it no way in, but it can run ssh itself with your
+  OTHER keys if those have no passphrase.
+- Clicking "trust" on the first fingerprint without comparing it means trusting whoever answered.
+- A hacked server sees everything you type and open there. Text it prints can lie to you.
+- In a limited folder you can still change files. If someone later runs a changed script, it runs with their rights.
+- Bugs in ssh, sshd, tmux or the terminal itself. Keep both sides updated.
+- Admins of the other machine can read everything on it.
+
+NOT BUILT: A COMPUTER AT HOME FROM OUTSIDE
+Reaching a computer behind a home router needs a server in between. The idea: the computer keeps one outgoing ssh connection
+to your own server, and you go through that server (ssh -J). The inner connection stays encrypted end to end. The key on the
+server may allow nothing but that one port: restrict,port-forwarding,permitlisten="127.0.0.1:<port>",command="/bin/false".
+Phone access with your own server already uses the same kind of connection (app/RemoteLink.cs).

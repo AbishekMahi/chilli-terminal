@@ -1,0 +1,104 @@
+LOCALHOST PREVIEW: CALLS FOR AGENTS
+
+Lets a program on this PC look at the page in the preview: address, text, console, failed requests, screenshots. Code:
+app/PreviewAgent.cs. Example client: tests/preview-agent.js. Windows only; on a Mac these calls are not available yet.
+
+1. Transport
+------------
+Named pipe   one local pipe for the preview, with the profile name at its end when CHILLI_PROFILE is set. The name is
+             PreviewPipeName in app/PreviewAgent.cs.
+Access       current user only. Other users cannot connect.
+Framing      the client writes ONE line of JSON (UTF-8, at most 64 KB, within 3 s), Chilli answers ONE line of JSON
+             and closes the pipe. One call per connection. Calls are served one at a time.
+Lifetime     the pipe exists once a preview was opened in this window, once agent access was turned on, or
+             from start-up when config.json has "preview": { "allowAgent": true }. Before that a connect fails
+             (treat as "preview not available").
+Timeout      45 s per call (open/reload wait up to 20 s for the page to load).
+
+2. The switch (checked on EVERY call, host side)
+------------------------------------------------
+Agent access is OFF by default. It is ON when:
+ - config.json  "preview": { "allowAgent": true }  (read at the first call), or
+ - the user turns it on in the pane (… menu > "Let agents see this preview", which asks first).
+The pane toggle wins for the rest of this window session. Nothing sent on the pipe can turn it on.
+While on, the pane shows the label "Agents can see this preview" (it flashes on each call); clicking it turns access off.
+Refused calls answer:  {"ok":false,"error":"Agent access to the preview is off. ..."}
+Signed-in preview: with "stay signed in" on, or after sign-ins were imported from a file, the switch is not enough.
+Every call (also preview.open) is refused with "Agent access is off while the preview is signed in. ..." until the user
+allows it in the pane. That yes ends when the preview closes and on every import, delete or switch. What the console and
+network lists recorded before it stays hidden. There is no call for cookies, storage, imports or these settings.
+Every call writes one audit line to %LOCALAPPDATA%\Chilli\logs\preview-agent.log:
+   2026-12-21T21:04:05 preview.screenshot ok
+   2026-12-21T21:04:09 preview.state refused (switch off)
+No URLs, page text or other content are written. The file is rotated at 256 KB (one .1 copy).
+
+3. Calls
+--------
+All answers have "ok". On failure: {"ok":false,"error":"..."}.
+
+What an agent may open and read (AgentCheck in app/PreviewUrl.cs). Narrower than the address bar:
+  - http/https: loopback only (localhost, *.localhost, 127.x, [::1]). LAN addresses and preview.allowHosts names are
+    refused for agents (the user can still open them).
+  - file:///C:/...html|htm|svg: only inside a folder from which the user opened a page in the preview in this run (that
+    folder and below; for a page at a drive root only the files next to it). Kept in memory only, never on disk. The
+    agent's own open does not add a folder.
+  - checked on preview.open and again on every read: when the preview shows a page an agent may not open (a link,
+    redirect or <meta refresh> took it elsewhere), preview.text / screenshot / console / network answer
+    {"ok":false,"error":"refused: the preview shows a page Claude may not read ..."} and preview.state hides url/title.
+
+preview.state
+  -> {ok, open, url, title, readable, loading, loadMs, shown, suspended, viewport:{width,height,zoom}, engine:"shared"|"separate",
+      blocked (requests blocked so far), consoleLast, networkLast (last sequence numbers), error}
+  readable false: url is "(hidden: not readable by Claude)" and title is empty (see above).
+
+preview.open {url}
+  url goes through the SAME allow-list as the URL bar (app\PreviewUrl.cs) and then the narrower agent rule above:
+  localhost, *.localhost, 127.x, [::1], file:///C:/...html|htm|svg in a folder the user opened.
+  Anything else: {"ok":false,"error":"refused: <why>"}.
+  If no preview is open, Chilli opens the pane first (the user sees it appear). Waits for the load (20 s).
+  -> {ok, url, title, error}
+
+preview.reload
+  -> {ok, url, error}   (waits for the load; a suspended page is resumed for the reload)
+
+preview.screenshot {width?, fullPage?}
+  width: CSS pixels 200-3840 (0 or absent = as shown). The page is laid out at that width with CDP
+  Emulation.setDeviceMetricsOverride (scale 1) and the override is cleared afterwards; no script runs in the page.
+  fullPage: true = the whole page height, capped at 10 000 px.
+  -> {ok, path, bytes, deleteAfterMinutes:10}
+  The PNG is written to %LOCALAPPDATA%\Chilli\preview-shots (only your account can open the folder). Files older
+  than 10 minutes, all but the newest 20, and all files when the window closes are deleted. Images over ~15 MB are
+  refused. Read the file promptly.
+
+preview.console {since?, limit?}
+  -> {ok, capturing, last, entries:[{seq,time,level:"info"|"warn"|"error"|"debug",text,url,line}]}
+  Ring buffer of 1000 entries (console.*, uncaught exceptions, browser log). since = last seq you saw (default 0);
+  limit 1-1000 (default 200, newest kept). capturing=false means console capture is not running (it runs while the
+  debug panel is open or agent access is on); entries from before capture started are not available.
+  Text is capped at 2000 characters per entry; control/bidi characters are removed.
+
+preview.network {since?, limit?}
+  -> {ok, capturing, last, entries:[{seq,time,method,url,type,status,mime,error,ms,blocked}]}
+  Only failed requests, status >= 400, requests Chilli blocked, and slow ones (>= 1 s). Ring buffer of 500.
+  No headers and no bodies are stored. URLs lose user:password@ and the #fragment; query values whose NAME looks
+  secret (token, key, code, sig, session, auth, password, cookie, jwt ...) become "redacted".
+
+preview.text
+  -> {ok, url, chars, text}
+  Read-only outline of the page from the accessibility tree (CDP Accessibility.getFullAXTree), one "- role: name" line
+  per node, indented. Capped at 200 KB. No script is run in the page.
+
+Anything else (e.g. "preview.eval") -> {"ok":false,"error":"unknown call (no script execution API exists)"}.
+There is deliberately no call that evaluates script, types, clicks, reads cookies/storage or changes settings.
+
+4. Examples
+-----------
+  node tests\preview-agent.js - "{\"t\":\"preview.state\"}"
+  node tests\preview-agent.js - "{\"t\":\"preview.screenshot\",\"width\":400}"
+  node tests\preview-agent.js - "{\"t\":\"preview.console\",\"since\":0,\"limit\":50}"
+
+5. No debug port
+----------------
+There is no remote debugging port for tools such as Playwright, on purpose. The port would belong to the whole engine, so it
+would also open Chilli's own page, which can write files and start programs, to every program and user on the PC. It has no
+sign-in of its own. Test builds use such a port; a normal installation never does.

@@ -1,0 +1,53 @@
+PHONE ACCESS: HOW A PHONE CONNECTS
+
+How to use it: REMOTE.md. Controls and open risks: REMOTE-SECURITY.txt.
+
+GOAL    See sessions and answer questions from a phone on any network. No router change and no open port. At least one way needs no
+        account and nothing on the phone.
+ASSUME  The Wi-Fi, the mobile network and the server in the middle are hostile. A stranger knows the address.
+
+THE WAY
+  Chilli runs a small server on 127.0.0.1 (app/RemoteServer.cs). A link program on this computer makes an outgoing connection
+  to a server with a real https address, and the phone opens that address in its browser. The link can be exchanged
+  (app/RemoteLink.cs). None of them is trusted with what it carries:
+    Tailscale      tailscale serve (own devices only) or tailscale funnel (public), https://<computer>.<network>.ts.net
+    Free address   Cloudflare quick tunnel, https://<random>.trycloudflare.com
+    Own tunnel     cloudflared tunnel run, with the token and the name of the user
+    Own server     ssh -N -R 127.0.0.1:<port>:127.0.0.1:<port> <server>, with https on that server
+
+IS THE ADDRESS READY?
+  Chilli asks its own server through the public address. Before the server knows its public name it answers 421, which the
+  carriers do not use while a link is starting. The name of a free address is not looked up on this computer until then: a name asked for too early is remembered as missing.
+
+TAILSCALE ENTRIES
+  serve and funnel run without --bg. The entry then belongs to the running command, and Tailscale removes it when that ends, also
+  after a crash. Nothing has to be cleaned up, and an entry the user made is never touched.
+
+ENCRYPTION BETWEEN PHONE AND COMPUTER (WebCrypto on the phone, .NET on the computer: app/RemoteCrypto.cs)
+  QR code     https://<address>/#<fingerprint of this computer's key>.<one-time code>. Browsers never send the part after # to a
+              server, and the page removes it from the address bar. Valid once, for 2 minutes.
+  Keys        each side has its own long-term P-256 signing key. The page on the phone cannot read out its own.
+  Connection  both send a fresh P-256 ECDH key. The computer signs both keys, the address and the purpose, and the phone checks
+              that against the QR code or the stored key. HKDF-SHA-256 makes one AES-256-GCM key per direction. Then the phone
+              signs the same data inside the encrypted channel.
+  Replay      fresh keys per connection and numbered messages. A repeated, missing, swapped or changed message ends it.
+  The server in the middle sees that a phone is connected, when, and how much is sent. It does not see names, text, questions,
+  answers or the code.
+
+WHAT A BROWSER CANNOT SOLVE
+  Whoever delivers the page could deliver a changed page: Cloudflare for its addresses, your server for your own. With Tailscale the
+  https ends on this computer, so its servers only pass on what they cannot read; but Tailscale controls the names. A changed page
+  could read what the phone reads and use the rights the phone has. What reduces this: phones can only look until you
+  allow answers, that right ends when phone access stops, it stops by itself, and a phone never sends raw keys.
+
+ADDRESSES
+  The free address stays until Chilli closes or you take a new one. A browser keeps its key per address, so phones have to be
+  paired again after that. With the other ways the address and the phones stay.
+
+HELPER PROGRAM
+  cloudflared is downloaded only after a click that names it, from github.com/cloudflare/cloudflared, in one fixed version. Its
+  size and SHA-256 are part of Chilli and are checked before every start.
+
+NOT CHOSEN
+  Tor onion service   its address is its own key, which would solve "who delivers the page". But the phone needs a Tor browser.
+  Other services that need an account can be used through "My own server" with an empty ssh login.

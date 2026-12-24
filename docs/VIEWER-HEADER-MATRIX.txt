@@ -1,0 +1,44 @@
+VIEWER HEADER: WHICH BUTTON SHOWS WHEN
+
+The rules are in web/viewhdr.js (ACTIONS, classify, actionsFor, closePlan) and are tested by tests/test-viewer-header.js.
+applyHeader() in web/viewer.js is the only place that shows or hides these buttons. A button that cannot work is hidden,
+never greyed out.
+
+BUTTONS
+  Edit   opens the file in the built-in editor. "On" while editing; a click then ends editing. Only for text that can be
+         saved without changing characters (exact UTF-8 or UTF-16), and for the source of an SVG.
+  Ext    opens the file in your configured editor or the default program. Scripts and programs are never started: they are
+         shown in Windows Explorer instead (FileKind.IsRisky).
+  ...    open with, reveal, copy path. Real files only.
+  X      closes all viewer tabs. Asks first when a tab has unsaved changes.
+
+Mode               | When                                              | Edit     | Ext | ... | X
+-------------------+---------------------------------------------------+----------+-----+-----+---
+loading            | a file was picked, no answer yet                  |  -       |  -  |  -  | X
+text               | text or code up to 2 MB                           | yes      | yes | yes | X
+markdown           | .md, .markdown                                    | yes      | yes | yes | X
+table              | .csv, .tsv, .tab                                  | yes      | yes | yes | X
+json               | .json, .jsonc                                     | yes      | yes | yes | X
+script             | .ps1 .bat .js .py ... (shown with a banner)       | yes      | yes | yes | X
+svg                | shown as a picture                                | source   | yes | yes | X
+editor             | the built-in editor is open                       | on       | yes | yes | X
+text-readonly      | other encodings: saving would change characters    |  -       | yes | yes | X
+text-part          | text over 2 MB, first and last part shown         |  -       | yes | yes | X
+big                | picture over 10 MB, not shown                     |  -       | yes | yes | X
+image              | png, jpg, gif, webp, bmp, ico                     |  -       | yes | yes | X
+pdf, audio, video  | played or shown in the viewer                     |  -       | yes | yes | X
+zip                | list of contents, nothing is unpacked             |  -       | yes | yes | X
+archive, office    | card and hex view                                 |  -       | yes | yes | X
+binary             | card and hex view                                 |  -       | yes | yes | X
+program            | .exe, .msi, .lnk, .dll ...                        |  -       |  -  | yes | X
+error              | missing or refused path                           |  -       |  -  |  -  | X
+activity, files,   | panels that are not a file                        |  -       |  -  |  -  | X
+panel              |                                                   |          |     |     |
+
+CLOSING
+  X in the header    all tabs and the viewer
+  x on a tab         only that tab; a middle click does the same
+  right click        close this, the others or all; file tabs also show the file menu
+  Ctrl+W             the active viewer tab, only while the focus is in the viewer. In a terminal it stays "delete word".
+  unsaved changes    Cancel, Don't save or Save
+Viewer tabs are kept per session in memory only.

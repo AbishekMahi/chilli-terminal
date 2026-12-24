@@ -1,0 +1,4 @@
+#!/bin/sh
+# chilli-cli: see and control Chilli Terminal from a console (chilli-cli help). It is the program itself in another role.
+f=$0; while [ -L "$f" ]; do l=$(readlink "$f"); case $l in /*) f=$l;; *) f=$(dirname "$f")/$l;; esac; done
+exec "$(cd "$(dirname "$f")/../../MacOS" && pwd -P)/Chilli" --cli "$@"

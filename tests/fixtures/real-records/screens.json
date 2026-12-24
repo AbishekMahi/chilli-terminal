@@ -1,0 +1,293 @@
+{
+ "ask-question": {
+  "kind": "other"
+ },
+ "bash-classic": {
+  "kind": "tool",
+  "real": true,
+  "whole": true,
+  "tool": "Bash command",
+  "header": "Bash command",
+  "about": "Create demo-folder and write a.txt inside it",
+  "note": "",
+  "question": "Do you want to proceed?",
+  "rows": [
+   "mkdir demo-folder && echo done > demo-folder/a.txt"
+  ],
+  "options": [
+   {
+    "n": 1,
+    "label": "Yes",
+    "role": "yes"
+   },
+   {
+    "n": 2,
+    "label": "Yes, and don't ask again for mkdir demo-folder * and echo done * commands in C:\\work\\setlist\\packages\\service\\source\\library\\module\\example\\demo",
+    "role": "other"
+   },
+   {
+    "n": 3,
+    "label": "Yes, and switch to auto mode · auto mode handles these prompts for you",
+    "role": "other"
+   },
+   {
+    "n": 4,
+    "label": "No",
+    "role": "no"
+   }
+  ],
+  "command": [
+   "mkdir demo-folder && echo done > demo-folder/a.txt"
+  ],
+  "redacted": false,
+  "promptHash": "00112233445566"
+ },
+ "bash-fullscreen": {
+  "kind": "tool",
+  "real": true,
+  "whole": true,
+  "tool": "Bash command",
+  "header": "Bash command",
+  "about": "Write hello to hello.txt and list the directory",
+  "note": "",
+  "question": "Do you want to proceed?",
+  "rows": [
+   "echo hello > hello.txt && ls"
+  ],
+  "options": [
+   {
+    "n": 1,
+    "label": "Yes",
+    "role": "yes"
+   },
+   {
+    "n": 2,
+    "label": "Yes, and always allow access to C:\\work\\setlist\\packages\\service\\source\\library\\module\\example\\demo from this project",
+    "role": "other"
+   },
+   {
+    "n": 3,
+    "label": "Yes, and switch to auto mode · auto mode handles these prompts for you",
+    "role": "other"
+   },
+   {
+    "n": 4,
+    "label": "No",
+    "role": "no"
+   }
+  ],
+  "command": [
+   "echo hello > hello.txt && ls"
+  ],
+  "redacted": false,
+  "promptHash": "00112233445566"
+ },
+ "bash-long-classic": {
+  "kind": "other"
+ },
+ "bash-long-fullscreen": {
+  "kind": "other"
+ },
+ "bash-lookalike-inside": {
+  "kind": "none"
+ },
+ "bash-multiline-fullscreen": {
+  "kind": "tool",
+  "real": true,
+  "whole": true,
+  "tool": "Bash command",
+  "header": "Bash command",
+  "about": "Write three numbered output files, then tally sorted line counts into totals.txt",
+  "note": "A variable in this command can't be checked before it runs",
+  "question": "Do you want to proceed?",
+  "rows": [
+   "for i in 1 2 3; do echo item number $i of the demo list written to the output file >> out-$i.txt; done",
+   "cat out-1.txt out-2.txt out-3.txt | sort | uniq -c > totals.txt"
+  ],
+  "options": [
+   {
+    "n": 1,
+    "label": "Yes",
+    "role": "yes"
+   },
+   {
+    "n": 2,
+    "label": "Yes, and switch to auto mode · auto mode handles these prompts for you",
+    "role": "other"
+   },
+   {
+    "n": 3,
+    "label": "No",
+    "role": "no"
+   }
+  ],
+  "command": [
+   "for i in 1 2 3; do echo item number $i of the demo list written to the output file >> out-$i.txt; done",
+   "cat out-1.txt out-2.txt out-3.txt | sort | uniq -c > totals.txt"
+  ],
+  "redacted": false,
+  "promptHash": "00112233445566"
+ },
+ "bash-multiline-narrow": {
+  "kind": "tool",
+  "real": true,
+  "whole": true,
+  "tool": "Bash command",
+  "header": "Bash command",
+  "about": "Write three numbered output files, then tally sorted line counts into totals.txt",
+  "note": "A variable in this command can't be checked before it runs",
+  "question": "Do you want to proceed?",
+  "rows": [
+   "for i in 1 2 3; do echo item number",
+   " $i of the demo list written to the",
+   " output file >> out-$i.txt; done",
+   "cat out-1.txt out-2.txt out-3.txt |",
+   " sort | uniq -c > totals.txt"
+  ],
+  "options": [
+   {
+    "n": 1,
+    "label": "Yes",
+    "role": "yes"
+   },
+   {
+    "n": 2,
+    "label": "Yes, and switch to auto mode · auto mode handles these prompts for you",
+    "role": "other"
+   },
+   {
+    "n": 3,
+    "label": "No",
+    "role": "no"
+   }
+  ],
+  "command": [
+   "for i in 1 2 3; do echo item number",
+   "$i of the demo list written to the",
+   "output file >> out-$i.txt; done",
+   "cat out-1.txt out-2.txt out-3.txt |",
+   "sort | uniq -c > totals.txt"
+  ],
+  "redacted": false,
+  "promptHash": "00112233445566"
+ },
+ "bash-multiline-short": {
+  "kind": "other"
+ },
+ "edit-fullscreen": {
+  "kind": "tool",
+  "real": true,
+  "whole": true,
+  "tool": "Edit file",
+  "header": "Edit file",
+  "about": "notes.txt",
+  "note": "",
+  "question": "Do you want to make this edit to notes.txt?",
+  "rows": [
+   "1 -hi",
+   "  \\ No newline at end of file",
+   "1 +bye",
+   "  \\ No newline at end of file"
+  ],
+  "options": [
+   {
+    "n": 1,
+    "label": "Yes",
+    "role": "yes"
+   },
+   {
+    "n": 2,
+    "label": "Yes, and switch to accept edits (auto-approve file edits and common file commands) for this session (shift+tab)",
+    "role": "other"
+   },
+   {
+    "n": 3,
+    "label": "No",
+    "role": "no"
+   }
+  ],
+  "command": [
+   "notes.txt",
+   "1 -hi",
+   "\\ No newline at end of file",
+   "1 +bye",
+   "\\ No newline at end of file"
+  ],
+  "redacted": false,
+  "promptHash": "00112233445566"
+ },
+ "webfetch-classic": {
+  "kind": "tool",
+  "real": true,
+  "whole": true,
+  "tool": "Fetch",
+  "header": "Fetch · from the web-fetch agent                                        ctrl+x r to report unwanted prompt",
+  "about": "Claude wants to fetch content from example.com",
+  "note": "",
+  "question": "Do you want to allow Claude to fetch this content?",
+  "rows": [
+   "url: https://example.com/",
+   "│ prompt: What is the exact text inside the <title> tag of this page? Return only the title text verbatim."
+  ],
+  "options": [
+   {
+    "n": 1,
+    "label": "Yes",
+    "role": "yes"
+   },
+   {
+    "n": 2,
+    "label": "Yes, and don't ask again for example.com",
+    "role": "other"
+   },
+   {
+    "n": 3,
+    "label": "No, and tell Claude what to do differently",
+    "role": "no"
+   }
+  ],
+  "command": [
+   "Claude wants to fetch content from example.com",
+   "url: https://example.com/",
+   "│ prompt: What is the exact text inside the <title> tag of this page? Return only the title text verbatim."
+  ],
+  "redacted": false,
+  "promptHash": "00112233445566"
+ },
+ "write-fullscreen": {
+  "kind": "tool",
+  "real": true,
+  "whole": true,
+  "tool": "Create file",
+  "header": "Create file",
+  "about": "notes.txt",
+  "note": "",
+  "question": "Do you want to create notes.txt?",
+  "rows": [
+   " 1 hi"
+  ],
+  "options": [
+   {
+    "n": 1,
+    "label": "Yes",
+    "role": "yes"
+   },
+   {
+    "n": 2,
+    "label": "Yes, and switch to accept edits (auto-approve file edits and common file commands) for this session (shift+tab)",
+    "role": "other"
+   },
+   {
+    "n": 3,
+    "label": "No",
+    "role": "no"
+   }
+  ],
+  "command": [
+   "notes.txt",
+   "1 hi"
+  ],
+  "redacted": false,
+  "promptHash": "00112233445566"
+ }
+}

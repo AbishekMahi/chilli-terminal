@@ -1,0 +1,215 @@
+/* Chilli split panes (loaded with panes.js) */
+#terms.split .term.pane {
+  inset: auto;
+}
+#panes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+#panes .pf {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  pointer-events: none;
+}
+#panes .pf.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--glow);
+}
+#panes .pf.drag {
+  opacity: 0.5;
+}
+#panes .ph {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 21px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 3px 0 8px;
+  font:
+    500 11.5px/1 Inter,
+    sans-serif;
+  color: var(--muted);
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  border-radius: 6px 6px 0 0;
+  pointer-events: auto;
+  cursor: grab;
+  user-select: none;
+  box-sizing: border-box;
+}
+#panes .ph.on {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+}
+#panes .ph .pi {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  flex: none;
+}
+#panes .ph .pi svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+#panes .ph.claude .pi {
+  color: var(--accent);
+}
+#panes .ph .pn {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#panes .ph .pd {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+  display: none;
+}
+#panes .ph.busy .pd {
+  display: block;
+  background: var(--work);
+  animation: pbusy 1.2s ease-in-out infinite;
+}
+#panes .ph.done .pd {
+  display: block;
+  background: var(--ok);
+}
+#panes .ph.ask .pd {
+  display: block;
+  background: var(--bad);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 25%, transparent);
+}
+@keyframes pbusy {
+  50% {
+    opacity: 0.35;
+  }
+}
+#panes .ph .pb {
+  flex: none;
+  width: 20px;
+  height: 18px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  opacity: 0.7;
+}
+#panes .ph:hover .pb,
+#panes .ph.on .pb {
+  opacity: 1;
+}
+#panes .ph .pb:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+#panes .ph .pb svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+#panes .ph .pb:last-child:hover {
+  color: #ff6b5e;
+}
+#panes .pdv {
+  position: absolute;
+  pointer-events: auto;
+  z-index: 2;
+  border-radius: 2px;
+}
+#panes .pdv.h {
+  cursor: col-resize;
+}
+#panes .pdv.v {
+  cursor: row-resize;
+}
+#panes .pdv:hover,
+#panes .pdv.on {
+  background: var(--accent);
+  opacity: 0.55;
+}
+body.presize,
+body.presize * {
+  user-select: none !important;
+}
+body.ph-h,
+body.ph-h * {
+  cursor: col-resize !important;
+}
+body.ph-v,
+body.ph-v * {
+  cursor: row-resize !important;
+}
+#panes .pzone {
+  position: absolute;
+  display: none;
+  box-sizing: border-box;
+  border: 2px dashed var(--accent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  color: var(--fg);
+  font:
+    600 12px Inter,
+    sans-serif;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 4;
+  transition:
+    left 70ms,
+    top 70ms,
+    width 70ms,
+    height 70ms;
+}
+#panes .pzone.on {
+  display: flex;
+}
+#terms:not(.split) #panes .pzone.on {
+  display: flex;
+}
+#terms:not(.split) #panes {
+  display: block;
+}
+#terms:not(.split) #panes > *:not(.pzone) {
+  display: none;
+}
+/* session list: a session that is part of a split view */
+#cards .card .psb {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  flex: none;
+  color: var(--accent);
+  margin-left: -4px;
+}
+#cards .card .psb svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+#cards .card .psb b {
+  font:
+    600 9px/1 Inter,
+    sans-serif;
+}

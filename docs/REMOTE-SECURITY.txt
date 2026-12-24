@@ -1,0 +1,74 @@
+PHONE ACCESS: SECURITY
+
+How to use it: REMOTE.md. How the connection works: PHONE-ANYWHERE-DESIGN.txt.
+
+WHAT IT IS
+  A small HTTP and WebSocket server in the window (app/RemoteServer.cs), on 127.0.0.1 only, and a link program that connects
+  outwards to an https address (cloudflared, tailscale or ssh: app/RemoteLink.cs, app/PhoneCloudflare.cs,
+  app/PhoneTailscale.cs). It is off by default, starts only by a click and stops with Stop, with the window, or after
+  the time you set (1 to 12 hours).
+
+WHO IS TRUSTED
+  This computer and its user, the paired phone, and whoever delivers the page (Cloudflare or your own server;
+  Tailscale controls the names of its addresses).
+  Not trusted: the networks, the server in the middle as a carrier of data, anyone who knows the address, text in sessions.
+
+CONTROLS
+  Encryption    end to end between phone and computer, see PHONE-ANYWHERE-DESIGN.txt. The computer's key is sealed for your
+                account. The phone's key stays in its browser and cannot be exported.
+  Pairing       128-bit code, only in the QR code, 2 minutes, once. A wrong code costs half a second; 20 wrong ones cancel it.
+  Password      needed on top of the phone's key. Checked on the computer, inside the encrypted channel. Only a salted
+                PBKDF2-SHA-256 value (600,000 rounds) is stored. 3 wrong tries end a pairing, 5 remove a paired phone. Asked
+                again after 5 minutes away, after Lock now and after Lock all phones.
+  Host, Origin  only 127.0.0.1, localhost and the exact name of the link. The WebSocket also needs the same origin.
+                Headers a link adds about the visitor, like Tailscale's user name, are ignored: they never give a right.
+  Surface       the page and its files, and one WebSocket. No commands, no raw keys, no reading of files by path.
+  Chat          the end of Claude Code's own record of exactly this session: the words and one line per step. A phone that can
+                only look can read it.
+  Pictures      only for a phone that may answer. The phone names a key from its list, never a path. The computer draws the
+                picture again, so nothing but a picture leaves. Text inside a picture is not hidden.
+  Files         only from a phone that may answer: 15 MB each, 40 a connection, 300 MB in all, kept 7 days. No programs. The
+                computer picks folder and name. Nothing is opened or run.
+  Rights        a new phone can only look. "Allow answers" is per phone, asks first, and is gone after Stop.
+  Answers       only the plain Yes and the plain No. An answer belongs to one question on one numbered screen. It is refused when
+                the screen was read more than 15 s ago, or when the question has changed, was answered or left the screen. The
+                page checks once more in the same step as the key press.
+  Messages      one line up to 500 characters. It must not start with ! / # or &. Nothing is sent while a permission question
+                is open. Enter goes out only if the input field holds exactly the sent words. Text you left in the field is put
+                aside first.
+  Stop button   sends Esc, only to a Claude Code session that is working and shows no question.
+  Limits        message 8 KiB, 10 messages a second, 16 connections, 4 open pages, 8 phones.
+  Masking       known forms of keys and passwords are hidden before text leaves. If that code cannot be loaded, nothing is sent.
+  Phones        the list is sealed for your account. Phones of a free address are forgotten when the address ends; with an
+                address that stays, after 30 days without use. Remove works at once.
+  Helper        cloudflared in one version with a fixed checksum, an empty settings file and no updates of its own. ssh is the
+                one of the system, with fixed arguments, and the server's identity must be known.
+  Tailscale     its installed program, found at fixed places or on the search path, started with fixed arguments. Chilli first reads
+                what is served and refuses if port 443 is taken or the answer is not understood. The entry is made in the
+                foreground, so Tailscale itself removes it when Chilli stops or crashes. Chilli never signs in, never changes
+                other entries, and opens only permission pages at login.tailscale.com, by a click.
+  Public check  a new public Tailscale name is looked up at cloudflare-dns.com, so Cloudflare learns that name.
+  Tunnel token  whoever has it can run your tunnel. Sealed for your account, given to cloudflared in its environment (not in the
+                command line), never shown, sent to the page or logged.
+  Agents        cannot start, change or see this: the Phone page is closed to them.
+  Sign          the status bar shows "Phone access on" with Stop.
+  Log           start, stop, pairing, connections, answers sent or refused. Never names, addresses, codes, keys or text.
+  Free address  Stop keeps the address reserved, because a new one can take minutes. Chilli holds the port and hangs up on
+  after Stop    every caller. It ends when Chilli closes or you press New address.
+
+OPEN RISKS
+  1 The page itself     whoever delivers it could change it. Then the encryption does not help. See PHONE-ANYWHERE-DESIGN.txt.
+  2 A phone that may answer can make an agent do things. So can a lost phone that is unlocked. Press Remove or Stop.
+  3 Secrets on screen   masking knows common forms only. "Can only look" does not mean "safe to show".
+  4 Strangers who know the address can slow phone access down or cancel a shown code. They get nothing else.
+  5 Other programs of the same user can do what the user can. This feature does not protect against them.
+  6 The server in the middle knows when a phone is connected, from which IP address, and how much is sent.
+  7 The free address can be limited or ended by Cloudflare at any time.
+  8 A question that goes away and comes back with the same words inside one piece of output is not seen as a new one. The 15 s
+    limit still applies.
+  9 Free and public addresses can be found by strangers, for example in public lists of certificates. "Only my devices" cannot be
+    opened by them, though its name is in those lists too.
+  Not proven yet: a real Tailscale account, a real own Cloudflare tunnel, and real iPhone and Android phones on mobile data.
+
+TESTS
+  tests/cs/PhoneServerTests.cs, tests/cs/PhoneLinkTests.cs (links, with a stand-in for Tailscale) and tests/test-phone-*.js

@@ -1,0 +1,22 @@
+name: Bug report
+description: Something is broken or behaves wrongly
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes: { label: Chilli version, description: "Settings > About", placeholder: "1.6.0" }
+    validations: { required: true }
+  - type: input
+    id: system
+    attributes: { label: Windows or macOS version, placeholder: "Windows 11 24H2 or macOS 15.2" }
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes: { label: What happened, description: "The steps, what you expected and what you saw. Screenshots help. Please remove names, paths and keys first." }
+    validations: { required: true }
+  - type: input
+    id: agent
+    attributes: { label: Agent and its version (if it matters), placeholder: "Claude Code 2.1" }
+  - type: textarea
+    id: memory
+    attributes: { label: Memory panel (only for memory or speed problems), description: "Click the memory chip in the status bar and paste the numbers." }

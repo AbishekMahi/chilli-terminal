@@ -1,0 +1,6 @@
+web/lib/
+licenses/
+docs/
+*.md
+tests/fixtures/
+assets/

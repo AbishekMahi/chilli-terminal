@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.9.0.schema.json
+PackageIdentifier: AbishekMahi.Chilli
+PackageVersion: 1.6.0
+MinimumOSVersion: 10.0.17763.0
+InstallerType: exe
+Scope: user
+InstallerSwitches:
+  Silent: --quiet
+  SilentWithProgress: --quiet
+UpgradeBehavior: install
+# the name of the uninstall entry that Setup writes
+ProductCode: Chilli
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/AbishekMahi/chilli-terminal/releases/download/v1.6.0/Chilli-1.6.0-Setup.exe
+    # replace with the checksum from SHA256SUMS.txt
+    InstallerSha256: 0000000000000000000000000000000000000000000000000000000000000000
+ManifestType: installer
+ManifestVersion: 1.9.0

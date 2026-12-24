@@ -1,0 +1,93 @@
+# Changelog
+
+What changed for you in each version, newest first. Versions before 1.6.0 were not published.
+
+## 1.6.0 - 2026-12-24
+
+- **Updates in the app:** "Update" appears in the status bar when a new version is out. Settings > Updates lists all versions with their notes and download counts. On Windows one click installs a version, newer or older, and your sessions keep running. On a Mac the button opens the download page. Chilli asks GitHub once a day; you can switch that off.
+- **Git view:** see the history with a commit graph, the differences of each commit, the history of one file, and who changed each line. The Changes tab compares a file with the last commit, and the file list marks changed files. It only reads.
+- **One name:** renaming a Claude Code session in Chilli renames it in Claude Code too, and the other way round.
+- **Local models:** start OpenCode, Codex or Claude Code with a model that runs on your computer (Ollama, LM Studio or llama.cpp). Choose + > Local model…. Chilli installs nothing by itself and does not change your agent settings.
+- **Phone, more ways to connect:** Tailscale (only your devices, or a public address that stays), your own Cloudflare tunnel, your own server, or the free address. Chilli shows the next step for each.
+- **The free phone address is faster:** usually ready in under half a minute.
+- **Lighter:** sessions you do not look at are no longer drawn, so several busy sessions need much less processor time. Reading long Claude Code conversations needs far less memory.
+- **Fixes:** Enter on Cancel no longer closes a session, and typing in the command list no longer goes to the session behind it.
+- **Phone:** a Claude Code session opens as a chat. Write, speak, and add photos and files, also while Claude Code works. Pictures show in the chat. Every session has its own link.
+- **Phone password:** every phone needs it on top of the code, and again after 5 minutes away.
+- **Phone connection:** connect with one button. The code appears only when the address works, and switching phone access off and on keeps the address.
+- **Message box:** attach files, and speak with the voice input of Windows or macOS.
+- **Built-in manual for agents:** Claude Code sessions can look up every feature, shortcut and setting with `chilli-cli guide`, and explain them to you.
+- **Launchers from `config.json`:** a tool can add a launcher for you.
+- "While you were away" waits in the status bar and no longer opens by itself.
+- The menu for the look of the session list has icons and opens beside the list.
+
+## 1.5.0 - 2026-12-23
+
+- **Needs you:** one list with every session that waits for you. Answer Claude Code with one click or open the session.
+- **More agents:** Claude Code, Codex, OpenCode and your own commands show working, needs you or finished.
+- **Mac:** Chilli runs on Macs with Apple silicon, with its own window, menus and shortcuts.
+- **Phone from any network,** without an account. Encrypted, off by default, and a new phone can only look.
+- **Machines:** terminals and files on your own servers and laptops over SSH.
+- **Task queue,** and continuing a session after a usage limit ends.
+- **While you were away:** what each session did, which files changed and whether tests really ran.
+- **Keep awake:** the computer does not go to sleep while an agent works.
+- **Start page and Setup program** for Windows.
+- **Activity and Files** follow the session you are in and show live output, changed lines and pictures.
+- **Agent access:** one place in the status bar with a switch for each part.
+- Links to localhost open in the preview, others in your browser. The preview can stay signed in.
+- Chilli asks before it runs git in a folder for the first time.
+
+## 1.4.2 - 2026-12-23
+
+- **Watcher:** one Claude Code session can steer others within rules you set, and stops at your limits.
+- Separate switches for typing into sessions, reading them and answering permission questions.
+
+## 1.4.1 - 2026-12-23
+
+- Smoother scrolling while several sessions print output.
+
+## 1.4.0 - 2026-12-22
+
+- **`chilli-cli ui`:** agents and scripts can see and arrange the window, and take a screenshot of it. Each has its own switch.
+- `chilli-cli send` is refused while a session shows a permission question.
+- Every session knows its own number in `CHILLI_SESSION_ID`.
+
+## 1.3.4 - 2026-12-22
+
+- New sessions can open as a split.
+- Fixed: renaming sessions and groups, dragging groups, and clicks that got lost while the list updated.
+- Sharp window and taskbar icons at every screen scale.
+
+## 1.3.2 - 2026-12-22
+
+- Launchers accept `--add-dir` and, after a warning, `--dangerously-skip-permissions`. Sessions that skip permissions show a red badge.
+
+## 1.3.1 - 2026-12-21
+
+- The Chilli logo and the theme "Chilli Brand".
+- Clicking a folder path opens the file explorer there. Links to files work in more forms.
+
+## 1.3.0 - 2026-12-21
+
+- The app got its name, Chilli Terminal.
+- **Help in the app** with a tour and a list of shortcuts.
+- **Localhost preview** beside the terminal, with console and network panel.
+- **`chilli-cli`** for scripts and agents.
+- **Workspaces and layouts:** save a set of sessions and open it again.
+- **Phone access,** first version.
+
+## 1.2.0 - 2026-12-20
+
+- **Activity:** the commands of a Claude Code session, live.
+- The session list can be at the left, right, top or bottom.
+- Scripts open as text and are never run.
+
+## 1.1.0 - 2026-12-20
+
+- Split panes, a built-in editor, and a viewer for PDF, tables, audio, video and zip files.
+- Jump to the session that needs you.
+- A question before several lines are pasted into a program that would run them.
+
+## 1.0.0
+
+- First version: sessions that go on after the window is closed, file explorer, viewer and themes.

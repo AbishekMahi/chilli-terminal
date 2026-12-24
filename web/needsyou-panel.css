@@ -1,0 +1,152 @@
+#ny {
+  position: fixed;
+  top: 40px;
+  right: 8px;
+  width: min(480px, calc(100vw - 16px));
+  max-height: min(76vh, 720px);
+  display: flex;
+  flex-direction: column;
+  z-index: 24;
+  background: var(--panel);
+  color: var(--fg);
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  box-shadow: 0 18px 50px var(--shade);
+  outline: 0;
+}
+#ny .hd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 16px;
+  border-bottom: 1px solid var(--line);
+}
+#ny .hd b {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+}
+#ny .ls {
+  overflow: auto;
+  padding: 4px 16px;
+  user-select: text;
+}
+#ny .en {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+#ny .en:last-child {
+  border-bottom: 0;
+}
+#ny .l1 {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+#ny .l1 b {
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#ny .l1 time {
+  margin-left: auto;
+  flex: none;
+  font:
+    11px "JetBrains Mono",
+    monospace;
+  color: var(--muted);
+}
+#ny .tag {
+  flex: none;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--bad, #ff5a4d);
+}
+#ny .tag.done {
+  color: var(--ok, #8bc98a);
+}
+#ny .wh,
+#ny .sm {
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+#ny .wh {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#ny .q {
+  margin-top: 8px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+#ny .tx {
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+#ny pre {
+  margin: 8px 0 0;
+  padding: 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font:
+    12px/1.5 "JetBrains Mono",
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 220px;
+  overflow: auto;
+  user-select: text;
+}
+#ny .sm {
+  margin-top: 4px;
+}
+#ny .bt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+#ny .bt .pill {
+  min-height: 28px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+#ny .bt .pill:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+/* right-to-left letters must not swap the order of a command's parts */
+#ny pre,
+#ny .q,
+#ny .tx,
+#ny .sm,
+#ny .bt .pill {
+  direction: ltr;
+  unicode-bidi: bidi-override;
+}
+#ny .no {
+  padding: 16px 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+#ny .ft {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  padding: 8px 16px;
+  border-top: 1px solid var(--line);
+}
+body.light #ny .tag {
+  color: #b3261e;
+}
+body.light #ny .tag.done {
+  color: #2e6b2e;
+}

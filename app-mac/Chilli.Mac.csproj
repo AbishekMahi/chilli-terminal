@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Chilli Terminal for macOS: the shared code of ..\app plus the Mac window (AppKit, WKWebView). Build: scripts/build-mac.sh -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-macos</TargetFramework>
+    <!-- ".noindex": Spotlight and Launchpad must show the installed app only, not this copy -->
+    <BaseOutputPath>bin.noindex/</BaseOutputPath>
+    <OutputType>Exe</OutputType>
+    <StartupObject>Program</StartupObject>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">osx-arm64</RuntimeIdentifier>
+    <SupportedOSPlatformVersion>13.3</SupportedOSPlatformVersion>
+    <DefineConstants>$(DefineConstants);MAC</DefineConstants>
+    <AssemblyName>Chilli</AssemblyName>
+    <RootNamespace>ChilliMac</RootNamespace>
+    <ApplicationId>io.github.abishekmahi.chilli</ApplicationId>
+    <ApplicationTitle>Chilli Terminal</ApplicationTitle>
+    <Version>1.6.0</Version>
+    <ApplicationDisplayVersion>1.6.0</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+    <Product>Chilli</Product>
+    <Authors>Abishek Mahi</Authors>
+    <Copyright>Copyright (c) 2026 Abishek Mahi</Copyright>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <EnableCodeSigning>false</EnableCodeSigning>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <EventSourceSupport>false</EventSourceSupport>
+    <StartupHookSupport>false</StartupHookSupport>
+    <DefineConstants Condition="'$(TestDrive)' == '1'">$(DefineConstants);TESTDRIVE</DefineConstants>
+    <NoWarn>$(NoWarn);CA1416;CA1422;CS0649;CS0169;CS0414;SYSLIB0014</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+    <Compile Include="*.cs" />
+    <Compile Include="../app/*.cs" Link="shared/%(Filename)%(Extension)" Exclude="../app/Pty.cs;../app/Program.cs;../app/TestWindow.cs;../app/WebViewMissing.cs;../app/WindowIcon.cs;../app/PreviewHost.cs;../app/PreviewSignin.cs;../app/PreviewAgent.cs;../app/UiFrame.cs;../app/UiTray.cs;../app/UiWebView.cs;../app/UiShell.cs;../app/UiClipboard.cs;../app/UiPictures.cs;../app/WinShell.cs" />
+    <Compile Include="../tools/chilli-cli/Program.cs;../tools/chilli-cli/UiCli.cs;../tools/chilli-cli/UiCliText.cs;../tools/chilli-cli/Guide.cs" Link="cli/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../tools/chilli-cli/guide-mac.txt" LogicalName="guide.txt" />
+    <EmbeddedResource Include="../web/remote-phone/*.*" LogicalName="phone/%(Filename)%(Extension)" />
+    <NativeReference Include="obj/bundle/libchilliguard.a"><Kind>Static</Kind><ForceLoad>true</ForceLoad></NativeReference>
+    <None Include="Info.plist" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- chilli-cli: uses the sessions and the window of Chilli from a console. No packages. Goes next to Chilli.exe
+       (scripts\build-release.ps1). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>chilli-cli</AssemblyName>
+    <RootNamespace>ChilliCli</RootNamespace>
+    <Version>1.6.0</Version>
+    <Product>Chilli</Product>
+    <Authors>Abishek Mahi</Authors>
+    <Copyright>Copyright (c) 2026 Abishek Mahi</Copyright>
+    <Description>Command-line control of Chilli Terminal sessions.</Description>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <ApplicationIcon>..\..\web\assets\app.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\app\Os.cs" Link="Os.cs" />
+    <Compile Include="Program.cs" />
+    <Compile Include="..\..\app\PipeCall.cs" Link="PipeCall.cs" />
+    <Compile Include="..\..\app\UiFence.cs" Link="UiFence.cs" />
+    <Compile Include="UiCli.cs;UiCliText.cs;Guide.cs" />
+    <Compile Include="..\..\app\Profile.cs" Link="Profile.cs" />
+    <Compile Include="..\..\app\Safe.cs" Link="Safe.cs" />
+    <Compile Include="..\..\app\PipeTrust.cs" Link="PipeTrust.cs" />
+    <Compile Include="..\..\app\InstallPaths.cs" Link="InstallPaths.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="guide.txt" LogicalName="guide.txt" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,499 @@
+/* The preview pane, loaded on first use: bar, banners, device frame, console and network panel. The page shown is a separate
+   control that the window places over .pvframe. */
+#vb.full {
+  padding: 0;
+  overflow: hidden;
+} /* also in views.js, which may not be loaded yet */
+.pv {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+/* .ib sets display:grid, which beats the hidden attribute */
+.pv [hidden] {
+  display: none !important;
+}
+.pvbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+  min-width: 0;
+}
+.pvbar .ib {
+  flex: none;
+  width: 28px;
+}
+.pvbar .ib:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.pvbar .ib.on {
+  background: var(--sel);
+  color: var(--fg);
+}
+.pvurl {
+  flex: 1;
+  min-width: 64px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--fg);
+  padding: 0 9px;
+  font:
+    12.5px "JetBrains Mono",
+    Consolas,
+    monospace;
+  outline: 0;
+  user-select: text;
+}
+.pvurl:focus {
+  border-color: var(--accent);
+}
+.pvdev {
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--fg);
+  font:
+    12px "Inter",
+    sans-serif;
+  padding: 0 2px;
+  flex: none;
+  width: 92px;
+}
+.pvn {
+  position: absolute;
+  margin: -14px 0 0 14px;
+  font:
+    600 9.5px "Inter",
+    sans-serif;
+  font-style: normal;
+  background: var(--bad);
+  color: #fff;
+  border-radius: 7px;
+  padding: 0 4px;
+  line-height: 14px;
+}
+.pvn:empty {
+  display: none;
+}
+.pvbar .ib {
+  position: relative;
+}
+.pvmsg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  font-size: 12px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+  user-select: text;
+}
+.pvmsg[hidden] {
+  display: none;
+}
+.pvmsg .t {
+  flex: 1 1 180px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pvmsg {
+  color: var(--fg);
+}
+.pvmsg.err {
+  background: color-mix(in srgb, var(--bad) 18%, var(--panel));
+}
+.pvmsg.warn {
+  background: color-mix(in srgb, var(--work) 18%, var(--panel));
+}
+.pvmsg.info {
+  background: var(--sel);
+}
+.pvmsg .pill {
+  flex: none;
+}
+.pvc {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  font-size: 15px;
+  color: var(--muted);
+  padding: 0;
+}
+.pvc:hover {
+  color: var(--fg);
+}
+.pvstage {
+  flex: 1;
+  min-height: 80px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  overflow: hidden;
+}
+.pvframe {
+  position: absolute;
+  inset: 0;
+  background: var(--panel);
+}
+.pvframe.dev {
+  position: relative;
+  inset: auto;
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 10px 30px var(--shade);
+  border-radius: 4px;
+}
+.pvph {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+  white-space: pre-line;
+  color: var(--muted);
+  font-size: 12.5px;
+  padding: 16px;
+  line-height: 1.6;
+}
+.pvinfo {
+  position: absolute;
+  bottom: 4px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font:
+    11px "Inter",
+    sans-serif;
+  color: var(--muted);
+  pointer-events: none;
+}
+.pvinfo:empty {
+  display: none;
+}
+.pv.dbgon .pvstage {
+  flex: 1 1 55%;
+}
+.pvdbg {
+  flex: 0 0 38%;
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+.pvdbg[hidden] {
+  display: none;
+}
+.pvtabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+  flex-wrap: wrap;
+}
+.pvtab {
+  padding: 4px 9px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.pvtab.on {
+  background: var(--sel);
+  color: var(--fg);
+}
+.pvtab:hover {
+  color: var(--fg);
+}
+.pvtabs .sp {
+  flex: 1;
+}
+.pvq {
+  height: 24px;
+  width: 130px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--fg);
+  padding: 0 7px;
+  font-size: 12px;
+  outline: 0;
+  user-select: text;
+}
+.pvlv {
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 12px;
+}
+.pvlist {
+  flex: 1;
+  overflow: auto;
+  font:
+    12px "JetBrains Mono",
+    Consolas,
+    monospace;
+  user-select: text;
+}
+/* narrow pane: the address keeps at least ~180 px, the source / error text wraps onto its own line instead of squeezing it */
+.pvrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  padding: 3px 10px;
+  border-bottom: 1px solid var(--line);
+  align-items: flex-start;
+  line-height: 1.45;
+}
+.pvrow .tm {
+  color: var(--muted);
+  flex: none;
+  font-size: 11px;
+}
+.pvrow .tx {
+  flex: 1 1 180px;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pvrow .src,
+.pvrow .mt {
+  color: var(--muted);
+  flex: none;
+  font-size: 11px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pvrow .src {
+  margin-left: auto;
+}
+.pvrow .st {
+  flex: none;
+  min-width: 48px;
+  font-weight: 600;
+}
+.pvrow.error {
+  background: color-mix(in srgb, var(--bad) 12%, transparent);
+}
+.pvrow.warn {
+  background: color-mix(in srgb, var(--work) 12%, transparent);
+}
+.pvrow.debug {
+  color: var(--muted);
+}
+.pvrow.kv b {
+  flex: 0 0 120px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.pvrow.kv span {
+  flex: 1;
+  overflow-wrap: anywhere;
+  font-family: "Inter", sans-serif;
+}
+.pvnone {
+  padding: 14px;
+  color: var(--muted);
+  font-family: "Inter", sans-serif;
+}
+.pvfoot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-top: 1px solid var(--line);
+  font-size: 11.5px;
+  color: var(--muted);
+  flex: none;
+  min-height: 26px;
+  min-width: 0;
+}
+.pvfoot .sp {
+  flex: 1;
+}
+.pveng {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.pvblk {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--work) 22%, var(--panel));
+  border-radius: 6px;
+  min-height: 24px;
+  padding: 0 8px;
+  font-size: 11.5px;
+  flex: none;
+}
+.pvblk[hidden] {
+  display: none;
+}
+.pvag {
+  color: #fff;
+  background: #b4532f;
+  border-radius: 6px;
+  min-height: 24px;
+  padding: 0 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  flex: none;
+}
+.pvag[hidden] {
+  display: none;
+}
+.pvag.flash {
+  animation: pvflash 1.2s ease;
+}
+@keyframes pvflash {
+  0%,
+  60% {
+    background: var(--accent);
+  }
+  100% {
+    background: #b4532f;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pvag.flash {
+    animation: none;
+  }
+}
+#cPv .tx {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#cPv .pvx {
+  margin-left: 6px;
+  color: var(--muted);
+  font-weight: 400;
+}
+#cPv .pvx:hover {
+  color: var(--fg);
+}
+@media (max-width: 520px) {
+  .pvdev {
+    max-width: 84px;
+  }
+  .pvbar {
+    padding: 4px;
+  }
+  .pvq {
+    width: 90px;
+  }
+  .pvrow .src {
+    display: none;
+  }
+}
+/* narrow pane: the address gets its own line, the footer wraps */
+@container (max-width:380px) {
+  .pvbar {
+    flex-wrap: wrap;
+  }
+  .pvurl {
+    order: -1;
+    flex: 1 0 100%;
+  }
+  .pvdev {
+    flex: 1;
+    max-width: none;
+  }
+  .pvfoot {
+    flex-wrap: wrap;
+  }
+}
+body.pvside #toast,
+body.pvside #htour {
+  right: calc(var(--pvr) + 16px);
+}
+.pvseen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 12px;
+}
+.pvseen:empty {
+  display: none;
+}
+.pvag.off {
+  border: 1px solid var(--line2);
+  color: var(--muted);
+  background: transparent;
+}
+.pvimp {
+  width: min(440px, 92vw);
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+}
+.pvsites {
+  overflow: auto;
+  min-height: 36px;
+  max-height: 40vh;
+  margin: 0 0 12px;
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  background: var(--bg);
+}
+.pvsite {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 12px;
+  cursor: pointer;
+  font-size: 12.5px;
+  color: var(--fg);
+}
+.pvsite:hover {
+  background: var(--hover);
+}
+.pvsite input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.pvsite .h {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: "JetBrains Mono", Consolas, monospace;
+}
+.pvsite small {
+  flex: none;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.pvimp .pvnote {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.pvimp .pill[disabled] {
+  opacity: 0.45;
+  cursor: default;
+}

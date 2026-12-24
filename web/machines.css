@@ -1,0 +1,195 @@
+/* The Machines dialog (on top of .b5dlg in page-extras.css) */
+.mach .note {
+  padding: 0;
+  margin: 8px 0;
+}
+.mach .err:empty {
+  display: none;
+}
+.mach input[type="radio"] {
+  accent-color: var(--accent);
+}
+.mach .head .ib,
+.mach .mrow .ib {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+.mach pre {
+  font:
+    12px/1.5 "JetBrains Mono",
+    monospace;
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.mach .mcopy {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  background: var(--bg);
+  padding: 8px;
+  margin: 4px 0 8px;
+}
+.mach .mcopy pre {
+  flex: 1;
+  min-width: 0;
+  max-height: 220px;
+  overflow: auto;
+}
+.mach .mcopy button {
+  flex: none;
+}
+.mach .mfp {
+  font-size: 14px;
+  font-weight: 600;
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  background: var(--bg);
+  padding: 12px;
+  margin: 8px 0;
+}
+.mach .mf {
+  display: block;
+  margin: 8px 0;
+  font-size: 12px;
+}
+.mach .mf > span {
+  display: block;
+  margin-bottom: 4px;
+}
+.mach .mf textarea,
+.mach .msel {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font:
+    12.5px "JetBrains Mono",
+    monospace;
+  min-height: 30px;
+}
+.mach .mgrid {
+  display: grid;
+  grid-template-columns: 1fr 80px;
+  gap: 8px;
+}
+.mach .mo {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 4px 0;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.mach .mo input {
+  margin-top: 2px;
+}
+.mach .mo b {
+  font-weight: 600;
+}
+.mach .mo small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.mach .mfoot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+.mach .mrow small {
+  font-size: 12px;
+}
+.mach .mst {
+  display: flex !important;
+  align-items: center;
+  gap: 6px;
+}
+.mach .mst span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mach .mst i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px solid var(--muted);
+  box-sizing: border-box;
+  flex: none;
+}
+.mach .mst.on i,
+.mach .mst.up i {
+  background: var(--ok, #8bc98a);
+  border-color: var(--ok, #8bc98a);
+}
+.mach .mst.off i {
+  background: var(--bad, #ff5a4d);
+  border-color: var(--bad, #ff5a4d);
+}
+.mach .mmore {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-basis: 100%;
+}
+.mach .mout {
+  flex-basis: 100%;
+}
+.mach .mout:empty {
+  display: none;
+}
+.mach .mrun {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+  margin: 4px 0;
+}
+.mach .mrun span {
+  flex: 1 1 160px;
+}
+.mach .mok {
+  color: var(--ok, #8bc98a);
+  font-weight: 600;
+  margin: 8px 0 0;
+}
+.mach details {
+  margin: 4px 0;
+  font-size: 12px;
+}
+.mach summary {
+  cursor: pointer;
+  min-height: 24px;
+  color: var(--muted);
+}
+.mach.loud .box {
+  border: 2px solid var(--bad, #ff5a4d);
+}
+.mach .warn.bad {
+  border-color: var(--bad, #ff5a4d);
+  background: transparent;
+}
+.mach .err {
+  color: var(--bad, #ff5a4d);
+}
+.mach button.pill.danger {
+  color: var(--bad, #ff5a4d);
+}
+.b5dlg.mach {
+  z-index: 61;
+}
+.mach [hidden] {
+  display: none !important;
+}

@@ -1,0 +1,247 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+
+// The list of published versions and the download of one of them, from the releases of one fixed GitHub repository.
+// Nothing in the answer chooses where a file is loaded from: the address is made from the version number. The setup
+// file must match the checksum of its release.
+static class UpdateCore
+{
+    public const string Repo = "AbishekMahi/chilli-terminal";
+    public const string Page = "https://github.com/" + Repo + "/releases";
+    public const string ListUrl = "https://api.github.com/repos/" + Repo + "/releases?per_page=30";
+    const string Sums = "SHA256SUMS.txt";
+    const string FileBase = "https://github.com/" + Repo + "/releases/download/v";
+    const int MaxList = 4 << 20,
+        MaxSums = 64 << 10,
+        MaxNotes = 6000,
+        ListSeconds = 20,
+        CopyBuffer = 81920;
+    const long MaxSetup = 400L << 20;
+
+    public sealed class Release
+    {
+        public string version { get; set; }
+        public string date { get; set; }
+        public string notes { get; set; }
+        public bool setup { get; set; }
+        public long downloads { get; set; }
+    }
+
+    // "1.6.0" only: any other name is never used in an address or a file name.
+    public static bool IsVersion(string v)
+    {
+        return v != null && Regex.IsMatch(v, @"\A(0|[1-9]\d{0,4})\.(0|[1-9]\d{0,4})\.(0|[1-9]\d{0,4})\z");
+    }
+
+    public static bool Newer(string a, string b)
+    {
+        return IsVersion(a) && IsVersion(b) && Version.Parse(a) > Version.Parse(b);
+    }
+
+    public static string SetupName(string v)
+    {
+        return "Chilli-" + v + "-Setup.exe";
+    }
+
+    public static string FileUrl(string v, string file)
+    {
+        if (!IsVersion(v))
+            throw new ArgumentException("version");
+        return FileBase + v + "/" + file;
+    }
+
+    // Newest first, without drafts, test versions and odd names.
+    public static List<Release> Parse(string json)
+    {
+        var res = new List<Release>();
+        using (var d = JsonDocument.Parse(json))
+        {
+            if (d.RootElement.ValueKind != JsonValueKind.Array)
+                throw new InvalidDataException("The answer is not a list of versions.");
+            foreach (var r in d.RootElement.EnumerateArray())
+            {
+                if (r.ValueKind != JsonValueKind.Object || True(r, "draft") || True(r, "prerelease"))
+                    continue;
+                string tag = Text(r, "tag_name"),
+                    v = tag.StartsWith("v", StringComparison.Ordinal) ? tag.Substring(1) : "";
+                if (!IsVersion(v) || res.Any(x => x.version == v))
+                    continue;
+                var files = new HashSet<string>();
+                long loads = 0;
+                if (r.TryGetProperty("assets", out var al) && al.ValueKind == JsonValueKind.Array)
+                    foreach (var a in al.EnumerateArray())
+                        if (a.ValueKind == JsonValueKind.Object)
+                        {
+                            // every update also loads the checksum file, so it does not count
+                            string n = Text(a, "name");
+                            files.Add(n);
+                            if (
+                                n != Sums
+                                && a.TryGetProperty("download_count", out var dc)
+                                && dc.ValueKind == JsonValueKind.Number
+                                && dc.TryGetInt64(out long k)
+                                && k > 0
+                            )
+                                loads += k;
+                        }
+                string notes = Text(r, "body").Replace("\r", ""),
+                    date = Text(r, "published_at");
+                res.Add(
+                    new Release
+                    {
+                        version = v,
+                        date = Regex.IsMatch(date, @"\A\d{4}-\d\d-\d\dT") ? date.Substring(0, 10) : "",
+                        downloads = loads,
+                        notes = notes.Length > MaxNotes ? notes.Substring(0, MaxNotes) + "\n…" : notes,
+                        setup = files.Contains(SetupName(v)) && files.Contains(Sums),
+                    }
+                );
+            }
+        }
+        return res.OrderByDescending(x => Version.Parse(x.version)).ToList();
+    }
+
+    static string Text(JsonElement r, string k)
+    {
+        return r.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : "";
+    }
+
+    static bool True(JsonElement r, string k)
+    {
+        return r.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.True;
+    }
+
+    // The checksum of one file from the list ("<64 hex>  <name>"), or null.
+    public static string SumFor(string sums, string file)
+    {
+        foreach (var l in (sums ?? "").Split('\n'))
+        {
+            var m = Regex.Match(l.TrimEnd('\r'), @"\A([0-9a-fA-F]{64}) [ *](\S+)\z");
+            if (m.Success && m.Groups[2].Value == file)
+                return m.Groups[1].Value.ToLowerInvariant();
+        }
+        return null;
+    }
+
+    static HttpClient Client()
+    {
+        var h = new HttpClient(
+            new HttpClientHandler
+            {
+                AllowAutoRedirect = true,
+                MaxAutomaticRedirections = 5,
+                UseCookies = false,
+            }
+        )
+        {
+            Timeout = Timeout.InfiniteTimeSpan,
+        };
+        // GitHub refuses requests without a name
+        h.DefaultRequestHeaders.UserAgent.ParseAdd("Chilli-Terminal");
+        return h;
+    }
+
+    static async Task<string> GetText(HttpClient h, string url, int max, CancellationToken ct)
+    {
+        using (var r = await h.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
+        {
+            r.EnsureSuccessStatusCode();
+            using (var s = await r.Content.ReadAsStreamAsync(ct).ConfigureAwait(false))
+            using (var m = new MemoryStream())
+            {
+                await Copy(s, m, max, null, ct).ConfigureAwait(false);
+                return Encoding.UTF8.GetString(m.ToArray());
+            }
+        }
+    }
+
+    // Stops at max bytes, whatever the server promised.
+    public static async Task Copy(Stream from, Stream to, long max, Action<long> done, CancellationToken ct)
+    {
+        var b = new byte[CopyBuffer];
+        long n = 0;
+        int k;
+        while ((k = await from.ReadAsync(b, 0, b.Length, ct).ConfigureAwait(false)) > 0)
+        {
+            n += k;
+            if (n > max)
+                throw new InvalidDataException("The file is larger than expected.");
+            await to.WriteAsync(b, 0, k, ct).ConfigureAwait(false);
+            done?.Invoke(n);
+        }
+    }
+
+    public static async Task<List<Release>> List()
+    {
+        using (var c = new CancellationTokenSource(TimeSpan.FromSeconds(ListSeconds)))
+        using (var h = Client())
+            return Parse(await GetText(h, ListUrl, MaxList, c.Token).ConfigureAwait(false));
+    }
+
+    // The checked setup file, still open: Windows lets nobody change it until the caller closes it.
+    public static async Task<FileStream> Download(string version, string dir, Action<int> percent, CancellationToken ct)
+    {
+        string name = SetupName(version),
+            url = FileUrl(version, name),
+            file = Path.Combine(dir, name);
+        using (var h = Client())
+        {
+            string want = SumFor(await GetText(h, FileUrl(version, Sums), MaxSums, ct).ConfigureAwait(false), name);
+            if (want == null)
+                throw new InvalidDataException("This version has no checksum for its setup file.");
+            Directory.CreateDirectory(dir);
+            using (var r = await h.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
+            {
+                r.EnsureSuccessStatusCode();
+                long size = r.Content.Headers.ContentLength ?? 0;
+                int last = -1;
+                using (var s = await r.Content.ReadAsStreamAsync(ct).ConfigureAwait(false))
+                using (var f = new FileStream(file, FileMode.Create, FileAccess.Write, FileShare.None))
+                    await Copy(
+                            s,
+                            f,
+                            MaxSetup,
+                            n =>
+                            {
+                                int p = size > 0 ? (int)Math.Min(100, n * 100 / size) : 0;
+                                if (p != last)
+                                    percent?.Invoke(last = p);
+                            },
+                            ct
+                        )
+                        .ConfigureAwait(false);
+            }
+            return OpenChecked(file, want);
+        }
+    }
+
+    public static FileStream OpenChecked(string file, string sha256)
+    {
+        var f = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+        try
+        {
+            if (!CryptographicOperations.FixedTimeEquals(SHA256.HashData(f), Convert.FromHexString(sha256)))
+                throw new InvalidDataException("The downloaded file does not match its checksum, so it was not used.");
+            return f;
+        }
+        catch
+        {
+            f.Dispose();
+            try
+            {
+                File.Delete(file);
+            }
+            catch { }
+            throw;
+        }
+    }
+}

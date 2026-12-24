@@ -1,0 +1,441 @@
+using System;
+using System.IO;
+using System.IO.Pipes;
+using System.Security.AccessControl;
+using System.Security.Principal;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+
+// The pipe through which an agent looks at the preview (docs/BROWSER-AGENT-API.txt): one JSON line in, one out. Only
+// this user can open it.
+// Every call checks the switch, which is off by default and which no call can change, and leaves one line in the log
+// preview-agent.log without content or URLs. No call runs script in the page.
+partial class MainForm
+{
+    static string PreviewPipeName => Os.Pipe(Profile.Name.Length == 0 ? "Chilli.preview" : "Chilli.preview." + Profile.Name);
+    bool pvPipeStarted;
+    const int PvMaxRequest = 65536,
+        PvRequestMs = 3000,
+        PvCallMs = 45000,
+        PvNavigateMs = 20000,
+        PvAuditMax = 256 * 1024;
+
+    // Started when the preview first opens, when the switch is turned on, or at start-up when the settings allow
+    // agents.
+    void PvStartPipe()
+    {
+        if (pvPipeStarted)
+            return;
+        pvPipeStarted = true;
+        new Thread(() =>
+        {
+            // The next listener exists before this call is answered, so calls right after each other always find the
+            // pipe. Calls are answered one at a time.
+            NamedPipeServerStream next = null;
+            while (!closing)
+            {
+                var srv = next;
+                next = null;
+                try
+                {
+                    if (srv == null)
+                        srv = PvPipeServer();
+                    srv.WaitForConnection();
+                    try
+                    {
+                        next = PvPipeServer();
+                    }
+                    catch { }
+                    string line = ReadLineCapped(srv, PvMaxRequest, PvRequestMs);
+                    string reply = line == null ? Err("bad request") : Dispatch(line);
+                    var b = Encoding.UTF8.GetBytes(reply + "\n");
+                    srv.Write(b, 0, b.Length);
+                    srv.Flush();
+                    try
+                    {
+                        srv.WaitForPipeDrain();
+                    }
+                    catch { }
+                }
+                catch
+                {
+                    Thread.Sleep(200);
+                }
+                finally
+                {
+                    try
+                    {
+                        srv?.Dispose();
+                    }
+                    catch { }
+                }
+            }
+        })
+        {
+            IsBackground = true,
+            Name = "preview-agent",
+        }.Start();
+    }
+
+    // For this user only, with a second instance for the next listener.
+    static NamedPipeServerStream PvPipeServer()
+    {
+        var ps = new PipeSecurity();
+        ps.AddAccessRule(new PipeAccessRule(WindowsIdentity.GetCurrent().User, PipeAccessRights.FullControl, AccessControlType.Allow));
+        return NamedPipeServerStreamAcl.Create(
+            PreviewPipeName,
+            PipeDirection.InOut,
+            2,
+            PipeTransmissionMode.Byte,
+            PipeOptions.Asynchronous,
+            0,
+            0,
+            ps
+        );
+    }
+
+    static string ReadLineCapped(Stream s, int max, int ms)
+    {
+        var buf = new MemoryStream();
+        var one = new byte[4096];
+        var deadline = DateTime.UtcNow.AddMilliseconds(ms);
+        while (buf.Length <= max)
+        {
+            var t = s.ReadAsync(one, 0, one.Length);
+            int left = (int)(deadline - DateTime.UtcNow).TotalMilliseconds;
+            if (left <= 0 || !t.Wait(left))
+                return null;
+            int n = t.Result;
+            if (n <= 0)
+                break;
+            int nl = Array.IndexOf(one, (byte)'\n', 0, n);
+            buf.Write(one, 0, nl >= 0 ? nl : n);
+            if (nl >= 0)
+                break;
+        }
+        if (buf.Length > max)
+            return null;
+        return Encoding.UTF8.GetString(buf.ToArray());
+    }
+
+    static string Err(string why)
+    {
+        return JsonSerializer.Serialize(new { ok = false, error = why });
+    }
+
+    // Runs on the thread of the pipe; the work itself runs on the window thread.
+    string Dispatch(string line)
+    {
+        string t = "";
+        JsonElement r;
+        try
+        {
+            using (var d = JsonDocument.Parse(line))
+                r = d.RootElement.Clone();
+            t = r.TryGetProperty("t", out var tv) && tv.ValueKind == JsonValueKind.String ? tv.GetString() : "";
+        }
+        catch
+        {
+            return Err("bad request");
+        }
+        string[] known =
+        {
+            "preview.state",
+            "preview.open",
+            "preview.reload",
+            "preview.screenshot",
+            "preview.console",
+            "preview.network",
+            "preview.text",
+        };
+        if (Array.IndexOf(known, t) < 0)
+        {
+            PvAudit(TextClean.Clean(t, 40), "unknown");
+            return Err("unknown call (no script execution API exists)");
+        }
+        var tcs = new TaskCompletionSource<string>();
+        try
+        {
+            BeginInvoke(
+                new Action(async () =>
+                {
+                    try
+                    {
+                        tcs.TrySetResult(await AgentCall(t, r));
+                    }
+                    catch (Exception ex)
+                    {
+                        tcs.TrySetResult(Err(ex.Message));
+                    }
+                })
+            );
+        }
+        catch
+        {
+            return Err("window not ready");
+        }
+        return tcs.Task.Wait(PvCallMs) ? tcs.Task.Result : Err("timed out");
+    }
+
+    const string SignedInOff =
+        "Agent access is off while the preview is signed in. The owner can allow it in the preview pane for as long as this preview stays open.";
+
+    async Task<string> AgentCall(string t, JsonElement r)
+    {
+        int sign0 = pvSignGen;
+        if (PvAgentSwitch && !PvAgentAllowed)
+        {
+            PvAudit(t, "refused (signed in)");
+            return Err(SignedInOff);
+        }
+        if (!PvAgentAllowed)
+        {
+            PvAudit(t, "refused (switch off)");
+            return Err(
+                "Agent access to the preview is off. The owner can turn it on in the preview pane (or \"preview\": {\"allowAgent\": true} in config.json)."
+            );
+        }
+        long L(string k, long def)
+        {
+            return r.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out long x) ? x : def;
+        }
+        bool B(string k)
+        {
+            return r.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.True;
+        }
+        string S(string k)
+        {
+            return r.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : "";
+        }
+        string res;
+        // an allowed page can move the preview elsewhere, so every read asks again
+        bool mayRead = PvAgentMayRead() && !PvAgentLeaving;
+        const string NotReadable =
+            "refused: the preview shows a page Claude may not read (Claude may read localhost pages and files from folders you opened yourself)";
+        if (!mayRead && (t == "preview.text" || t == "preview.screenshot" || t == "preview.console" || t == "preview.network"))
+            t = "refused";
+        switch (t)
+        {
+            case "refused":
+                res = Err(NotReadable);
+                break;
+            case "preview.state":
+                res = JsonSerializer.Serialize(
+                    new
+                    {
+                        ok = true,
+                        open = pcore != null,
+                        url = mayRead ? pcore?.Source ?? "" : "(hidden: not readable by Claude)",
+                        title = pcore != null && mayRead ? TextClean.Clean(pcore.DocumentTitle, 300) : "",
+                        readable = mayRead,
+                        loading = pvLoadWatch.IsRunning,
+                        loadMs = pvLoadMs,
+                        shown = pvShown,
+                        suspended = pcore != null && SafeSuspended(),
+                        viewport = new
+                        {
+                            width = pvCssW,
+                            height = pvCssH,
+                            zoom = pvZoom,
+                        },
+                        engine = pvEngine,
+                        blocked = pvBlocked,
+                        consoleLast = pvCons.LastSeq,
+                        networkLast = pvNet.LastSeq,
+                        error = pvLastError,
+                    }
+                );
+                break;
+            case "preview.open":
+            {
+                var chk = PreviewUrl.AgentCheck(S("url"), PvAllowHosts(), pvOwnerDirs);
+                if (!chk.Ok)
+                {
+                    res = Err("refused: " + chk.Why);
+                    break;
+                }
+                var wait = PvWaitNav(PvNavigateMs);
+                // the page opens the pane and then asks for this address; it does not count as opened by the user
+                if (pcore == null)
+                {
+                    pvAgentPending = chk.Url;
+                    PvPost(
+                        new
+                        {
+                            t = "preview",
+                            ev = "agentOpen",
+                            url = chk.Url,
+                        }
+                    );
+                }
+                else
+                    PvNavigate(chk);
+                bool ok = await wait;
+                if (!PvAgentMayRead())
+                {
+                    res = Err(NotReadable);
+                    break;
+                }
+                res = JsonSerializer.Serialize(
+                    new
+                    {
+                        ok,
+                        url = pcore?.Source ?? "",
+                        title = pcore != null ? TextClean.Clean(pcore.DocumentTitle, 300) : "",
+                        error = ok ? "" : (pvLastError.Length > 0 ? pvLastError : "not loaded within 20 s"),
+                    }
+                );
+                break;
+            }
+            case "preview.reload":
+            {
+                if (pcore == null)
+                {
+                    res = Err("no preview is open");
+                    break;
+                }
+                var wait = PvWaitNav(PvNavigateMs);
+                try
+                {
+                    if (pcore.IsSuspended)
+                        pcore.Resume();
+                }
+                catch { }
+                pcore.Reload();
+                bool ok = await wait;
+                res = JsonSerializer.Serialize(
+                    new
+                    {
+                        ok,
+                        url = PvAgentMayRead() ? pcore?.Source ?? "" : "(hidden: not readable by Claude)",
+                        error = ok ? "" : pvLastError,
+                    }
+                );
+                if (!pvShown)
+                    PvSuspendSoon();
+                break;
+            }
+            case "preview.screenshot":
+            {
+                string src0 = pcore?.Source;
+                long nav0 = pvNavSeq;
+                string f = await PvShot((int)Math.Max(0, Math.Min(3840, L("width", 0))), B("fullPage"));
+                if (!PvAgentAllowed || !PvAgentMayRead() || PvAgentLeaving || pcore?.Source != src0 || pvNavSeq != nav0)
+                {
+                    try
+                    {
+                        File.Delete(f);
+                    }
+                    catch { }
+                    res = Err(NotReadable);
+                    break;
+                }
+                res = JsonSerializer.Serialize(
+                    new
+                    {
+                        ok = true,
+                        path = f,
+                        bytes = new FileInfo(f).Length,
+                        deleteAfterMinutes = 10,
+                    }
+                );
+                break;
+            }
+            case "preview.console":
+            {
+                int lim = (int)Math.Max(1, Math.Min(1000, L("limit", 200)));
+                var list = pvCons.Since(L("since", 0), lim, x => x.seq, x => x.agentOk);
+                res = JsonSerializer.Serialize(
+                    new
+                    {
+                        ok = true,
+                        capturing = pvCdpOn,
+                        last = pvCons.LastSeq,
+                        entries = list,
+                    },
+                    PvJson
+                );
+                break;
+            }
+            case "preview.network":
+            {
+                int lim = (int)Math.Max(1, Math.Min(500, L("limit", 200)));
+                var list = pvNet.Since(L("since", 0), lim, x => x.seq, x => x.agentOk);
+                res = JsonSerializer.Serialize(
+                    new
+                    {
+                        ok = true,
+                        capturing = pvCdpOn,
+                        last = pvNet.LastSeq,
+                        entries = list,
+                    },
+                    PvJson
+                );
+                break;
+            }
+            case "preview.text":
+            {
+                string src0 = pcore?.Source;
+                long nav0 = pvNavSeq;
+                string text = await PvText();
+                if (!PvAgentMayRead() || PvAgentLeaving || pcore?.Source != src0 || pvNavSeq != nav0)
+                {
+                    res = Err(NotReadable);
+                    break;
+                }
+                res = JsonSerializer.Serialize(
+                    new
+                    {
+                        ok = true,
+                        url = pcore?.Source ?? "",
+                        chars = text.Length,
+                        text,
+                    }
+                );
+                break;
+            }
+            default:
+                res = Err("unknown call");
+                break;
+        }
+        // a sign-in or the switch changed while this call ran
+        if (!PvAgentAllowed || pvSignGen != sign0)
+        {
+            PvAudit(t, "refused (turned off meanwhile)");
+            return Err(PvAgentSwitch ? SignedInOff : "Access to the preview was turned off.");
+        }
+        PvAudit(t, res.StartsWith("{\"ok\":true") ? "ok" : "failed");
+        // the pane flashes its "Agents can see this preview" sign
+        PvPost(
+            new
+            {
+                t = "preview",
+                ev = "agentCall",
+                call = t,
+            }
+        );
+        return res;
+    }
+
+    static readonly object auditLock = new object();
+
+    static void PvAudit(string call, string result)
+    {
+        try
+        {
+            string d = Path.Combine(Profile.LocalDir, "logs");
+            Directory.CreateDirectory(d);
+            string f = Path.Combine(d, "preview-agent.log");
+            lock (auditLock)
+            {
+                var fi = new FileInfo(f);
+                if (fi.Exists && fi.Length > PvAuditMax)
+                    File.Move(f, f + ".1", true);
+                File.AppendAllText(f, DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss") + " " + call + " " + result + "\r\n");
+            }
+        }
+        catch { }
+    }
+}

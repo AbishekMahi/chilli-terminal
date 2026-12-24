@@ -1,0 +1,598 @@
+// Scenes for tests/page-shots.js. Made-up sessions and folders only.
+"use strict";
+const fs = require("fs"),
+  path = require("path");
+const S = [
+  { id: 1, kind: "claude", cwd: "C:\\work\\shop-app", name: "" },
+  { id: 2, kind: "shell", cwd: "C:\\work\\api", name: "Dev server" },
+  {
+    id: 3,
+    kind: "claude",
+    cwd: "C:\\work\\a-very-long-folder-name-for-a-customer-project\\frontend",
+    name: "Rewrite the checkout page and all of its tests today",
+  },
+];
+const NOW = () => Date.now();
+async function setup(p, s) {
+  const names = JSON.stringify({ 1: "claude.exe", 3: "claude.exe" });
+  await p.ev(`(()=>{localStorage.clear();Object.assign(__reply,{
+    kinds:o=>({t:"kinds",ids:[1,3],agents:${names},solo:[1,3],rid:o.rid}),
+    attach:o=>["O"+o.id+"\\nPS C:\\\\work> \\r\\n","Z"+o.id+"\\n"],
+    ls:o=>({t:"ls",rid:o.rid,path:o.path,items:[{n:"src",d:true},{n:"tests",d:true},{n:"package.json"},{n:"README.md"}]}),
+    mach:o=>o.op==="list"?{t:"mach",op:"list",machines:window.__mach||[]}:o.op==="online"?(window.__mach||[]).map(m=>({t:"mach",op:"online",mid:m.id,online:m.id!=="b2"})):o.rid&&window.__machReply&&__machReply[o.op]?{t:"mach",op:"done",rid:o.rid,...__machReply[o.op](o)}:null,
+    remote:o=>o.op==="state"&&window.__phone?{t:"remote",op:"state",...__phone}:null,
+    preview:o=>o.op==="status"?{t:"preview",ev:"state",open:false}:null,
+    queueLoad:()=>({t:"queueData",data:""}),queueWho:o=>({t:"queueWho",id:o.id,agent:"claude"}),
+    gitTrustList:()=>({t:"gitTrustList",items:window.__git||[]}),
+    start:o=>o.op==="scan"?{t:"startInfo",version:"1.5.0",npm:false,agents:[{id:"claude",found:true},{id:"codex",found:false},{id:"opencode",found:false}],folders:o.folders}:null,
+    mem:()=>({t:"mem",host:4e7,web:1.4e8,dmn:0})})})()`);
+  if (s.before) await p.ev(s.before);
+  // the page asked these at load time, before the answers above existed
+  await p.host({
+    t: "config",
+    cfg: Object.assign({ theme: p.theme, help: { tourDone: true } }, s.cfg || {}),
+    os: 26000,
+    ver: "1.5.0",
+    home: "C:\\Users\\me",
+  });
+  await p.host({ t: "mach", op: "list", machines: await p.ev("window.__mach||[]") });
+  await p.host({ t: "queueData", data: "" });
+  await p.host({
+    t: "sessions",
+    list: s.none ? [] : S.map(x => ({ ...x, alive: true })),
+    saved: s.none ? [] : S.map(x => ({ ...x, hard: true })),
+  });
+  if (s.none) await p.host({ t: "newTab", kind: "claude", cwd: "", initial: true });
+  await p.wait(500);
+  await p.ev(`$("#toast").classList.remove("on");clearTimeout(toast.t)`);
+}
+const text = (id, s) => "O" + id + "\n" + s;
+async function prompt(p, id, name) {
+  const j = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "real-prompts", name + ".json"), "utf8")),
+    rows = j.lines.slice(j.base).map(x => x[1]);
+  await p.ev(`(()=>{const t=byId[${id}];t.fit.fit=()=>{};t.term.resize(${j.cols},${rows.length})})()`);
+  await p.host(text(id, "\x1b[2J\x1b[3J\x1b[H" + rows.join("\r\n")));
+  await p.wait(700);
+}
+const needs = async p => {
+  await prompt(p, 3, "bash-fullscreen");
+  await p.ev(
+    `(()=>{const t=byId[2];t.done=true;agentFinished(t);t.doneAt=Date.now()-240000;NeedsYou.put({key:"w",session:0,title:"Watcher tickets",where:"Works on its own",text:"2 questions were left for you",note:"They were answered No, or are still open. ",command:"Dev server: git push origin main\\n  on the never-allowed list: git-push",buttons:[{label:"Watcher panel",main:true,fn(){}},{label:"Mark as read",fn(){}}]})})()`,
+  );
+};
+const MACH = [
+  {
+    id: "a1",
+    name: "Home server",
+    address: "me@192.168.1.20",
+    system: "Linux",
+    key: "chilli",
+    hasKey: true,
+    access: "full",
+    tmux: "yes",
+    unlocked: true,
+    connected: true,
+  },
+  {
+    id: "b2",
+    name: "A laptop with a very long name in the living room",
+    address: "someone@laptop.long-domain-name.example.com:2222",
+    key: "mine",
+    access: "full",
+  },
+  {
+    id: "c3",
+    name: "Files only",
+    address: "chilli-files@files.example.com",
+    key: "chilli",
+    hasKey: true,
+    access: "folders",
+  },
+  { id: "d4", name: "New one", address: "me@10.0.0.4", key: "chilli", hasKey: false, access: "full" },
+];
+const mach =
+  "window.__mach=" +
+  JSON.stringify(MACH) +
+  ";window.__machReply={check:()=>({data:{tmux:'yes',running:['s1']}}),hosts:()=>({data:['work-pi','backup']}),setup:()=>({data:{add:'mkdir -p ~/.ssh && echo \\'restrict,pty ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeFakeFakeFakeFakeFakeFakeFakeFakeFakeFake chilli\\' >> ~/.ssh/authorized_keys',line:'restrict,pty ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFake chilli',script:'sudo useradd chilli-files'}})}";
+const phone = o =>
+  "window.__phone=" +
+  JSON.stringify(Object.assign({ on: false, devices: [], connected: [], fetch: -1, helper: true, left: 7000 }, o));
+const WATCH = {
+  t: "watcherList",
+  active: true,
+  autoWorkers: 3,
+  list: [
+    {
+      info: {
+        id: "w1",
+        name: "tickets-12-23",
+        state: "active",
+        reason: "",
+        root: 1,
+        autonomy: "unattended",
+        dryRun: false,
+        scope: "chosen",
+        sessions: [2, 3],
+        workers: [3],
+        ops: 41,
+        maxOps: 2000,
+        minutesLeft: 312,
+        quiet: "",
+        needsYou: 2,
+        tasksTotal: 3,
+        tasksOpen: 2,
+      },
+      needs: [
+        {
+          session: 3,
+          tool: "Bash command",
+          count: 2,
+          at: "10:41",
+          reason: "git-push",
+          command: "git push origin main",
+        },
+        { session: 2, tool: "Fetch", count: 1, at: "10:52", reason: "network", command: "https://example.com/a" },
+      ],
+      tasks: [
+        { id: 1, status: "done", title: "Fix the login error", doneWhen: "npm test passes" },
+        { id: 2, status: "doing", title: "Write the migration" },
+        { id: 3, status: "todo", title: "Update the docs" },
+      ],
+      log: ["10:40 read 3 ok", "10:41 answer 3 no"],
+    },
+  ],
+};
+const open = k => p => p.ev(`openSettings("${k}")`);
+const SCENES = [
+  {
+    name: "main",
+    go: async p => {
+      await p.host({ t: "awake", held: true, why: "", n: 2 });
+    },
+  },
+  { name: "needs-empty", go: p => p.click("#bNeeds") },
+  {
+    name: "needs",
+    go: async p => {
+      await needs(p);
+      await p.click("#bNeeds");
+      await p.wait(900);
+    },
+  },
+  {
+    name: "bell",
+    go: async p => {
+      await needs(p);
+      await p.ev(`notify("exit",byId[2],"Exit code 1",true);notify("done",byId[3],"All 41 tests pass",true)`);
+      await p.click("#bBell");
+    },
+  },
+  {
+    name: "away",
+    go: async p => {
+      await p.ev(
+        `(()=>{const at=new Date(Date.now()-60000).toISOString();__reply.away=o=>({t:"away",rid:o.rid,session:"ok",texts:[JSON.stringify({type:"assistant",timestamp:at,message:{content:[{type:"tool_use",id:"a",name:"Bash",input:{command:"npm test"}}]}})+"\\n"+JSON.stringify({type:"user",timestamp:at,message:{content:[{type:"tool_result",tool_use_id:"a",is_error:true,content:"Exit code 1\\n2 failed, 39 passed"}]}})+"\\n"],folder:{ok:true,files:[{path:"C:\\\\work\\\\shop-app\\\\src\\\\checkout\\\\a-long-file-name-for-the-checkout-page.tsx",s:"M",at:Date.now()-50000},{path:"C:\\\\work\\\\shop-app\\\\old.txt",s:"D",at:Date.now()}],commits:1}});__reply.awayGone=o=>({t:"awayGone",rid:o.rid,gone:[]});Away.seen.set(2,Date.now()-3600000);Away.seen.set(3,Date.now()-3600000);byId[2].outWall=byId[3].outWall=Date.now();byId[3].asking=true;byId[3].askText="Do you want to proceed?";drawCards()})()`,
+      );
+      await p.ev(`Away.ask([byId[2],byId[3]],false)`);
+      await p.wait(300);
+    },
+  },
+  { name: "away-settings", go: open("away") },
+  {
+    name: "queue-empty",
+    go: async p => {
+      await p.ev("queueOpen(byId[1])");
+      await p.wait(200);
+    },
+  },
+  {
+    name: "queue",
+    go: async p => {
+      await p.ev("queueOpen(byId[1])");
+      await p.wait(200);
+      for (const t of ["Fix the login error and run npm test", "Then update the change log. ".repeat(8)]) {
+        await p.click("#qov textarea");
+        await p.type(t);
+        await p.click('=[...document.querySelectorAll("#qov .pill.go")][0]');
+      }
+      await p.host({ t: "queueTick" });
+      await p.wait(200);
+      await p.shot("top");
+      await p.ev(`document.querySelector("#qov .qs").scrollTop=9999`);
+    },
+  },
+  {
+    name: "start",
+    none: true,
+    go: async p => {
+      await p.wait(300);
+      await p.click('.sag[data-a="codex"]');
+      await p.wait(150);
+    },
+  },
+  {
+    name: "start-recent",
+    before: `store.set("recents",[{p:"C:\\\\work\\\\shop-app",a:"claude",c:""},{p:"C:\\\\work\\\\a-very-long-folder-name-for-a-customer-project\\\\frontend",a:"typed",c:"aider --model x"}])`,
+    go: async p => {
+      await p.ev("startPage.open()");
+      await p.wait(300);
+      await p.host({ t: "startFolder", ok: false, path: "C:\\nope" });
+      await p.shot("top");
+      await p.ev(`$("#start").scrollTop=9999`);
+    },
+  },
+  {
+    name: "missing",
+    go: async p => {
+      await p.ev("activate(byId[1])");
+      await p.host({ t: "agentMissing", id: 1, agent: "codex", cwd: "C:\\work" });
+      await p.wait(200);
+    },
+  },
+  {
+    name: "preview-empty",
+    go: async p => {
+      await p.host(text(1, "Local: http://localhost:5173/\r\n"));
+      await p.wait(300);
+      await p.ev("openPreview()");
+      await p.wait(500);
+    },
+  },
+  {
+    name: "preview-on",
+    go: async p => {
+      await p.ev("openPreview()");
+      await p.wait(400);
+      await p.host({
+        t: "preview",
+        ev: "state",
+        open: true,
+        url: "http://localhost:5173/checkout",
+        title: "Shop",
+        back: true,
+        blocked: 3,
+        blockedHosts: ["cdn.example.com"],
+        agent: false,
+        agentPaused: true,
+        keep: true,
+        signed: true,
+        engine: "separate",
+        loadMs: 240,
+        watch: true,
+      });
+      await p.host({ t: "preview", ev: "refused", why: "not a page on this PC", url: "https://example.com" });
+      await p.ev("Preview.panel(true)");
+      await p.wait(100);
+    },
+  },
+  {
+    name: "preview-menu",
+    go: async p => {
+      await p.ev("openPreview()");
+      await p.wait(400);
+      await p.host({
+        t: "preview",
+        ev: "state",
+        open: true,
+        url: "http://localhost:5173/",
+        keep: true,
+        signed: true,
+        agentPaused: true,
+      });
+      await p.click('.pvbar [title="More"]');
+    },
+  },
+  {
+    name: "preview-import",
+    go: async p => {
+      await p.host({
+        t: "preview",
+        ev: "import",
+        id: 1,
+        file: "cookies.txt",
+        sites: [
+          { host: "localhost", ok: true, count: 2 },
+          { host: "a-very-long-host-name-in-the-company-network.test", ok: true, count: 1 },
+          { host: "example.com", ok: false, count: 9 },
+        ],
+        expired: 2,
+        keep: true,
+      });
+      await p.wait(400);
+    },
+  },
+  {
+    name: "preview-settings",
+    go: async p => {
+      await p.ev(`openSettings("preview")`);
+      await p.wait(400);
+    },
+  },
+  {
+    name: "phone-off",
+    before: phone({}),
+    go: async p => {
+      await p.ev(`openSettings("remote")`);
+      await p.wait(200);
+    },
+  },
+  {
+    name: "phone-server",
+    before: phone({}) + `;store.set("phoneMode","server")`,
+    go: async p => {
+      await p.ev(`openSettings("remote")`);
+      await p.wait(200);
+      await p.ev(`$("#set .sb").scrollTop=0`);
+    },
+  },
+  {
+    name: "phone-on",
+    before: phone({
+      on: true,
+      mode: "quick",
+      host: "some-words-here-now.trycloudflare.com",
+      link: "https://some-words-here-now.trycloudflare.com/#" + "a".repeat(43) + "." + "b".repeat(22),
+      codeLeft: 88,
+      devices: [
+        { id: "p", name: "Android phone", can: true, lastSeen: 1766400000000 },
+        { id: "q", name: "Old tablet with a very long name here ok", can: false },
+      ],
+      connected: [{ id: "p", name: "Android phone" }],
+      answering: true,
+    }),
+    go: async p => {
+      await p.ev(`openSettings("remote")`);
+      await p.wait(300);
+      await p.shot("top");
+      await p.ev(`$("#set .sb").scrollTop=9999`);
+    },
+  },
+  {
+    name: "machines-empty",
+    go: async p => {
+      await p.ev("Machines.openPanel()");
+      await p.wait(400);
+    },
+  },
+  {
+    name: "machines",
+    before: mach,
+    go: async p => {
+      await p.ev("Machines.openPanel()");
+      await p.wait(500);
+      await p.click('[data-k="a1m"]');
+      await p.click('[data-k="a1c"]');
+      await p.wait(200);
+    },
+  },
+  {
+    name: "machines-add",
+    before: mach,
+    go: async p => {
+      await p.ev("Machines.openPanel()");
+      await p.wait(400);
+      await p.click(".mfoot .pri");
+      await p.wait(300);
+      await p.click(".mfoot .pri");
+    },
+  },
+  {
+    name: "machines-setup",
+    before: mach,
+    go: async p => {
+      await p.ev(`Machines.openPanel({setup:"a1"})`);
+      await p.wait(500);
+    },
+  },
+  {
+    name: "machines-ask",
+    before: mach,
+    go: async p => {
+      await p.host({
+        t: "mach",
+        op: "ask",
+        rid: 5,
+        kind: "host",
+        name: "Home server",
+        address: "192.168.1.20",
+        keyType: "ED25519",
+        fingerprint: "SHA256:" + "aB3".repeat(14) + "x",
+      });
+      await p.wait(500);
+    },
+  },
+  { name: "machines-settings", before: mach, go: open("machines") },
+  {
+    name: "git-ask",
+    go: async p => {
+      if (p.w < 800) await p.ev("toggleExp()");
+      await p.ev(`__reply.git=o=>({t:"git",rid:o.rid,ask:{top:EX.root,nonce:"n"}})`);
+      await p.click('#eh [data-p="changes"]');
+      await p.wait(200);
+    },
+  },
+  {
+    name: "git-why",
+    go: async p => {
+      if (p.w < 800) await p.ev("toggleExp()");
+      await p.ev(`__reply.git=o=>({t:"git",rid:o.rid,ok:false,why:"filter"})`);
+      await p.click('#eh [data-p="changes"]');
+      await p.wait(200);
+    },
+  },
+  { name: "git-settings-empty", go: open("git") },
+  {
+    name: "git-settings",
+    before: `window.__git=[{top:"C:\\\\work\\\\shop-app"},{top:"C:\\\\work\\\\a-very-long-folder-name-for-a-customer-project\\\\frontend\\\\packages\\\\ui"}]`,
+    go: open("git"),
+  },
+  {
+    name: "agent-menu",
+    go: async p => {
+      await p.host({ t: "uiAgentSwitch", on: true, shot: true, type: true, answer: false, read: false });
+      await p.wait(100);
+      await p.click("#cUiA");
+    },
+  },
+  {
+    name: "agent-ask",
+    go: async p => {
+      await p.ev(`__reply.uiAgentNonce=o=>({t:"uiAgentNonce",which:o.which,nonce:"x"})`);
+      await p.ev(`openSettings("system")`);
+      await p.click("#uiaToggle");
+      await p.wait(200);
+    },
+  },
+  {
+    name: "agent-settings",
+    go: async p => {
+      await p.ev(`openSettings("system")`);
+      await p.wait(100);
+      await p.shot("top");
+      await p.ev(`$("#set .sb").scrollTop=9999`);
+    },
+  },
+  {
+    name: "watcher-form",
+    go: async p => {
+      await p.ev("watcherStartForm()");
+      await p.wait(400);
+      await p.shot("top");
+      await p.ev(`(()=>{const a=$("#wAut");a.value="unattended";a.onchange();a.scrollIntoView()})()`);
+      await p.shot("mid");
+      await p.ev(`$("#wov .wb").scrollTop=99999`);
+    },
+  },
+  {
+    name: "watcher-panel",
+    go: async p => {
+      await p.host(WATCH);
+      await p.wait(300);
+      await p.click("#cWat");
+      await p.wait(200);
+    },
+  },
+  {
+    name: "queue-needs",
+    go: async p => {
+      await p.ev(`notify=()=>{};queueOpen(byId[1])`);
+      await p.click("#qov textarea");
+      await p.type("Update the docs");
+      await p.click(`=[...document.querySelectorAll("#qov .pill.go")][0]`);
+      await p.key("Escape", "Escape", 27);
+      const tk = async () => {
+        for (let i = 0; i < 4; i++) {
+          await p.host({ t: "queueTick" });
+          await p.wait(150);
+        }
+      };
+      await tk();
+      for (let k = 0; k < 3; k++) {
+        await p.ev(`(()=>{const d=Date.now;Date.now=()=>d()+30000})()`);
+        await tk();
+      }
+      await p.ev(`document.querySelector("#np").classList.remove("on")`);
+      await p.click("#bNeeds");
+      await p.wait(600);
+    },
+  },
+  {
+    name: "queue-error",
+    go: async p => {
+      const n = `NeedsYou.list().filter(e=>e.where==="Task queue"&&/shows an error/.test(e.text)).length`,
+        tk = async k => {
+          for (let i = 0; i < k; i++) {
+            await p.host({ t: "queueTick" });
+            await p.wait(150);
+          }
+        };
+      const add = async () => {
+        await p.ev(`queueOpen(byId[1])`);
+        await p.click("#qov textarea");
+        await p.type("Update the docs");
+        await p.click(`=[...document.querySelectorAll("#qov .pill.go")][0]`);
+      };
+      await p.ev(`notify=()=>{}`);
+      await add();
+      await p.key("Escape", "Escape", 27);
+      // the error comes after the task was added: adding one to a session that shows an error means the user saw it
+      await p.host(
+        text(
+          1,
+          "\x1b[2J\x1b[H" +
+            [
+              "> fix it",
+              "",
+              "● API Error: 529 Overloaded",
+              "",
+              "─".repeat(38),
+              "❯ ",
+              "─".repeat(38),
+              "",
+              "  ⏵⏵ auto mode on (shift+tab to cycle)",
+            ].join("\r\n") +
+            "\x1b[6;3H",
+        ),
+      );
+      await p.wait(400);
+      await tk(2);
+      await p.wait(5500 /* the screen must stand still for 4 s */);
+      await tk(3);
+      if ((await p.ev(n)) !== 1)
+        throw new Error(
+          "no entry for an error: " +
+            (await p.ev(
+              `JSON.stringify(NeedsYou.list().map(e=>e.text).concat((queueOpen(byId[1]),$("#qov").innerText)))`,
+            )),
+        );
+      await p.ev(`queueOpen(byId[1])`);
+      if (await p.ev(n)) throw new Error("the entry stays while the window is open");
+      await p.click(`=[...document.querySelectorAll("#qov button")].find(b=>b.textContent==="Resume")`);
+      await tk(2);
+      if (await p.ev(n)) throw new Error("the entry is back after Resume");
+    },
+  },
+  { name: "watcher-panel-empty", go: p => p.ev("watcherPanel()") },
+  {
+    name: "card-menu",
+    go: async p => {
+      if (p.w < 800) await p.ev("toggleSide()");
+      await p.wait(200);
+      await p.click(`=document.querySelectorAll("#cards .card")[1]`, "right");
+    },
+  },
+  {
+    name: "plus-menu",
+    go: async p => {
+      await p.click(p.w < 800 ? "#sPlus" : "#bNew");
+    },
+  },
+  {
+    name: "filter",
+    go: async p => {
+      if (p.w < 800) await p.ev("toggleSide()");
+      await p.click("#tq");
+      await p.type("dev");
+      await p.wait(200);
+      if ((await p.ev(`document.querySelectorAll("#cards .card").length`)) !== 1)
+        throw new Error("the filter does not filter");
+    },
+  },
+  {
+    name: "files",
+    go: async p => {
+      await p.host(text(3, "wrote C:\\work\\shop-app\\README.md\r\n"));
+      await p.wait(500);
+      await p.ev(`run("chat")`);
+      await p.wait(300);
+    },
+  },
+  {
+    name: "phone-page",
+    page: "remote-phone/index.html",
+    go: async p => {
+      await p.wait(500);
+    },
+  },
+];
+module.exports = { SCENES, setup };

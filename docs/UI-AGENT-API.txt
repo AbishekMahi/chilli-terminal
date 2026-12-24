@@ -1,0 +1,131 @@
+WINDOW CONTROL FOR AGENTS: THE PROTOCOL
+
+chilli-cli ui is the normal client (CLI-UI.md). This file is for people who change that code or write another client.
+
+Code
+  app/UiAgentCore.cs      pipe, checking of requests, limits, log format
+  app/UiAgent.cs          window side: switches, page bridge, screenshot
+  app/UiDriveCore.cs      typing, reading, answering, waiting
+  app/UiFence.cs          "is this session asking something?", used by the window, the host and chilli-cli
+  app/AgentAccess.cs      the saved switches
+  app/Watcher*.cs, WatchPolicy.cs, WatchRecord.cs   watcher
+  web/ui-agent.js, uiagent-model.js, uiagent-dialog.js, uiagent-control.js   page side
+Tests
+  tests/cs/UiAgentTests.cs, UiDriveTests.cs, UiCliTests.cs, AgentAccessTests.cs, WatcherTests.cs, WatchPolicyTests.cs,
+  tests/test-uiagent.js, test-uiagent-control.js, test-uiagent-dialog.js, and scripts/test-agent-pipe.ps1 with a window
+
+
+PIPE
+  \\.\pipe\Chilli.ui, or \\.\pipe\Chilli.ui.<profile> with CHILLI_PROFILE. Served by the window from its start.
+  Only the current user can open it, and the window compares the user of each client again. If another process already owns
+  the name, the window does not serve it. A client must check the server too: same user, and exactly the Chilli.exe next to
+  chilli-cli.
+  One UTF-8 JSON object per line, one line as the answer. Several requests may share a connection.
+  Limits: 256 KB a line, 5 s to send a line, 30 s and 500 requests a connection, 60 requests a second in all.
+
+REQUEST   {"op":"<name>", ...}      unknown keys are ignored
+ANSWER    {"ok":true,"data":{...}}  or  {"ok":false,"error":"<code>","message":"..."}
+CODES     disabled, bad_request, no_such_session, no_such_group, refused, rate_limited, window_busy, internal, policy
+
+
+ALWAYS AVAILABLE
+  hello   version, switches, app version
+  fence {"sessions":[ids]}   for each: id, kind, known, asking, reason
+    chilli-cli send and the session host ask this before every write.
+    asking is true when the screen shows a permission, a choice, a yes/no or password prompt or an agent's first-run
+    question; when the session has ended; and for a session that an agent created until the user has clicked it.
+    Every session is looked at, whatever its kind, because a shell can run an agent.
+    known is true only when the page answered in time and has drawn all output that the window received. Everything else is
+    known false, and a caller must then refuse.
+    The patterns are the same in app/UiFence.cs and FENCE_RE in web/attention.js. A test compares them.
+
+
+WITH "LET AN AGENT CONTROL THE WINDOW"
+  state          window, sessions, groups, split views, panels. Never terminal text. Only names the user typed are given;
+                 titles set by programs are replaced by the kind and the folder.
+  processes {session?}            names of the programs of a session, never their arguments
+  settings, set {key, value}      settings from a fixed list; value null = default
+  actions, action {name, arg?}    buttons and menu entries from a fixed list
+  split {session, side:"right|down", kind:"claude|shell", cwd?}   gives newSession and view
+    cwd must be on a fixed local disk, and inside the folder in which the source session was started
+  focus {session}                 refused when the session asks something or the user typed in the last 2 s
+  move {session, target, edge} or {session, index} or {session, group}
+  close-pane {session}            refused when the window would ask first, and for the last session
+  rename {session, name}, rename-group {group, name}, group {session, group|null}
+  open-file {path, line?, mode?:"viewer|editor"}
+  panel {name:"explorer|viewer|activity|help", open}
+  screenshot {fullPage?}          also needs "Let an agent see the window". The file is private and deleted after 10 minutes.
+
+  Limits: 30 changes a minute, 20 new sessions an hour, 240 reads a minute.
+  window_busy: a dialog, the palette, Settings or a rename box is open.
+  Every change goes through the functions that the buttons use. None of these calls types text, presses keys, answers a
+  question or reads a terminal.
+
+
+WORKING WITH OTHER SESSIONS (each with its own switch)
+  Only for programs that run inside a Chilli session: the window follows the parent processes of the client to the session it
+  belongs to. A client that cannot be traced is refused. So is a session that an agent created and nobody has opened yet.
+
+  type {session, text?, keys?, enter?}     switch "type into sessions"
+    text up to 4 KB without control characters except line breaks and tabs. keys: Enter Tab Up Down Left Right Esc Ctrl+C.
+    Refused: the caller's own session, a session that shows a question, works or has output that is not drawn yet, and a
+    session in which the user has typed something without sending it. Enter is sent separately after a second check.
+  read {session, lines?}                   switch "read what is in sessions"
+    up to 200 lines and 32 KB. Known forms of keys, tokens and passwords are masked.
+  prompt {session}                         the question on the screen
+    kind "tool" only for a complete Claude Code permission question: question, command, options, promptHash, redacted.
+    Everything else is "other", "none" or "unknown" and comes without text.
+  answer {session, choice:"yes|no", promptHash}      switch "answer permission questions", off at the start
+    The question is read again first and must have the same hash. yes presses only the option called exactly "Yes".
+    Only a watcher can say yes. Refused when anything was masked, for the caller's own session, and between sessions that
+    typed into each other.
+  wait {session, until:"idle|asking|any", timeout}   up to 120 s
+  new {kind, cwd, name?, message?}         a session in the background. The message is typed once Claude Code is ready.
+
+  Limits: type 10 a minute and 60 an hour, answer 20 an hour, read 120 an hour, prompt and wait 60 a minute, 2 waits at once,
+  12 open sessions made by agents.
+
+
+WATCHER
+  A watcher is a Claude Code session that the user started with "Start watcher". No call on the pipe can create, resume or
+  widen one. It works only on the sessions in its scope, inside the chosen folders, within its time and number of actions.
+  Extra calls: watch {cursor?, timeout}, watcher-info, watcher-done {summary}, tasks, task-add {title, check?},
+  task-set {task, status?, note?}. watch gives numbered events; gap true means older ones were dropped.
+
+  How a yes is decided (app/WatchPolicy.cs):
+    1 The whole question must be on the screen, and Claude Code's own record of the session must hold the same open call with
+      the same command. Otherwise there is no yes.
+    2 A fixed list is never allowed: push, publish, deploy, deleting outside the project, system changes, secret files,
+      sending data out and similar.
+    3 The level the user chose decides the rest:
+        report-only   the default. Every yes needs the user's click, and the watcher cannot type.
+        safe          exact forms of reading, testing, building and local git, and edits of normal files in its folders, only
+                      in sessions the watcher started. After a code change, tests go to the user.
+        unattended    the same list. Everything else is answered No and listed for the user.
+        trusted       allows more, as a best effort.
+    4 A change to a file that decides what runs (build and test settings, scripts, hooks, CI) is never allowed by itself.
+  What needs the user appears in "Needs you" and nowhere else.
+  A watcher pauses by itself on loops, many refusals, no progress, a stuck session or high plan use. After a restart it has
+  no powers until the user resumes it.
+
+
+SWITCHES
+  Control, see, type and read are on at the first start. What the user switches off is saved and stays off. A damaged file
+  means everything off. "Answer permission questions" is off and lasts for one run of the window. "agent" in config.json can
+  keep each one off. No call on the pipe can change a switch, and the window accepts a change only from its own page.
+  While any is on, the status bar shows "Agent access".
+
+LOG
+  logs/ui-agent-audit.log in the local data folder: time, call, session ids, result. Never names, paths, text or content.
+
+ENVIRONMENT
+  Sessions started by the window have CHILLI_SESSION_ID and CHILLI_TAB_ID, the same number. Shells other than PowerShell and
+  cmd on Windows, and sessions made by chilli-cli new, do not have them.
+
+
+WHAT THIS DOES NOT PROTECT AGAINST
+  - Any program of the same user can use the pipe while the switch is on, and can edit config.json.
+  - A question that no pattern knows is not seen. The patterns are wide on purpose.
+  - Text sent to a shell without a question runs there like any typed command.
+  - Tests and builds that a watcher may allow run the project's code. This is not a sandbox.
+  - A program can hide its parent process. It then counts as untraceable and is refused, or as another session.

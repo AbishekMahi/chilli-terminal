@@ -1,0 +1,146 @@
+# Localhost preview
+
+The preview is a pane next to your terminal that shows **one local web app**: your dev server on `localhost`, `127.0.0.1` or `[::1]`, or a local `.html` file. It comes with a small console / network panel. You can also let an agent look at it.
+
+It is **not a general browser**. It has no tabs, no other websites, no extensions and no downloads. Any other address is offered to your normal browser, and only after you confirm.
+
+## Open it
+
+- Press **Ctrl+Shift+U**, or run **Preview: open localhost…** from the palette (Ctrl+Shift+P).
+- Type an address in the URL bar and press Enter. All of these work:
+  - `5173` or `:5173` (becomes `http://localhost:5173/`)
+  - `localhost:3000/app`
+  - `http://127.0.0.1:8080/`
+  - `https://localhost:8443/`
+  - `C:\site\index.html`
+- When a terminal prints a local URL (for example Vite's `Local: http://localhost:5173/`), a small **Preview localhost:5173** chip appears in the status bar. Click it to open the preview. The chip never opens anything by itself; × hides it until a new URL is printed.
+- The last URL you used is remembered for each session folder.
+
+The preview sits in the viewer pane on the right. You can resize that pane by dragging its left edge. In a narrow window (about 400 px) the pane covers the window like the file viewer does. When you switch to another session while the preview is showing, it comes with you.
+
+## Links to this PC
+
+Click a `localhost`, `127.x` or `[::1]` link in a session, a Markdown or text file, or the activity view: it opens in the preview. **Ctrl+click** opens it in your normal browser, and **right-click** shows both. **Settings > Preview > Open localhost links in** swaps the two. Every other web link opens in your normal browser.
+
+## The bar
+
+| Control | What it does |
+|---|---|
+| ‹ › ⟳ | Back, forward, reload (stop while loading) |
+| URL bar | Only local addresses (see "What is blocked"). A refused address shows the reason. |
+| Device | **Fit pane**, **400 phone** (400×860), **820 tablet** (820×1180), **1440 desktop** (1440×900), **Custom…** (W×H) |
+| Rotate | Swaps width and height (device sizes only) |
+| `>_` | Console and network panel; the red number counts errors |
+| … | Open in your browser, Screenshot, Copy console log, Auto-reload, Allow external resources, Let agents see this preview, Stay signed in, Import sign-ins from a file…, Delete saved sign-ins…, Close |
+
+With a device size, the page really lays out at that width. If the pane is narrower than the device, the page is scaled down to fit and the scale is shown under the frame (for example `1440 × 900 · 31%`). Nothing is injected into your page to do this.
+
+**Shortcuts while the preview has focus.** Chilli's own Ctrl+Shift / Alt shortcuts and Ctrl+Tab still work. Plain Ctrl+letter shortcuts (copy, paste, undo, select all) and F5 / F12 go to your page.
+
+## Console, network, page info
+
+Open the panel with the `>_` button or **Preview: show console and network**. It has three tabs:
+
+- **Console**: `console.*` messages, uncaught errors and browser messages (for example "Failed to load resource"). It keeps the last 1000 entries and has a level filter (All / Errors / Warnings), a text filter, Clear and Copy.
+- **Network**: only the requests worth looking at: failed ones, status 400 or higher, requests the preview blocked, and slow ones (1 s or more). It keeps the last 500. No headers or bodies are kept. Secret-looking query values (`token=`, `code=`, `key=`, `session=`, …) show as `redacted`.
+- **Page**: title, address, viewport, load time, engine and blocked requests.
+
+The capture only runs while the panel is open (or while Agent access is on), so it costs nothing otherwise. **Preview: copy console log** copies the log as text.
+
+## Screenshots
+
+**Preview: screenshot** (palette or … menu) copies a PNG of the page to the clipboard. The file is also kept for 10 minutes in a private folder (`%LOCALAPPDATA%\Chilli\preview-shots`, readable only by you). All files there are deleted when the window closes.
+
+## Auto-reload (off by default)
+
+… > **Auto-reload on file changes** reloads the page about 0.4 s after a file changes. It watches the session folder, or the folder of a local `.html` file. `node_modules` and `.git` are ignored. Most dev servers already reload by themselves (hot module reload); this is mainly for plain HTML files.
+
+## What is blocked (privacy and safety)
+
+- **Its own browsing profile.** The preview uses a separate, private (InPrivate) profile named `preview`. It cannot see the cookies, logins, cache or storage of Chilli's own page or of your real browsers (Edge, Chrome …), and they cannot see its data. Nothing is kept after you close the preview, unless you turn on **Stay signed in** (see below).
+- **Only local addresses.** Allowed:
+  - `http(s)://localhost`, `*.localhost`, `127.x.x.x` and `[::1]` on any port
+  - local `.html`, `.htm` and `.svg` files on a local drive
+  - hosts you add to `preview.allowHosts`
+- **Refused:** every other website, LAN addresses (`192.168.x.x`, `10.x`, …), `0.0.0.0`, network shares, and odd address forms that hide another host (`http://localhost@evil.com`, `http://2130706433`, …).
+- **Links, redirects and new windows** to other addresses are blocked. A bar offers **Open in your browser** and shows the real address before anything opens.
+- **Requests to other hosts** (CDN scripts, fonts, analytics) are blocked by default and counted in the **N requests blocked** badge. … > **Allow external resources (CDNs) this session** lets them load until the preview closes. Page navigation stays local, and LAN addresses stay blocked.
+- **Always off:**
+  - downloads
+  - camera, microphone, location, notifications and clipboard reading
+  - HTTP sign-in prompts and password saving
+  - extensions
+  - links that start other programs
+  - DevTools (unless `preview.devtools` is `true`)
+- **The page cannot talk to Chilli.** It has no message bridge and no host objects.
+- **HTTPS certificate errors** are never accepted silently. For your own self-signed local certificate, the bar offers **Trust for this session**. You confirm first, and the trust is forgotten when Chilli closes.
+- When the pane is hidden (another viewer tab, viewer closed, window minimised), the page is **paused** and resumes when shown. It keeps running when you only switch to another app, so live reload keeps updating.
+- Closing the preview (× on its viewer tab, **Preview: close**, or Ctrl+Shift+U again) **ends its process** and frees its memory.
+
+Open risks (the full list is in [BROWSER-DESIGN.txt](BROWSER-DESIGN.txt)):
+- WebSocket connections from your page to other hosts cannot be blocked.
+- With **Allow external resources** on, outside host names are not checked for pointing at your LAN.
+
+## Staying signed in (off by default)
+
+… > **Stay signed in**, or **Settings > Preview**. The preview then keeps its own cookies and site data when you close it, in `%LOCALAPPDATA%\Chilli\preview-signins`. Only your Windows account can open that folder. It is still separate from Chilli's own page and from your browsers.
+
+- Sign-ins that a site ends with the browser are kept for 30 days.
+- It runs its own browser engine, so it uses more memory while it is open.
+- **Delete saved sign-ins…** closes the preview, waits until its engine has ended and removes the whole folder. If a file is still in use Chilli says so and deletes it at the next start. Turning **Stay signed in** off deletes it too.
+- Only your own yes turns it on. A folder that appears there by itself is not used.
+- While the preview is signed in, a link or an address chip to a port on this PC that you have not opened since Chilli started asks first, and names the port. An address you type yourself opens at once.
+- A screenshot of a signed-in page is only put on the clipboard; its file is deleted right away.
+- Any program that runs as you can read that folder, as with every browser. Do not keep sign-ins you would not keep in a browser.
+
+## Importing sign-ins from a file
+
+Chilli never reads the cookie stores of Chrome, Edge, Brave, Firefox or any other browser. If you want to use a sign-in you already have:
+
+1. Export the cookies of that one site with a cookie extension in your browser (`cookies.txt` or JSON).
+2. … > **Import sign-ins from a file…**, choose the file, then tick the sites.
+3. **Delete the file.** Anyone who has it can sign in as you. Chilli keeps no copy and reminds you.
+
+Only sites the preview can open are offered: this PC, and names in `preview.allowHosts` (which must point to this PC or your local network). Sign-ins for internet sites are left out, because the preview does not open those sites. A cookie for `localhost` is shared by every port on this PC. Limits: 2 MB and 5000 cookies; damaged or out-of-date entries are left out and counted. Without **Stay signed in**, the import is forgotten when you close the preview.
+
+After the import the open page loads again, if you opened it yourself. A page that an agent opened is closed before the sign-ins go in.
+
+## Letting agents use it
+
+An agent can read the preview through a local pipe ([BROWSER-AGENT-API.txt](BROWSER-AGENT-API.txt)). On a Mac this does not work yet. It can:
+- see the address and title
+- read the page text (from the accessibility tree)
+- read the console and failed requests
+- take screenshots at a chosen width
+- reload the page
+- open other **local** addresses
+
+It **cannot** run script in your page, click, type, read cookies or reach other sites.
+
+- **Off by default.** Turn it on with … > **Let agents see this preview** (Chilli asks first), or set `"preview": { "allowAgent": true }` in config.json.
+- While it is on, the pane shows **Agents can see this preview**. It flashes on every call; click it to turn access off.
+- **While the preview is signed in** (kept or imported sign-ins) agents are blocked, even with the switch on. Click **Agents blocked: signed in** to allow them until you close the preview. They then see what the signed-in pages show. No call returns cookies or storage, but a page that an agent wrote itself on this PC could show it the sign-in.
+- Every call is logged without content in `%LOCALAPPDATA%\Chilli\logs\preview-agent.log`.
+- Any program running as you can use it while it is on.
+
+## Settings (`%APPDATA%\Chilli\config.json`)
+
+All are optional. Defaults are shown below.
+
+```json
+"preview": {
+  "allowHosts": [],          // extra hosts: "dev.test", "*.dev.test", "192.168.1.20" (names must resolve to loopback/LAN, checked per request)
+  "allowAgent": false,       // Agent access at start-up (the pane toggle changes it for the session)
+  "engine": "shared",        // "shared" (one extra renderer process) or "separate" (own browser process, more RAM)
+  "openLinks": "preview",    // localhost links: "preview" or "browser" (Ctrl+click opens the other one)
+  "devtools": false          // allow F12 / Inspect in the preview
+}
+```
+
+The shortcut can be changed with `"keys": { "preview": "ctrl+shift+u" }`.
+
+## Memory
+
+- Opening the preview on a small page adds about one renderer process (shared engine). How much it uses depends on your page.
+- Closing it ends that process.
+- Nothing is loaded before the first use: the extra script and styles load on first open.

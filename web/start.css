@@ -1,0 +1,406 @@
+/* The start page, the card that covers a session that could not start, and the label of a local session. */
+#start {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  display: none;
+  overflow: auto;
+  background: var(--bg);
+  user-select: text;
+  scrollbar-width: thin;
+}
+#start.on {
+  display: block;
+}
+body.starting #side,
+body.starting #exp,
+body.starting #cExp,
+body.starting #cAttach,
+body.starting #cRich,
+body.starting #cCwd,
+body.starting #bSide,
+body.starting #bExp {
+  display: none;
+}
+.smiss {
+  position: absolute;
+  inset: -6px 0 0 -10px;
+  z-index: 7;
+  overflow: auto;
+  background: var(--bg);
+  user-select: text;
+}
+#start .sbox,
+.smiss .sbox {
+  position: relative;
+  box-sizing: border-box;
+  max-width: 620px;
+  margin: 0 auto;
+  padding: clamp(20px, 7vh, 72px) 20px 32px;
+}
+#start h1,
+.smiss h1 {
+  margin: 0 0 8px;
+  padding-right: 32px;
+  font:
+    600 20px/1.3 "Inter",
+    "Segoe UI",
+    sans-serif;
+  color: var(--fg);
+}
+#start p,
+.smiss p {
+  margin: 0 0 12px;
+  line-height: 1.5;
+  color: var(--fg);
+}
+#start .slead,
+.smiss .slead,
+#start .snote,
+.smiss .snote {
+  color: var(--muted);
+}
+#start .snote,
+.smiss .snote {
+  font-size: 12px;
+  margin: 12px 0;
+}
+.sinst .snote {
+  margin-bottom: 0 !important;
+}
+#start .sclose {
+  position: absolute;
+  right: 16px;
+  top: 16px;
+}
+#start .sl {
+  display: block;
+  margin: 24px 0 8px;
+  font-weight: 600;
+  color: var(--fg);
+}
+#start .serr {
+  color: var(--bad, #ff5a4d);
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+}
+.sfolder {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+}
+.sfolder input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--fg);
+  font:
+    12.5px "JetBrains Mono",
+    monospace;
+  outline: 0;
+  user-select: text;
+}
+.sfolder input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+  font-family: "Inter", "Segoe UI", sans-serif;
+}
+#start .pill,
+.smiss .pill {
+  min-height: 32px;
+  padding: 4px 12px;
+  border-color: var(--line2);
+  white-space: nowrap;
+}
+.sgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.sag {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  background: var(--panel);
+  text-align: left;
+}
+.slocal {
+  grid-column: 1 / -1;
+}
+.sag:hover {
+  background: var(--hover);
+  border-color: var(--accent);
+}
+.sic {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 6px;
+  background: var(--sel);
+  color: var(--accent);
+}
+.sag[data-a="shell"] .sic,
+.sag.off .sic {
+  color: var(--muted);
+}
+.stx {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.stx b {
+  font-weight: 600;
+  font-size: 13px;
+}
+.stx small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.sinst {
+  margin: 8px 0 12px;
+  padding: 12px;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.scmd {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.scmd code {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font:
+    12.5px/1.5 "JetBrains Mono",
+    monospace;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.sacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.srec {
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.srow {
+  display: flex;
+  align-items: center;
+  padding-right: 8px;
+}
+.srow + .srow {
+  border-top: 1px solid var(--line);
+}
+.srow:hover {
+  background: var(--hover);
+}
+.sgo {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
+  align-items: center;
+  padding: 8px 12px;
+  text-align: left;
+}
+.sgo b {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sgo small {
+  grid-column: 1;
+  font:
+    11px "JetBrains Mono",
+    monospace;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sgo i {
+  grid-column: 2;
+  grid-row: 1/3;
+  font-style: normal;
+  font-size: 12px;
+  color: var(--muted);
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sfoot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  margin-top: 24px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.sfoot label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex: 1 1 220px;
+  cursor: pointer;
+}
+.sfoot input {
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.slink {
+  padding: 0;
+  min-height: 24px;
+  color: var(--fg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--line2);
+}
+.slink:hover {
+  text-decoration-color: var(--accent);
+}
+#start :focus-visible,
+.smiss :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.sgo:focus-visible {
+  outline-offset: -2px !important;
+}
+.localb {
+  flex: none;
+  margin-right: 5px;
+  padding: 0 5px;
+  border: 1px solid var(--line2);
+  border-radius: 9px;
+  color: var(--muted);
+  font:
+    600 10px/1.5 Inter,
+    sans-serif;
+}
+.localchip {
+  overflow: hidden;
+  max-width: 260px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.localchip.silent {
+  border-color: var(--bad);
+}
+#cHost {
+  border-color: var(--accent);
+  color: var(--fg);
+}
+@media (max-width: 480px) {
+  #start .sbox,
+  .smiss .sbox {
+    padding: 20px 16px 24px;
+  }
+  .sag {
+    padding: 8px;
+    gap: 8px;
+  }
+  .sic {
+    width: 28px;
+    height: 28px;
+  }
+  .scmd {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+@media (max-width: 340px) {
+  .sgrid {
+    grid-template-columns: 1fr;
+  }
+}
+#cUpdate {
+  border-color: var(--accent);
+  color: var(--fg);
+}
+.uplist {
+  margin-top: 16px;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.uplist details {
+  padding: 0 12px;
+}
+.uplist details + details {
+  border-top: 1px solid var(--line);
+}
+.uplist summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  padding: 10px 0;
+  cursor: pointer;
+}
+.uplist summary::before {
+  content: "›";
+  color: var(--muted);
+}
+.uplist details[open] > summary::before {
+  content: "⌄";
+}
+.uplist summary span,
+.uplist summary em {
+  font-size: 12px;
+  font-style: normal;
+  color: var(--muted);
+}
+.uplist .pill {
+  margin: 0 0 12px;
+}
+.uplist summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.upnotes {
+  padding: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.upnotes h4 {
+  margin: 8px 0 4px;
+  color: var(--fg);
+}
+.upnotes p {
+  margin: 4px 0;
+}
+.upnotes ul {
+  margin: 4px 0;
+  padding-left: 18px;
+}

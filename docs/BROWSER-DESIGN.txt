@@ -1,0 +1,60 @@
+LOCALHOST PREVIEW: DESIGN AND SECURITY
+
+What it is for the user: BROWSER.md. What agents can call: BROWSER-AGENT-API.txt.
+This describes Windows. The Mac has the same rules with WKWebView in app-mac/MacPreview.cs.
+
+1. WHAT IT IS
+   One pane that shows one local web app beside the terminal, with a console and network panel. It is not a general browser.
+   Nothing of it exists until the first open, and closing it ends its process. There is no polling. While hidden, the page is
+   suspended.
+
+2. ENGINE
+   "shared" (default): the preview uses Chilli's own WebView2 with another profile in private mode. It gets its own renderer
+   process and shares no cookies, cache or storage with Chilli's page.
+   "separate": its own WebView2 with its own data folder. Uses more memory. Always used while "Stay signed in" is on, because
+   sign-ins can only be deleted for certain once that engine has ended.
+
+3. DISPLAY
+   The page keeps a place free in the viewer and tells the window its size. The window puts the preview control there. It lies
+   above the page, so it is hidden while a menu or dialog is open. Device sizes set the real width and then scale the picture
+   to fit. No script is added to your page.
+   Chilli shortcuts with Ctrl+Shift, Alt or function keys still work while the preview has the focus. Plain Ctrl shortcuts go
+   to your page.
+
+4. WHAT COULD GO WRONG
+   (a) a bad page or package on localhost, (b) a link or redirect in it, (c) a website that tries to reach the preview,
+   (d) another program on this PC, (e) an agent that follows instructions from a page.
+
+5. CONTROLS
+   Addresses     app/PreviewUrl.cs and web/preview-url.js, with shared cases in tests/preview-url-cases.json. Pages and frames
+                 only from localhost, *.localhost, 127.x.x.x, [::1], names in preview.allowHosts and local .html, .htm and .svg
+                 files. The text is checked as it was typed and never repaired.
+   Where         navigation, redirects, frames, new windows and every request. Requests to other hosts get an error and are
+                 counted. "Allow external resources" lets files from public hosts load, never pages and never your network.
+   Names         names in allowHosts must lead to this PC or a private address, checked at each request.
+   Kept apart    no messages or objects between the page and Chilli, no downloads, permissions, password saving, sign-in
+                 windows or extensions. DevTools only with preview.devtools.
+   Certificates  never accepted silently. "Trust for this session" works for this PC only and belongs to that one certificate.
+   Agents        own pipe, off at the start, visible while on, one log line per call, no call that runs script.
+   Debug port    there is none, on purpose. It would open Chilli's own page to every program on the PC.
+
+6. LINKS, KEPT SIGN-INS AND IMPORT
+   Links         web/links.js decides once for all links: local, web, file or refused.
+   Kept          the folder preview-signins, open only to your account, and a sealed marker written after your yes. A folder
+                 without the marker is not used. Deleting closes the preview, waits for its engine, then removes the folder.
+   Import        app/PreviewCookies.cs reads the chosen file in memory. The page gets site names and counts only. The list is
+                 dropped after use, on cancel, on close or after 5 minutes.
+   Ports         cookies do not know ports. While signed in, a localhost port you have not opened in this run asks first.
+   Agents        blocked while the preview is signed in, until you allow them for that state.
+
+7. OPEN RISKS
+   - WebSocket and WebRTC connections of a page to other hosts cannot be blocked.
+   - A name in allowHosts could change its address between the check and the use.
+   - With "Allow external resources" on, a public name could point into your network.
+   - Every program that runs as you can use the agent pipe while it is on, and can read the folder with kept sign-ins.
+   - It is not proven that the engine reports every file that a local .html page loads.
+   - A page you opened can link to another localhost port, and the browser sends the cookies along.
+   - Imported cookies cannot be wiped from memory, only released.
+
+NOT BUILT
+   Several previews at once, a pane at the bottom, touch and mobile browser emulation, ranges in preview.allowHosts.

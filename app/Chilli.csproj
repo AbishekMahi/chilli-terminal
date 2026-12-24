@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>Chilli</AssemblyName>
+    <Version>1.6.0</Version>
+    <Product>Chilli</Product>
+    <AssemblyTitle>Chilli Terminal</AssemblyTitle>
+    <Authors>Abishek Mahi</Authors>
+    <Copyright>Copyright (c) 2026 Abishek Mahi</Copyright>
+    <Description>Chilli Terminal: a fast, light terminal for Windows that keeps your sessions alive, runs Claude Code and other coding agents.</Description>
+    <RepositoryType>git</RepositoryType>
+    <ApplicationIcon>..\web\assets\app.ico</ApplicationIcon>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <TieredPGO>false</TieredPGO>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <!-- saves memory: only profiling tools need it -->
+    <EventSourceSupport>false</EventSourceSupport>
+    <!-- starts faster; only when published (scripts/build-release.ps1) -->
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <NoWarn>$(NoWarn);CS0649</NoWarn> <!-- fields that only tests set -->
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- keeps the heap small (0 to 9), in the window and in the session host -->
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- the page for the phone comes out of the program itself (RemoteServer.cs), never from the disk -->
+    <EmbeddedResource Include="..\web\remote-phone\*.*" LogicalName="phone/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+  </ItemGroup>
+</Project>

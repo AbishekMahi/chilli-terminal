@@ -1,0 +1,210 @@
+<div align="center">
+
+<img src="assets/branding/github/readme-header.png" alt="Chilli Terminal" width="100%">
+
+[![Release](https://img.shields.io/github/v/release/AbishekMahi/chilli-terminal?label=release)](https://github.com/AbishekMahi/chilli-terminal/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/AbishekMahi/chilli-terminal/total?label=downloads)](https://github.com/AbishekMahi/chilli-terminal/releases)
+[![License: MIT](https://img.shields.io/github/license/AbishekMahi/chilli-terminal)](LICENSE)
+
+[Download](https://github.com/AbishekMahi/chilli-terminal/releases/latest) · [Quick start](#quick-start) · [Features](#features) · [Questions](#questions) · [Documentation](docs/README.md) · [Changelog](CHANGELOG.md)
+
+</div>
+
+Chilli is a free, open-source terminal for Windows and Mac, made for running several Claude Code sessions and other AI coding agents at once. It keeps every session running when you close the window, and shows which one is working, which one has finished and which one waits for your answer.
+
+![Chilli on a Mac: four sessions in a list, one waiting for an answer and one working, beside the file explorer and a Claude Code session](docs/screenshots/mac-main.png)
+
+## What it is for
+
+With one coding agent, any terminal will do. With four, you keep switching between windows to find the one that stopped to ask something.
+
+- **Run multiple Claude Code sessions side by side.** All sessions are in one list, in groups you name, or next to each other in split panes.
+- **Know which agent is waiting for an answer.** "Needs you" lists every session with an open question. For Claude Code you can answer right there.
+- **Keep terminal sessions running after closing the window.** Shells and agents run in the background and are back when you open Chilli again.
+- **Check your sessions from your phone.** Read along, and answer if you allow it, in the phone's browser.
+- **Use a local LLM as a coding agent.** Pick a model from Ollama, LM Studio or llama.cpp and start OpenCode, Codex or Claude Code with it.
+- **See what changed.** Files, git history and who changed each line are beside the terminal.
+
+## Install
+
+Get the file from the [latest release](https://github.com/AbishekMahi/chilli-terminal/releases/latest).
+
+| System | File | How |
+|---|---|---|
+| Windows 10 or 11 | `Chilli-x.y.z-Setup.exe` | Open it and click Install. No administrator rights needed. |
+| Windows, without installing | `Chilli-x.y.z-win-x64.zip` | Unpack it into a folder you keep, then open `Chilli.exe`. |
+| Mac with Apple silicon, macOS 13.3 or later | `Chilli-x.y.z-mac-arm64.zip` | Unpack it and move Chilli Terminal into Applications. |
+
+The files are not signed with a paid certificate, so Windows and macOS warn you the first time. [INSTALL.md](INSTALL.md) explains what you see, how to check the download, and how to update or remove Chilli.
+
+Chilli is used on Windows 11 and on Apple silicon. Windows 10 (version 1809 or later) should work but has not been tested. There is no version for Linux or Intel Macs.
+
+Chilli does not contain a coding agent. Install the one you use and sign in to it as usual. If it is missing, the start page shows its maker's install command.
+
+## Quick start
+
+1. Open Chilli. On the start page choose a folder, then Claude Code, Codex, OpenCode, another command or a plain shell.
+2. Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> for another Claude Code session, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> to split the view to the right.
+3. When a session asks something, "Needs you" in the title bar counts it. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>J</kbd> takes you there.
+4. Close the window when you like. Your sessions go on. To end them all, run "Quit and end all sessions" from the command palette.
+
+Press <kbd>F1</kbd> for help on every feature. The hands-on tour there takes you through the basics.
+
+## Features
+
+The full list, with every shortcut and setting, is in [docs/FEATURES.md](docs/FEATURES.md).
+
+**Sessions**
+
+- Sessions survive closing the window. They end when you quit Chilli completely or restart the computer.
+- Split panes, groups, saved workspaces, layouts, and launchers for the folders and agents you use often.
+- "Needs you" shows open questions, usage limits and errors of all sessions in one list.
+- A task queue sends the next task when a session is idle, and never into an open question.
+- "While you were away" sums up changed files, commands, and whether tests really ran.
+- The computer stays awake while an agent works.
+- Terminals and files on your own servers, over SSH.
+
+**Claude Code and other agents**
+
+- Claude Code, Codex and OpenCode show as working, needs you or finished. Other programs can be [added in the settings file](docs/AGENTS.md).
+- *Activity* shows the builds, tests and other commands of a session with their live output.
+- *Files* lists what the session edited, with added and removed lines, and its pictures.
+- *Local model* starts an agent with a model that runs on your computer, without changing the agent's own settings ([docs/LOCAL-MODELS.md](docs/LOCAL-MODELS.md)). This is new and has been checked with stand-ins, not yet with every model program.
+- The status bar shows how full the context window is and how much of your plan is used. This needs Node.js.
+- If you ask it to, Claude Code can arrange the window and work with other sessions through [`chilli-cli`](docs/CLI.md). Each part has a switch under *Agent access*. Answering permission questions is off.
+
+Claude Code has the deepest support. The support for Codex and OpenCode was built from their public source and has not been checked with the live programs yet.
+
+**Files and git**
+
+- File explorer, search, a viewer for Markdown, code, pictures, PDF and tables, and a small editor.
+- Git view: changed files, history with a commit graph, the differences of each commit, the history of one file, and who changed each line. It only reads and runs only in folders you allowed.
+- A preview of your localhost site next to the session, with phone, tablet and desktop widths.
+
+**Phone access**
+
+- Read a session as a chat, send messages, photos and files, and answer permission questions with Yes or No.
+- Choose how to connect: a free Cloudflare address without an account, Tailscale for your own devices only, a public Tailscale address that stays, or your own tunnel or server.
+- Off until you start it, and it switches itself off again.
+- Paired with a one-time code and a password, encrypted between phone and computer. A new phone can only look.
+
+[docs/REMOTE.md](docs/REMOTE.md) explains the setup, [docs/REMOTE-SECURITY.txt](docs/REMOTE-SECURITY.txt) the protection and its limits.
+
+| | |
+|---|---|
+| <img src="docs/screenshots/split-panes.png" alt="A Claude Code session and a PowerShell shell in split panes on Windows" width="440"><br>Split panes on Windows | <img src="docs/screenshots/file-viewer.png" alt="A Markdown file shown beside a session on Windows" width="440"><br>File viewer on Windows |
+| <img src="docs/screenshots/phone-chat.png" alt="A Claude Code session as a chat on a phone" width="240"><br>A session on the phone | <img src="docs/screenshots/phone-question.png" alt="A permission question on a phone with the buttons Yes and No" width="240"><br>A question on the phone |
+
+<sub>The projects in these pictures are made up. The Windows pictures are from an earlier version.</sub>
+
+## Shortcuts
+
+| Action | Windows | Mac |
+|---|---|---|
+| New shell | `Ctrl+Shift+T` | `Cmd+T` |
+| New Claude Code session | `Ctrl+Shift+L` | `Cmd+Shift+L` |
+| Next session that needs you | `Ctrl+Shift+J` | `Cmd+Shift+J` |
+| "Needs you" list | `Ctrl+Shift+Y` | `Cmd+Shift+Y` |
+| Split right / down | `Ctrl+Shift+D` / `Ctrl+Shift+O` | `Cmd+D` / `Cmd+Shift+D` |
+| Command palette | `Ctrl+Shift+P` | `Cmd+Shift+P` |
+| Open a file by name | `Ctrl+P` | `Cmd+P` |
+| Find in the terminal | `Ctrl+Shift+F` | `Cmd+F` |
+| File explorer | `Ctrl+Shift+E` | `Cmd+Shift+E` |
+| Activity | `Ctrl+Shift+A` | `Cmd+Shift+A` |
+| Localhost preview | `Ctrl+Shift+U` | `Cmd+Shift+U` |
+| Close session or pane | `Ctrl+Shift+W` | `Cmd+W` |
+| Help | `F1` | `Cmd+?` |
+
+You can change them under `keys` in `config.json`. Settings > Shortcuts shows all of them.
+
+## Updates
+
+When a new version is out, "Update" appears in the status bar. **Settings > Updates** lists all versions with their notes and download counts. On Windows one click installs a version, newer or older, and your sessions keep running. On a Mac the button opens the download page.
+
+## Privacy
+
+No account, no analytics, no tracking. Chilli itself uses the network only for this:
+
+| When | What |
+|---|---|
+| Once a day, and when you open Settings > Updates | Asks GitHub for the list of versions. The daily check can be switched off there. |
+| You install an update | Downloads it from this project's GitHub releases and compares its checksum. |
+| You start phone access | Connects through Cloudflare, Tailscale or your own server, as you chose. For the free address it first asks, then downloads Cloudflare's helper program from GitHub. |
+| You add a machine | Connects to that computer with SSH. |
+| You use the localhost preview | Loads your local page. Files from other hosts are blocked unless you allow them. |
+
+On Windows the interface uses Microsoft's WebView2, which may contact Microsoft by itself. If you dictate on the phone, the phone's browser turns speech into text, usually through Apple or Google. Your agents and commands connect wherever they normally do.
+
+To show activity, files and usage, Chilli reads Claude Code's session files on your computer. They go nowhere except to a phone you paired. In the sessions it starts, Chilli sets its own Claude Code status line, so your own does not show there.
+
+## Questions
+
+**How do I run several Claude Code sessions at the same time?**
+Open one session per task with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd>. They appear in the list on the left with their state. Agents that change the same repository get in each other's way, so give each one its own folder, for example a git worktree.
+
+**Do my sessions keep running when I close the terminal window?**
+Yes. They run in a background program, and you find them again with their output when you open Chilli. They do not survive a restart of the computer. Chilli then opens them again in the same folders, and Claude Code continues its conversation.
+
+**How do I see which agent is waiting for me?**
+Its dot turns red, "Needs you" in the title bar counts it, and a desktop message appears if Chilli is in the background.
+
+**Is this only for Claude Code?**
+No. It is a normal terminal for PowerShell, cmd, bash, zsh and any other command. Some features, such as answering from the list, the activity view and exact usage numbers, work with Claude Code only.
+
+**Can I use it on my phone?**
+You can open your sessions in the phone's browser while your computer is on and phone access is started. There is no phone app, and no alerts arrive while the page is closed.
+
+**Can an agent do things in Chilli by itself?**
+Agents can see and arrange the window, and read and type into other sessions. These parts are on from the start, and you can switch each of them off under *Agent access* in the status bar. Permission questions stay with you, unless you start a watcher and set its rules.
+
+**Is it safe to run agents in it?**
+Chilli is not a sandbox. Shells and agents have the same rights as your user account, as in any terminal. [SECURITY.md](SECURITY.md) describes what Chilli protects and what it does not.
+
+**Can I run a coding agent with a local model, without a cloud account?**
+Yes, with OpenCode or Codex and a model program such as Ollama, LM Studio or llama.cpp. Choose *Local model* under **+**. The model must be able to use tools and needs a large context, 64k tokens or more is best. Claude Code can also be chosen, but Anthropic does not support it with other models.
+
+**Does it cost anything?**
+No. The agents you use may have their own prices.
+
+**How much memory does it need?**
+More than a plain native terminal, because the interface runs in a web view. The memory panel in the status bar shows what Chilli and each session use.
+
+## Build from source
+
+**Windows:** needs the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) and the WebView2 Runtime, which is part of Windows 11.
+
+```powershell
+git clone https://github.com/AbishekMahi/chilli-terminal.git
+cd chilli-terminal
+dotnet build app\Chilli.csproj -c Release -o bin
+bin\Chilli.exe
+```
+
+**Mac:** needs Xcode and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). See [docs/MAC.md](docs/MAC.md).
+
+```sh
+git clone https://github.com/AbishekMahi/chilli-terminal.git
+cd chilli-terminal
+dotnet workload install macos
+scripts/install-mac.sh
+```
+
+| Folder | Contents |
+|---|---|
+| `app/` | C# program: window, session host, phone server |
+| `app-mac/` | Mac window and terminal, built on the shared code in `app/` |
+| `web/` | Interface in plain HTML, CSS and JavaScript, no build step |
+| `tools/` | `chilli-cli` and the Windows installer |
+| `tests/` | Page tests in Node.js and C# tests |
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the parts fit together.
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md). For security problems, please follow [SECURITY.md](SECURITY.md) instead of opening an issue.
+
+## License
+
+[MIT](LICENSE). Parts made by others are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+Chilli is an independent project. It is not affiliated with Anthropic, OpenAI or the makers of any other agent named here. Claude and Claude Code are trademarks of Anthropic. Codex is a trademark of OpenAI.

@@ -1,0 +1,204 @@
+/* What an agent may change and press in the window (chilli-cli ui settings / set / actions / action). Loaded by ui-agent.js on
+   first use, and by tests/test-uiagent-control.js in node. Two lists; what is not on a list cannot be reached:
+   SETTINGS  every look and behaviour setting of the Settings pages, each with its own check. Set through the same functions the
+             pages use. Not on it, on purpose: the agent switches, the phone link, other machines, "ask before closing" and "ask
+             before pasting" (they protect the user from mistakes, also from an agent's).
+   ACTIONS   buttons, menus and palette entries that open, close or arrange something. Never one that ends a session, answers a
+             question, pastes, or starts a session (split / new do that, with their own limits). */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.UiAgentControl = factory();
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+  const num = (min, max, step) => ({
+    type: "number",
+    min,
+    max,
+    step,
+    ok: v => typeof v === "number" && isFinite(v) && v >= min && v <= max,
+  });
+  const yes = { type: "boolean", ok: v => typeof v === "boolean" };
+  const pick = f => ({ type: "choice", options: f, ok: v => f().some(o => o === v) });
+  // key, what it is called on the page, its check, where it lives: p = a page preference (path), else own get / set in ctx
+  function settings(c) {
+    const P = (key, name, kind, def, path) => ({
+      key,
+      name,
+      kind,
+      get: () => {
+        const v = c.cfg(path || key);
+        return v === undefined || v === null ? def : v;
+      },
+      set: v => c.pref(path || key, v),
+    });
+    return [
+      { key: "theme", name: "Theme", kind: pick(c.themes), get: c.theme, set: c.setTheme },
+      {
+        key: "accent",
+        name: "Accent colour",
+        kind: { type: "colour", ok: v => typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v) },
+        get: c.accent,
+        set: v => c.pref("accent", v),
+      },
+      P(
+        "font.family",
+        "Terminal font",
+        { type: "text", ok: v => typeof v === "string" && /^[A-Za-z0-9 _-]{1,60}$/.test(v) },
+        "",
+      ),
+      P("font.size", "Font size", num(9, 30, 1), 14),
+      P("font.lineHeight", "Line height", num(1, 1.8, 0.05), 1.2),
+      P("font.letterSpacing", "Letter spacing", num(0, 2, 0.1), 0),
+      P(
+        "cursor.style",
+        "Cursor shape",
+        pick(() => ["bar", "block", "underline"]),
+        "bar",
+      ),
+      P("cursor.blink", "Blinking cursor", yes, true),
+      P(
+        "scrollback",
+        "History kept per session",
+        pick(() => [1000, 5000, 10000, 25000, 50000]),
+        10000,
+      ),
+      P(
+        "smoothScrollMs",
+        "Smooth wheel scrolling",
+        pick(() => [0, 80, 150]),
+        80,
+      ),
+      P(
+        "engine.renderer",
+        "Renderer (open sessions change after the window is reopened)",
+        pick(() => ["webgl", "dom"]),
+        "webgl",
+      ),
+      P("copyOnSelect", "Copy on select", yes, false),
+      P("closeOnExit", "Close a session when its program ends", yes, true),
+      {
+        key: "tabs.position",
+        name: "Where sessions are listed",
+        kind: pick(() => ["left", "top", "bottom", "right"]),
+        get: () => c.cfg("tabs.position") || "left",
+        set: v => c.tabPosition(v || "left"),
+      },
+      ...["arrange", "size", "line"].map((k, i) => ({
+        key: ["list", k].join("."),
+        name: ["Arrange sessions by", "Size of the session list", "Second line of a session"][i],
+        kind: pick(() => c.listOptions(k)),
+        get: () => c.list(k),
+        set: v => c.setList(k, v),
+      })),
+      P(
+        "splits.newSessionAsSplit",
+        "New sessions open as",
+        pick(() => ["off", "right", "down"]),
+        "off",
+      ),
+      {
+        key: "interface.size",
+        name: "Interface size",
+        kind: num(0.7, 1.7, 0.05),
+        get: () => c.saved("pz") || 1,
+        set: v => c.pref("pz", v === 1 ? null : v),
+      },
+      {
+        key: "sidebar.width",
+        name: "Sessions panel width",
+        kind: num(160, 500, 10),
+        get: () => c.width("sw"),
+        set: v => c.setWidth("sw", v),
+      },
+      {
+        key: "explorer.width",
+        name: "File explorer width",
+        kind: num(160, 500, 10),
+        get: () => c.width("ew"),
+        set: v => c.setWidth("ew", v),
+      },
+      { key: "window.top", name: "Always on top", kind: yes, get: c.top, set: v => c.setTop(!!v) },
+      { key: "notify.popups", name: "Desktop pop-ups", kind: yes, get: c.popups, set: c.setPopups },
+      P("notifyOnIdle", "Tell me when a session finishes", yes, true),
+      P("idleSeconds", "Finished after (seconds)", num(2, 30, 1), 4),
+    ];
+  }
+  // name, what it does, needs: keys = it takes the keyboard (refused while the user types)
+  function actions(c) {
+    const act = (name, text, fn, keys) => ({ name, text, fn, keys: !!keys });
+    return [
+      act("settings", "Open Settings (arg = page: " + c.pages().join(", ") + ")", p => c.settings(p), true),
+      act("palette", "Open the command palette", () => c.run("palette"), true),
+      act("quickOpen", "Open file by name", () => c.run("quickOpen"), true),
+      act("find", "Search in the current session", () => c.run("find"), true),
+      act("needsYou", "Show or hide the Needs you list", () => c.run("needsYou")),
+      act("notifications", "Show or hide the notifications", () => c.click("#bBell")),
+      act("list-look", "Open the look of the session list", () => c.listLook()),
+      act("memory", "Show or hide the memory panel", () => c.click("#cMem")),
+      act("tour", "Start the hands-on tour", () => c.tour(), true),
+      act("close", "Close Settings, the palette, search, the look panel or an open menu", () => c.closeAll(), true),
+      act("sidebar", "Show or hide the sessions panel", () => c.run("toggleSidebar")),
+      act("explorer", "Show or hide the file explorer", () => c.run("toggleExplorer")),
+      act("zen", "Hide or show every panel", () => c.run("zen")),
+      act("zoomIn", "Bigger", () => c.run("zoomIn")),
+      act("zoomOut", "Smaller", () => c.run("zoomOut")),
+      act("zoomReset", "Normal size", () => c.run("zoomReset")),
+      act("paneZoom", "Zoom the current pane, or show all panes", () => c.pane("zoom")),
+      act("equalize", "Make the panes the same size", () => c.pane("equalize")),
+      act("writeBox", "Open or close the box for longer messages", () => c.run("richInput"), true),
+      act("minimize", "Minimize the window", () => c.minimize()),
+    ];
+  }
+  const fail = (error, message) => ({ ok: false, error, message });
+  const show = s => {
+    const o = { key: s.key, name: s.name, value: s.get(), type: s.kind.type };
+    if (s.kind.options) o.options = s.kind.options();
+    if (s.kind.min !== undefined) {
+      o.min = s.kind.min;
+      o.max = s.kind.max;
+    }
+    return o;
+  };
+  async function exec(op, a, c) {
+    if (op === "settings")
+      return {
+        ok: true,
+        data: {
+          settings: settings(c).map(show),
+          ownerOnly: ["agent access", "phone link", "other machines", "ask before closing", "ask before pasting"],
+        },
+      };
+    if (op === "actions") return { ok: true, data: { actions: actions(c).map(x => ({ name: x.name, text: x.text })) } };
+    if (op === "set") {
+      const s = settings(c).find(x => x.key === a.key);
+      if (!s) return fail("bad_request", 'no setting "' + a.key + '" for agents (op settings lists them)');
+      if (a.value !== null && !s.kind.ok(a.value))
+        return fail(
+          "bad_request",
+          "not a value for " +
+            s.key +
+            ": " +
+            (s.kind.options
+              ? "one of " + s.kind.options().join(", ")
+              : s.kind.min !== undefined
+                ? s.kind.min + " to " + s.kind.max
+                : s.kind.type === "boolean"
+                  ? "true or false"
+                  : s.kind.type === "colour"
+                    ? "#rrggbb"
+                    : "a font name"),
+        );
+      const was = s.get();
+      s.set(a.value);
+      const now = s.get(); // null = back to the default
+      return { ok: true, data: { key: s.key, was, value: now } };
+    }
+    const x = actions(c).find(y => y.name === a.name);
+    if (!x) return fail("bad_request", 'no action "' + a.name + '" for agents (op actions lists them)');
+    if (x.keys && c.typing()) return fail("refused", "refused: the owner is typing: this would take the keyboard away");
+    const r = await x.fn(a.arg);
+    if (r && r.error) return fail("refused", r.error);
+    return { ok: true, data: { name: x.name, open: c.open() } };
+  }
+  return { exec, settings, actions };
+});

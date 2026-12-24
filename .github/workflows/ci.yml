@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_call: # release.yml runs the same tests
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.workflow == 'CI' }}
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_NOLOGO: true
+
+jobs:
+  windows:
+    name: Windows build and tests
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          # the SDK, and the runtime that the tests run on
+          dotnet-version: |
+            10.0.405
+            8.0.x
+      # the runner also has newer SDKs, and without this file the newest one would be used
+      - run: dotnet new globaljson --sdk-version 10.0.405 --roll-forward disable
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+      # into "out": some C# tests look at the finished programs there
+      - name: Build
+        shell: bash
+        run: |
+          dotnet build app/Chilli.csproj -c Release -o out
+          dotnet build tools/chilli-cli/chilli-cli.csproj -c Release -o out
+          dotnet build tools/setup/Setup.csproj -c Release
+      - name: C# tests
+        run: dotnet run --project tests/cs/SafeTests.csproj -c Release
+      - name: Page tests
+        shell: bash
+        run: |
+          for file in web/*.js; do node --check "$file"; done
+          failed=""
+          for test in tests/test-*.js; do
+            # these need a desktop: they drive a real window, or run the finished setup program
+            if grep -qE 'require\("\./(cdp|test-profile)' "$test"; then continue; fi
+            case $test in *-setup-quiet.js | *-window-runner.js) continue ;; esac
+            echo "::group::$test"
+            node "$test" || failed="$failed $test"
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then echo "::error::Failed:$failed"; exit 1; fi
+
+  # The shared C# code compiled for the Mac, with its tests. The window (app-mac/UiMac.cs) needs the large macos
+  # workload and is only built by release.yml, which can also be started by hand.
+  mac:
+    name: Mac tests
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.405
+      - run: dotnet new globaljson --sdk-version 10.0.405 --roll-forward disable
+      - run: node scripts/test-mac.js

@@ -1,0 +1,113 @@
+/* Settings > Phone: the four ways to connect and the box with the next step (web/remote-page.js) */
+#set .pways {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 8px;
+  margin: 8px 0;
+}
+#set .pway {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  cursor: pointer;
+}
+#set .pway:hover {
+  background: var(--hover);
+}
+#set .pway.on {
+  border-color: var(--accent);
+  background: var(--sel);
+}
+#set .pway:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+#set .pway input {
+  flex: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin: 1px 0 0;
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+  background: var(--bg);
+}
+#set .pway input:checked {
+  border: 5px solid var(--accent);
+}
+#set .ptext {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+#set .ptext b {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-weight: 500;
+}
+#set .ptext small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+#set .ptag {
+  padding: 0 6px;
+  border: 1px solid var(--ok);
+  border-radius: 4px;
+  color: var(--ok);
+  font-size: 11px;
+  line-height: 16px;
+}
+#set .pfacts {
+  font-weight: 400;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+#set .pnext {
+  align-items: stretch;
+}
+#set .pnext > b {
+  font-weight: 500;
+}
+#set .pnext .rin {
+  width: 100%;
+}
+#set .pcmd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+#set .pcmd code {
+  padding: 4px 8px;
+  border: 1px solid var(--line2);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  font:
+    12px "JetBrains Mono",
+    monospace;
+}
+#set .pport {
+  width: 90px;
+}
+/* narrow: the main button stays in view below the ways */
+@media (max-width: 640px) {
+  #set .pways {
+    grid-template-columns: 1fr;
+  }
+  #set .pway {
+    padding: 8px 12px;
+  }
+  #set .pway:not(.on) small {
+    display: none;
+  }
+}

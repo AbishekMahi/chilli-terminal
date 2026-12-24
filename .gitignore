@@ -1,0 +1,22 @@
+bin/
+bin2/
+obj/
+*.user
+.vs/
+*.log
+# local test captures
+*.png.tmp
+bin-next/
+dist/
+out/
+tools/setup/bin/
+tools/setup/obj/
+out-*/
+.test-profile/
+tests/cs/bin/
+tests/cs/obj/
+.before-src/
+bin.noindex/
+
+# status notes of an old version (see CHANGELOG)
+/Chilli/

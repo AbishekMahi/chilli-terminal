@@ -1,0 +1,92 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests of the program's logic without a window: dotnet run -c Release (project tests/cs). Files of app/ that they use are compiled in. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="..\..\app\Activity.cs" Link="app\Activity.cs" />
+    <Compile Include="..\..\app\AgentAccess.cs" Link="app\AgentAccess.cs" />
+    <Compile Include="..\..\app\AgentStart.cs" Link="app\AgentStart.cs" />
+    <Compile Include="..\..\app\AwayFacts.cs" Link="app\AwayFacts.cs" />
+    <Compile Include="..\..\app\ClaudeArgs.cs" Link="app\ClaudeArgs.cs" />
+    <Compile Include="..\..\app\ExternalUrl.cs" Link="app\ExternalUrl.cs" />
+    <Compile Include="..\..\app\Files.cs" Link="app\Files.cs" />
+    <Compile Include="..\..\app\FirstMessage.cs" Link="app\FirstMessage.cs" />
+    <Compile Include="..\..\app\GitHistory.cs" Link="app\GitHistory.cs" />
+    <Compile Include="..\..\app\GitSafe.cs" Link="app\GitSafe.cs" />
+    <Compile Include="..\..\app\GitTrust.cs" Link="app\GitTrust.cs" />
+    <Compile Include="..\..\app\InstallPaths.cs" Link="app\InstallPaths.cs" />
+    <Compile Include="..\..\app\KeepAwake.cs" Link="app\KeepAwake.cs" />
+    <Compile Include="..\..\app\LaunchArgs.cs" Link="app\LaunchArgs.cs" />
+    <Compile Include="..\..\app\LauncherSeal.cs" Link="app\LauncherSeal.cs" />
+    <Compile Include="..\..\app\MachineFiles.cs" Link="app\MachineFiles.cs" />
+    <Compile Include="..\..\app\MachineHub.cs" Link="app\MachineHub.cs" />
+    <Compile Include="..\..\app\Machines.cs" Link="app\Machines.cs" />
+    <Compile Include="..\..\app\Mem.cs" Link="app\Mem.cs" />
+    <Compile Include="..\..\app\Os.cs" Link="app\Os.cs" />
+    <Compile Include="..\..\app\Panes.cs" Link="app\Panes.cs" />
+    <Compile Include="..\..\app\PhoneChat.cs" Link="app\PhoneChat.cs" />
+    <Compile Include="..\..\app\PhoneFiles.cs" Link="app\PhoneFiles.cs" />
+    <Compile Include="..\..\app\PhonePass.cs" Link="app\PhonePass.cs" />
+    <Compile Include="..\..\app\PipeCall.cs" Link="app\PipeCall.cs" />
+    <Compile Include="..\..\app\PipeTrust.cs" Link="app\PipeTrust.cs" />
+    <Compile Include="..\..\app\PreviewCookies.cs" Link="app\PreviewCookies.cs" />
+    <Compile Include="..\..\app\PreviewHistory.cs" Link="app\PreviewHistory.cs" />
+    <Compile Include="..\..\app\PreviewLog.cs" Link="app\PreviewLog.cs" />
+    <Compile Include="..\..\app\PreviewUrl.cs" Link="app\PreviewUrl.cs" />
+    <Compile Include="..\..\app\Profile.cs" Link="app\Profile.cs" />
+    <Compile Include="..\..\app\ProgPath.cs" Link="app\ProgPath.cs" />
+    <Compile Include="..\..\app\Pty.cs" Link="app\Pty.cs" />
+    <Compile Include="..\..\app\QueueCore.cs" Link="app\QueueCore.cs" />
+    <Compile Include="..\..\app\RemoteCore.cs" Link="app\RemoteCore.cs" />
+    <Compile Include="..\..\app\RemoteCrypto.cs" Link="app\RemoteCrypto.cs" />
+    <Compile Include="..\..\app\RemoteLink.cs" Link="app\RemoteLink.cs" />
+    <Compile Include="..\..\app\RemoteServer.cs" Link="app\RemoteServer.cs" />
+    <Compile Include="..\..\app\RepoCheck.cs" Link="app\RepoCheck.cs" />
+    <Compile Include="..\..\app\RunFiles.cs" Link="app\RunFiles.cs" />
+    <Compile Include="..\..\app\Safe.cs" Link="app\Safe.cs" />
+    <Compile Include="..\..\app\SessionFiles.cs" Link="app\SessionFiles.cs" />
+    <Compile Include="..\..\app\Sftp.cs" Link="app\Sftp.cs" />
+    <Compile Include="..\..\app\Snapshots.cs" Link="app\Snapshots.cs" />
+    <Compile Include="..\..\app\TestWindowRule.cs" Link="app\TestWindowRule.cs" />
+    <Compile Include="..\..\app\UiAgentCore.cs" Link="app\UiAgentCore.cs" />
+    <Compile Include="..\..\app\UiDriveCore.cs" Link="app\UiDriveCore.cs" />
+    <Compile Include="..\..\app\UiFence.cs" Link="app\UiFence.cs" />
+    <Compile Include="..\..\app\UpdateCore.cs" Link="app\UpdateCore.cs" />
+    <Compile Include="..\..\app\VtText.cs" Link="app\VtText.cs" />
+    <Compile Include="..\..\app\WatcherCore.cs" Link="app\WatcherCore.cs" />
+    <Compile Include="..\..\app\WatcherRun.cs" Link="app\WatcherRun.cs" />
+    <Compile Include="..\..\app\WatchPolicy.cs" Link="app\WatchPolicy.cs" />
+    <Compile Include="..\..\app\WatchRecord.cs" Link="app\WatchRecord.cs" />
+    <Compile Include="..\..\app\WorkTree.cs" Link="app\WorkTree.cs" />
+    <Compile Include="..\..\tools\chilli-cli\Guide.cs" Link="chilli-cli\Guide.cs" />
+    <Compile Include="..\..\tools\chilli-cli\UiCli.cs" Link="chilli-cli\UiCli.cs" />
+    <Compile Include="..\..\app\SessionHistory.cs" Link="app\SessionHistory.cs" />
+    <Compile Include="..\..\app\Frames.cs" Link="app\Frames.cs" />
+    <Compile Include="..\..\app\Transcript.cs" Link="app\Transcript.cs" />
+    <Compile Include="..\..\tools\chilli-cli\UiCliText.cs" Link="chilli-cli\UiCliText.cs" />
+    <Compile Include="..\..\app\PhoneCloudflare.cs" Link="app\PhoneCloudflare.cs" />
+    <Compile Include="..\..\app\PhoneTailscale.cs" Link="app\PhoneTailscale.cs" />
+    <Compile Include="..\..\app\LocalModels.cs" Link="app\LocalModels.cs" />
+    <Compile Include="..\..\app\LocalProbe.cs" Link="app\LocalProbe.cs" />
+    <EmbeddedResource Include="..\..\tools\chilli-cli\guide.txt" LogicalName="guide.txt" />
+    <EmbeddedResource Include="..\..\web\remote-phone\*.*" LogicalName="phone/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <!-- On a Mac: the Mac side of the same classes. MacCopy is set by scripts/test-mac.js. -->
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('OSX'))">
+    <TargetFramework>net10.0</TargetFramework>
+    <DefineConstants>$(DefineConstants);MAC</DefineConstants>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('OSX'))">
+    <Compile Remove="..\..\app\Pty.cs" />
+    <Compile Remove="*.cs" Condition="'$(MacCopy)' == '1'" />
+    <Compile Include="obj\mac-src\*.cs" Condition="'$(MacCopy)' == '1'" />
+    <Compile Include="..\..\app-mac\MacNative.cs;..\..\app-mac\MacPty.cs;..\..\app-mac\MacShell.cs;..\..\app-mac\MacCompat.cs" />
+  </ItemGroup>
+</Project>

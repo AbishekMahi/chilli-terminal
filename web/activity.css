@@ -1,0 +1,661 @@
+/* Activity view in the viewer pane: the log of tool calls and the terminals list. Loaded with activity.js. */
+#vb.actv {
+  padding: 0;
+} /* the sticky header sits flush at the top, rows never show above it */
+.act {
+  position: relative;
+  font:
+    12px/1.45 "JetBrains Mono",
+    monospace;
+  color: var(--fg);
+  min-height: 100%;
+}
+.acth {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  padding: 8px 10px 6px;
+  margin: -1px 0 0;
+}
+.acthelp {
+  color: var(--muted);
+  font:
+    11px/1.4 "Inter",
+    sans-serif;
+  margin-bottom: 6px;
+}
+.actbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.actq {
+  flex: 1 1 180px;
+  min-width: 120px;
+  height: 26px;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--line2, var(--line));
+  border-radius: 4px;
+  padding: 0 8px;
+  font:
+    12px "JetBrains Mono",
+    monospace;
+  outline: 0;
+}
+.actq:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--glow);
+}
+.actchips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+}
+.actchip {
+  flex: 0 0 auto;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--line2, var(--line));
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+  font:
+    11px "JetBrains Mono",
+    monospace;
+  cursor: pointer;
+}
+.actchip:hover {
+  color: var(--fg);
+  background: var(--hover);
+}
+.actchip.on {
+  color: var(--bg);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.actchip:focus-visible,
+.actbtn:focus-visible,
+.actjump:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.actrev {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font:
+    11px "Inter",
+    sans-serif;
+  cursor: pointer;
+  user-select: none;
+}
+.actrev input {
+  accent-color: var(--accent);
+  margin: 0;
+}
+.actcount {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.actnote {
+  color: var(--muted);
+  font:
+    12px/1.5 "Inter",
+    sans-serif;
+  padding: 22px 14px;
+  text-align: center;
+}
+.actlist {
+  padding: 4px 0 46px;
+}
+.actrow {
+  border-left: 2px solid transparent;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  padding: 5px 10px 6px 9px;
+}
+.actrow.s-err {
+  border-left-color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 6%, transparent);
+}
+.actrow.s-run,
+.actrow.s-bg {
+  border-left-color: var(--accent);
+}
+.actrow.ask {
+  border-left-color: #f0b860;
+  background: color-mix(in srgb, #f0b860 10%, transparent);
+}
+.actrh {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.actrh.tog {
+  cursor: pointer;
+}
+.actrh.tog:hover .actsum {
+  color: var(--fg);
+}
+.actg {
+  flex: 0 0 12px;
+  text-align: center;
+  color: #9ccf8a;
+}
+.s-err .actg {
+  color: #ff6b5e;
+}
+.s-stop .actg {
+  color: var(--muted);
+}
+.s-bg .actg {
+  color: var(--accent);
+}
+.actg.spin::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--accent);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: actspin 0.8s linear infinite;
+  vertical-align: -1px;
+}
+@keyframes actspin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .actg.spin::before {
+    animation: none;
+    border-right-color: var(--accent);
+  }
+}
+.actt {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 11px;
+}
+.actn {
+  flex: 0 0 auto;
+  color: var(--accent);
+  font-weight: 600;
+}
+.k-cmd .actn::after {
+  content: " $";
+  color: var(--muted);
+  font-weight: 400;
+}
+.actcmd {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  color: var(--fg);
+}
+.actsum {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: color-mix(in srgb, var(--fg) 82%, var(--bg));
+}
+.actdir {
+  font-size: 11px;
+}
+.actpath.link {
+  color: #6fb0e8;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, #6fb0e8 40%, transparent);
+  text-underline-offset: 2px;
+}
+.actpath.link:hover {
+  color: #9ccbf2;
+}
+.actd {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 11px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.actx {
+  flex: 0 0 auto;
+  font-size: 10.5px;
+  padding: 0 5px;
+  border-radius: 3px;
+  color: #9ccf8a;
+  border: 1px solid color-mix(in srgb, #9ccf8a 40%, transparent);
+}
+.actx.bad {
+  color: #ff6b5e;
+  border-color: color-mix(in srgb, #ff6b5e 50%, transparent);
+}
+.actm {
+  color: var(--muted);
+  font-size: 11px;
+  margin: 1px 0 0 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.actdim {
+  color: var(--muted);
+  font-size: 11px;
+}
+.actnone {
+  margin: 2px 0 0 20px;
+}
+.actout {
+  margin: 4px 0 0 20px;
+}
+.actpre {
+  margin: 0;
+  padding: 6px 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  font:
+    11.5px/1.4 "JetBrains Mono",
+    monospace;
+  color: color-mix(in srgb, var(--fg) 88%, var(--bg));
+  max-height: none;
+  user-select: text;
+}
+.s-err .actpre {
+  border-color: color-mix(in srgb, var(--bad) 45%, var(--line));
+  color: #ffb4ad;
+}
+.actbtn {
+  height: 22px;
+  padding: 0 8px;
+  margin: 4px 6px 0 0;
+  border: 1px solid var(--line2, var(--line));
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font:
+    11px "Inter",
+    sans-serif;
+  cursor: pointer;
+}
+.actbtn:hover {
+  color: var(--fg);
+  background: var(--hover);
+}
+.actrow > .actbtn {
+  margin-left: 20px;
+}
+.acta {
+  margin: 2px 0 0 20px;
+  display: flex;
+  flex-wrap: wrap;
+  opacity: 0.4;
+  transition: opacity 0.12s;
+}
+.actrow:hover .acta,
+.acta:focus-within {
+  opacity: 1;
+}
+.actask {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 4px 0 0 20px;
+  color: #f0b860;
+  font:
+    600 11.5px "Inter",
+    sans-serif;
+}
+.actsub {
+  margin: 4px 0 2px 20px;
+  border-left: 1px dashed var(--line2, var(--line));
+  padding-left: 4px;
+}
+.actsub .actrow {
+  padding: 3px 6px;
+  border-bottom: 0;
+}
+.actjump {
+  position: sticky;
+  bottom: 10px;
+  left: 100%;
+  display: none;
+  margin: -36px 12px 0 auto;
+  height: 26px;
+  padding: 0 12px;
+  border-radius: 13px;
+  border: 1px solid var(--accent);
+  background: var(--panel);
+  color: var(--accent);
+  font:
+    600 11px "Inter",
+    sans-serif;
+  cursor: pointer;
+  box-shadow: 0 6px 20px #0008;
+  z-index: 4;
+}
+.act.paused .actjump {
+  display: block;
+}
+body.light .actpre {
+  color: #1f2328;
+}
+body.light .s-err .actpre {
+  color: #b42318;
+}
+/* the narrow rules follow the width of the pane, not of the window */
+.act {
+  container-type: inline-size;
+}
+@container (max-width:560px) {
+  .actcount {
+    margin-left: 0;
+    width: 100%;
+    white-space: normal;
+  }
+  .actt {
+    display: none;
+  }
+  .actrow {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+  .actout,
+  .acta,
+  .actm,
+  .actask,
+  .actnone,
+  .actsub {
+    margin-left: 12px;
+  }
+  .actrow > .actbtn {
+    margin-left: 12px;
+  }
+  .acta {
+    opacity: 1;
+  }
+}
+
+/* the switch between the two views, and the terminals view (terminals.js) */
+.actsw {
+  display: flex;
+  gap: 2px;
+  margin: 0 0 6px;
+}
+.actsw button {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font:
+    500 12.5px "Inter",
+    sans-serif;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.actsw button:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+.actsw button.on {
+  background: var(--line);
+  color: var(--fg);
+}
+.actcmd.one {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#vb.actt {
+  overflow: hidden;
+}
+.aterm {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  container-type: size;
+}
+.aterm .atop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px 2px;
+}
+.aterm .atop .actsw {
+  margin: 0;
+}
+.atn {
+  margin-left: auto;
+  color: var(--muted);
+  font:
+    12px "Inter",
+    sans-serif;
+}
+.atb {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.atl {
+  flex: none;
+  max-height: 34%;
+  overflow: auto;
+  padding: 4px 6px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.ati {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  text-align: left;
+  font:
+    13px "Inter",
+    sans-serif;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.ati:hover {
+  background: var(--hover);
+}
+.ati.on {
+  background: var(--line);
+}
+.ati b {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ati.old b {
+  color: color-mix(in srgb, var(--fg) 75%, var(--bg));
+}
+.ati time {
+  color: var(--muted);
+  font:
+    11.5px "JetBrains Mono",
+    monospace;
+  font-variant-numeric: tabular-nums;
+}
+.ats {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+  justify-self: center;
+}
+.ats.run {
+  background: var(--work);
+  animation: pulse 1s infinite;
+}
+.ats.ok {
+  background: var(--ok);
+}
+.ats.err {
+  background: var(--bad);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ats.run {
+    animation: none;
+  }
+}
+.ath {
+  flex: none;
+  color: var(--muted);
+  font:
+    600 11px "Inter",
+    sans-serif;
+  padding: 8px 8px 4px;
+}
+.ato {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+.atc {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.atc code {
+  flex: 1;
+  min-width: 0;
+  font:
+    12.5px/1.45 "JetBrains Mono",
+    monospace;
+  color: var(--fg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 2.9em;
+  overflow: hidden;
+  cursor: pointer;
+}
+.atc.full code {
+  max-height: 30vh;
+  overflow: auto;
+}
+.atc code::before {
+  content: "$ ";
+  color: var(--accent);
+}
+.atc .ib {
+  flex: none;
+}
+.atx {
+  flex: 1;
+  min-height: 0;
+  padding: 6px 0 0 10px;
+  overflow: hidden;
+}
+.atx .xterm {
+  height: 100%;
+}
+.atf {
+  flex: none;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 6px 10px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font:
+    12px "Inter",
+    sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.atf .p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.atf .s {
+  color: var(--fg);
+  font-weight: 500;
+}
+.atf .s.err {
+  color: var(--bad);
+}
+.atf .s.ok {
+  color: var(--ok);
+}
+.atf button {
+  margin-left: auto;
+}
+.atz {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 6px;
+  color: var(--muted);
+  font:
+    13px/1.5 "Inter",
+    sans-serif;
+  text-align: center;
+  padding: 24px;
+}
+.atz b {
+  color: var(--fg);
+  font-weight: 600;
+  font-size: 14px;
+}
+@container (min-width:820px) {
+  .atb {
+    flex-direction: row-reverse;
+  }
+  .atl {
+    width: 270px;
+    max-height: none;
+    border-bottom: 0;
+    border-left: 1px solid var(--line);
+  }
+}
+.actcmd.desc::before {
+  content: none !important;
+}
+.actcmd.desc {
+  font-family: "Inter", sans-serif;
+}
+.acth .atop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 0 6px;
+}
+.acth .atop .actsw {
+  margin: 0;
+}
+.k-cmd .actn:has(+ .actcmd.desc)::after {
+  content: none;
+}

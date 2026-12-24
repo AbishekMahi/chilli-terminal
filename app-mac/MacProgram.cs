@@ -1,0 +1,386 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Pipes;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using AppKit;
+using Foundation;
+using ObjCRuntime;
+
+// Chilli Terminal for macOS, with the same command line as on Windows (app/Program.cs):
+//   Chilli             the window
+//   Chilli --daemon    the session host, started by the window, without a Dock icon
+//   Chilli --cli ...   chilli-cli (Contents/Resources/bin/chilli-cli runs this)
+static class Program
+{
+    const int HostTrimFirstMs = 15000,
+        HostTrimEveryMs = 60000,
+        HandOverMs = 3000;
+
+    public static void Trim()
+    {
+        GC.Collect(1, GCCollectionMode.Optimized, false);
+    }
+
+    static readonly string[] AgentVariables =
+    {
+        "CLAUDECODE",
+        "CLAUDE_PID",
+        "CLAUDE_EFFORT",
+        "CLAUDE_CODE_ENTRYPOINT",
+        "CLAUDE_CODE_SESSION_ATTENDED",
+        "CLAUDE_CODE_SESSION_ID",
+        "CLAUDE_CODE_SSE_PORT",
+        "TERM_SESSION_ID",
+        "TERM_PROGRAM_VERSION",
+    };
+    static readonly string[] AgentVariableStarts = { "CLAUDE_CODE_CHILD", "CLAUDE_CODE_MESSAGING", "ITERM" };
+
+    // Shells started here must look like top-level sessions, not like children of the agent Chilli was started from.
+    static void CleanEnvironment()
+    {
+        foreach (string k in Environment.GetEnvironmentVariables().Keys.Cast<string>().ToList())
+            if (AgentVariables.Contains(k) || AgentVariableStarts.Any(s => k.StartsWith(s, StringComparison.Ordinal)))
+                Environment.SetEnvironmentVariable(k, null);
+        Environment.SetEnvironmentVariable("COLORTERM", "truecolor");
+        Environment.SetEnvironmentVariable("TERM_PROGRAM", "Chilli");
+    }
+
+    // One of its kind: a lock on a file, which macOS gives back when the program ends, however it ends. Null = there
+    // is one already.
+    static FileStream Only(string name)
+    {
+        string dir = Path.Combine(Profile.LocalDir, "run");
+        Os.PrivateDir(dir);
+        try
+        {
+            return new FileStream(Path.Combine(dir, name + ".lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+    }
+
+    static int Main(string[] args)
+    {
+        if (MachineAsk.Wanted(args))
+            return MachineAsk.Run(args[0]);
+        if (args.Length > 0 && args[0] == "--cli")
+            // the window trusts only this very program, so chilli-cli is a part of it
+            return Cli.Main(args.Skip(1).ToArray());
+        if (Profile.Invalid)
+            return 2;
+        if (Profile.Name.Length > 0)
+            Environment.SetEnvironmentVariable("CHILLI_STATUS_DIR", Path.Combine(Profile.LocalDir, "status"));
+        MacShell.HookDir = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "Resources", "shell"));
+        if (Array.IndexOf(args, "--daemon") >= 0)
+        {
+            var one = Only("host");
+            if (one == null)
+                return 0;
+            CleanEnvironment();
+            ProgPath.LeaveStartFolder();
+            var trim = new System.Threading.Timer(
+                _ => GC.Collect(2, GCCollectionMode.Forced, true, true),
+                null,
+                HostTrimFirstMs,
+                HostTrimEveryMs
+            );
+            new SessionDaemon().Run();
+            GC.KeepAlive(trim);
+            GC.KeepAlive(one);
+            return 0;
+        }
+        var req = LaunchArgs.Parse(args.Where(a => !a.StartsWith("-psn_", StringComparison.Ordinal)).ToArray());
+        if (!string.IsNullOrEmpty(req.shot))
+            try
+            {
+                req.shot = Path.GetFullPath(req.shot);
+            }
+            catch { }
+        ProgPath.LeaveStartFolder();
+        var lck = Only("window");
+        // the window is open already: give it the request
+        if (lck == null)
+        {
+            req.raise = true;
+            try
+            {
+                using (var c = new NamedPipeClientStream(".", Profile.OpenPipe, PipeDirection.Out))
+                {
+                    c.Connect(HandOverMs);
+                    var b = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(req) + "\n");
+                    c.Write(b, 0, b.Length);
+                }
+            }
+            catch
+            {
+                return 1;
+            }
+            return 0;
+        }
+        CleanEnvironment();
+        AppDomain.CurrentDomain.UnhandledException += (s, e) =>
+            MacLog.Write("stopped", e.ExceptionObject as Exception ?? new Exception("unknown"));
+        NSApplication.Init();
+        var app = NSApplication.SharedApplication;
+        app.Delegate = new AppDelegate(req);
+        app.ActivationPolicy = AppDelegate.Hidden ? NSApplicationActivationPolicy.Prohibited : NSApplicationActivationPolicy.Regular;
+        app.Run();
+        GC.KeepAlive(lck);
+        return 0;
+    }
+}
+
+sealed class AppDelegate : NSApplicationDelegate
+{
+    internal static readonly bool Hidden = TestWindowRule.Hidden(
+        Profile.Name,
+        Profile.RoamingDir,
+        Environment.GetEnvironmentVariable("CHILLI_TEST_VISIBLE"),
+        Environment.GetEnvironmentVariable("CHILLI_TEST_HIDDEN")
+    );
+    const int MaxDropped = 10;
+    readonly Req first;
+    MainForm f;
+    bool asked;
+
+    public AppDelegate(Req r)
+    {
+        first = r;
+    }
+
+    public override void WillFinishLaunching(NSNotification n)
+    {
+        NSWindow.AllowsAutomaticWindowTabbing = false;
+        // a held key repeats instead of opening the accents, and macOS does not change what is typed
+        foreach (
+            var k in new[]
+            {
+                "ApplePressAndHoldEnabled",
+                "WebContinuousSpellCheckingEnabled",
+                "WebGrammarCheckingEnabled",
+                "WebAutomaticSpellingCorrectionEnabled",
+                "WebAutomaticQuoteSubstitutionEnabled",
+                "WebAutomaticDashSubstitutionEnabled",
+                "WebAutomaticTextReplacementEnabled",
+                "NSAutomaticTextCompletionEnabled",
+            }
+        )
+            NSUserDefaults.StandardUserDefaults.SetBool(false, k);
+        NSApplication.SharedApplication.MainMenu = MacMenu.Make();
+    }
+
+    public override void DidFinishLaunching(NSNotification n)
+    {
+        f = MainForm.Current = new MainForm(first);
+        f.Open();
+    }
+
+    public override bool ApplicationShouldTerminateAfterLastWindowClosed(NSApplication a)
+    {
+        return true;
+    }
+
+    public override bool ApplicationShouldHandleReopen(NSApplication a, bool visible)
+    {
+        f?.Activate();
+        return false;
+    }
+
+    public override bool SupportsSecureRestorableState(NSApplication a)
+    {
+        return true;
+    }
+
+    public override NSApplicationTerminateReply ApplicationShouldTerminate(NSApplication a)
+    {
+        if (f == null || f.IsDisposed || asked)
+            return NSApplicationTerminateReply.Now;
+        if (!f.Quitting())
+            return NSApplicationTerminateReply.Cancel;
+        asked = true;
+        // sessions stay in the session host
+        return NSApplicationTerminateReply.Now;
+    }
+
+    // Folders and files dropped on the Dock icon or opened with Chilli: a folder starts a session there, a file opens
+    // in the viewer.
+    public override void OpenUrls(NSApplication a, NSUrl[] urls)
+    {
+        foreach (var u in urls.Take(MaxDropped))
+        {
+            string p = u.IsFileUrl ? u.Path : null;
+            if (!SafePath.IsLocalDrivePath(p))
+                continue;
+            var r = new Req { raise = true };
+            if (Directory.Exists(p))
+                r.cwd = p;
+            else
+                r.files.Add(p);
+            if (f == null)
+            {
+                first.raise = true;
+                if (r.cwd != null)
+                    first.cwd = r.cwd;
+                else
+                    first.files.Add(p);
+            }
+            else
+                f.Take(r);
+        }
+    }
+
+    public override NSMenu ApplicationDockMenu(NSApplication a)
+    {
+        var m = new NSMenu();
+        m.AddItem(MacMenu.Item("New Session", "newTab", ""));
+        m.AddItem(MacMenu.Item("New Claude Session", "newClaudeTab", ""));
+        return m;
+    }
+}
+
+static class MacMenu
+{
+    const NSEventModifierMask Cmd = NSEventModifierMask.CommandKeyMask,
+        Shift = NSEventModifierMask.ShiftKeyMask,
+        Alt = NSEventModifierMask.AlternateKeyMask,
+        Ctrl = NSEventModifierMask.ControlKeyMask;
+
+    // The page sees every key first and runs it; the menu shows the usual keys and is used with the mouse.
+    public static NSMenuItem Item(string title, string action, string key, NSEventModifierMask mod = Cmd)
+    {
+        return new NSMenuItem(title, key, (s, e) => MainForm.Menu(action)) { KeyEquivalentModifierMask = mod };
+    }
+
+    static NSMenuItem Sys(string title, string sel, string key, NSEventModifierMask mod = Cmd)
+    {
+        return new NSMenuItem(title, new Selector(sel), key) { KeyEquivalentModifierMask = mod };
+    }
+
+    static NSMenu Sub(NSMenu bar, string title, params NSMenuItem[] items)
+    {
+        var m = new NSMenu(title);
+        foreach (var i in items)
+            m.AddItem(i ?? NSMenuItem.SeparatorItem);
+        bar.AddItem(new NSMenuItem { Submenu = m, Title = title });
+        return m;
+    }
+
+    public static NSMenu Make()
+    {
+        var bar = new NSMenu();
+        var services = new NSMenu("Services");
+        var app = NSApplication.SharedApplication;
+        Sub(
+            bar,
+            "Chilli Terminal",
+            Sys("About Chilli Terminal", "orderFrontStandardAboutPanel:", ""),
+            null,
+            Item("Settings…", "settings", ","),
+            null,
+            new NSMenuItem("Services") { Submenu = services },
+            null,
+            Sys("Hide Chilli Terminal", "hide:", "h"),
+            Sys("Hide Others", "hideOtherApplications:", "h", Cmd | Alt),
+            Sys("Show All", "unhideAllApplications:", ""),
+            null,
+            Item("Quit and End All Sessions", "quitAll", "q", Cmd | Alt),
+            Sys("Quit Chilli Terminal", "terminate:", "q")
+        );
+        app.ServicesMenu = services;
+        Sub(
+            bar,
+            "Shell",
+            Item("New Session", "newTab", "t"),
+            Item("New Claude Session", "newClaudeTab", "L", Cmd | Shift),
+            null,
+            Item("Split Right", "splitRight", "d"),
+            Item("Split Down", "splitDown", "D", Cmd | Shift),
+            null,
+            Item("Close Session", "closeTab", "w")
+        );
+        Sub(
+            bar,
+            "Edit",
+            Item("Copy", "copy", "c"),
+            Item("Paste", "paste", "v"),
+            Sys("Select All", "selectAll:", "a"),
+            null,
+            Item("Find…", "find", "f"),
+            Item("Write a Longer Message", "richInput", "g"),
+            Item("Speak a Message", "voice", "")
+        );
+        Sub(
+            bar,
+            "View",
+            Item("Command Palette…", "palette", "P", Cmd | Shift),
+            Item("Open File…", "quickOpen", "p"),
+            null,
+            Item("Sidebar", "toggleSidebar", "b"),
+            Item("Explorer", "toggleExplorer", "E", Cmd | Shift),
+            null,
+            Item("Zoom In", "zoomIn", "="),
+            Item("Zoom Out", "zoomOut", "-"),
+            Item("Actual Size", "zoomReset", "0"),
+            null,
+            Item("Zen Mode", "zen", "\\"),
+            Sys("Enter Full Screen", "toggleFullScreen:", "f", Cmd | Ctrl)
+        );
+        app.WindowsMenu = Sub(
+            bar,
+            "Window",
+            Sys("Minimize", "performMiniaturize:", "m"),
+            Sys("Zoom", "performZoom:", ""),
+            null,
+            Item("Next Session", "nextTab", "\t", Ctrl),
+            Item("Previous Session", "prevTab", "\t", Ctrl | Shift),
+            Item("Next That Needs You", "nextAsking", "J", Cmd | Shift),
+            null,
+            Sys("Bring All to Front", "arrangeInFront:", "")
+        );
+        app.HelpMenu = Sub(bar, "Help", Item("Chilli Help", "help", "?"));
+        return bar;
+    }
+}
+
+static class DefaultConfig
+{
+    public const string Text = """
+{
+  "shell": "auto",
+  "startDir": "~",
+  "startPage": true,
+  "theme": "coal",
+  "font": { "family": "JetBrains Mono", "size": 14, "weight": 400, "lineHeight": 1.2 },
+  "cursor": { "style": "block", "blink": true },
+  "scrollback": 5000,
+  "copyOnSelect": false,
+  "closeOnExit": true,
+  "notifyOnIdle": true,
+  "idleSeconds": 4,
+  "editor": "",
+  "engine": { "renderer": "webgl" },
+  "ui": { "sidebar": true, "explorer": true, "sidebarWidth": 250, "explorerWidth": 250 },
+  "claude": { "command": "claude", "args": "" },
+  "projects": [],
+  "statusChips": [],
+  "quickActions": [
+    { "label": "/compact", "text": "/compact\r" },
+    { "label": "/clear", "text": "/clear\r" },
+    { "label": "/resume", "text": "/resume\r" },
+    { "label": "/cost", "text": "/cost\r" },
+    { "label": "Esc", "text": "\u001b" }
+  ],
+  "snippets": [
+    { "name": "Review my changes", "text": "Review my uncommitted changes for bugs and risks.\r" },
+    { "name": "Explain this repo", "text": "Explain how this repo is organised and where to start.\r" }
+  ],
+  "keys": {}
+}
+""";
+}

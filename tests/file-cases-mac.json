@@ -1,0 +1,17 @@
+[
+{"p": "/Users/me/notes.txt", "ok": true},
+{"p": "/Users/me/.gitignore", "ok": true},
+{"p": "/Users/me/CON", "ok": true},
+{"p": "/Users/me/ends with dot.", "ok": true},
+{"p": "/Users/me/../x.txt", "ok": true},
+{"p": "/Users/me/dev/x.txt", "ok": true},
+{"p": "/devel/x.txt", "ok": true},
+{"p": "/dev/ttys001", "ok": false},
+{"p": "/dev/fd/1", "ok": false},
+{"p": "/DEV/null", "ok": false},
+{"p": "/./dev/null", "ok": false},
+{"p": "/tmp/../dev/null", "ok": false},
+{"p": "/net/h/x.txt", "ok": false},
+{"p": "//h/x.txt", "ok": false},
+{"p": "C:\\work\\notes.txt", "ok": false}
+]

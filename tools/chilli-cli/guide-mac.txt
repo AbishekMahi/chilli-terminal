@@ -1,0 +1,1084 @@
+=== start | Start here | Start
+Chilli Terminal is a window that keeps shells and coding agents running and shows which one needs the user.
+You are most likely a session inside it. This guide has every feature, shortcut, setting and command of this version; the user has nothing to set up for you.
+
+How it is built
+- Left: the list of sessions, in groups if the user made some. Beside it, when open: the file tree. Middle: the open session, or several
+  as split panes. Panels open next to it (Files, Activity, viewer, help). Bottom: the status bar. Top: search, Needs you, notifications, settings.
+- A session is a shell or an agent. Sessions go on when the window closes. They end when the user quits Chilli completely, updates it
+  or restarts the computer.
+- Session states: working, needs you (it asks something), ready or finished.
+
+What you can do yourself (only what the user asks for)
+- See: chilli-cli ui state (sessions, splits, panels), chilli-cli ui screenshot (picture), chilli-cli ui read ID (text of a session).
+- Arrange: chilli-cli ui split, focus, move, group, rename, close-pane, open-file, panel.
+- New session: chilli-cli ui new --kind claude --cwd FOLDER --name NAME --message TEXT, then chilli-cli ui group ID GROUPNAME.
+- Other sessions: chilli-cli ui manage-status, type, wait, read.
+- Settings: chilli-cli ui settings, chilli-cli ui set KEY VALUE. Buttons and menus: chilli-cli ui actions, chilli-cli ui action NAME.
+- Exact words and options: chilli-cli ui help.
+
+What stays with the user
+- Permission questions, passwords, and what Chilli refuses with "refused" or "disabled". Say what to click instead of trying another way.
+- Never quit Chilli or close a session that works, unless the user asks for exactly that.
+
+How to explain Chilli
+- Look up the topic here first, then answer with the place to click and the shortcut. If it can be done with a command, offer to do it.
+- If the guide does not have it, say that you did not find it. Do not guess names of buttons or settings.
+
+=== persistent-sessions | Sessions that survive closing the window | Sessions
+Every shell runs in a small background session host, so closing the Chilli window does not end your work.
+- Close the window with the x in the title bar: your sessions keep running, until you restart or shut down the Mac.
+- Start Chilli again: every session comes back with its history.
+- To really end everything, use the palette entry "Quit and end all sessions".
+Where: Title bar x; palette
+In the command palette: Quit and end all sessions
+
+=== start-page | Start page | Sessions
+Choose a folder, then start Claude Code, Codex, OpenCode, any other command or a plain shell in it. It opens by itself when Chilli starts with no session.
+- Choose a folder, then click what you want to start. Agents found on this Mac say "Ready".
+- Recent folders start again with one click, with the agent you used there.
+- The box at the bottom of the page turns it off ("startPage": false in config.json): Chilli then starts with a plain shell.
+Where: + > Choose folder and agent…; palette "Start page"
+In the command palette: Start page
+Setting: startPage
+
+=== local-model | Local models | Sessions
+Start an agent with a model that runs on this computer, from Ollama, LM Studio or llama.cpp.
+- + > Local model…, choose a folder, a model and an agent, then Start.
+- The model must be able to use tools and hold at least 25k tokens of text, better 64k.
+- If the model program does not answer after a restart, nothing is started and nothing goes to a cloud model.
+Where: + > Local model…; palette "New session with a local model"
+In the command palette: New session with a local model
+
+=== agent-not-installed | When an agent is not installed | Sessions
+Instead of an error you see the maker's own install command, with Copy and Try again.
+- "Open a shell with this command" types it for you. It runs only when you press Enter.
+- When the installer has finished, press "Try again". Other sessions keep running, and Chilli does not have to be restarted.
+- Agents installed with npm also start on a Windows that blocks scripts; your Windows settings are not changed.
+- "Start it anyway" is for a command that your own shell profile defines.
+Where: In the new session
+
+=== new-claude | New Claude session | Sessions
+Starts Claude Code in a new session, in the folder of the current session.
+- Press the shortcut, or click + (sessions panel, tab strip or status bar) and pick New Claude session.
+- The command that is started comes from "claude.command" and "claude.args" in config.json.
+Where: + menu; palette "New Claude session"
+Shortcut: ⇧⌘L
+In the command palette: New Claude session
+Setting: claude.command, claude.args
+
+=== new-shell | New shell | Sessions
+Opens a new shell in the folder of the current session.
+- Press the shortcut, or + > New shell.
+- Which shell starts: "shell" in config.json. "auto" (default) uses PowerShell 7 when installed, otherwise Windows PowerShell. Any program path works (cmd.exe, bash.exe, wsl.exe).
+- A session with no folder starts in "startDir" (default ~, your home folder).
+Where: + menu; palette "New shell"
+Shortcut: ⌘T
+In the command palette: New shell
+Setting: shell, startDir
+
+=== machines | Machines: your servers and laptops | Sessions
+Terminals and files on your own other computers, through the SSH program that comes with Windows. No account, nobody in between.
+- + menu > Machines (or Settings > Machines) > Add machine. Type its address and your user there, or pick one from your own ssh settings. The other machine needs an SSH server (most Linux servers have one).
+- Chilli makes a separate key with a passphrase and shows one line to paste on the other machine. The first time, compare the fingerprint. If it ever changes, Chilli stops and says so.
+- Terminal opens a session there. With tmux on that machine your work survives a lost connection and closing the session here; without it, what runs there ends. Chilli says which one it is.
+- Files opens the machine in the file explorer: open, edit, save, upload, download. A file that changed meanwhile is never overwritten by a save without asking.
+- "Only folders I pick" uses a separate user that the other machine itself locks into those folders (Linux; Chilli shows the setup lines). A normal login always reaches everything its user can.
+- Lock forgets the passphrase. Remove deletes Chilli's key and shows the line to take out on the other side. AI agents, watchers and the phone page cannot see or use machines.
+Where: + menu; palette "Machines…"; Settings > Machines
+In the command palette: Machines…, Machine: terminal on *, Machine: files on *
+
+=== close-session | Close a session | Sessions
+Ends the session and the program running in it. Chilli asks first.
+- Press the shortcut, or hover a session and click x, or middle-click it, or right-click > Close session.
+- "Don't ask me again" in that dialog turns the question off (see Troubleshooting to turn it back on).
+- When a program ends by itself with exit code 0 the session closes ("closeOnExit"); otherwise it waits for a key.
+Where: Session card x; card menu; palette
+Shortcut: ⌘W
+In the command palette: Close session
+Setting: closeOnExit
+
+=== switch-sessions | Switch between sessions | Sessions
+Move to the next or previous session, or pick one from the list or the palette.
+- ⌃⇥ and ⌃⇧⇥ cycle through sessions.
+- Click a session in the sessions panel or tab strip.
+- Type a session name in the palette: every open session is listed there.
+Where: Sessions panel; palette
+Shortcut: ⌃⇥, ⌃⇧⇥
+In the command palette: <session title> — <folder>
+
+=== needs-you | Needs you: one list of sessions that wait for you | Sessions
+The "Needs you" button in the title bar counts the sessions that ask something, hit a usage limit or stopped with an error. Click it to see them all, and answer without looking for the session.
+- Click "Needs you" in the title bar, or press the shortcut. The one waiting longest is on top; finished sessions are at the bottom.
+- For Claude Code you see the exact command and the same choices Claude offers. Your click answers that one question. Chilli looks at the screen again first: if the question changed, nothing is sent.
+- A long command must be scrolled to its end before you can say yes.
+- "Open session" goes to the session. It is the only button when Chilli cannot read the whole question (passwords, trust questions, cut-off commands, other agents).
+- "Desktop pop-ups" turns the Windows messages on or off; "Send a test notification" shows one, so you know they work.
+- Only a real click answers. The command line and scripts cannot.
+Where: Title bar
+Shortcut: ⇧⌘Y
+In the command palette: Needs you: sessions waiting for you
+
+=== other-agents | Codex, OpenCode and other agents | Sessions
+Chilli shows working, needs you and finished for Claude Code, Codex and OpenCode, and makes a fair guess for other programs.
+- Nothing to set up, and Chilli never changes an agent's own settings. It reads the status the agent sends to the terminal, its title, or the last lines on the screen.
+- To add an agent, put an entry under "agents" in config.json: id, name, process (its .exe names), title and screen patterns. See docs/AGENTS.md.
+- Agents you add are listed with "Open session" only: answer buttons need a check that is built in for Claude Code.
+Where: config.json
+Setting: agents
+
+=== next-asking | Jump to the session that needs you | Sessions
+Goes to the next session that is waiting for an approval or an answer (red pulsing dot).
+- Press the shortcut. In a split view it focuses that pane.
+- If nothing is waiting, Chilli says so.
+Where: Palette
+Shortcut: ⇧⌘J
+In the command palette: Go to the next session that needs you
+
+=== rename | Rename a session | Sessions
+Give a session your own name. Claude sessions otherwise follow Claude's own session title.
+- Double-click the session (or right-click > Rename), type, press Enter. Esc cancels; clicking elsewhere keeps what you typed. The name stays after a restart.
+- In a Claude session Claude gets the same name (/rename) as soon as it waits with an empty input. If you use /rename in Claude later, the tab follows.
+- Right-click > "Reset to Claude's session name" goes back to the automatic name.
+Where: Session card; card menu; palette
+In the command palette: Rename session
+
+=== status-dots | Session status dots | Sessions
+A dot on each session: yellow pulsing = working, green = finished, red pulsing = needs you.
+- Look at the dot next to each session name, pane header or group header.
+- "Finished" means no output for a few seconds after a burst of work (Settings > Notifications).
+Where: Sessions panel, tab strip, pane headers
+Setting: notifyOnIdle, idleSeconds
+
+=== filter-sessions | Filter the session list | Sessions
+Type in the box at the top of the sessions panel to show only matching sessions (name or folder).
+- Click "Find a session…" at the top of the sessions panel and type.
+Where: Sessions panel
+
+=== reorder-groups | Reorder and group sessions | Sessions
+Drag sessions to reorder them and put them in named, coloured groups.
+- Drag a session up or down (or right-click > Move up / Move down).
+- Right-click a session > Move to new group, or Move to <group>; drop a session on a group header to add it.
+- Click a group header to collapse it, double-click to rename it, drag it to move the whole group.
+- Right-click a group header: Rename, Move group up/down, Expand/Collapse, Open this group as splits, Ungroup all, Close all in group.
+Where: Sessions panel / tab strip
+
+=== card-menu | Session menu | Sessions
+Right-click a session (or its ... button) for rename, move, groups, splits, copy folder path, open folder in Finder and close.
+- Right-click a session, or hover it and click ...
+Where: Sessions panel / tab strip
+
+=== launchers | Launchers | Sessions
+Your own one-click starters: a Claude session, a shell or a command, in a folder you choose, with options, a first message and a group.
+- Settings > Launchers > + Add launcher. Fill in Name, Type, Folder and the optional fields.
+- "Run now" tests it; your launchers appear in the + menu.
+- Older "projects" in config.json become launchers once, automatically.
+- A tool can add one for you: "launchers": [{"name": "App", "folder": "/Users/you//code//app", "kind": "claude"}] in config.json; each is added once.
+- Claude options are limited to an allow-list (see "Launcher Claude options allow-list"); --add-dir and --dangerously-skip-permissions work only here, in your own launchers.
+Where: + menu; Settings > Launchers
+In the command palette: Claude in *, Shell in *
+Setting: projects, launchers
+
+=== snippets | Snippets and quick actions | Sessions
+Text you send to the current session from the palette, defined in config.json.
+- Add "snippets": [{"name": "Review", "text": "Review my changes\r"}] to config.json (\r = Enter).
+- "quickActions": [{"label": "/compact", "text": "/compact\r"}] works the same way.
+- In the palette they show as "Send: <name>" and "Send <label>".
+Where: Palette (config.json only)
+In the command palette: Send: *, Send *
+Setting: snippets, quickActions
+
+=== idle-trim | Trim history of idle sessions | Sessions
+Optional: clears the scrollback of background sessions that were quiet and unvisited for a while, to save memory.
+- Set "idleScrollbackTrim" in config.json to a number of minutes (0 = off, the default).
+- The session host keeps the full history; only the window's copy is cleared.
+Where: config.json only
+Setting: idleScrollbackTrim
+
+=== captured-images | Captured images | Sessions
+When a session prints the path of an image (a screenshot Claude took), a small preview appears next to that line and in a strip at the top right.
+- Click a preview to open the image in the viewer; Clear hides the strip.
+- Turn the inline previews off with "ui": {"inlineImages": false} in config.json.
+Where: Terminal, top right
+Setting: ui.inlineImages
+
+=== workspaces | Workspaces | Sessions
+Save the open sessions (folders, names, groups, split layout, text size, tab strip, Claude conversation ids) to an encrypted file and open them again later.
+- Palette "Save workspace…" opens Settings > Workspaces: type a name, keep "Mac user account" protection or tick "Protect with a passphrase" (10+ characters, cannot be recovered).
+- The same page lists them; Open adds its sessions next to yours (nothing is closed). Rename, Delete and Export are in the list.
+- Claude sessions resume their conversation only after you pick "Resume conversations"; no saved command is ever run.
+- Files: ~/Library/Application Support/Chilli/workspaces/*.emws (with a .bak). Details: docs/WORKSPACES.md.
+Where: Settings > Workspaces; palette
+In the command palette: Workspaces…, Save workspace…
+
+=== phone-remote | Phone access | Sessions
+See your sessions on your phone, on any network, and answer their questions if you allow it. Off by default.
+- Settings > Phone: choose a phone password and how to connect, press Connect a phone and scan the code with the phone's camera. The code works once, for 2 minutes; the phone then asks for the password. Without it a link or a borrowed phone opens nothing.
+- On the phone a Claude session opens as a chat; Terminal shows its screen. The ... button copies the link of the session, its ID, the command to continue it and all links in it. Every session has its own address.
+- Open on phone… in the menu of a session shows a code that opens exactly this session.
+- With answers allowed: write or speak a message and add up to 5 photos or files (15 MB each). They are kept in a private folder on the computer for 7 days. Speech is turned into text by the phone's browser, not by Chilli.
+- Lock now on the phone, or Lock all phones in Chilli, asks for the password again. So do 5 minutes away. Five wrong tries remove the phone.
+- Ways to connect: a free Cloudflare address (no account, new after Chilli closes), Tailscale for your own devices only, Tailscale with a public address, or your own address through a Cloudflare tunnel or server. With all but the first, the address and your phones stay. Chilli shows what is missing and installs nothing by itself. How: docs/REMOTE.md.
+- A new phone can look, not answer. Allow answers… gives it Yes and No as buttons and short messages to a waiting Claude, until phone access stops. Other choices, like "don't ask again", stay on the Mac.
+- Alerts and sound on the phone work only while the page is open. Nothing arrives when it is closed.
+- While it is on, the status bar shows "Phone access on" with Stop. It also switches itself off after the time you set. Risks: docs/REMOTE-SECURITY.txt.
+Where: Settings > Phone
+In the command palette: Phone access…, Phone access: stop now
+
+=== chilli-cli | chilli-cli (script your sessions) | Sessions
+A console tool that opens sessions in Chilli, types into them, waits for output and reads the screen: for scripts, build tools and Claude Code itself.
+- chilli-cli new --cwd /Users/you/work/app --name tests --json, then chilli-cli send <id> "npm test" --enter.
+- chilli-cli wait <id> --match "Tests:" --timeout 600 (exit code 0 ok, 1 error, 2 timeout); chilli-cli capture <id> --lines 40.
+- Also status, list, resize, kill; --json everywhere. Sessions it starts are normal sessions you can watch and type into.
+- It talks only to a pipe owned by your Mac user account and served by the Chilli.exe next to it. An older session host answers host_too_old until it is restarted. Details: docs/CLI.md.
+Where: Command line (chilli-cli.cmd)
+
+=== while-away | While you were away | Sessions
+A small card says what each session did while you were away: files changed, commands, errors, and whether tests really ran.
+- It shows by itself when you were gone for 3 minutes or more and something happened. Click a file to open it, a session name to go there, or x to close it.
+- The test line comes from the command and its exit code, never from what the agent says. "Unknown" means Chilli could not be sure, for example because the output was piped into another program.
+- A warning shows when files changed after the last test run, or when no test run was seen.
+- Commands and tests are read for Claude Code sessions. For every other agent or shell the card lists the files that changed in the folder.
+Where: Card over the terminal; status bar; palette
+In the command palette: While you were away
+Setting: away.show
+
+=== keep-awake | Keep the Mac awake | Sessions
+While an agent works, your Mac does not go to sleep. When all are finished or wait for you, it may sleep again.
+- The status bar says "Mac stays awake" while it is on. The screen can still turn off.
+- On battery it is off unless you turn on "Also on battery".
+- About a minute after the last agent stops, normal sleep is allowed again. Closing the Chilli window also ends it. Your energy settings are never changed.
+- Closing the laptop lid can still put the Mac to sleep.
+Where: Status bar; Settings > While you are away
+Setting: keepAwake.on, keepAwake.battery
+
+=== task-queue | Task queue | Claude
+Write a list of tasks for a session. Each one is sent when the session is idle at an empty input. It waits when you type or the session asks something, and pauses on an error, a limit or anything unclear.
+- Right-click a session > Task queue, or run "Task queue" from the palette.
+- Write a task and press ⌘↩ or Add task. Change the order, edit or remove tasks that were not sent yet.
+- "Sent, agent went idle" does not mean the work is right: check the results.
+- After a restart of Chilli the queue is paused and shows its tasks in full. Read them, then press Resume.
+- A question anywhere in the last part of the reply holds the queue, also one above a list of choices. "Send next anyway" goes on without an answer.
+Where: Session menu; palette; status bar while in use
+In the command palette: Task queue
+
+=== continue-after-reset | Continue after the usage limit | Claude
+Turn it on for one session: when the usage limit resets, Chilli sends your continue text once, only if the session still stands at the limit with an empty input. Off after a restart.
+- Open Task queue in that session and tick "Continue this session after the reset". You can change the text; after a restart of Chilli it is the standard text again.
+- Claude Code can often continue by itself. When it says so on the screen, Chilli sends nothing.
+- The reset time comes only from the agent. When it is unknown, Chilli says so and sends nothing.
+- Codex and OpenCode are prepared from their documentation and not checked with the real programs yet.
+Where: Task queue; plan usage in the status bar shows the countdown
+
+=== context-chip | Context window and plan usage | Claude
+Status bar chips with the exact context use of this Claude session and your 5-hour / weekly plan usage.
+- Start the session from Chilli (+ or a launcher) so Claude reports exact numbers.
+- Click either chip for details: tokens left, model, session cost, reset times, and buttons that send /context, /usage, /cost or /compact.
+- Sessions not started by Chilli show an estimate; "claude.contextWindow" sets the window size used for it.
+Where: Status bar (Claude sessions)
+Setting: claude.contextWindow
+
+=== activity | Activity | Claude
+The commands Claude runs in this session, like the terminal panel of a code editor: builds, tests and everything else, with their output live.
+- Press the shortcut, click the Activity chip, or pick "Activity" in the palette. It follows the session you are in.
+- "Terminals": running commands on top, finished ones below. Click one to see its output; colours and progress bars look as in a terminal. Scroll up to read, scroll down to follow again.
+- The buttons next to the command copy its output, or copy the command and open a shell in its folder (nothing is run).
+- "All steps": everything Claude did, one line each: commands, file changes, searches, web, sub-agents. Click a line for details; filter by text or kind.
+- Tokens and passwords are hidden; "Show secrets" in "All steps" shows them. Nothing is read while the view is closed.
+Where: Viewer pane; Activity chip
+Shortcut: ⇧⌘A
+In the command palette: Activity, Activity: commands only, Activity: errors only
+Setting: activity.previewLines, activity.pollMs
+
+=== files-feed | Files in this session | Claude
+What this conversation touched: files Claude edited with the lines added and removed, pictures you sent, pictures Claude took or opened, and files it mentioned.
+- Click the Files chip in the status bar (or the palette entry). It follows the session you are in.
+- "Edited" shows + and - lines and five squares, like a pull request: all edits of this conversation added up, also those made by shell commands.
+- "Pictures" shows them as small images. Click one to open it, even when the file itself is gone.
+- Click a file to open it; right-click for open with, add path to session, copy path, show in Finder.
+Where: Files chip; viewer pane
+In the command palette: Files and images in this session
+
+=== notifications | Notifications | Claude
+The bell lists sessions that finished or exited; questions are in the "Needs you" list. Desktop pop-ups tell you when Chilli is in the background.
+- Click the bell in the title bar. Click an item to go to that session.
+- "Desktop pop-ups" in the bell, or Settings > Notifications > Desktop pop-ups. Clicking a pop-up opens that session.
+- Entries for other sessions have an Open button that goes there.
+- "Send a test notification" in the palette, or Send test in Settings > Notifications, shows how it looks.
+Where: Title bar bell
+In the command palette: Send a test notification
+Setting: notify.toast
+
+=== finished-detection | "Finished" and "needs you" notifications | Claude
+Chilli notices when a busy session goes quiet (finished) and when Claude shows a permission prompt or question (needs you).
+- Settings > Notifications: "Tell me when a session finishes" and "Finished after" (seconds).
+- The same notification is not repeated for a minute or two.
+Where: Settings > Notifications
+Setting: notifyOnIdle, idleSeconds
+
+=== status-chips | Status chips | Claude
+Buttons in the status bar that type a command into the Claude session (none for new users; add your own under statusChips in config.json).
+- Set "statusChips": [{"label": "/compact", "text": "/compact\r"}] in config.json.
+- They show only in Claude sessions and only when there is room (hidden below 1150 px).
+Where: Status bar (wide windows)
+Setting: statusChips
+
+=== claude-keys | Keys inside a Claude session | Claude
+⇧↩ types a new line in Claude's prompt; ⌘B goes to Claude (run in background), not to the sessions panel.
+- In a Claude session press ⇧↩ for a new line.
+- ⌘B there is Claude's own key. Use the title-bar button to show or hide the sessions panel.
+Where: Claude sessions
+Shortcut: ⇧↩, ⌘B (in a Claude session)
+
+=== ui-agent-env | This session's id (CHILLI_SESSION_ID) | Claude
+Every session Chilli starts knows its own number in CHILLI_SESSION_ID (and CHILLI_TAB_ID), so Claude can say "split below this session".
+- PowerShell: $env:CHILLI_SESSION_ID. cmd: %CHILLI_SESSION_ID%.
+- Set for PowerShell and cmd sessions, Claude sessions and command launchers started by this window; sessions that were already running keep no value.
+Where: Inside every session
+
+=== preview-agent | Let agents see the preview | Claude
+Claude (through Chilli's agent API) can read the preview's address, page text, console and failed requests, take screenshots at a width, reload it and open other local addresses. It cannot run script in the page or reach other sites.
+- Off by default. Turn it on with … > Let agents see this preview (Chilli asks first), or "preview": {"allowAgent": true} in config.json.
+- While it is on the pane shows "Agents can see this preview"; click it to turn access off.
+- While the preview is signed in, agents are blocked until you click "Agents blocked: signed in" and allow it; that ends when the preview closes. No call returns cookies.
+- Claude may open and read only localhost pages, and local files from a folder you opened in the preview yourself in this run; LAN and allowHosts pages stay yours.
+- Every call is logged without content in ~/Library/Application Support/Chilli/logs/preview-agent.log. Details: docs/BROWSER-AGENT-API.txt.
+Where: Preview pane, … menu and footer
+Setting: preview.allowAgent
+
+=== explorer | File explorer | Files & editor
+A folder tree of the current session's folder, with Files, Changes (git) and Find tabs. It updates as files change.
+- Press the shortcut or the folder button in the title bar.
+- Click a file to view it; hover a row and click @ to insert its path into the session; drag a row onto the terminal.
+- Right-click a row: open in the editor or viewer, open with another app, New shell / New Claude session here, Add path to session, Copy path, Show in Finder.
+- Drag its edge to resize.
+Where: Left of the terminal
+Shortcut: ⇧⌘E
+In the command palette: Toggle file explorer
+Setting: ui.explorer, ui.explorerWidth
+
+=== git-view | Git view (history, changes, who changed a line) | Files & editor
+Shows the commits of the repository with a graph of its branches, what each commit changed, the history of one file and who changed each line. It only reads; it never changes your repository.
+- Open the file explorer, click the git icon (Changes) and press History.
+- Click a commit to see its message and files; click a file to see its changed lines.
+- Click a changed file in the Changes tab to compare it with the last commit.
+- Right-click a file and choose File history (git) or Who changed each line (git).
+- Pick a branch or type in "Find a commit" at the top.
+Where: File explorer > Changes > History; right-click a file
+In the command palette: Git history, Git: history of this file, Git: who changed each line
+
+=== changes | Changes (git status) | Files & editor
+The file explorer's Changes tab lists modified, added, deleted and untracked files of the repository.
+- Open the file explorer and click the git icon (Changes).
+- The first time in a repository Chilli asks: "Show changes in this folder?". Git runs there only after you press the button.
+- The Files tab then shows a letter behind changed files (M changed, A added, U new) and a dot on their folders.
+- Settings > Git folders lists the folders you allowed; Remove makes Chilli ask again.
+Where: File explorer > Changes; Settings > Git folders
+
+=== find-files | Find files by name | Files & editor
+The file explorer's Find tab searches file names under the current folder.
+- Open the file explorer, click the magnifier tab, type 2 or more letters.
+Where: File explorer > Find
+
+=== quick-open | Quick open (go to file) | Files & editor
+Type part of a file name to open it; your recent viewer files are listed first.
+- Press the shortcut and type.
+- "Open file…" in the palette opens a full path you type.
+Where: Palette
+Shortcut: ⌘P
+In the command palette: Go to file, Open file…, <recent file>
+
+=== viewer | File viewer | Files & editor
+Shows Markdown, code with colours, images, SVG, PDF, audio/video, CSV tables, JSON trees, zip contents and a hex preview of other files.
+- Click a path in the terminal, an explorer row or a Files row. Each opens in a viewer tab.
+- Big files show the first or last 1 MB ("Show the start / end").
+- The header shows only what fits: pencil (edit) for text Chilli can edit, open externally and ... (more) for real files; panels (Activity, Files, Preview) show just the title and x.
+- The header x closes all viewer tabs and the viewer; a tab's own x (or middle click) closes only that tab. Unsaved edits are asked about first.
+- Right-click a tab: Close tab, Close other tabs, Close all tabs. ⌘W closes the active tab while the focus is in the viewer (in the terminal ⌘W stays delete-word).
+- Drag the viewer's left edge to resize.
+Where: Right of the terminal
+Shortcut: ⌘W (in the viewer), Middle-click a viewer tab
+
+=== file-menu | Open with, reveal, copy path | Files & editor
+Every file (explorer, viewer header and tabs, Files view, palette) offers the same menu.
+- Right-click a file, or the ... button in the viewer header.
+- Open in viewer, Edit in Chilli, Open in external editor ("editor" in config.json, default Notepad), Open with default app, Show in Finder, Copy path.
+- With a file open, the palette lists the same actions for it.
+Where: Every file context
+In the command palette: Edit this file in Chilli, Open this file in external editor, Open this file with default app, Show this file in Finder, Copy this file's path
+Setting: editor
+
+=== editor | Built-in editor | Files & editor
+Edit a text file inside Chilli. Saving keeps its encoding, BOM and line endings and refuses if the file changed on disk.
+- Open a file, press the pencil (or "Open in Chilli editor").
+- ⌘S save, ⌘Z / ⌘Y undo / redo, ⌘F find (Enter / ⇧↩, F3), ⌘L go to line, Tab inserts a tab, Esc closes the find bar.
+- A dot on the viewer tab marks unsaved changes; closing asks Save / Don't save / Cancel. "Done" goes back to the read-only view.
+- Files over 2 MB, or not UTF-8 / UTF-16, open read-only.
+Where: Viewer pane
+Shortcut: ⌘S, ⌘Z, ⌘Y, ⇧⌘Z (in the editor), ⌘F, F3, ⌘L, Tab, Esc
+
+=== scripts-safe | Scripts are never run | Files & editor
+Scripts (.ps1 .bat .cmd .js .py .sh .reg ...) open as text with a yellow "Script: Chilli never runs it" line.
+- You can still edit them with the pencil.
+- "Open with default app" on a script only shows it in Finder.
+Where: Viewer
+
+=== paths-links | Clickable paths and links | Files & editor
+File paths printed in the terminal open in the viewer, folder paths open in the explorer; web links open with one click: localhost in the preview, others in your browser.
+- Click a path (path:line or file(line,col) jumps to the line). Quoted paths with spaces, ~\..., .\ and ..\ paths (from the session's folder), file:/// and forward slashes work; a path that wraps onto the next line is one link.
+- Click a folder path: the explorer opens at that folder (↩ on its top row goes back to the session folder). Shift+click any path: reveal it in Finder.
+- A path that does not exist shows "Not found" with Copy path and, when its folder exists, Open parent folder.
+- Click a web link; hover it first to see where it really goes. While a program in the session uses the mouse, use Cmd+click.
+- Cmd+click a localhost link to open it in your browser instead of the preview.
+- Chilli asks first when a link's text names another site than the one it goes to.
+Where: Terminal
+Shortcut: Cmd+click, Shift+click
+
+=== attach | Attach and drop files | Files & editor
+Adds file paths to the current session: pick files, drop them from Finder, or paste copied files or an image.
+- Click the "Attach" chip (or the palette entry) and pick files.
+- Drag files from Finder onto the terminal.
+- ⌘V with copied files pastes their quoted paths; a copied image is saved as a PNG and its path pasted.
+Where: Status bar Attach chip
+In the command palette: Attach files to the session
+
+=== rich-input | Rich input box | Files & editor
+A larger text box for writing a long prompt before sending it to the session.
+- Press the shortcut or click the "Rich input" chip.
+- Enter = new line, ⌘↩ = send, Esc = close.
+- Attach adds files, Speak starts the voice input of your system. The words go into the box; you send them.
+Where: Status bar
+Shortcut: ⌘G
+In the command palette: Rich input, Speak a message
+
+=== preview | Localhost preview | Files & editor
+A pane next to the terminal that shows your local web app (localhost, 127.0.0.1, [::1] or a local .html file), with device sizes and a console / network panel. Not a general browser.
+- Press the shortcut or run "Preview: open localhost…" and type an address such as 5173, localhost:3000 or /Users/you/site/index.html.
+- Back, forward and reload are in the bar; the device menu lays the page out at 400, 820 or 1440 px (or a custom size) and scales it to fit; rotate swaps width and height.
+- Close it with the × on its viewer tab, "Preview: close" or the shortcut again: its process ends and its memory is freed.
+- The last address is remembered for each session folder.
+Where: Viewer pane (right); covers the window when it is narrow
+In the command palette: Preview: open localhost…, Preview: reload, Preview: close
+Setting: preview, preview.engine, preview.devtools
+
+=== preview-chip | Open preview chip | Files & editor
+When a terminal prints a local URL (for example "Local: http://localhost:5173/"), a small chip offers to open it in the preview.
+- Start your dev server in a session; the chip "Preview localhost:5173" appears in the status bar.
+- Click it to open the preview. It never opens anything by itself; × hides it until a new URL is printed.
+Where: Status bar, next to the folder chip
+
+=== preview-console | Preview console and network | Files & editor
+Console messages, uncaught errors, and failed, blocked or slow requests of the previewed page, plus page info.
+- Press the >_ button in the preview bar (the red number counts errors) or run "Preview: show console and network".
+- Console keeps the last 1000 entries (filter by level or text, Clear, Copy); Network keeps the last 500 failed / 400+ / blocked / slow requests, without headers or bodies; secret-looking query values show as redacted.
+- "Preview: copy console log" copies the log as text. Capture runs only while the panel is open (or Agent access is on).
+Where: Preview pane, bottom panel
+In the command palette: Preview: show console and network, Preview: copy console log
+
+=== preview-screenshot | Preview screenshot | Files & editor
+Copies a PNG of the previewed page to the clipboard.
+- Run "Preview: screenshot" or … > Screenshot in the preview bar.
+- The file is also kept for 10 minutes in a private folder (~/Library/Application Support/Chilli/preview-shots) and deleted when the window closes.
+Where: Preview pane, … menu
+In the command palette: Preview: screenshot
+
+=== preview-autoreload | Preview auto-reload | Files & editor
+Reloads the preview when a file in the session folder (or the folder of a local .html file) changes. Off by default.
+- … > Auto-reload on file changes in the preview bar.
+- node_modules and .git are ignored; most dev servers already reload by themselves.
+Where: Preview pane, … menu
+
+=== preview-signin | Stay signed in (preview) | Files & editor
+The preview can keep its own sign-ins and site data between uses, apart from Chilli and your browsers. Off by default.
+- … > Stay signed in in the preview bar, or Settings > Preview.
+- Delete saved sign-ins… closes the preview and removes everything it saved from this Mac; turning the option off does the same.
+- While the preview is signed in, a link to a port you have not opened since Chilli started asks first: a sign-in for this Mac goes to every port on it.
+- It uses more memory while it is open, because it runs its own browser engine.
+- While the preview is signed in, agents are blocked until you allow them for that opening.
+Where: Preview pane, … menu; Settings > Preview
+Setting: preview.openLinks
+
+=== preview-import | Import sign-ins from a file | Files & editor
+Use a sign-in you exported from your browser (cookies.txt or the JSON of a cookie extension) in the preview.
+- … > Import sign-ins from a file…, choose the file, then tick the sites.
+- Only sites the preview can open are offered: this Mac, and names in preview.allowHosts. Internet sites are left out.
+- Delete the file afterwards: anyone who has it can sign in as you. Chilli keeps no copy.
+- Chilli never reads the cookies of Chrome, Edge, Brave, Firefox or other browsers itself.
+Where: Preview pane, … menu; Settings > Preview
+In the command palette: Preview: import sign-ins from a file…
+
+=== splits | Split panes | Splits
+Several sessions side by side or stacked in one view. Each pane is a normal session.
+- Split right or split down: a new session in the same folder. In a Claude pane Chilli asks: Claude session or shell.
+- Click a pane (or use the focus keys) to type in it; only the focused pane gets your keys.
+- "exit" in a pane, or its x, closes only that pane.
+- Below about 600 px wide the panes stack; a view holds at most 9 panes.
+Where: Terminal area; pane headers
+Shortcut: ⌘D, ⇧⌘D
+In the command palette: Split right, Split down, Split right: new Claude session here, Split right: new shell here, New Claude session here (same folder), New shell here
+
+=== pane-focus | Move between panes | Splits
+Moves the focus to the pane left, right, above or below.
+- Alt+Shift+Arrows, or Ctrl+Alt+Arrows (some graphics drivers use those to rotate the screen).
+- Outside a split these keys reach your program as usual.
+Where: Split view
+Shortcut: ⌥⌘←, ⌥⌘→, ⌥⌘↑, ⌥⌘↓, , , , 
+
+=== pane-resize | Resize panes | Splits
+Make the focused pane bigger or smaller.
+- Drag the line between panes; double-click it for equal sizes.
+- ⌥⇧⌘→/Down = bigger, Left/Up = smaller.
+- "Equalize panes" (palette or pane menu) evens them out.
+Where: Split view
+Shortcut: ⌃⌘←, ⌃⌘→, ⌃⌘↑, ⌃⌘↓
+In the command palette: Equalize panes
+
+=== pane-zoom | Zoom a pane | Splits
+Shows only the focused pane; press again to show all. A zoomed pane stays zoomed after reopening.
+- Press the shortcut, the zoom button in the pane header, or double-click the header.
+- Inside the built-in editor ⇧⌘Z is redo.
+Where: Pane header
+Shortcut: ⇧⌘↩
+In the command palette: Zoom this pane, Restore all panes
+
+=== pane-menu | Move, take apart and close splits | Splits
+Rearrange a split view or turn it back into separate sessions.
+- Drag a pane's header onto another pane's edge to move it; drag any session from the list onto a pane edge to add it.
+- Pane menu (... or right-click the header): Split right/down, Zoom, Equalize, Move out of the split, Close splits (keep the sessions), Close this pane.
+- Group menu: "Open this group as splits" / "Close splits". Session menu: "Split with the current session", "Open the sessions in this folder as splits".
+Where: Pane header; session and group menus
+In the command palette: Move this pane out of the split, Close splits (keep the sessions), Close this pane, Open the sessions in this folder as splits
+
+=== layout-templates | Layouts | Splits
+Open a ready-made layout of new sessions in the current folder: Dev: 3 sessions, Claude + shell split, 2x2 grid, or your own.
+- Palette: type "Layout:" and pick one; it opens new sessions in the current folder (nothing is closed, no command is run).
+- "Save current layout…" keeps the current split shape and session kinds as your own layout (up to 20).
+Where: Palette
+In the command palette: Layout: *, Save current layout…
+
+=== split-new-sessions | Open new sessions as a split | Splits
+New sessions can open next to the focused pane instead of on their own: from the + menu, the new-session keys, your launchers and chilli.cmd.
+- Settings > Layout & size > New sessions open as: On their own (default), Split right or Split down.
+- The new pane runs what you asked for (Claude session, shell or launcher) in its folder, or the focused pane's folder if none is given.
+- One launch only: chilli.cmd --claude --cwd "/Users/you/code/app" --split right (or down), whatever the setting.
+- Palette: "Split right: choose what to run" (or down) asks Claude session or shell. "Split right" alone asks only in a Claude pane. Before 1.5 it was called New session as split.
+- If the split is full (9 panes) or there is no room, it opens on its own and says so. Below about 600 px the panes stack.
+Where: Settings > Layout & size; palette; command line
+In the command palette: Split right: choose what to run, Split down: choose what to run, Claude session in the new pane, Shell in the new pane
+Setting: splits.newSessionAsSplit
+
+=== splits-restore | Splits come back | Splits
+Your split layout is saved and restored when you reopen Chilli. Restored panes never re-run commands.
+- Nothing to do: close and reopen the window.
+Where: Automatic
+
+=== tab-strip | Tab strip position | Tab strip & layout
+Sessions as a panel on the left (default) or right, or as a strip above or below the terminal.
+- Settings > Layout & size > Where sessions are listed, or type "Tab strip" in the palette.
+- In a strip: the wheel scrolls it, ‹ › appear when it overflows, + at the end, x on each session, groups show as coloured chips.
+- On the right, drag the panel's left edge to resize it.
+Where: Settings > Layout & size
+In the command palette: Tab strip: left, Tab strip: top, Tab strip: bottom, Tab strip: right
+Setting: tabs.position
+
+=== session-list-look | Look of the session list | Tab strip & layout
+Arrange sessions by who needs you, by folder or by hand. Make them roomy, slim or a narrow strip of hexagons whose colour shows the state. The second line says what each session is doing.
+- Click the three hexagons next to + and choose; the list changes at once.
+- "Needs you first" puts waiting sessions on top, then working, finished and quiet ones.
+- Dragging sessions and your own groups belong to "My order"; they are kept while you use another order.
+Where: Next to + in the sessions list; Settings > Layout & size
+In the command palette: Session list: change the look, Session list: needs you first, Session list: by folder, Session list: my order
+Setting: list.arrange, list.size, list.line
+
+=== sessions-panel | Show or hide the sessions panel | Tab strip & layout
+Toggles the list of sessions (left or right panel).
+- Press the shortcut or the panel button in the title bar. In a Claude session ⌘B goes to Claude, so use the button there.
+Where: Title bar
+Shortcut: ⌘B
+In the command palette: Toggle sessions panel
+Setting: ui.sidebar, ui.sidebarWidth
+
+=== panel-sizes | Panel sizes and interface size | Tab strip & layout
+Resize the panels, and scale text and panels together.
+- Drag a panel's edge (double-click resets it), or Settings > Layout & size > Sessions panel width / File explorer width.
+- ⌘+ and ⌘- make text and panels bigger or smaller together; ⌘0 resets. Also Settings > Layout & size > Interface size.
+Where: Settings > Layout & size
+Shortcut: ⌘=, ⌘-, ⌘0
+In the command palette: Zoom in, Zoom out, Reset zoom
+Setting: pz, font.size
+
+=== zen | Zen mode | Tab strip & layout
+Hides every panel so only the terminal is left; press again to bring them back.
+- Press the shortcut, or Settings > Layout & size > Zen mode.
+Where: Settings > Layout & size
+Shortcut: ⌘\
+In the command palette: Zen mode (hide all panels)
+
+=== always-on-top | Always on top | Tab strip & layout
+Keeps the Chilli window above other windows. One setting for the palette and Settings, remembered after a restart.
+- Settings > Layout & size > Always on top, or the palette entry "Always on top: turn on / turn off".
+Where: Settings > Layout & size
+In the command palette: Always on top, Always on top: *
+
+=== window | Window controls | Tab strip & layout
+Minimise, maximise and close; double-click the title bar to maximise or restore. Narrow windows (under ~820 px) show panels as overlays.
+- Use the buttons at the top right, or double-click empty space in the title bar.
+Where: Title bar
+
+=== palette | Command palette | Search & palette
+Search sessions, commands and files in one box.
+- Press the shortcut, or click the search box in the title bar.
+- Type to filter; arrows to move; Enter to run. Typing 2+ letters also lists matching files in the current folder.
+Where: Title bar search box
+Shortcut: ⇧⌘P
+In the command palette: <matching file>
+
+=== find-terminal | Find in terminal | Search & palette
+Searches the current session's text, including its history.
+- Press the shortcut, type, Enter = next, ⇧↩ = previous, Esc closes.
+- Every match is highlighted and the bar shows "n of N".
+- Aa = match case, W = whole word. In windows under 560 px the bar spans the width.
+Where: Top right of the terminal
+Shortcut: ⌘F
+In the command palette: Find in terminal
+
+=== help | Help: features and how to use them | Search & palette
+This panel: every feature, what it does, how to use it, its shortcut and setting, with a Try it button.
+- Press the shortcut, the ? button in the title bar, "Help: features" in the palette, or Settings > Help.
+- Type to search; Up/Down move, Enter opens, Esc closes. Deep links: Chilli.exe --action help:splits.
+- While a full-screen program (htop, mc, vim) runs, F1 goes to that program instead.
+Where: Title bar ?
+Shortcut: ⌘?
+In the command palette: Help: features, Help: shortcuts, Help: what's new, Help: tour
+Setting: help.tourDone
+
+=== tour | Hands-on tour | Search & palette
+Six small tasks you do yourself in a practice session: start, type, split, find, open a file, rename. Chilli lights up what to use and notices when it is done. Skip any time; you can replay it.
+- Run "Help: tour" from the palette to see it again.
+Where: Bottom right, once
+Setting: help.tourDone
+
+=== copy-paste | Copy and paste | Terminal
+Right-click copies the selection (or pastes when nothing is selected); ⌘C copies a selection, ⌘V pastes.
+- Select text and right-click, or press ⌘C (without a selection ⌘C goes to the program).
+- ⌘V or right-click pastes. ⇧⌘C / ⇧⌘V also work.
+- "Copy on select" (Settings > Terminal) copies as soon as you select.
+Where: Terminal
+Shortcut: ⌘C, ⌘V, ⌘C (with a selection), ⌘V, Right-click
+Setting: copyOnSelect
+
+=== paste-guard | Paste guard | Terminal
+Pasting several lines into a program that runs each line at once (cmd, Windows PowerShell 5) asks first and shows what will run.
+- Check the lines, then Paste or Cancel (Esc).
+- "Don't ask me again" turns it off (see Troubleshooting to turn it back on).
+- Claude Code is not affected; pasted control characters are always removed.
+Where: Dialog on paste
+
+=== fast-scroll | Fast scroll | Terminal
+Shift + mouse wheel (or Alt + wheel) scrolls about 10 lines per notch.
+- Hold Shift and turn the wheel. Programs with mouse mode on (vim, htop) get the wheel themselves.
+Where: Terminal
+Shortcut: Shift+wheel, Option+wheel
+
+=== smooth-scroll | Smooth wheel scrolling | Terminal
+How the terminal glides when you scroll. Off reacts fastest.
+- Settings > Terminal > Smooth wheel scrolling (Off, Smooth, Extra smooth).
+Where: Settings > Terminal
+Setting: smoothScrollMs
+
+=== renderer | Renderer and GPU | Terminal
+WebGL (default) draws box lines and powerline arrows exactly; DOM uses about 40 MB less memory. GPU rendering is off by default.
+- Settings > Terminal > Renderer. New sessions use it; reopen the window for all of them.
+- "engine.gpu": true lets WebView2 use the graphics card (about 150 MB more); the memory panel offers to turn it off.
+Where: Settings > Terminal
+Setting: engine.renderer, engine.gpu
+
+=== terminal-options | Cursor, history and exit behaviour | Terminal
+Cursor shape and blink, lines of history kept per session, and whether a session closes when its program ends.
+- Settings > Terminal: Cursor shape, Blinking cursor, History kept per session (more lines = more memory), Close a session when its program ends.
+Where: Settings > Terminal
+Setting: cursor.style, cursor.blink, scrollback, closeOnExit
+
+=== themes | Themes and accent colour | Terminal
+17 built-in themes (dark and light, including Chilli Brand in the logo's colours) and an accent colour; your own themes in config.json.
+- Settings > Appearance: click a theme, then an accent colour (or "Theme" for its own).
+- Palette: type "Theme:" to switch quickly.
+- Own theme: "themes": {"mine": {"background": "#101010", "foreground": "#eeeeee", "cursor": "#ff9a55", ...}} and "theme": "mine".
+Where: Settings > Appearance
+In the command palette: Theme: *
+Setting: theme, themes, accent
+
+=== fonts | Fonts and text size | Terminal
+Terminal font, size, line height and letter spacing.
+- Settings > Appearance > Text.
+- "font.weight" in config.json sets the weight (default 400).
+Where: Settings > Appearance
+Setting: font.family, font.size, font.lineHeight, font.letterSpacing, font.weight
+
+=== memory | Memory panel | Terminal
+What uses RAM: Chilli's parts and each session (with every program it started). Free memory and clear background history.
+- Click the memory chip in the status bar. Click a session row to go to it.
+- "Free memory" moves idle memory out of RAM (nothing is closed). "Clear background history" drops the scrollback of other sessions.
+- If GPU rendering is on and heavy, a button turns it off.
+Where: Status bar memory chip
+Setting: engine.gpu
+
+=== size-chip | Terminal size chip | Terminal
+The status bar shows the columns x rows of the focused pane, so you know what a program sees.
+- Nothing to do: it updates when you resize the window, a split or the text size.
+Where: Status bar
+
+=== folder-tracking | Folder tracking | Terminal
+PowerShell tells Chilli its current folder, so session names, the file explorer and relative paths follow you.
+- Nothing to do in PowerShell. The folder chip in the status bar opens it in Finder.
+Where: Status bar folder chip
+
+=== ui-agent | Let an agent control the window | Safety & privacy
+Claude and other agents in Chilli can see the window (sessions, tabs, splits, panels), change settings, use buttons and menus, and split, move, rename, group and close panes. On from the start; you can switch it off.
+- Claude sessions started by Chilli know the command chilli-cli. Ask in plain words: "show me what runs in the other sessions", "put the tests in a split on the right", "make the text bigger".
+- "Agent access" in the status bar shows what agents may do. Click it to switch single parts, or turn everything off. Off stays off, also after a restart.
+- "agent": {"uiControl": false} in config.json keeps it off for good.
+- Only you: the agent switches themselves, the phone link, other machines, closing a running session, the questions before closing and pasting. Limits: 30 actions a minute, 20 new sessions an hour. Every call is logged without names, paths or content (logs\ui-agent-audit.log).
+Where: Settings > System; status bar chip
+In the command palette: Let an agent control the window: on, Let an agent control the window: off
+Setting: agent.uiControl
+
+=== ui-manager | Manager mode: one session drives others | Safety & privacy
+A Claude session can read other sessions, type into them and start new ones when you ask for it. Each has its own switch. Saying Yes to permission questions is off and only for a watcher you start.
+- Settings > System: "Let an agent type into sessions" and "Let an agent read what is in sessions" are on from the start (terminal text can contain secrets; common ones are hidden). "Let an agent answer permission questions" is off: an agent could approve actions without you seeing them. Each needs "Let an agent control the window".
+- A session can never type into or approve itself; only programs inside a Chilli session can use these. Answers only Claude's tool questions, only the plain Yes or No, never "don't ask again", passwords, logins or folder trust. You get a pop-up for every answer.
+- Typing waits while a session asks something, is busy or you are typing. Limits: 10 typings a minute, 20 answers an hour, 120 reads an hour. Logged without the text (logs\ui-agent-audit.log).
+- "Agent access" in the status bar shows what is on and switches each part; "Turn all agent access off" is there too.
+Where: Settings > System; status bar chip
+Setting: agent.uiType, agent.uiAnswer, agent.uiRead
+
+=== ui-watcher | Watcher: one Claude session steers the others | Safety & privacy
+You start one Claude session as a watcher with a written brief (goal, done when, rules). Only that session may steer the sessions in its scope, answer their permission questions within a policy and report back. It stops at the limits you set.
+- Settings > System > "Start watcher..." or the palette "Start watcher". Pick a template, write the brief, choose the scope, the folders and what it may decide: only reports (the default: every yes needs your click, it cannot type tasks), allows safe steps (says yes by itself to listed reads, tests and edits; not perfect; changed code runs only after your click), works on its own (never waits for you: every other question is answered No and listed for you), or allows almost everything (best effort, not a security wall).
+- The never-allowed list (push, deploy, publish, secrets, deleting outside the project ...) applies at every level. Other questions come to you in the "Needs you" list.
+- A change of a file that decides what runs (package.json, scripts, build and test settings, git hooks, CI, editor tasks) never gets a yes by itself. The last two do run tests on code the agent changed, with your rights on this Mac: that limits accidents and simple tricks, it is not a sandbox. Use a project you have a copy of.
+- The Watcher chip opens the panel: state, limits, the action log (no text), Pause, Resume, +2 hours, Stop. Typing stop in its session or closing it also stops it.
+- Works on its own: write a task list (task | done when), choose how many workers may run at once, up to 72 hours. It continues by itself after a usage pause and stops when the list is finished. Look at "Needs you" in the title bar afterwards.
+- After a restart a watcher has no powers until you click Resume in the panel; it then goes on with its saved task list.
+- It pauses by itself on loops, no progress for 30 minutes, a stuck worker, or Claude usage at 85%. The final summary is saved in ~/Library/Application Support/Chilli/watchers.
+- Palette "Save the current prompt as a test sample": saves a real Claude question (secrets masked) so the tests can learn it.
+Where: Settings > System (Start watcher...); status bar (Watcher chip)
+In the command palette: Start watcher, Watcher panel, Save the current prompt as a test sample
+
+=== ui-agent-screenshot | Let an agent see the window | Safety & privacy
+Claude may take a screenshot of the Chilli window. It sees everything visible, including terminal text and files. On from the start, with its own switch; needs the control switch too.
+- Settings > System > "Let an agent see the window (screenshots)", or "Agent access" in the status bar. Off stays off, also after a restart.
+- Screenshot files are private to you and deleted after 10 minutes and when the window closes.
+Where: Settings > System
+Setting: agent.uiScreenshot
+
+=== preview-privacy | Preview privacy and blocking | Safety & privacy
+The preview runs in its own private profile and only opens local addresses; everything else is blocked or offered to your browser.
+- Its own private profile: no cookies, logins, cache or storage from Chilli or your browsers, nothing kept after closing unless you turn on Stay signed in.
+- Other websites, LAN addresses, 0.0.0.0, network shares and tricky address forms are refused; links, redirects and new windows to them show "Open in your browser" with the real address.
+- Files from other sites are blocked and counted; … > Allow files from other sites for now lets them load until the preview closes.
+- Downloads, camera, microphone, location, notifications, sign-in prompts, extensions and DevTools are off; the page cannot talk to Chilli.
+- A self-signed local HTTPS certificate can be trusted for the session after a confirm; nothing is accepted silently.
+- Extra local hosts: add them to preview.allowHosts in config.json.
+Where: Preview pane
+Setting: preview.allowHosts, preview.devtools
+
+=== local-paths | Local paths only | Safety & privacy
+Folders and files on network shares or device names are never opened, listed or followed, so a program cannot make Chilli contact another computer.
+- Nothing to do: it is always on.
+Where: Everywhere
+
+=== safe-git | Git only in folders you allow | Safety & privacy
+Chilli runs git only in a repository you allowed with a click. No agent, command line or settings file can allow it. There, the hooks, filters and network access of the repository stay off.
+- Open the file explorer, choose Changes and press "Show changes for this folder" if you trust the folder.
+- A copy, a replaced folder or a repository below or beside it asks again.
+- To take it back: Settings > Git folders > Remove.
+- A repository that encrypts files with its own filter (git-crypt) can show files as changed that are not: use git in the terminal there.
+- A watcher needs git to see whether code changed since you approved it. In a folder you have not allowed it asks you instead.
+Where: File explorer > Changes; Settings > Git folders
+
+=== secrets-masked | Secrets masked in the activity view | Safety & privacy
+Tokens, keys, passwords and bearer values are hidden in what the activity view shows, searches and copies.
+- Tick "Show secrets" only when you need to see them; it is off again after a restart.
+Where: Activity
+
+=== clean-text | Clean titles and pasted text | Safety & privacy
+Tab titles, folders and notifications drop invisible and right-to-left characters; pasted text loses control characters.
+- Nothing to do: always on.
+Where: Everywhere
+
+=== safe-files | Safe settings and state files | Safety & privacy
+Chilli's own files are written through a temporary file with a .bak copy; a typo in config.json keeps the last good settings.
+- If Chilli says your config has an error, fix the file; until then it uses config.json.bak.
+Where: ~/Library/Application Support/Chilli
+
+=== test-profile | Separate test profile | Safety & privacy
+CHILLI_PROFILE=<name> runs a second, fully separate Chilli (own window lock, session host, pipes and data folder); CHILLI_DATA_DIR picks the folder.
+- powershell -NoProfile -File scripts\test-instance.ps1 (profile "test"); -Stop ends it.
+Where: Environment variables
+
+=== advanced-engine | Advanced engine switches | Safety & privacy
+"engine.devtools": true turns on the browser developer tools; "engine.extraFlags" passes extra WebView2 switches. Both off by default.
+- Edit config.json and reopen the window. Remove the keys to go back.
+Where: config.json only
+Setting: engine.devtools, engine.extraFlags
+
+=== launcher-allowlist | Launcher Claude options allow-list | Safety & privacy
+Launchers may use --model <name>, --permission-mode default|acceptEdits|plan, --resume, --continue, --add-dir "<folder>" (up to 8) and --dangerously-skip-permissions (after "I understand"). The last two only in your own launchers. Nothing else starts.
+- When it happens a red toast says "Launcher not started: ..." with the reason; the launcher editor shows the same reason under Claude options.
+- Fix it in Settings > Launchers: remove the refused option. Options you need every time can go in config.json "claude.args" (not affected by this list).
+- --add-dir: a full local folder that exists (no \\server, no relative path, no . or .., no quotes or & | < > ^ % ! ; $ `). A folder with spaces goes in double quotes: --add-dir "/Users/you/my work". Checked again when the session starts.
+- --dangerously-skip-permissions: Claude will run commands and edit files without asking you. Only use in folders you trust. The launcher editor shows this warning and an "I understand" box. Ticking it seals that launcher to this Mac user account (DPAPI); any change to its name, type, folder or options clears it, and a launcher copied from elsewhere has no valid seal (toast: This launcher changed: tick I understand again).
+- Sessions that skip permissions show a red "skips permissions" badge on the session and in the status bar (the tooltip lists the extra folders); each start is written to logs\launcher-audit.log (launcher name, options, folders; never your messages).
+- Safer than skipping permissions: switch modes inside the session (⇧⇥: accept edits or plan), or use --permission-mode acceptEdits, or run Claude in an isolated sandbox or VM. Anything that runs as you could still start a sealed launcher.
+- A first message (launcher, or --prompt on the command line) is never put on a command line: Chilli types it into the session as one paste once Claude has started there, so quotes, & | < > ^ %, a leading dash, line breaks and any language are fine. Only control characters are refused. If Claude does not start within 2 minutes, nothing is typed and a toast says so.
+Where: Settings > Launchers
+Setting: claude.args
+
+=== settings | Settings page | Settings
+Appearance, Terminal, Layout & size, Notifications, Launchers, System, Help, Shortcuts and About.
+- Press the shortcut or the gear at the top right, next to the bell.
+- Changes are stored on top of config.json; your file is never rewritten.
+Where: Title bar, right
+Shortcut: ⌘,
+In the command palette: Settings
+
+=== config-file | config.json | Settings
+~/Library/Application Support/Chilli/config.json holds every option; created on first run.
+- Palette "Open config.json" (or Settings > About) opens it in your editor.
+- Palette "Reload settings" applies your edits without restarting.
+- Settings > About > "Reset appearance to defaults" clears what the settings page stored.
+Where: Settings > About; palette
+In the command palette: Open config.json, Reload settings
+
+=== explorer-menu | Open with Chilli in Finder | Settings
+Adds "Open with Chilli" to the right-click menu of folders; it opens a shell there. Only your own account is changed.
+- Settings > System > Open with Chilli in Finder. Windows 11 shows it under "Show more options".
+Where: Settings > System
+
+=== remap-keys | Change a shortcut | Settings
+Every shortcut can be changed under "keys" in config.json. Settings > Shortcuts and Help > Shortcuts show the live list.
+- Add for example "keys": {"help": "ctrl+shift+h"} to config.json, then palette > Reload settings.
+- An empty value turns a shortcut off. Names are listed in Help > Shortcuts.
+Where: config.json; Settings > Shortcuts
+Setting: keys
+
+=== about | About Chilli | Settings
+Chilli Terminal, version and author.
+- Settings > About.
+Where: Settings > About
+
+=== cheatsheet | Shortcuts cheat sheet | Shortcuts
+Every shortcut from the live key map, including the ones you changed in config.json, plus the fixed keys.
+- Open Help and pick "Shortcuts", or run "Help: shortcuts" from the palette.
+Where: Help > Shortcuts
+
+=== command-line | Command line | Shortcuts
+Start sessions or run window actions from a terminal or script with chilli.cmd (or bin\Chilli.exe).
+- chilli.cmd --claude --cwd "/Users/you/code/app" --name "app" --prompt "Review my last commit"  (Claude session)
+- chilli.cmd --cwd "/Users/you/code/app"  (shell)         chilli.cmd notes.md  (open in the viewer)
+- Add --split right or --split down to open that session as a split of the focused pane (any other value: a normal session and a message).
+- chilli.cmd --action NAME runs a window action: any shortcut name (palette, settings, zen ...), help, help:<id>, settings:<section>, theme:<name>, group:<name>, open:<path>, bell, memPanel, memFree, notify-test, cardMenu, closeOverlays, closeAllTabs, quitAll, chat, activity.
+Where: Command line
+
+=== update | Update Chilli | Troubleshooting & rollback
+See every version and install a new one with one click. Your sessions keep running.
+- When a new version is out, "Update to ..." appears in the status bar. Click it, then "Restart and update": Chilli downloads the version, checks it and opens its window again.
+- Settings > Updates lists every version with its notes. You can also go back to an older one there.
+- Chilli asks GitHub once a day. Turn that off in Settings > Updates ("updates": {"check": false}).
+- On a Mac the button opens the download page: put the new app over the old one.
+- "Finish update" in the status bar means the background part is still the older version. Click it to see which sessions a restart would end; you can also wait until you have closed them all.
+- A copy you unpacked yourself is not replaced: the update installs Chilli for your Mac user account and opens that one.
+Where: Settings > Updates; status bar
+Setting: updates.check
+
+=== reset-confirmations | Bring back "Close?" and "Paste?" questions | Troubleshooting & rollback
+If you ticked "Don't ask me again", you can turn the question back on.
+- Settings > Terminal: "Ask before closing a session" and "Ask before pasting several lines".
+- "Ask again" here turns both back on.
+Where: Settings > Terminal
+
+=== host-restart | Background part restarted | Troubleshooting & rollback
+If the background part that runs your sessions (the session host) stops, the window reconnects and starts lost sessions again in the same place; Claude sessions resume.
+- Nothing to do; a message says how many sessions were restarted.
+Where: Automatic
+
+=== nothing-happens | A shortcut does nothing | Troubleshooting & rollback
+Shortcuts can be taken by the program in the terminal or changed in config.json.
+- Check Help > Shortcuts for the current key (yours may be changed).
+- Pane keys only work inside a split; ⌘B goes to Claude in a Claude session; F1 goes to full-screen programs.
+- After editing config.json use palette > Reload settings.
+Where: Help > Shortcuts
+
+=== narrow-window | Small windows | Troubleshooting & rollback
+Below ~820 px panels open as overlays; below ~600 px of terminal width split panes stack; status chips hide in narrow windows.
+- Close the viewer or explorer (x) to get the terminal back, or make the window wider.
+Where: Automatic
+
+=== rollback | Go back to an older Chilli | Troubleshooting & rollback
+Each build sits in its own folder. Close the window (sessions keep running) and start the older Chilli.exe; nothing in your sessions is lost.
+- Keep the folder of the old version until you are happy with the new one; start its Chilli.exe to go back.
+- Older builds ignore newer settings (tab strip bottom/right becomes left, a saved zoom is forgotten).
+Where: The old version's folder
+
+=== measure-ram | Measure memory | Troubleshooting & rollback
+scripts\measure-ram.ps1 shows the private memory of each Chilli process, to compare settings.
+- powershell -NoProfile -File scripts\measure-ram.ps1 -ExePath bin\Chilli.exe
+Where: scripts folder
+
+=== shortcuts | All shortcuts | Start
+- ⌘T: New shell
+- ⇧⌘L: New Claude session
+- ⌘W: Close session / focused pane
+- ⌃⇥: Next session
+- ⌃⇧⇥: Previous session
+- ⇧⌘P: Command palette
+- ⌘P: Quick open (go to file)
+- ⌘F: Find in terminal
+- ⌘C: Copy selection
+- ⌘V: Paste
+- ⌘G: Rich input box
+- ⌘B: Sessions panel
+- ⇧⌘E: File explorer
+- ⌘=: Bigger text and panels
+- ⌘-: Smaller text and panels
+- ⌘0: Reset size
+- ⌘,: Settings
+- ⌘\: Zen mode
+- ⇧⌘J: Next session that needs you
+- ⇧⌘Y: Needs you list
+- ⌘D: Split right
+- ⇧⌘D: Split down
+- ⇧⌘↩: Zoom pane / show all
+- ⌥⌘←: Focus pane left
+- ⌥⌘→: Focus pane right
+- ⌥⌘↑: Focus pane above
+- ⌥⌘↓: Focus pane below
+- : Focus pane left (alt)
+- : Focus pane right (alt)
+- : Focus pane above (alt)
+- : Focus pane below (alt)
+- ⌃⌘←: Pane smaller (left)
+- ⌃⌘→: Pane bigger (right)
+- ⌃⌘↑: Pane smaller (up)
+- ⌃⌘↓: Pane bigger (down)
+- ⇧⌘A: Activity
+- ⌘?: Help: features
+- ⇧↩: New line in Claude's prompt
+- ⌘B (Claude session): Goes to Claude (run in background)
+- ⌘C with a selection: Copy
+- ⌘V: Paste (text, files, image)
+- Right-click: Copy selection, or paste
+- Shift+wheel / Option+wheel: Fast scroll
+- Click a link: Open it (Cmd+click while a program uses the mouse)
+- Middle-click a session: Close it (asks first)
+- Double-click a session name: Rename
+- Editor: ⌘S: Save
+- Editor: ⌘Z / ⌘Y: Undo / redo
+- Editor: ⌘F, F3: Find, next
+- Editor: ⌘L: Go to line
+- Palette: Up / Down, Enter, Esc: Move, run, close
+- Rich input: ⌘↩: Send
+- Viewer: ⌘W: Close the active viewer tab
+- Viewer: middle-click a tab: Close that tab
+
+=== commands | All chilli-cli commands | Start
+chilli-cli - control sessions in the running Chilli Terminal session host (docs\CLI.md)
+
+  chilli-cli guide    [TOPIC or WORDS]             how to use Chilli: every feature, shortcut and setting
+  chilli-cli status   [--json]                     host profile, pid, number of sessions
+  chilli-cli list     [--json]                     sessions: id, name, kind, cwd, alive, pid, size, exit code
+  chilli-cli new      [--kind shell|claude] [--cwd DIR] [--name NAME] [--cols N --rows N] [--json]
+  chilli-cli send     ID [TEXT] [--keys k1,k2] [--enter] [--json]
+                     keys: enter tab esc space backspace up down left right home end pgup pgdn delete insert
+                           shift-tab ctrl-a .. ctrl-z (ctrl-c interrupts)
+  chilli-cli wait     ID (--match TEXT | --idle SECONDS) [--timeout SECONDS] [--new-only] [--json]
+  chilli-cli capture  ID [--lines N] [--screen] [--json]
+  chilli-cli resize   ID COLS ROWS [--json]
+  chilli-cli kill     ID [--json]
+  chilli-cli ui ...                                see and control the Chilli window (chilli-cli ui help, docs\CLI-UI.md)
+
+Exit codes: 0 ok, 1 error (no_daemon, host_too_old, no_such_session, session_exited, bad_cwd ...), 2 timeout,
+3 refused (send is fenced: session_asking, fence_unavailable; ui: disabled, refused, rate_limited, window_busy).
+send is refused while the session waits on a permission prompt: answer it yourself in the window (no override).
+The profile comes from CHILLI_PROFILE (same as the app). The CLI never starts Chilli: open Chilli first.
+
+chilli-cli ui - see and control the Chilli window (docs\CLI-UI.md). Needs Chilli 1.4.0+ and the switch
+'Let an agent control the window' in Settings (on unless you switched it off); `ui enabled` and the send fence work without it.
+
+  chilli-cli ui enabled                               is the switch on? (app, version)
+  chilli-cli ui state                                 tabs, groups, split views, panels (an indented tree; --json for data)
+  chilli-cli ui split ID --right|--below [--kind shell|claude] [--cwd DIR]
+  chilli-cli ui focus ID
+  chilli-cli ui move ID --target ID2 --edge left|right|top|bottom    put the pane next to another pane
+  chilli-cli ui move ID --index N                     tab order (0 = first)
+  chilli-cli ui move ID --group NAME | --none         into a group / out of its group
+  chilli-cli ui close-pane ID                         refused when the window would ask for a confirmation
+  chilli-cli ui rename ID NAME
+  chilli-cli ui rename-group OLD NEW
+  chilli-cli ui group ID NAME | --none
+  chilli-cli ui open-file PATH [--line N] [--editor]
+  chilli-cli ui panel explorer|viewer|activity|help on|off
+  chilli-cli ui settings                              every setting: name, value, what it can be
+  chilli-cli ui set KEY VALUE | --default             change one (theme, font.size, list.arrange, tabs.position ...)
+  chilli-cli ui actions                               the buttons and menus you can use
+  chilli-cli ui action NAME [ARG]                     use one (settings notify, palette, zen, sidebar, zoomIn, close ...)
+  chilli-cli ui processes [ID]                        child processes (image names only)
+  chilli-cli ui screenshot [--full-page]              a PNG in a temp folder only you can open (deleted after 10 minutes)
+
+Other sessions (from inside a Chilli session; each has its own switch in Settings > System; answer needs a watcher):
+  chilli-cli ui manage-status                         every session: id, kind, state (idle / busy / ASKING / ended), folder
+  chilli-cli ui new --kind claude|shell --cwd DIR [--name NAME] [--message TEXT]   a new tab (message: typed once Claude runs)
+  chilli-cli ui type ID [--text TEXT] [--keys Enter,Tab,Up,Down,Left,Right,Esc,Ctrl+C] [--enter]
+  chilli-cli ui wait ID [--until idle|asking|any] [--timeout SECONDS]   (max 120; exit 2 when it timed out)
+  chilli-cli ui read ID [--lines N]                   the screen + recent history as text (max 200 lines, secrets masked)
+  chilli-cli ui prompt ID                             the permission question a session shows (+ its promptHash)
+  chilli-cli ui answer ID yes|no --prompt-hash H      the plain Yes (never "don't ask again") or No; never your own session
+
+Watcher mode (only inside a watcher tab the user started: Settings > System > Start watcher):
+  chilli-cli ui watcher-info                          your limits, autonomy, scope, the event cursor
+  chilli-cli ui watch [--cursor C] [--timeout S]      blocks until a session in your scope changes (idle / busy /
+                                                      asking / ended / new / stuck / heartbeat); pass back the cursor
+  chilli-cli ui watcher-done --summary TEXT | --summary-file FILE   the final report; ends your powers
+  chilli-cli ui tasks                                 the saved task list: number, status, task, done when, note
+  chilli-cli ui task-add --title TEXT [--check TEXT]  add a task (check = how you know it is done)
+  chilli-cli ui task-set N [--status todo|doing|done|blocked] [--note TEXT]   (done / blocked need a note)
+Exit code 3 with error "policy": the watcher policy refused (deny) or the user must decide (escalate).
+
+All take --json. Exit codes: 0 ok, 1 error, 2 timeout, 3 refused (disabled, refused, rate_limited, window_busy).
+Your own session id is in $env:CHILLI_SESSION_ID (sessions started by Chilli 1.4.0+).
+
+=== whats-new | What is new (this is version 1.6.0) | Start
+Version 1.6.0 - 2026-12-24
+
+- Updates in the app: "Update" appears in the status bar when a new version is out. Settings > Updates lists all versions with their notes and download counts. On Windows one click installs a version, newer or older, and your sessions keep running. On a Mac the button opens the download page. Chilli asks GitHub once a day; you can switch that off.
+- Git view: see the history with a commit graph, the differences of each commit, the history of one file, and who changed each line. The Changes tab compares a file with the last commit, and the file list marks changed files. It only reads.
+- One name: renaming a Claude Code session in Chilli renames it in Claude Code too, and the other way round.
+- Local models: start OpenCode, Codex or Claude Code with a model that runs on your computer (Ollama, LM Studio or llama.cpp). Choose + > Local model…. Chilli installs nothing by itself and does not change your agent settings.
+- Phone, more ways to connect: Tailscale (only your devices, or a public address that stays), your own Cloudflare tunnel, your own server, or the free address. Chilli shows the next step for each.
+- The free phone address is faster: usually ready in under half a minute.
+- Lighter: sessions you do not look at are no longer drawn, so several busy sessions need much less processor time. Reading long Claude Code conversations needs far less memory.
+- Fixes: Enter on Cancel no longer closes a session, and typing in the command list no longer goes to the session behind it.
+- Phone: a Claude Code session opens as a chat. Write, speak, and add photos and files, also while Claude Code works. Pictures show in the chat. Every session has its own link.
+- Phone password: every phone needs it on top of the code, and again after 5 minutes away.
+- Phone connection: connect with one button. The code appears only when the address works, and switching phone access off and on keeps the address.
+- Message box: attach files, and speak with the voice input of Windows or macOS.
+- Built-in manual for agents: Claude Code sessions can look up every feature, shortcut and setting with chilli-cli guide, and explain them to you.
+- Launchers from config.json: a tool can add a launcher for you.
+- "While you were away" waits in the status bar and no longer opens by itself.
+- The menu for the look of the session list has icons and opens beside the list.
+Version 1.5.0 - 2026-12-23
+
+- Needs you: one list with every session that waits for you. Answer Claude Code with one click or open the session.
+- More agents: Claude Code, Codex, OpenCode and your own commands show working, needs you or finished.
+- Mac: Chilli runs on Macs with Apple silicon, with its own window, menus and shortcuts.
+- Phone from any network, without an account. Encrypted, off by default, and a new phone can only look.
+- Machines: terminals and files on your own servers and laptops over SSH.
+- Task queue, and continuing a session after a usage limit ends.
+- While you were away: what each session did, which files changed and whether tests really ran.
+- Keep awake: the computer does not go to sleep while an agent works.
+- Start page and Setup program for Windows.
+- Activity and Files follow the session you are in and show live output, changed lines and pictures.
+- Agent access: one place in the status bar with a switch for each part.
+- Links to localhost open in the preview, others in your browser. The preview can stay signed in.
+- Chilli asks before it runs git in a folder for the first time.

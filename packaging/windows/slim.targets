@@ -1,0 +1,20 @@
+<Project>
+  <!--
+    Leaves files out of the self-contained download that Chilli never loads. scripts\build-release.ps1 passes this file to
+    "dotnet publish". Deleting the files afterwards would not work: the program refuses to start when a file named in its
+    deps.json is missing, and this target runs before that list is written.
+  -->
+  <Target Name="LeaveOutUnusedRuntimeFiles" AfterTargets="ResolveRuntimePackAssets">
+    <PropertyGroup>
+      <!-- The Windows Desktop runtime always brings WPF along. Chilli uses Windows Forms only. -->
+      <_Wpf>;PresentationCore;PresentationFramework;PresentationFramework-SystemCore;PresentationFramework-SystemData;PresentationFramework-SystemDrawing;PresentationFramework-SystemXml;PresentationFramework-SystemXmlLinq;PresentationFramework.Aero;PresentationFramework.Aero2;PresentationFramework.AeroLite;PresentationFramework.Classic;PresentationFramework.Fluent;PresentationFramework.Luna;PresentationFramework.Royale;PresentationNative_cor3;PresentationUI;DirectWriteForwarder;PenImc_cor3;ReachFramework;System.Printing;System.Windows.Controls.Ribbon;System.Windows.Input.Manipulations;System.Windows.Presentation;System.Xaml;UIAutomationClient;UIAutomationClientSideProviders;UIAutomationProvider;UIAutomationTypes;WindowsBase;WindowsFormsIntegration;wpfgfx_cor3;D3DCompiler_47_cor3;vcruntime140_cor3;</_Wpf>
+      <!-- Only read by debuggers and crash dump tools -->
+      <_Debugger>;createdump;mscordbi;Microsoft.DiaSymReader.Native.amd64;</_Debugger>
+    </PropertyGroup>
+    <ItemGroup>
+      <_Unused Include="@(RuntimePackAsset)" Condition="$(_Wpf.Contains(';%(Filename);')) Or $(_Debugger.Contains(';%(Filename);')) Or $([System.String]::Copy('%(Filename)').StartsWith('mscordaccore'))" />
+      <RuntimePackAsset Remove="@(_Unused)" />
+      <ReferenceCopyLocalPaths Remove="@(_Unused)" />
+    </ItemGroup>
+  </Target>
+</Project>
