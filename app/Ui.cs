@@ -78,6 +78,7 @@ partial class MainForm : Form
         var trim = new System.Windows.Forms.Timer { Interval = TrimEveryMs };
         trim.Tick += (s, e) =>
         {
+            GiveBack();
             if (ActiveForm == null)
                 Program.Trim();
         };

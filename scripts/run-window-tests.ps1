@@ -4,7 +4,7 @@
 #   powershell -NoProfile -File scripts\run-window-tests.ps1 -List    what would run; nothing is started
 #   powershell -NoProfile -File scripts\run-window-tests.ps1          run or continue
 #   -Wait             wait until the PC was untouched for 10 minutes, also after each interruption, instead of ending
-#   -Only away,help   only these         -Retry   the failed ones again         -Fresh   all again
+#   -Only awake,help   only these         -Retry   the failed ones again         -Fresh   all again
 #   -Setup            also the setup program (builds two setup files first, about 4 GB of disk writes)
 #   -Real             also the watcher with the real, signed-in Claude Code (a few short prompts on a cheap model)
 #   -Results <file>   default: chilli-window-tests\results.txt in the temp folder
@@ -35,7 +35,7 @@ function New-TestEntry([string]$Name, [int]$Minutes = 15) {
 
 $all = @(
   New-TestEntry "start"
-  New-TestEntry "away"
+  New-TestEntry "awake"
   New-TestEntry "needs-you"
   New-TestEntry "queue"
   New-TestEntry "watcher" 25

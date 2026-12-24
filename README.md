@@ -60,7 +60,6 @@ The full list, with every shortcut and setting, is in [docs/FEATURES.md](docs/FE
 - Split panes, groups, saved workspaces, layouts, and launchers for the folders and agents you use often.
 - "Needs you" shows open questions, usage limits and errors of all sessions in one list.
 - A task queue sends the next task when a session is idle, and never into an open question.
-- "While you were away" sums up changed files, commands, and whether tests really ran.
 - The computer stays awake while an agent works.
 - Terminals and files on your own servers, over SSH.
 

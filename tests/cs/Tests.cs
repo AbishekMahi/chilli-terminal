@@ -162,7 +162,7 @@ static class Tests
         G("RunFilesTests", () => RunFilesTests.Run(T));
         G("QueueTests", () => QueueTests.Run(T));
         G("UiCliTests", () => UiCliTests.Run(dir, T));
-        G("AwayTests", () => AwayTests.Run(T));
+        G("GitSafeTests", () => GitSafeTests.Run(T));
 #if MAC
         G("MacTests", () => MacTests.Run(T));
 #endif

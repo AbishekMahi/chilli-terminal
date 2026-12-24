@@ -12,7 +12,6 @@ const Os = require(path.join(WEB, "os.js")),
   S = require(path.join(WEB, "safe.js")),
   P = require(path.join(WEB, "preview-url.js")),
   L = require(path.join(WEB, "launcher-opts.js")),
-  A = require(path.join(WEB, "away-model.js")),
   V = require(path.join(WEB, "viewhdr.js"));
 let n = 0,
   bad = 0;
@@ -343,17 +342,6 @@ eq(
   ["", "", true, true, true],
 );
 eq("viewer header", V.titleFor ? typeof V.titleFor : "", "function");
-{
-  const s = A.summarise({
-    session: "ok",
-    since: 0,
-    entries: [
-      { name: "Edit", state: "ok", path: "/w/a.js", cwd: "/w", start: 1, end: 2 },
-      { name: "Write", state: "ok", path: "src/b.js", cwd: "/w", start: 3, end: 4 },
-    ],
-  });
-  eq("while you were away: files", s.files.map(f => f.path).sort(), ["/w/a.js", "/w/src/b.js"]);
-}
 // images and files printed in a terminal
 {
   const re = vm.runInNewContext(declaration(coreRaw(), "IMG_RE") + "IMG_RE", { Os: { mac: true } }),

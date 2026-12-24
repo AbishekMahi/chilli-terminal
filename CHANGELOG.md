@@ -10,7 +10,7 @@ What changed for you in each version, newest first. Versions before 1.6.0 were n
 - **Local models:** start OpenCode, Codex or Claude Code with a model that runs on your computer (Ollama, LM Studio or llama.cpp). Choose + > Local model…. Chilli installs nothing by itself and does not change your agent settings.
 - **Phone, more ways to connect:** Tailscale (only your devices, or a public address that stays), your own Cloudflare tunnel, your own server, or the free address. Chilli shows the next step for each.
 - **The free phone address is faster:** usually ready in under half a minute.
-- **Lighter:** sessions you do not look at are no longer drawn, so several busy sessions need much less processor time. Reading long Claude Code conversations needs far less memory.
+- **Lighter:** sessions you do not look at are no longer drawn, so several busy sessions need much less processor time. Reading long Claude Code conversations needs far less memory, and memory that is no longer needed goes back to the system.
 - **Fixes:** A path with spaces in a folder or file name is one link in the terminal and opens the right file. Enter on Cancel no longer closes a session, and typing in the command list no longer goes to the session behind it.
 - **Phone:** a Claude Code session opens as a chat. Write, speak, and add photos and files, also while Claude Code works. Pictures show in the chat. Every session has its own link.
 - **Phone password:** every phone needs it on top of the code, and again after 5 minutes away.
@@ -18,7 +18,7 @@ What changed for you in each version, newest first. Versions before 1.6.0 were n
 - **Message box:** attach files, and speak with the voice input of Windows or macOS.
 - **Built-in manual for agents:** Claude Code sessions can look up every feature, shortcut and setting with `chilli-cli guide`, and explain them to you.
 - **Launchers from `config.json`:** a tool can add a launcher for you.
-- "While you were away" waits in the status bar and no longer opens by itself.
+- **Removed:** the card "While you were away". It read long conversations again and again and used a lot of memory.
 - The menu for the look of the session list has icons and opens beside the list.
 
 ## 1.5.0 - 2026-12-23

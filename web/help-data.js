@@ -443,26 +443,6 @@
     },
 
     {
-      id: "while-away",
-      cat: "sessions",
-      name: "While you were away",
-      what: "A small card says what each session did while you were away: files changed, commands, errors, and whether tests really ran.",
-      how: [
-        "It shows by itself when you were gone for 3 minutes or more and something happened. Click a file to open it, a session name to go there, or x to close it.",
-        'The test line comes from the command and its exit code, never from what the agent says. "Unknown" means Chilli could not be sure, for example because the output was piped into another program.',
-        "A warning shows when files changed after the last test run, or when no test run was seen.",
-        "Commands and tests are read for Claude Code sessions. For every other agent or shell the card lists the files that changed in the folder.",
-      ],
-      where: "Card over the terminal; status bar; palette",
-      config: ["away.show"],
-      settings: [
-        ["away", ""],
-        ["away", "Show what happened"],
-      ],
-      palette: ["While you were away"],
-      tryIt: { k: "settings", sec: "away", row: "Show what happened" },
-    },
-    {
       id: "keep-awake",
       cat: "sessions",
       name: "Keep the PC awake",
@@ -473,13 +453,13 @@
         "About a minute after the last agent stops, normal sleep is allowed again. Closing the Chilli window also ends it. Your Windows power settings are never changed.",
         "Closing the laptop lid can still put the PC to sleep.",
       ],
-      where: "Status bar; Settings > While you are away",
+      where: "Status bar; Settings > Keep awake",
       config: ["keepAwake.on", "keepAwake.battery"],
       settings: [
-        ["away", "Stay awake while an agent works"],
-        ["away", "Also on battery"],
+        ["awake", "Stay awake while an agent works"],
+        ["awake", "Also on battery"],
       ],
-      tryIt: { k: "settings", sec: "away", row: "Stay awake while an agent works" },
+      tryIt: { k: "settings", sec: "awake", row: "Stay awake while an agent works" },
     },
 
     /* ---------------- Claude ---------------- */
@@ -1784,7 +1764,7 @@
         "Phone password: every phone needs it on top of the code, and again after 5 minutes away.",
         "Message box: Attach and Speak, the voice input of your system.",
         "Phone: pictures show in the chat; uploads go on after the connection dropped.",
-        "While you were away waits in the status bar and no longer opens by itself.",
+        "Removed: the card While you were away. It read long conversations again and again and used a lot of memory.",
         "The menu for the look of the session list has icons and opens beside the list.",
       ],
     },

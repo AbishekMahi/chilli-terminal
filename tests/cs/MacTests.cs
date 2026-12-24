@@ -236,10 +236,6 @@ static class MacTests
             }
         );
         T("real path: no folder", () => GitTrust.Final(Path.Combine(tmp, "none"), out _) == null);
-        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        foreach (var x in new[] { "/", "/Users", "/Users/", home, home + "/", "/Volumes", "/Volumes/Stick", "/private" })
-            T("too broad " + x.Replace(home, "~"), () => AwayFacts.TooBroad(x));
-        T("not too broad", () => !AwayFacts.TooBroad(home + "/work") && !AwayFacts.TooBroad("/Volumes/Stick/work"));
         File.WriteAllText(Path.Combine(tmp, "x.output"), "1");
         T(
             "background output",

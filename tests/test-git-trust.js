@@ -203,11 +203,9 @@ ok(
 ok("no agent, pipe or command-line file knows the message", filesWith(/gitTrust"/) === "app/GitTrustHost.cs,app/Ui.cs");
 ok(
   "git runs only after the question",
-  filesWith(/GitSafe\.(Status|Run)\(/) ===
-    "app/AwayFacts.cs,app/GitHistory.cs,app/RepoCheck.cs,app/Ui.cs,app/WorkTree.cs" &&
+  filesWith(/GitSafe\.(Status|Run)\(/) === "app/GitHistory.cs,app/RepoCheck.cs,app/Ui.cs,app/WorkTree.cs" &&
     /WorkTree\.Print\(cwd, GitTrust\.Has,/.test(read("app/UiDrive.cs")) &&
-    /GitSafe\.Status\(cwd, GitTrust\.Has,/.test(ui()) &&
-    /AwayFacts\.Folder\(cwd, since, GitTrust\.Has\)/.test(read("app/AwayHost.cs")),
+    /GitSafe\.Status\(cwd, GitTrust\.Has,/.test(ui()),
 );
 ok("the Git view asks first too", /if \(!GitTrust\.Has\(repo\)\) \{ why = "ask"/.test(read("app/GitHistoryHost.cs")));
 ok(

@@ -58,9 +58,9 @@ try {
     head + 'Add-Content (Join-Path $PSScriptRoot "..\\ran.txt") start\nWrite-Host "3 passed, 0 failed"; exit 0\n',
   );
   put(
-    "scripts/test-away.ps1",
+    "scripts/test-awake.ps1",
     head +
-      'Add-Content (Join-Path $PSScriptRoot "..\\ran.txt") away\nWrite-Host "FAIL a thing"; Write-Host "2 passed, 1 failed"; exit 1\n',
+      'Add-Content (Join-Path $PSScriptRoot "..\\ran.txt") awake\nWrite-Host "FAIL a thing"; Write-Host "2 passed, 1 failed"; exit 1\n',
   );
   put(
     "scripts/test-help.ps1",
@@ -101,7 +101,7 @@ try {
     r,
   );
   setIdle(20);
-  r = run("-Only", "start,away,help");
+  r = run("-Only", "start,awake,help");
   ok(
     "user at the PC: nothing starts, exit 3",
     r.code === 3 && /NOT RUN/.test(r.out) && !fs.existsSync(path.join(T, "ran.txt")),
@@ -129,7 +129,7 @@ try {
       "-Results",
       res,
       "-Only",
-      "start,away,help",
+      "start,awake,help",
     ],
     { windowsHide: true, stdio: "ignore" },
   );
@@ -164,24 +164,24 @@ try {
       "one line per test: PASS, FAIL with the count, STOP",
       l.length === 3 &&
         /^PASS  start .*3 passed, 0 failed/.test(l[0]) &&
-        /^FAIL  away .*2 passed, 1 failed; 1 FAIL lines/.test(l[1]) &&
+        /^FAIL  awake .*2 passed, 1 failed; 1 FAIL lines/.test(l[1]) &&
         /^STOP  help /.test(l[2]),
       l,
     );
     process.env.SLOW = "300";
     setIdle(5000);
     fs.unlinkSync(path.join(T, "ran.txt"));
-    r = run("-Only", "start,away,help");
+    r = run("-Only", "start,awake,help");
     ok(
       "started again: only the stopped one runs, exit 1 because one failed",
       r.code === 1 &&
         /^help\r?\nclosed\r?\n$/.test(fs.readFileSync(path.join(T, "ran.txt"), "utf8")) &&
-        /2 of 3 passed, 1 failed: away/.test(r.out),
+        /2 of 3 passed, 1 failed: awake/.test(r.out),
       r,
     );
-    r = run("-Only", "start,away,help");
+    r = run("-Only", "start,awake,help");
     ok("nothing left to do: no test runs", r.code === 1 && lines().length === 4, r);
-    r = run("-Only", "away", "-Retry");
+    r = run("-Only", "awake", "-Retry");
     ok("-Retry runs the failed one again", lines().length === 5, r);
     put("out/Chilli.dll", "two");
     r = run("-Only", "start");

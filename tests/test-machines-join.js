@@ -1,5 +1,5 @@
 // What a tab on another machine may and may not do in "Needs you", the task queue, keep awake,
-// "while you were away", links and the start page. Runs the real page files on a small stand-in page: no window opens.
+// links and the start page. Runs the real page files on a small stand-in page: no window opens.
 //   node tests/test-machines-join.js
 "use strict";
 const fs = require("fs"),
@@ -303,7 +303,6 @@ for (const f of [
   "queue-model.js",
   "queue.js",
   "awake.js",
-  "away.js",
   "machines-boot.js",
 ])
   vm.runInContext(raw("web/" + f), g, { filename: f });
@@ -462,7 +461,7 @@ g.MachUI = { changed() {}, ask() {} };
     !JSON.stringify(sent.filter(o => o.t === "queueSave")).includes(String(far.id)),
   );
 
-  /* Keep awake, while you were away, restart note */
+  /* Keep awake, restart note */
   far.asking = true;
   g.route({ t: "config" });
   sent.length = 0;
@@ -471,19 +470,6 @@ g.MachUI = { changed() {}, ask() {} };
   const aw = sent.find(o => o.t === "awake");
   T("keep awake: machine tabs are left out", !!aw && !aw.asking.includes(far.id) && !aw.claude.includes(far.id), aw);
   far.asking = false;
-  sent.length = 0;
-  g.Away.seen.set(far.id, 1);
-  g.Away.seen.set(1, 1);
-  far.outWall = pc.outWall = Date.now();
-  g.Away.back();
-  await wait(30);
-  const asks = sent.filter(o => o.t === "away").map(o => o.id);
-  T("away: this PC is looked at, a machine tab is not", asks.includes(1) && !asks.includes(far.id), asks);
-  g.Away.ask([far], false);
-  await wait(10);
-  T("away: not by hand either", !sent.some(o => o.t === "away" && o.id === far.id));
-  g.Away.tick();
-  T("away: no times kept for machine tabs", !(far.id in (saved["away.seen"] || {})));
   T(
     "a restart of the background part does not claim to end machine tabs",
     src("start.js").includes("!t.missing&&!t.machine"),
@@ -566,8 +552,8 @@ g.MachUI = { changed() {}, ask() {} };
       /t == "git" \|\| t == "search"\) && [^;{]*StartsWith\("ssh:", StringComparison\.Ordinal\)\) return;/.test(ui),
   );
   T(
-    "the window drops away / queue / usage / meta for machine tabs",
-    /t == "away" \|\| t == "queueWho" \|\| t == "queueSend"\) && MachineIds\.Is\(N\("id", 0\)\)\) return;/.test(ui),
+    "the window drops queue / usage / meta for machine tabs",
+    /t == "queueWho" \|\| t == "queueSend"\) && MachineIds\.Is\(N\("id", 0\)\)\) return;/.test(ui),
   );
   T(
     "printed paths and addresses of a machine start no preview chip or file check",

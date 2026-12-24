@@ -93,7 +93,7 @@ One set: the line icons in `P` in `web/icons.js`, drawn with `svg("name")` (24 g
 | `claude` / `codex` / `opencode` | that agent, in a session or a "new" command; never for Chilli's own features |
 | `agent` / `term` | another agent / shell |
 | `clip` | attach a file or its path |
-| `awake` / `back` | the PC stays awake / while you were away |
+| `awake` | the PC stays awake |
 
 | Do | Don't |
 |---|---|

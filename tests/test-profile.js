@@ -24,7 +24,7 @@ const PORTS = {
   agentpipecmd: 9505, // the same test with cmd.exe as the shell, never at the same time
   agentcli: 9511,
   agentmanager: 9541,
-  away: 9561,
+  awake: 9561,
   needsyoureal: 9562,
   needsyou: 9563,
   watcherreal: 9564,

@@ -157,6 +157,24 @@ partial class MainForm
         return list;
     }
 
+    const long HeavyWork = 48L * 1024 * 1024;
+    const int RoundsAfter = 4; // .NET keeps big buffers for reuse and lets go of them only when they were unused for some rounds
+    long allocatedAt;
+    int roundsLeft;
+
+    // Large records leave hundreds of MB behind, and without new work .NET never cleans up. Called every half minute.
+    void GiveBack()
+    {
+        long now = GC.GetTotalAllocatedBytes();
+        if (now - allocatedAt > HeavyWork)
+            roundsLeft = RoundsAfter;
+        else if (roundsLeft == 0)
+            return;
+        roundsLeft--;
+        allocatedAt = now;
+        Task.Run(() => GC.Collect(2, GCCollectionMode.Aggressive, true, true));
+    }
+
     void MemTrim()
     {
         try

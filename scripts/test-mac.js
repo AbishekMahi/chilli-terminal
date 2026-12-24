@@ -39,7 +39,7 @@ function toMac(s, rel) {
   if (rel) s = s.replace(/(?<=")\\\\(?=[\w.])|(?<=[\w.])\\\\(?=[\w.])/g, "/"); // "src\\a.js", root + "\\a.txt"
   return s;
 }
-const REL = ["AwayTests.cs", "RunFilesTests.cs", "WatchRecordTests.cs"];
+const REL = ["GitSafeTests.cs", "RunFilesTests.cs", "WatchRecordTests.cs"];
 fs.mkdirSync(gen, { recursive: true });
 for (const f of fs.readdirSync(gen)) if (f.endsWith(".cs")) fs.unlinkSync(path.join(gen, f));
 for (const f of fs.readdirSync(cs))

@@ -4,11 +4,11 @@ Every feature of Chilli 1.6.0 (Chilli Terminal): what it is, how to use it, its 
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
-113 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
+112 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
 
 ## Contents
 
-- [Sessions](#sessions) (26)
+- [Sessions](#sessions) (25)
 - [Claude](#claude) (11)
 - [Files & editor](#files--editor) (19)
 - [Splits](#splits) (8)
@@ -377,22 +377,6 @@ How to use:
 **Where:** Command line (chilli-cli.cmd)  
 **Help link:** `help:chilli-cli`
 
-### While you were away
-
-A small card says what each session did while you were away: files changed, commands, errors, and whether tests really ran.
-
-How to use:
-
-1. It shows by itself when you were gone for 3 minutes or more and something happened. Click a file to open it, a session name to go there, or x to close it.
-2. The test line comes from the command and its exit code, never from what the agent says. "Unknown" means Chilli could not be sure, for example because the output was piped into another program.
-3. A warning shows when files changed after the last test run, or when no test run was seen.
-4. Commands and tests are read for Claude Code sessions. For every other agent or shell the card lists the files that changed in the folder.
-
-**Where:** Card over the terminal; status bar; palette  
-**Setting:** `away.show`  
-**Palette:** *While you were away*  
-**Help link:** `help:while-away`
-
 ### Keep the PC awake
 
 While an agent works, Windows does not go to sleep. When all are finished or wait for you, it may sleep again.
@@ -404,7 +388,7 @@ How to use:
 3. About a minute after the last agent stops, normal sleep is allowed again. Closing the Chilli window also ends it. Your Windows power settings are never changed.
 4. Closing the laptop lid can still put the PC to sleep.
 
-**Where:** Status bar; Settings > While you are away  
+**Where:** Status bar; Settings > Keep awake  
 **Setting:** `keepAwake.on`, `keepAwake.battery`  
 **Help link:** `help:keep-awake`
 
@@ -1702,7 +1686,7 @@ Pane focus, resize and zoom keys only act inside a split; elsewhere they reach y
 - Phone password: every phone needs it on top of the code, and again after 5 minutes away.
 - Message box: Attach and Speak, the voice input of your system.
 - Phone: pictures show in the chat; uploads go on after the connection dropped.
-- While you were away waits in the status bar and no longer opens by itself.
+- Removed: the card While you were away. It read long conversations again and again and used a lot of memory.
 - The menu for the look of the session list has icons and opens beside the list.
 
 ### 1.5.0 (2026-12-23)

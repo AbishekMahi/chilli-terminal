@@ -1,5 +1,5 @@
 // Keep awake, page side. The program decides (app/KeepAwakeHost.cs): this file sends the two settings and which sessions are
-// agents or wait for an answer, and shows the chip. The settings page is in away.js.
+// agents or wait for an answer, shows the chip and has the settings page.
 (function () {
   "use strict";
   if (!DEFAULTS.keepAwake) DEFAULTS.keepAwake = { on: true, battery: false };
@@ -32,7 +32,7 @@
   chip.innerHTML = svg("awake");
   const lab = document.createElement("span");
   chip.append(lab);
-  chip.onclick = () => openSettings("away");
+  chip.onclick = () => openSettings("awake");
   $("#chips").before(chip);
   function draw() {
     const s = state,
@@ -75,6 +75,63 @@
     const r = draw0.apply(this, arguments);
     send();
     return r;
+  };
+  const el = (tag, text) => {
+    const e = document.createElement(tag);
+    if (text) e.textContent = text;
+    return e;
+  };
+  function row(label, desc, on, key) {
+    const r = el("div"),
+      t = el("div"),
+      s = el("button");
+    r.className = "sr";
+    t.className = "stx";
+    t.append(el("b", label), el("small", desc));
+    s.className = "tg" + (on ? " on" : "");
+    s.append(el("i"));
+    s.setAttribute("role", "switch");
+    s.setAttribute("aria-label", label);
+    s.setAttribute("aria-checked", String(on));
+    s.title = on ? "Turn off" : "Turn on";
+    s.onclick = () => setPrefExt(key, !on);
+    r.append(t, s);
+    return r;
+  }
+  settingsSections.splice(
+    settingsSections.findIndex(s => s[0] === "keys"),
+    0,
+    ["awake", "Keep awake"],
+  );
+  settingsPages.awake = () => {
+    const w = el("div"),
+      k = CFG.keepAwake || {},
+      note = el(
+        "p",
+        osT(
+          "Your Windows power settings are not changed. Closing the laptop lid can still put the PC to sleep, and so can closing the Chilli window.",
+        ),
+      );
+    note.className = "note";
+    w.append(
+      el("h3", osT("Keep the PC awake")),
+      row(
+        "Stay awake while an agent works",
+        osT(
+          "Windows does not go to sleep until all agents are finished or wait for you. The screen can still turn off.",
+        ),
+        k.on !== false,
+        "keepAwake.on",
+      ),
+      row(
+        "Also on battery",
+        osT("Uses more battery. Off: the PC may sleep while it is unplugged."),
+        k.battery === true,
+        "keepAwake.battery",
+      ),
+      note,
+    );
+    return w;
   };
   window.Awake = {
     get state() {

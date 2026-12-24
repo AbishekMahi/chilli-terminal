@@ -278,7 +278,109 @@ for (const x of ["https://a:b ", "a://b:c@", "PASSWORD = a b ", "curl -u a:'b ",
   M.redact(x.repeat(Math.ceil((200 * 1024) / x.length)));
   ok("masking stays fast: " + x, Date.now() - t0 < 1500, Date.now() - t0);
 }
-// 6. redaction (one masking function for the activity view and the card; more cases in test-away.js)
+/* More masking; all values are made up */
+const mk = M.redact;
+for (const x of [
+  "tool --password Zq9Secret",
+  "tool --password=Zq9Secret",
+  "tool --db-pass 'Zq9Secret x'",
+  "curl -u bob:Zq9Secret https://example.org",
+  'curl --user "bob:Zq9Secret" https://example.org',
+  "mysql -u root -pZq9Secret app",
+  "sshpass -p Zq9Secret ssh host",
+  "docker login -u bob -p Zq9Secret",
+  "echo Zq9Secret | docker login --password-stdin",
+  "SECRET_KEY=Zq9Secret node a.js",
+  "DB_PASS=Zq9Secret npm start",
+  "export GITHUB_PAT=Zq9Secret",
+  "AccountName=a;AccountKey=Zq9Secret+/a==;Suffix=b",
+  "npm config set //registry.example.org/:_authToken Zq9Secret",
+  "sk_live_Zq9Secret0000",
+  "git push https://Zq9Secret@github.com/a/b",
+  "redis://:Zq9Secret@host:6379",
+  "postgres://bob:ab/Zq9Secret@db/x",
+  '{\\"password\\":\\"Zq9Secret\\"}',
+  '{"db_pass": "Zq9Secret"}',
+  "curl -H 'Authorization: ApiKey Zq9Secret'",
+  "GET https://example.org/f?a=1&sig=Zq9Secret",
+  '$env:MY_TOKEN = "Zq9Secret"',
+  "ConvertTo-SecureString Zq9Secret -AsPlainText",
+  'curl -H "Cookie: sid=Zq9Secret; b=Zq9Secret"',
+  "redis-cli -h x -a Zq9Secret ping",
+  "gh auth login --with-token <<< Zq9Secret",
+  "gh secret set NAME --body Zq9Secret",
+  "aws configure set aws_secret_access_key Zq9Secret",
+  "setx OPENAI_API_KEY Zq9Secret",
+  "Set-Item env:GH_TOKEN Zq9Secret",
+  '[Environment]::SetEnvironmentVariable("API_KEY","Zq9Secret")',
+  "curl -sSu bob:Zq9Secret https://example.org",
+  "zip -P Zq9Secret a.zip b",
+  "net use \\\\srv\\share Zq9Secret /user:bob",
+  "net user bob Zq9Secret /add",
+  "htpasswd -b file bob Zq9Secret",
+  "kubectl create secret generic a --from-literal=db=Zq9Secret",
+  '"Zq9Secret" | docker login --password-stdin',
+  "curl https://hooks.slack.com/services/T0/B0/Zq9Secret",
+  "curl https://discord.com/api/webhooks/12/Zq9Secret",
+  "curl https://api.example.org/bot123456:Zq9Secret/send",
+  "sb_secret_Zq9Secret0000",
+  "re_12Zq9Secret0000",
+  "dp.st.prd.Zq9Secret0000",
+  "Server=a;Password=two Zq9Secret;Db=b",
+  "Pwd={a;Zq9Secret};x=1",
+  'PASS="a\\"Zq9Secret" x',
+  "curl -d password=a&Zq9Secret http://x",
+  "first line\nexport API_KEY='Zq9Secret'\nlast",
+])
+  ok("masked: " + x.slice(0, 40), !/Zq9Secret/.test(mk(x)), mk(x));
+for (const x of [
+  "npm test -- --runInBand",
+  "npx jest --passWithNoTests src",
+  'git commit -m "Add login page"',
+  "npm error 404 https://registry.npmjs.org/@types/nope - Not found",
+  "Tests: 14 passed, 14 total",
+  "passed=14 failed=0",
+  "PATH=/usr/bin make",
+  "TypeError: Cannot read properties of undefined (reading 'key')",
+  'git commit --author="A B"',
+  "mkdir -p src/login",
+  "docker run -p 80:80 web",
+  "git config set core.autocrlf true",
+  "npm run set version",
+  "net use",
+  "re_export_all_names",
+])
+  ok("left alone: " + x.slice(0, 40), mk(x) === x, mk(x));
+{
+  const long = "error: " + "x".repeat(200) + " postgres://admin:Zq9Secret" + "y".repeat(40) + "@host/db";
+  ok("a secret far into a long line is masked", !/Zq9/.test(mk(long)), mk(long));
+}
+{
+  const t0 = Date.now();
+  for (const x of [
+    "--password ",
+    "key",
+    "a-",
+    "https://",
+    "login ",
+    "mysql -",
+    "echo ",
+    "x".repeat(8),
+    '"key',
+    "pass-",
+    "-eyJ",
+    "net use \\\\a ",
+    "set key ",
+    '"a" ',
+    "zip -",
+    "pwd=",
+  ])
+    mk(x.repeat(Math.ceil(8192 / x.length)));
+  const ms = Date.now() - t0;
+  ok("masking worst-case lines of 8 KB takes under 1 s (" + ms + " ms)", ms < 1000);
+  console.log("note: masking worst cases " + ms + " ms");
+}
+// 6. redaction (one masking function for everything the page shows of a record)
 {
   // the work may grow with the length of the output, not with its square. Compared with itself, so a slow computer does not matter
   const cpuTime = work => {

@@ -84,7 +84,7 @@ for (const f of ["index.html", ...files]) {
   t(f + ": icons exist in the set", !used.length, used.join(", "));
 }
 // shadows follow the theme
-for (const f of ["chilli.css", "help.css", "page-extras.css", "away.css", "needsyou-panel.css", "preview.css"]) {
+for (const f of ["chilli.css", "help.css", "page-extras.css", "needsyou-panel.css", "preview.css"]) {
   const r = [...read(f).matchAll(/box-shadow:[^;}]*\s#000[a-f0-9]?[^;}]*/g)].map(m => m[0]);
   t(f + ": popup shadows use --shade", !r.length, r.join(" | "));
 }

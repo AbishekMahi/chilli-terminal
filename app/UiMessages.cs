@@ -100,7 +100,6 @@ partial class MainForm
                 || t == "sfiles"
                 || t == "sfPic"
                 || t == "sfOpen"
-                || t == "away"
                 || t == "queueWho"
                 || t == "queueSend"
             ) && MachineIds.Is(N("id", 0))
@@ -329,10 +328,6 @@ partial class MainForm
             case "sfPic":
             case "sfOpen":
                 OnSessionFiles(r);
-                break;
-            case "away":
-            case "awayGone":
-                OnAway(r);
                 break;
 
             // memory

@@ -167,17 +167,7 @@ const SCENES = [
       await p.click("#bBell");
     },
   },
-  {
-    name: "away",
-    go: async p => {
-      await p.ev(
-        `(()=>{const at=new Date(Date.now()-60000).toISOString();__reply.away=o=>({t:"away",rid:o.rid,session:"ok",texts:[JSON.stringify({type:"assistant",timestamp:at,message:{content:[{type:"tool_use",id:"a",name:"Bash",input:{command:"npm test"}}]}})+"\\n"+JSON.stringify({type:"user",timestamp:at,message:{content:[{type:"tool_result",tool_use_id:"a",is_error:true,content:"Exit code 1\\n2 failed, 39 passed"}]}})+"\\n"],folder:{ok:true,files:[{path:"C:\\\\work\\\\shop-app\\\\src\\\\checkout\\\\a-long-file-name-for-the-checkout-page.tsx",s:"M",at:Date.now()-50000},{path:"C:\\\\work\\\\shop-app\\\\old.txt",s:"D",at:Date.now()}],commits:1}});__reply.awayGone=o=>({t:"awayGone",rid:o.rid,gone:[]});Away.seen.set(2,Date.now()-3600000);Away.seen.set(3,Date.now()-3600000);byId[2].outWall=byId[3].outWall=Date.now();byId[3].asking=true;byId[3].askText="Do you want to proceed?";drawCards()})()`,
-      );
-      await p.ev(`Away.ask([byId[2],byId[3]],false)`);
-      await p.wait(300);
-    },
-  },
-  { name: "away-settings", go: open("away") },
+  { name: "awake-settings", go: open("awake") },
   {
     name: "queue-empty",
     go: async p => {

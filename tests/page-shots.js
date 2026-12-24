@@ -193,7 +193,7 @@ async function main() {
            if(/^(BUTTON|INPUT|SELECT|TEXTAREA)$/.test(e.tagName)&&e.type!=="checkbox"&&e.type!=="radio"){const n=(e.getAttribute("aria-label")||e.title||(e.tagName==="BUTTON"?e.textContent:(e.labels&&e.labels[0]&&e.labels[0].textContent)||"")||"").trim();if(!/[A-Za-z]{2}|^\\W*\\d|×/.test(n))out.push("no name: "+e.tagName+"#"+e.id+"."+e.className+" "+e.outerHTML.slice(0,90));
              if(e.tagName==="BUTTON"&&(r.width<20||r.height<20)&&r.width)out.push("small ("+Math.round(r.width)+"x"+Math.round(r.height)+"): "+(e.id||n).slice(0,40))}
            if(e.children.length===0&&e.textContent.trim()&&e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).textOverflow!=="ellipsis"&&getComputedStyle(e).display!=="inline"&&!scroll)out.push("text cut: "+e.className+" "+e.textContent.slice(0,40))}
-          for(const e of document.querySelectorAll("#set .sb,.b5dlg .box,#wov .wb,#ny,#np,#away,#qov .qs,#start,#menu,#vb"))if(vis(e)&&e.scrollWidth>e.clientWidth+1)out.push("scrolls sideways: "+(e.id||e.className)+" "+e.scrollWidth+">"+e.clientWidth);
+          for(const e of document.querySelectorAll("#set .sb,.b5dlg .box,#wov .wb,#ny,#np,#qov .qs,#start,#menu,#vb"))if(vis(e)&&e.scrollWidth>e.clientWidth+1)out.push("scrolls sideways: "+(e.id||e.className)+" "+e.scrollWidth+">"+e.clientWidth);
           return[...new Set(out)].concat(window.__errs?__errs.map(x=>"ERROR "+x):[])})()`);
             console.log(tag + (f.length ? "\n   " + f.join("\n   ") : "  ok"));
           } catch (e) {

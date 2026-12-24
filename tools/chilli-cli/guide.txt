@@ -233,23 +233,13 @@ A console tool that opens sessions in Chilli, types into them, waits for output 
 - It talks only to a pipe owned by your Windows user and served by the Chilli.exe next to it. An older session host answers host_too_old until it is restarted. Details: docs/CLI.md.
 Where: Command line (chilli-cli.cmd)
 
-=== while-away | While you were away | Sessions
-A small card says what each session did while you were away: files changed, commands, errors, and whether tests really ran.
-- It shows by itself when you were gone for 3 minutes or more and something happened. Click a file to open it, a session name to go there, or x to close it.
-- The test line comes from the command and its exit code, never from what the agent says. "Unknown" means Chilli could not be sure, for example because the output was piped into another program.
-- A warning shows when files changed after the last test run, or when no test run was seen.
-- Commands and tests are read for Claude Code sessions. For every other agent or shell the card lists the files that changed in the folder.
-Where: Card over the terminal; status bar; palette
-In the command palette: While you were away
-Setting: away.show
-
 === keep-awake | Keep the PC awake | Sessions
 While an agent works, Windows does not go to sleep. When all are finished or wait for you, it may sleep again.
 - The status bar says "PC stays awake" while it is on. The screen can still turn off.
 - On battery it is off unless you turn on "Also on battery".
 - About a minute after the last agent stops, normal sleep is allowed again. Closing the Chilli window also ends it. Your Windows power settings are never changed.
 - Closing the laptop lid can still put the PC to sleep.
-Where: Status bar; Settings > While you are away
+Where: Status bar; Settings > Keep awake
 Setting: keepAwake.on, keepAwake.battery
 
 === task-queue | Task queue | Claude
@@ -1058,7 +1048,7 @@ Version 1.6.0 - 2026-12-24
 - Local models: start OpenCode, Codex or Claude Code with a model that runs on your computer (Ollama, LM Studio or llama.cpp). Choose + > Local model…. Chilli installs nothing by itself and does not change your agent settings.
 - Phone, more ways to connect: Tailscale (only your devices, or a public address that stays), your own Cloudflare tunnel, your own server, or the free address. Chilli shows the next step for each.
 - The free phone address is faster: usually ready in under half a minute.
-- Lighter: sessions you do not look at are no longer drawn, so several busy sessions need much less processor time. Reading long Claude Code conversations needs far less memory.
+- Lighter: sessions you do not look at are no longer drawn, so several busy sessions need much less processor time. Reading long Claude Code conversations needs far less memory, and memory that is no longer needed goes back to the system.
 - Fixes: A path with spaces in a folder or file name is one link in the terminal and opens the right file. Enter on Cancel no longer closes a session, and typing in the command list no longer goes to the session behind it.
 - Phone: a Claude Code session opens as a chat. Write, speak, and add photos and files, also while Claude Code works. Pictures show in the chat. Every session has its own link.
 - Phone password: every phone needs it on top of the code, and again after 5 minutes away.
@@ -1066,7 +1056,7 @@ Version 1.6.0 - 2026-12-24
 - Message box: attach files, and speak with the voice input of Windows or macOS.
 - Built-in manual for agents: Claude Code sessions can look up every feature, shortcut and setting with chilli-cli guide, and explain them to you.
 - Launchers from config.json: a tool can add a launcher for you.
-- "While you were away" waits in the status bar and no longer opens by itself.
+- Removed: the card "While you were away". It read long conversations again and again and used a lot of memory.
 - The menu for the look of the session list has icons and opens beside the list.
 Version 1.5.0 - 2026-12-23
 

@@ -5,9 +5,10 @@ using System.IO;
 using System.Linq;
 using System.Text;
 
-// Folder facts (app\AwayFacts.cs) on real throw-away git repos, and keep awake (app\KeepAwake.cs): the rule with a
+// git on real throw-away repos (app\GitSafe.cs, GitTrust.cs, RepoCheck.cs), programs by name (app\ProgPath.cs), hidden test
+// windows, and keep awake (app\KeepAwake.cs): the rule with a
 // made-up clock, the real Windows power request read back through the system execution state.
-static class AwayTests
+static class GitSafeTests
 {
     static void Git(string dir, params string[] a)
     {
@@ -50,11 +51,6 @@ static class AwayTests
         return GitSafe.Status(cwd, All, out why, out _);
     }
 
-    static string Show(AwayFacts.FolderFacts f, string root)
-    {
-        return string.Join(",", f.files.Select(x => x.s + ":" + x.path.Substring(root.Length + 1)).OrderBy(x => x, StringComparer.Ordinal));
-    }
-
     [System.Runtime.InteropServices.DllImport("powrprof")]
     static extern uint CallNtPowerInformation(int level, IntPtr inb, uint inl, out uint state, uint len);
 
@@ -65,36 +61,7 @@ static class AwayTests
 
     public static void Run(Action<string, Func<bool>> T)
     {
-        T(
-            "away: status -z parsed (rename = new + deleted)",
-            () =>
-                string.Join(
-                    ",",
-                    AwayFacts
-                        .ParseStatus("## main\0 M a b.txt\0?? new/\0R  to.txt\0from.txt\0 D gone.txt\0A  add.txt\0")
-                        .Select(x => x.s + ":" + x.path)
-                ) == "M:a b.txt,A:new/,D:from.txt,A:to.txt,D:gone.txt,A:add.txt"
-        );
-        T(
-            "away: diff-tree -z parsed",
-            () =>
-                string.Join(",", AwayFacts.ParseNames("M\0a.txt\0D\0b c.txt\0A\0d.txt\0").Select(x => x.s + ":" + x.path))
-                == "M:a.txt,D:b c.txt,A:d.txt"
-        );
-        T(
-            "away: home, its parents and a drive root are too broad",
-            () =>
-            {
-                string h = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-                return AwayFacts.TooBroad(h)
-                    && AwayFacts.TooBroad(Path.GetDirectoryName(h))
-                    && AwayFacts.TooBroad("C:\\")
-                    && !AwayFacts.TooBroad(Path.Combine(h, "work", "app"));
-            }
-        );
-        T("away: network folder refused", () => !AwayFacts.Folder("\\\\server\\share", 0, null).ok);
-
-        string root = Path.Combine(Path.GetTempPath(), "chilli-away-" + Guid.NewGuid().ToString("N"));
+        string root = Path.Combine(Path.GetTempPath(), "chilli-gitsafe-" + Guid.NewGuid().ToString("N"));
         try
         {
             string r = Path.Combine(root, "repo");
@@ -102,48 +69,14 @@ static class AwayTests
             Git(r, "init", "-q");
             foreach (var n in new[] { "keep.txt", "edit me.txt", "gone.txt", "later.txt", "sub\\in.txt" })
                 File.WriteAllText(Path.Combine(r, n), n);
-            var env = DateTimeOffset.UtcNow.AddHours(-2);
             Git(r, "add", "-A");
-            Environment.SetEnvironmentVariable("GIT_COMMITTER_DATE", env.ToUnixTimeSeconds() + " +0000");
             Git(r, "commit", "-q", "-m", "one");
-            Environment.SetEnvironmentVariable("GIT_COMMITTER_DATE", null);
-            var old = DateTime.UtcNow.AddHours(-2);
-            foreach (var f in Directory.GetFiles(r, "*.txt", SearchOption.AllDirectories))
-                File.SetLastWriteTimeUtc(f, old);
-            long since = DateTimeOffset.UtcNow.AddHours(-1).ToUnixTimeMilliseconds();
-            var none = AwayFacts.Folder(r, since, All);
-            T("away: git, nothing changed", () => none.ok && none.git && none.files.Count == 0 && none.commits == 0);
-            File.AppendAllText(Path.Combine(r, "edit me.txt"), "x");
-            File.Delete(Path.Combine(r, "gone.txt"));
-            Directory.CreateDirectory(Path.Combine(r, "new", "deep"));
-            File.WriteAllText(Path.Combine(r, "new", "deep", "n.txt"), "n");
-            File.WriteAllText(Path.Combine(r, "caf\u00e9.txt"), "n");
-            var a = AwayFacts.Folder(r, since, All);
-            T(
-                "away: edited, deleted, new (deep in a new folder, spaces, accents)",
-                () => Show(a, r) == "A:caf\u00e9.txt,A:new\\deep\\n.txt,D:gone.txt,M:edit me.txt"
-            );
-            T("away: every listed change has a time after the last look", () => a.files.All(x => x.at > since));
-            var sb = AwayFacts.Folder(Path.Combine(r, "sub"), since, All);
-            T("away: a session in a subfolder gets full paths of the repo", () => Show(sb, r) == Show(a, r));
-            Git(r, "add", "-A");
-            Git(r, "commit", "-q", "-m", "two");
-            File.AppendAllText(Path.Combine(r, "later.txt"), "x");
-            var c = AwayFacts.Folder(r, since, All);
-            T(
-                "away: committed work is still listed, with the commit",
-                () => c.commits == 1 && Show(c, r) == "A:caf\u00e9.txt,A:new\\deep\\n.txt,D:gone.txt,M:edit me.txt,M:later.txt" && !c.cut
-            );
             string q = Path.Combine(root, "fresh");
             Directory.CreateDirectory(q);
             Git(q, "init", "-q");
             File.WriteAllText(Path.Combine(q, "a.txt"), "a");
-            var e = AwayFacts.Folder(q, since, All);
-            T("away: repo without commits", () => e.ok && Show(e, q) == "A:a.txt");
             Git(q, "add", "-A");
             Git(q, "commit", "-q", "-m", "first");
-            var e2 = AwayFacts.Folder(q, since, All);
-            T("away: first commit made while away", () => e2.commits == 1 && Show(e2, q) == "A:a.txt");
 
             // a repo that tries to run its own programs: filter, fsmonitor, hooks path, signature check, external diff
             string mark = Path.Combine(root, "ran.txt"),
@@ -168,8 +101,8 @@ static class AwayTests
                 Git(q, "config", kv.Item1, kv.Item2);
             File.Delete(mark);
             File.WriteAllText(Path.Combine(q, "a.txt"), "b");
-            var h = AwayFacts.Folder(q, since, All);
-            T("away: a hostile repo runs nothing", () => h.ok && !File.Exists(mark) && h.files.Any(x => x.path.EndsWith("a.txt")));
+            string h = St(q, out string wh);
+            T("git: a hostile repo runs nothing", () => wh == null && !File.Exists(mark) && h.Contains("a.txt"));
 
             // the same repo with driver names the override cannot reach: no name, and a byte that is not text
             string cfg = Path.Combine(q, ".git", "config"),
@@ -179,11 +112,10 @@ static class AwayTests
                 File.WriteAllText(cfg, clean + "[filter \"" + bad + "\"]\n\tclean = " + sh + "\n", System.Text.Encoding.Latin1);
                 File.WriteAllText(Path.Combine(q, ".gitattributes"), "*.txt filter=" + bad + "\n", System.Text.Encoding.Latin1);
                 File.WriteAllText(Path.Combine(q, "a.txt"), "c" + bad.Length);
-                var hb = AwayFacts.Folder(q, since, All);
-                St(q, out _);
+                string hb = St(q, out _);
                 T(
-                    "away: hostile filter name (" + (bad == "" ? "empty" : "not valid text") + ") runs nothing, file times are used",
-                    () => hb.ok && !hb.git && !File.Exists(mark) && hb.files.Any(x => x.path.EndsWith("a.txt"))
+                    "git: hostile filter name (" + (bad == "" ? "empty" : "not valid text") + ") runs nothing",
+                    () => hb == null && !File.Exists(mark)
                 );
             }
             string y = Path.Combine(root, "far"),
@@ -194,11 +126,9 @@ static class AwayTests
             File.WriteAllText(Path.Combine(y, "in.txt"), "i");
             File.WriteAllText(Path.Combine(secret, "private.txt"), "p");
             Git(y, "config", "core.worktree", secret.Replace('\\', '/'));
-            var fy = AwayFacts.Folder(y, since, All);
-            T("away: a repo cannot point the list at another folder", () => fy.ok && !fy.git && Show(fy, y) == "A:in.txt");
+            T("git: a repo cannot point the list at another folder", () => St(y, out string wy) == null && wy == "elsewhere");
             Git(y, "config", "core.worktree", root.Replace('\\', '/'));
-            var fz = AwayFacts.Folder(y, since, All);
-            T("away: nor at a folder above it", () => !fz.git && Show(fz, y) == "A:in.txt");
+            T("git: nor at a folder above it", () => St(y, out string wy) == null && wy == "elsewhere");
             Func<string, string> look = c => GitTrust.Find(c, out var lr) ?? (lr == null ? null : RepoCheck.Why(lr));
             Func<string, bool> local = c => look(c) == null;
             string z = Path.Combine(root, "net"),
@@ -210,12 +140,11 @@ static class AwayTests
             Directory.CreateDirectory(p0);
             string zt = File.ReadAllText(zc);
             T(
-                "away: a normal repo and a linked worktree pass the look before git",
+                "git: a normal repo and a linked worktree pass the look before git",
                 () =>
                 {
                     Git(r, "worktree", "add", "-q", Path.Combine(root, "wt"));
-                    var fw = AwayFacts.Folder(Path.Combine(root, "wt"), since, All);
-                    return local(z) && local(r) && fw.git;
+                    return local(z) && local(r) && St(Path.Combine(root, "wt"), out _) != null;
                 }
             );
             foreach (
@@ -232,12 +161,12 @@ static class AwayTests
             )
             {
                 File.WriteAllText(zc, zt + bad);
-                T("away: config refused before git runs: " + bad.Replace("\n", " ").Trim(), () => !local(z));
+                T("git: config refused before git runs: " + bad.Replace("\n", " ").Trim(), () => !local(z));
             }
             File.WriteAllText(zc, zt + "[remote \"origin\"]\n url = https://example.org/a.git\n");
-            T("away: a web address in the config is fine", () => local(z));
+            T("git: a web address in the config is fine", () => local(z));
             File.WriteAllText(alt, "//nas.invalid/objects\n");
-            T("away: network alternates refused", () => !local(z));
+            T("git: network alternates refused", () => !local(z));
             File.Delete(alt);
             string inc = Path.Combine(z, "team.inc");
             File.WriteAllText(zc, zt + "[include]\n path = ../team.inc\n");
@@ -398,8 +327,7 @@ static class AwayTests
                         try
                         {
                             GitSafe.Status(h1, GitTrust.Has, out _, out _);
-                            var fa = AwayFacts.Folder(h1, since, GitTrust.Has);
-                            return !asked && fa.ask && !fa.git && Show(fa, h1).Contains("f.txt");
+                            return !asked;
                         }
                         finally
                         {
@@ -418,8 +346,7 @@ static class AwayTests
                             && has(h1)
                             && has(Path.Combine(h1, "s"))
                             && GitSafe.Status(h1, GitTrust.Has, out string w, out _) != null
-                            && w == null
-                            && AwayFacts.Folder(h1, since, GitTrust.Has).git;
+                            && w == null;
                     }
                 );
                 T("trust: not the repository below it, not the one beside it", () => !has(h2) && !has(h3));
@@ -461,10 +388,7 @@ static class AwayTests
                     .WaitForExit();
                 T(
                     "status: nothing behind a junction in the folder is shown",
-                    () =>
-                        GitSafe.Inside(h1, "jx/private.txt") == null
-                        && GitSafe.Inside(h1, "f.txt") != null
-                        && !AwayFacts.Folder(h1, since, GitTrust.Has).files.Any(x => x.path.EndsWith("private.txt"))
+                    () => GitSafe.Inside(h1, "jx/private.txt") == null && GitSafe.Inside(h1, "f.txt") != null
                 );
                 Directory.Delete(inJ);
                 string data = File.ReadAllText(GitTrust.FileName),
@@ -804,25 +728,13 @@ static class AwayTests
             Directory.CreateDirectory(g2);
             File.WriteAllText(Path.Combine(g2, ".git"), "gitdir: //nas.invalid/repo\n");
             T(
-                "away: a .git file that names a network folder refused, also from below",
+                "git: a .git file that names a network folder refused, also from below",
                 () =>
                 {
                     Directory.CreateDirectory(Path.Combine(g2, "s"));
                     return !local(g2) && !local(Path.Combine(g2, "s"));
                 }
             );
-
-            string p = Path.Combine(root, "plain");
-            Directory.CreateDirectory(Path.Combine(p, "node_modules"));
-            File.WriteAllText(Path.Combine(p, "o.txt"), "o");
-            File.SetCreationTimeUtc(Path.Combine(p, "o.txt"), old);
-            File.SetLastWriteTimeUtc(Path.Combine(p, "o.txt"), old);
-            File.WriteAllText(Path.Combine(p, "m.txt"), "m");
-            File.SetCreationTimeUtc(Path.Combine(p, "m.txt"), old);
-            File.WriteAllText(Path.Combine(p, "n.txt"), "n");
-            File.WriteAllText(Path.Combine(p, "node_modules", "x.txt"), "x");
-            var w = AwayFacts.Folder(p, since, All);
-            T("away: folder without git uses file times", () => w.ok && !w.git && Show(w, p) == "A:n.txt,M:m.txt");
         }
         finally
         {
