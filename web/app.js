@@ -734,6 +734,9 @@ function route(o) {
     case "kinds":
       onKinds(o);
       break;
+    case "onDisk":
+      onDisk(o);
+      break;
     case "exists":
       onExists(o);
       break;

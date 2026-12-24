@@ -132,6 +132,59 @@ t("findPathLinks offsets point at the text", () => {
     l = S.findPathLinks(s)[0];
   assert.strictEqual(s.slice(l.start, l.end), l.text);
 });
+// names with spaces and no quotes: the longest text that is really on the disk
+const joined = (text, disk) =>
+  S.joinSpaced(text, S.findPathLinks(text), x => {
+    const r = S.resolveLinkPath(x, "C:\\work", "C:\\Users\\sam");
+    return !!r && disk.includes(r.path);
+  });
+const eqJ = (text, disk, want) =>
+  t("path with spaces " + JSON.stringify(text), () => {
+    const found = joined(text, disk);
+    assert.deepStrictEqual(
+      found.map(l => l.text),
+      want,
+    );
+    for (const l of found) assert.strictEqual(text.slice(l.start, l.end), l.text);
+  });
+const REPORT = "C:\\Users\\sam\\My tour\\night one\\REPORT.md",
+  DATES = "C:\\work\\Tour files\\dates.csv";
+eqJ("- " + REPORT, [REPORT, "C:\\Users\\sam"], [REPORT]);
+eqJ(
+  "- C:\\Users\\sam\\My tour\\LAUNCH.html",
+  ["C:\\Users\\sam\\My tour\\LAUNCH.html"],
+  ["C:\\Users\\sam\\My tour\\LAUNCH.html"],
+);
+eqJ("Saved to " + REPORT + ". Open it now.", [REPORT], [REPORT]);
+eqJ("(see " + REPORT + ")", [REPORT], [REPORT]);
+eqJ(REPORT + ":42:7 is wrong", [REPORT], [REPORT + ":42:7"]);
+eqJ(
+  "open C:\\work\\set list (final) v2.txt please",
+  ["C:\\work\\set list (final) v2.txt"],
+  ["C:\\work\\set list (final) v2.txt"],
+);
+eqJ("folder C:\\Users\\sam\\My tour is new", ["C:\\Users\\sam\\My tour"], ["C:\\Users\\sam\\My tour"]);
+eqJ("~\\My tour\\a.md", ["C:\\Users\\sam\\My tour\\a.md"], ["~\\My tour\\a.md"]);
+eqJ("wrote Tour files\\dates.csv today", [DATES], ["Tour files\\dates.csv"]);
+eqJ(REPORT + " " + DATES, [REPORT, DATES], [REPORT, DATES]);
+eqJ(
+  "C:\\work\\a.txt and C:\\work\\b.txt",
+  ["C:\\work\\a.txt", "C:\\work\\b.txt"],
+  ["C:\\work\\a.txt", "C:\\work\\b.txt"],
+);
+eqJ(
+  "C:\\work\\a.txt or ..\\work\\b.txt",
+  ["C:\\work\\a.txt", "C:\\work\\b.txt"],
+  ["C:\\work\\a.txt", "..\\work\\b.txt"],
+); // "a.txt or .." is no folder
+eqJ("- " + REPORT, [], ["C:\\Users\\sam\\My", "one\\REPORT.md"]); // nothing there: as before
+eqJ('"' + REPORT + '" and more', [REPORT], [REPORT]);
+t("longer texts of a link are limited", () => {
+  const text = "C:\\a" + " b".repeat(5000),
+    list = S.longerLinks(text, S.findPathLinks(text)[0]);
+  assert.ok(list.length > 0 && list.length <= 12);
+  assert.ok(list.every(x => x.text.length <= 300));
+});
 const R = (raw, cwd, home) =>
   S.resolveLinkPath(raw, cwd === undefined ? "C:\\work\\setlist" : cwd, home === undefined ? "C:\\Users\\sam" : home);
 const eqR = (raw, want, cwd, home) =>

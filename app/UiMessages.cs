@@ -223,6 +223,13 @@ partial class MainForm
             case "watch":
                 SetWatches(Strings(r, "paths"));
                 break;
+            case "onDisk":
+            {
+                int id = N("id");
+                var paths = Strings(r, "paths");
+                Task.Run(() => FindOnDisk(id, paths));
+                break;
+            }
             case "exists":
             {
                 int id = N("id");

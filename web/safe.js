@@ -193,6 +193,51 @@
     }
     return out;
   }
+  // Names with spaces and no quotes: C:\My files\a b.txt. The text does not say where such a path ends, only the disk does. Gives for
+  // each link the longer texts it could be, longest first. A relative one can also begin earlier: My files\a.txt
+  const SPACED_MAX = 300, // characters after the start of the link
+    WORDS_AFTER = 12,
+    WORDS_BEFORE = 4;
+  const SPACED_END = /["'<>|*?`\t\u2500-\u259F]| {2}| (?=(?:[A-Za-z]:|~|\.{1,2})[\\/])/;
+  function longerLinks(text, link) {
+    const out = [];
+    if (/["']/.test(text[link.start - 1] || "")) return out;
+    const starts = [link.start];
+    if (!/^(?:[A-Za-z]:|~|\.{1,2}|file:|\/)/i.test(link.text)) {
+      const before = text.slice(Math.max(0, link.start - SPACED_MAX), link.start);
+      for (let i = before.length - 1; i > 0 && starts.length <= WORDS_BEFORE && before[i] === " ";) {
+        const from = before.lastIndexOf(" ", i - 1) + 1,
+          word = before.slice(from, i);
+        if (!word || /["'<>|*?`:\\/\t\u2500-\u259F]/.test(word)) break;
+        starts.push(link.start - before.length + from);
+        i = from - 1;
+      }
+    }
+    let rest = text.slice(link.end, link.start + SPACED_MAX);
+    const stop = SPACED_END.exec(rest);
+    if (stop) rest = rest.slice(0, stop.index);
+    const ends = [link.end];
+    for (let i = rest.indexOf(" ", 1); ends.length <= WORDS_AFTER; i = rest.indexOf(" ", i + 1)) {
+      const end = link.end + trimLinkTail(i < 0 ? rest : rest.slice(0, i)).length;
+      if (end > ends[ends.length - 1] && rest.includes(" ")) ends.push(end);
+      if (i < 0) break;
+    }
+    for (const start of starts)
+      for (const end of ends)
+        if (start !== link.start || end !== link.end) out.push({ start, end, text: text.slice(start, end) });
+    return out.sort((a, b) => b.text.length - a.text.length);
+  }
+  // The links with their longer texts where isThere(text) says yes. A link inside a longer one is left out.
+  function joinSpaced(text, links, isThere) {
+    const out = [];
+    for (const link of links) {
+      const last = out[out.length - 1];
+      if (last && link.start < last.end) continue;
+      const best = longerLinks(text, link).find(x => (!last || x.start >= last.end) && isThere(x.text));
+      out.push(best || link);
+    }
+    return out;
+  }
   // A link's text as {path, line, col}, or null. "~" is the home folder, a relative path starts at cwd, . and .. are worked out (never
   // above the drive). Network, device, "C:foo" and "\foo" paths are refused. It can be a folder, the program looks.
   function resolveLinkPath(raw, cwd, home) {
@@ -287,6 +332,8 @@
     SCRIPT_NOTE,
     defaultAppLabel,
     findPathLinks,
+    longerLinks,
+    joinSpaced,
     resolveLinkPath,
     linkRange,
   };

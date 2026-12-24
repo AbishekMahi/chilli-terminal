@@ -220,6 +220,26 @@ partial class MainForm
         );
     }
 
+    // Which of these files and folders are there: ends a printed path with spaces at the right word. Terminal output decides what is
+    // asked, so only disks of this computer are looked at, and at most this many paths.
+    const int MaxOnDisk = 150;
+
+    void FindOnDisk(int id, List<string> paths)
+    {
+        var ok = paths
+            .Take(MaxOnDisk)
+            .Where(path => SafePath.IsPlainFilePath(path) && LocalDrive.IsLocalDisk(path) && (File.Exists(path) || Directory.Exists(path)))
+            .ToList();
+        PostLater(
+            new
+            {
+                t = "onDisk",
+                id,
+                ok,
+            }
+        );
+    }
+
     // ---------------- git ----------------
     // Asked again and again while the Changes panel is open. Git runs only in a repository the user allowed (GitTrust), and then
     // with its hooks, filters, file monitor and network switched off (GitSafe).
