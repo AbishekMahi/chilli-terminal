@@ -1058,7 +1058,7 @@ Version 1.6.0 - 2026-12-24
 - Phone, more ways to connect: Tailscale (only your devices, or a public address that stays), your own Cloudflare tunnel, your own server, or the free address. Chilli shows the next step for each.
 - The free phone address is faster: usually ready in under half a minute.
 - Lighter: sessions you do not look at are no longer drawn, so several busy sessions need much less processor time. Reading long Claude Code conversations needs far less memory.
-- Fixes: Enter on Cancel no longer closes a session, and typing in the command list no longer goes to the session behind it.
+- Fixes: A path with spaces in a folder or file name is one link in the terminal and opens the right file. Enter on Cancel no longer closes a session, and typing in the command list no longer goes to the session behind it.
 - Phone: a Claude Code session opens as a chat. Write, speak, and add photos and files, also while Claude Code works. Pictures show in the chat. Every session has its own link.
 - Phone password: every phone needs it on top of the code, and again after 5 minutes away.
 - Phone connection: connect with one button. The code appears only when the address works, and switching phone access off and on keeps the address.

@@ -98,14 +98,21 @@
       n = 0;
     while ((m = ABS.exec(txt)) && n < PER_SCAN) {
       const p = m[0].replace(/[.,;:)\]]+$/, "").replace(/:\d+(?::\d+)?$/, "");
-      if (!EXT.test(p)) continue;
-      const abs = absPath(p, c.cwd),
-        k = abs.toLowerCase();
-      if (t.fseen.has(k)) continue;
-      t.fseen.add(k);
-      capSet(t.fseen, SEEN_CAP);
-      n++;
-      t.fpend.push({ path: abs, at: c.replay ? 0 : Date.now() });
+      const could = [p];
+      // a full path without quotes may go on after a space; the disk decides which of these are there
+      if (/^(?:[A-Za-z]:|~|\/)/.test(p))
+        for (const x of longerLinks(txt, { start: m.index, end: m.index + m[0].length, text: m[0] }))
+          could.push(x.text.replace(/:\d+(?::\d+)?$/, ""));
+      for (const name of could) {
+        if (!EXT.test(name)) continue;
+        const abs = absPath(name, c.cwd),
+          k = abs.toLowerCase();
+        if (t.fseen.has(k)) continue;
+        t.fseen.add(k);
+        capSet(t.fseen, SEEN_CAP);
+        n++;
+        t.fpend.push({ path: abs, at: c.replay ? 0 : Date.now() });
+      }
     }
     if (t.fpend.length && !t.ftimer)
       t.ftimer = setTimeout(() => {

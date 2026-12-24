@@ -198,7 +198,7 @@
   const SPACED_MAX = 300, // characters after the start of the link
     WORDS_AFTER = 12,
     WORDS_BEFORE = 4;
-  const SPACED_END = /["'<>|*?`\t\u2500-\u259F]| {2}| (?=(?:[A-Za-z]:|~|\.{1,2})[\\/])/;
+  const SPACED_END = /["'<>|*?`\t\r\n\u2500-\u259F]| {2}| (?=(?:[A-Za-z]:|~|\.{1,2})[\\/])/;
   function longerLinks(text, link) {
     const out = [];
     if (/["']/.test(text[link.start - 1] || "")) return out;

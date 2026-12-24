@@ -35,6 +35,7 @@ function page() {
     IntersectionObserver: class {},
     absPath: (p, cwd) => (/^[A-Za-z]:/.test(p) ? p : cwd + "\\" + p),
     capSet() {},
+    longerLinks: require("../web/safe.js").longerLinks,
     scanImages: (t, text) => images.push(text),
     J() {},
     closeTab(t) {
@@ -88,6 +89,14 @@ check("a name at the very end is found when nothing follows, and the timer stops
   assert.deepStrictEqual(p.names(t), ["c:\\code\\src/app.js"]);
   p.tick(500); // the question to the program whether it exists
   assert.strictEqual(p.timers.size, 0);
+});
+check("a full path with spaces is asked for whole", () => {
+  const p = page(),
+    t = p.session();
+  p.box.scanFiles(t, "- C:\\My tour\\night one\\REPORT.md:12 done\r\nnext line.md\r\n");
+  p.tick(250);
+  assert.ok(p.names(t).includes("c:\\my tour\\night one\\report.md"), p.names(t).join(" | "));
+  assert.ok(!p.names(t).some(x => /[\r\n]/.test(x)));
 });
 check("the collected text has a limit and keeps the newest", () => {
   const p = page(),
