@@ -968,7 +968,7 @@ Object.defineProperty(window,'__chilliIn',{value:d=>{for(const f of list.slice()
             return d.ToArray();
     }
 
-    async void Capture(string file)
+    async void SavePicture(string file)
     {
         try
         {
