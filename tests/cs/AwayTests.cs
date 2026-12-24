@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Text;
 
 // Folder facts (app\AwayFacts.cs) on real throw-away git repos, and keep awake (app\KeepAwake.cs): the rule with a
 // made-up clock, the real Windows power request read back through the system execution state.
@@ -466,10 +467,11 @@ static class AwayTests
                         && !AwayFacts.Folder(h1, since, GitTrust.Has).files.Any(x => x.path.EndsWith("private.txt"))
                 );
                 Directory.Delete(inJ);
-                string data = File.ReadAllText(GitTrust.FileName);
+                string data = File.ReadAllText(GitTrust.FileName),
+                    bytes = Encoding.Latin1.GetString(Convert.FromBase64String(data)); // in base64 any three letters turn up by chance
                 T(
                     "trust: the file is not readable text and leaves no older copy",
-                    () => !data.Contains("own") && !File.Exists(GitTrust.FileName + ".bak")
+                    () => !bytes.Contains("own") && !File.Exists(GitTrust.FileName + ".bak")
                 );
                 T(
                     "trust: a file written by hand counts as empty",

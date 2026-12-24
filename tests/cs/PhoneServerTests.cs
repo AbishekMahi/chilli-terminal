@@ -2080,6 +2080,7 @@ static class PhoneServerTests
                 "password: after the pause it is asked again",
                 () =>
                 {
+                    Gone(0); // the phone of the test before: its end would start the short pause while this one logs in
                     srv.PauseMs = 1;
                     using (var p = new Phone())
                         if (LoginAsk(p) != "hello")
