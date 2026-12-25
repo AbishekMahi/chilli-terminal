@@ -30,6 +30,7 @@ static class PreviewFail
             return Certificate;
         switch (status)
         {
+            case "Unknown": // what WebView2 really says when nothing listens on the port; PvLoaded asks the port to be sure
             case "CannotConnect":
             case "ServerUnreachable":
             case "Disconnected":

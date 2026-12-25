@@ -1178,7 +1178,7 @@ How to use:
 
 ### Renderer and GPU
 
-WebGL (default) draws box lines and powerline arrows exactly; DOM uses about 40 MB less memory. GPU rendering is off by default.
+WebGL (default) draws box lines and powerline arrows exactly; DOM uses 40 to 90 MB less memory. GPU rendering is off by default.
 
 How to use:
 

@@ -26,6 +26,7 @@ static class PreviewRulesTests
             "fail words: Windows",
             () =>
                 PreviewFail.FromWindows("CannotConnect", false) == "down"
+                && PreviewFail.FromWindows("Unknown", false) == "down"
                 && PreviewFail.FromWindows("Timeout", false) == "slow"
                 && PreviewFail.FromWindows("ConnectionReset", false) == "broken"
                 && PreviewFail.FromWindows("CertificateIsInvalid", false) == "cert"

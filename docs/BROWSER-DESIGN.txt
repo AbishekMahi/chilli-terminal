@@ -18,6 +18,13 @@ Code: app/PreviewList.cs (one preview for each session, both systems), app/Previ
    "separate": its own WebView2 with its own data folder. Uses more memory. Always used while "Stay signed in" is on, because
    sign-ins can only be deleted for certain once that engine has ended.
 
+   Why no other browser: measured on 2026-12-25 with one page of 400 cards, each browser alone and without a window, private
+   memory of all its processes. The page itself took 42 to 47 MB in every Chromium. Shared with Chilli's engine, only that is
+   added. A browser of its own adds everything:
+     Chromium without its interface 125 MB, Brave 146 MB, Chrome 226 MB, Edge 338 MB, Firefox 617 MB, WebKit for Windows 1064 MB.
+   Shipping one would also add 170 to 440 MB to the download folder and its security updates to our work. On a Mac the system's
+   WebKit is used for the same reason.
+
 3. DISPLAY
    The page keeps a place free in the viewer and tells the window its size. The window puts the preview control there. It lies
    above the page, so it is hidden while a menu or dialog is open. Device sizes set the real width and then scale the picture

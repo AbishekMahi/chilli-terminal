@@ -1117,6 +1117,18 @@ partial class MainForm
             pvFail = kind;
             if (!pvAway && !f.pvMinHidden && PreviewFail.Retries(kind))
                 pvRetry.Start();
+            if (kind == PreviewFail.Down)
+                PvReallyDown(pvNavSeq);
+        }
+
+        // "Down" is also what a server gets that takes the call and answers with something that is no page.
+        async void PvReallyDown(long nav)
+        {
+            var chk = PreviewUrl.Check(pcore?.Source, f.PvAllowHosts());
+            if (!PreviewProbe.May(chk) || !await PreviewProbe.Answers(chk.Host, chk.Port) || pvNavSeq != nav || pvFail != PreviewFail.Down)
+                return;
+            pvFail = PreviewFail.Broken;
+            PvState();
         }
 
         // The whole engine ended. The address stays, and the user opens it again.

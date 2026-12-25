@@ -1366,7 +1366,7 @@
       id: "renderer",
       cat: "terminal",
       name: "Renderer and GPU",
-      what: "WebGL (default) draws box lines and powerline arrows exactly; DOM uses about 40 MB less memory. GPU rendering is off by default.",
+      what: "WebGL (default) draws box lines and powerline arrows exactly; DOM uses 40 to 90 MB less memory. GPU rendering is off by default.",
       how: [
         "Settings > Terminal > Renderer. New sessions use it; reopen the window for all of them.",
         '"engine.gpu": true lets WebView2 use the graphics card (about 150 MB more); the memory panel offers to turn it off.',

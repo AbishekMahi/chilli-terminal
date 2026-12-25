@@ -541,7 +541,7 @@
       b.append(
         row(
           "Renderer",
-          "How text is drawn. Light uses about 40 MB less memory; Sharp draws lines and arrows exactly. Reopen the window to change open sessions",
+          "How text is drawn. Light uses 40 to 90 MB less memory; Sharp draws lines and arrows exactly. Reopen the window to change open sessions",
           select(
             [
               ["webgl", "Sharp (default)"],
