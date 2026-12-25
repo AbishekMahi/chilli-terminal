@@ -236,9 +236,8 @@ body.light {
 }
 .vtab {
   font:
-    11.5px "JetBrains Mono",
-    monospace;
-  height: 30px;
+    12px "Inter",
+    sans-serif;
 }
 /* status bar */
 #status {

@@ -14,6 +14,8 @@ It is not a full browser: it has no extensions, no downloads and no saved passwo
   - `https://localhost:8443/`
   - `C:\site\index.html`
   - `example.org` or any other website (becomes `https://`)
+  - words that are no address, such as `how to bake bread`: they are sent to Google as a search when you press Enter, never while you type
+- While you type, pages you opened before are suggested. The list is only on this computer, without the end of addresses after `?`. Remove a page with × on the page of a new tab, or all with **Clear**.
 - When a terminal prints a local URL (for example Vite's `Local: http://localhost:5173/`), a small **Preview localhost:5173** chip appears in the status bar. Click it to open the preview. The chip appears only when something answers at that address, and goes when the server ends. It never opens anything by itself; × hides it until a new URL is printed.
 - The globe opens the page you had open last in this session, or in its folder after a restart. A page of this PC counts only while its server answers. For a website, the end of the address after `?` and very long parts are not kept after a restart, because they can hold a key.
 
@@ -52,16 +54,16 @@ Click a `localhost`, `127.x` or `[::1]` link in a session, a Markdown or text fi
 | Control | What it does |
 |---|---|
 | ‹ › ⟳ | Back, forward, reload (stop while loading) |
-| URL bar | A local address or a website. A refused address shows the reason. |
-| Fit, Phone, Tablet, Desktop | The width of the preview, 400×860, 820×1180 or 1440×900. Other sizes: … > **Custom size…** |
+| Address | An address or words to search for. The picture in front of it says if the connection is safe; click it for more. A refused address shows the reason. |
+| Page size | As wide as the pane, or phone, tablet or desktop: 400×860, 820×1180 or 1440×900, or a **Custom size…** |
 | Pick | Click a part of the page and ask about it |
 | Rotate | Swaps width and height (device sizes only) |
-| `>_` | Console and network panel; the red number counts errors |
+| `>_` | Console and network panel; the red number counts errors. It shows when a local page has errors; else use … > **Console and network** |
 | … | Open in your browser, Screenshot, Copy console log, Auto-reload, Allow external resources, Let agents see this preview, Let agents click and type here, Stay signed in, Import sign-ins from a file…, Delete saved sign-ins…, Close |
 
 With a device size, the page really lays out at that width. If the pane is narrower than the device, the page is scaled down to fit and the scale is shown under the frame (for example `1440 × 900 · 31%`). Nothing is injected into your page to do this.
 
-**Shortcuts while the preview has focus.** Chilli's own Ctrl+Shift / Alt shortcuts and Ctrl+Tab still work. Plain Ctrl+letter shortcuts (copy, paste, undo, select all) and F5 / F12 go to your page.
+**Shortcuts while the preview has focus.** Chilli's own Ctrl+Shift / Alt shortcuts and Ctrl+Tab still work. **Ctrl+L** (address), **Ctrl+T** (new tab) and **Ctrl+W** (close the tab) work like in every browser; on a Mac with Cmd. Other plain Ctrl+letter shortcuts (copy, paste, undo, select all) and F5 / F12 go to your page.
 
 ## Console, network, page info
 

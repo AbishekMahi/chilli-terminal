@@ -154,6 +154,42 @@ partial class MainForm
             );
         }
 
+        // The engine draws the picture of the site as a PNG, so nothing of the page itself gets into Chilli's own page.
+        async void PvIcon(CoreWebView2 c)
+        {
+            try
+            {
+                string url = c.Source;
+                // a page that changes its picture all the time gets one in a second
+                if (string.IsNullOrEmpty(c.FaviconUri) || url == pvIconOf && Environment.TickCount64 - pvIconAt < 1000)
+                    return;
+                pvIconOf = url;
+                pvIconAt = Environment.TickCount64;
+                using (var s = await c.GetFaviconAsync(CoreWebView2FaviconImageFormat.Png))
+                using (var ms = new MemoryStream())
+                {
+                    if (s == null)
+                        return;
+                    await s.CopyToAsync(ms);
+                    if (ms.Length == 0 || ms.Length > MaxIconBytes || c.Source != url)
+                        return;
+                    PvPost(
+                        new
+                        {
+                            ev = "icon",
+                            url,
+                            picture = "data:image/png;base64," + Convert.ToBase64String(ms.ToArray()),
+                        }
+                    );
+                }
+            }
+            catch { } // without it the tab has a globe
+        }
+
+        const int MaxIconBytes = 64 * 1024;
+        string pvIconOf;
+        long pvIconAt;
+
         public void PvState()
         {
             PvPost(
@@ -1144,6 +1180,7 @@ partial class MainForm
                     catch { }
                 };
             c.HistoryChanged += (s, e) => PvState();
+            c.FaviconChanged += (s, e) => PvIcon(c);
             c.DocumentTitleChanged += (s, e) => PvState();
             c.ProcessFailed += (s, e) =>
             {
@@ -1163,7 +1200,7 @@ partial class MainForm
             {
                 // Chilli's own shortcuts work while the preview has the focus.
                 string combo = pvMax && e.KeyData == Keys.Escape ? "escape" : PvCombo(e);
-                if (combo == "escape" || combo != null && f.pvKeys.Contains(combo))
+                if (combo == "escape" || combo != null && (f.pvKeys.Contains(combo) || PvBarKeys.Contains(combo)))
                 {
                     e.Handled = true;
                     PvPost(new { ev = "key", combo });

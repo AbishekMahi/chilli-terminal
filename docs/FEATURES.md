@@ -739,16 +739,17 @@ How to use:
 
 ### Localhost preview
 
-A pane next to the terminal that shows your local web app (localhost, 127.0.0.1, [::1] or a local .html file), with phone, tablet and desktop sizes and a console / network panel. Every session has its own. Not a general browser.
+A pane next to the terminal that shows your local web app (localhost, 127.0.0.1, [::1] or a local .html file), or a website, with phone, tablet and desktop sizes and a console / network panel. Every session has its own.
 
 How to use:
 
 1. Click the globe in the title bar, or press the shortcut. It opens the address this session printed, else the last one of its folder. A dot on the globe means there is a new address.
-2. Or type an address in the bar, such as 5173, localhost:3000 or C:\site\index.html.
-3. Fit, Phone (400), Tablet (820) and Desktop (1440) lay the page out at that width and scale it to fit; the button beside them turns it sideways. … > Custom size for any other.
-4. If the server is not running, Chilli says so and opens the page by itself when it is up.
-5. Close it with the × on its viewer tab, "Preview: close" or the shortcut again: its process ends and its memory is freed. Closing the session does the same.
-6. At most three previews stay loaded. One you have not looked at for longest gives its memory back and loads again when you return.
+2. Type an address (5173, localhost:3000, example.org) or words to search for. Pages you opened before are suggested while you type.
+3. Ctrl+L goes to the address, Ctrl+T opens a new tab, Ctrl+R loads the page again, and Ctrl+W closes the tab.
+4. The size button lays the page out as on a phone (400), a tablet (820) or a desktop (1440) and scales it to fit; the button beside it turns it sideways.
+5. If the server is not running, Chilli says so and opens the page by itself when it is up.
+6. Close it with the × on its viewer tab, "Preview: close" or the shortcut again: its process ends and its memory is freed. Closing the session does the same.
+7. At most three previews stay loaded. One you have not looked at for longest gives its memory back and loads again when you return.
 
 **Where:** Viewer pane (right); covers the window when it is narrow  
 **Shortcut:** `not set`  
@@ -776,7 +777,7 @@ Several pages in the preview of one session, like in a browser.
 
 How to use:
 
-1. Click + next to the tabs of the preview. The new tab waits for an address.
+1. Click + next to the tabs of the preview. A new tab shows running servers and the pages you opened before; × beside one or Clear forgets them.
 2. A link that wants a new window opens in a new tab. A session can have 8 tabs.
 3. Drag a tab left or right to move it, or press Ctrl+Shift+Left or Right on it. Preview tabs stay together, and open files move around them.
 4. Close a tab with × or a middle click. Closing the whole preview remembers the page in front, and the globe button opens it again.

@@ -9,6 +9,7 @@
   const fresh = (sid, n) => ({
     sid,
     n: n || 1, // the number of the tab in its session
+    was: "", // the site that its picture is of
     open: false,
     creating: false,
     asleep: false,
@@ -122,44 +123,49 @@
     els.back = ib("left", "Back", () => (S.back ? P.nav("back") : P.go(S.before, { typed: true })));
     els.fwd = ib("right", "Forward", () => P.nav("forward"));
     els.rel = ib("refresh", "Reload (F5 in the page)", () => P.nav(S.loading ? "stop" : "reload"));
+    els.box = mk("div", "pvbox");
+    els.site = mk("button", "pvst");
+    els.site.title = "About this page";
+    els.site.onclick = siteMenu;
     els.url = mk("input", "pvurl");
     els.url.spellcheck = false;
-    els.url.placeholder = "localhost:5173";
-    els.url.title = "Address of a page on this computer, or of a website";
+    els.url.placeholder = "Search or address";
     els.url.setAttribute("aria-label", "Address");
     typed = false;
+    els.sug = PvBar.attach(els.url, els.box, (u, own) => P.go(u, own ? { typed: true, bar: true } : {}));
     els.url.oninput = () => {
       typed = true;
+      els.sug.open();
+    };
+    // like every browser: short while it is only read, whole and selected when it is clicked
+    els.url.onfocus = () => {
+      if (!typed) els.url.value = S.url;
+      els.url.select();
+    };
+    els.url.onpointerdown = e => {
+      if (document.activeElement === els.url) return;
+      e.preventDefault();
+      els.url.focus();
+    };
+    els.url.onblur = () => {
+      els.sug.close();
+      if (!els.url.value.trim()) typed = false;
+      drawBar();
     };
     els.url.onkeydown = e => {
+      if (els.sug.key(e)) return void (e.preventDefault(), e.stopPropagation());
       if (e.key === "Enter") {
         e.preventDefault();
-        P.go(els.url.value, { typed });
+        els.sug.close();
+        P.go(els.url.value, { typed, bar: true });
       } else if (e.key === "Escape") {
         e.preventDefault();
-        els.url.value = S.url;
+        typed = false;
         els.url.blur();
       }
     };
-    els.dev = mk("div", "pvdev");
-    els.dev.setAttribute("role", "group");
-    els.dev.setAttribute("aria-label", "Page size");
-    for (const [k, l, icon] of [
-      ["fit", "Fit", "fit"],
-      ["phone", "Phone", "phone"],
-      ["tablet", "Tablet", "tablet"],
-      ["desktop", "Desktop", "desktop"],
-    ]) {
-      const b = mk("button", "pvsz"),
-        d = PRESETS[k];
-      b.innerHTML = svg(icon);
-      b.appendChild(mk("span", null, l));
-      b.dataset.size = k;
-      b.title = d ? l + " size: " + d.w + " × " + d.h : "As wide as this pane";
-      b.setAttribute("aria-label", b.title);
-      b.onclick = () => setPreset(k);
-      els.dev.appendChild(b);
-    }
+    els.dev = ib("fit", "Page size", sizeMenu);
+    els.dev.classList.add("pvdev");
     els.pick = ib("pick", "", () => P.pick(!(S.pick && !S.pick.info)));
     els.rot = ib("rotate", "Turn the page sideways", () => {
       S.rot = !S.rot;
@@ -171,7 +177,8 @@
     els.dbgN = mk("i", "pvn");
     els.dbg.appendChild(els.dbgN);
     els.more = ib("more", "More", e => moreMenu(e));
-    bar.append(els.back, els.fwd, els.rel, els.url, els.pick, els.dev, els.rot, els.max, els.dbg, els.more);
+    els.box.append(els.site, els.url);
+    bar.append(els.back, els.fwd, els.rel, els.box, els.dbg, els.pick, els.rot, els.dev, els.max, els.more);
     els.msg = mk("div", "pvmsg");
     els.ask = mk("div", "pvask");
     els.ask.hidden = true;
@@ -182,7 +189,8 @@
     els.phH = mk("div", "h");
     els.phT = mk("div", "t");
     els.phL = mk("div", "pvseen");
-    els.ph.append(els.phH, els.phT, els.phL);
+    els.start = mk("div", "pvstart");
+    els.ph.append(els.phH, els.phT, els.phL, els.start);
     els.still = mk("img", "pvstill");
     els.still.alt = "";
     els.still.hidden = true;
@@ -190,7 +198,7 @@
     els.info = mk("div", "pvinfo");
     els.stage.append(els.frame, els.info);
     els.dbgBox = mk("div", "pvdbg");
-    const foot = mk("div", "pvfoot");
+    const foot = (els.foot = mk("div", "pvfoot"));
     els.blk = mk("button", "pvblk", "Blocked requests");
     els.blk.onclick = () => {
       P.panel(true);
@@ -202,6 +210,8 @@
     foot.append(els.blk, els.eng, mk("span", "sp"), els.ag);
     root.append(bar, els.msg, els.stage, els.ask, els.dbgBox, foot);
     b.appendChild(root);
+    $("#view").classList.add("pvon");
+    $("#view").addEventListener("keydown", onKeys);
     ro = new ResizeObserver(() => P.measure());
     ro.observe(els.stage);
     ro.observe(document.body);
@@ -222,10 +232,30 @@
       mo.disconnect();
       mo = null;
     }
+    if (els.sug) els.sug.close();
+    if (els.url) els.url.onblur = null;
+    $("#view").classList.remove("pvon");
+    $("#view").removeEventListener("keydown", onKeys);
     if (root) root.remove();
     root = null;
     els = {};
   }
+
+  // The keys of every browser, while the preview has the keyboard. In the page itself the window sends them (preview-boot.js).
+  function onKeys(e) {
+    if (e.altKey || e.shiftKey || !Os.mod(e)) return;
+    const k = e.key.toLowerCase();
+    if (k !== "l" && k !== "t" && k !== "r") return; // closing a tab is a key of the whole viewer
+    e.preventDefault();
+    e.stopPropagation();
+    P.key(k);
+  }
+  P.key = k => {
+    if (k === "l") P.focusBar();
+    else if (k === "t") P.newTab();
+    else if (k === "r") P.nav("reload");
+    else if (k === "w") P.closeTab(S.n);
+  };
 
   // ---------------- overlays: hide the browser control while a menu, dialog or panel covers the box ----------------
   const IGNORE = new Set(["app", "toast"]);
@@ -273,7 +303,7 @@
     on = !!on && !!root;
     if (on === maxed) return;
     maxed = on;
-    if (on) root.style.setProperty("--pvtop", Math.round($("#body").getBoundingClientRect().top) + "px");
+    if (on) $("#view").style.setProperty("--pvtop", Math.round($("#body").getBoundingClientRect().top) + "px");
     document.body.classList.toggle("pvmax", on);
     document[on ? "addEventListener" : "removeEventListener"]("keydown", onEsc, true);
     drawMax();
@@ -317,6 +347,17 @@
     store.set("preview.preset", v);
     layout();
   }
+  const SIZES = { fit: "Fit the pane", phone: "Phone", tablet: "Tablet", desktop: "Desktop", custom: "Custom size" };
+  P.size = setPreset;
+  function sizeMenu(e) {
+    menuAt(e, add => {
+      for (const k of ["fit", "phone", "tablet", "desktop"]) {
+        const d = PRESETS[k];
+        add(SIZES[k] + (d ? "  " + d.w + " × " + d.h : ""), () => setPreset(k), S.preset === k);
+      }
+      add("Custom size…", () => askCustom(), S.preset === "custom");
+    });
+  }
   function askCustom() {
     ask("Width x height in CSS pixels (for example 375x667)", S.custom.w + "x" + S.custom.h, v => {
       const m = /^\s*(\d{2,4})\s*[x×*, ]\s*(\d{2,5})\s*$/i.exec(v || "");
@@ -331,12 +372,12 @@
   }
   function layout() {
     if (!root || quiet) return;
-    for (const b of els.dev.children) {
-      const on = b.dataset.size === S.preset;
-      b.classList.toggle("on", on);
-      b.setAttribute("aria-pressed", String(on));
-    }
-    const d = dims();
+    const d = dims(),
+      l = "Page size: " + (d ? SIZES[S.preset] + ", " + d.w + " × " + d.h : "as wide as this pane");
+    els.dev.innerHTML = svg({ fit: "fit", custom: "desktop" }[S.preset] || S.preset);
+    els.dev.title = l;
+    els.dev.setAttribute("aria-label", l);
+    els.dev.classList.toggle("on", !!d);
     const st = els.stage;
     const aw = Math.max(50, st.clientWidth - 16),
       ah = Math.max(50, st.clientHeight - 44);
@@ -507,26 +548,24 @@
     if (!els.ph || quiet) return;
     let head = "",
       text = "",
-      btns = [];
+      btns = [],
+      fill = false;
     if (S.none) text = "The preview is not on the Mac yet.\nOpen the address in your browser instead.";
     else if (S.creating || S.asleep) text = "Opening " + (S.url ? plain(S.url) : "the preview") + "…";
     else if (S.fail) [head, text, btns] = failCard();
     else if (!S.open || S.blank) {
-      const seen = window.previewSeen ? previewSeen() : [];
-      text = seen.length
-        ? "Type an address above, or open one of these."
-        : osT(
-            "Type the address of a site on this PC above, for example 5173 or localhost:3000.\nAddresses that your sessions print appear here.",
-          );
-      btns = seen.map(x => [plain(x.url), () => P.go(x.url), "Open " + x.url + " (" + x.name + ")"]);
+      fill = true;
     } else if (S.waiting) text = "Opening " + plain(S.url) + "…";
     // the same card is not drawn twice, so a button keeps the focus and a screen reader says it once
-    const key = JSON.stringify([S.sid, head, text, btns.map(b => b[0])]);
+    els.ph.classList.toggle("new", fill);
+    const key = JSON.stringify([S.sid, head, text, btns.map(b => b[0]), fill && previewSeen()]);
     if (els.ph.dataset.key === key) return;
     els.ph.dataset.key = key;
     els.phH.textContent = head;
     els.phT.textContent = text;
     els.phL.textContent = "";
+    els.start.textContent = "";
+    if (fill) PvBar.start(els.start, u => P.go(u));
     for (const [l, fn, tip] of btns) {
       const b = mk("button", "pill", l);
       if (tip) b.title = tip;
@@ -543,8 +582,10 @@
     return g
       ? g.list.map(s => ({
           n: s.n,
+          loading: !!(s.loading || s.creating),
+          icon: PvBar.iconOf(s.url),
           on: s === g.cur,
-          title: s.title || (s.url ? plain(s.url) : g.list.length > 1 ? "New tab" : "Preview"),
+          title: s.title || (s.url ? plain(s.url) : "New tab"),
           url: s.url,
         }))
       : [];
@@ -585,7 +626,9 @@
   // numbers: the tabs from left to right
   P.orderTabs = function (numbers) {
     const g = active && groups.get(active.id);
-    if (g) g.list.sort((a, b) => numbers.indexOf(a.n) - numbers.indexOf(b.n));
+    if (!g) return;
+    g.list.sort((a, b) => numbers.indexOf(a.n) - numbers.indexOf(b.n));
+    tabsKey = JSON.stringify([S.sid, P.tabs()]);
   };
   P.pickTab = function (n) {
     const g = active && groups.get(active.id),
@@ -611,12 +654,31 @@
     els.fwd.disabled = !S.fwd;
     els.rel.innerHTML = svg(S.loading ? "close" : "refresh");
     els.rel.title = S.loading ? "Stop" : "Reload";
-    if (document.activeElement !== els.url || !typed) {
-      els.url.value = S.url;
-      typed = false;
+    root.classList.toggle("load", !!(S.loading || S.creating));
+    if (document.activeElement !== els.url && S.url) typed = false; // on an empty tab the words stay
+    if (!typed) {
+      const v = document.activeElement === els.url ? S.url : PvBar.short(S.url);
+      if (els.url.value !== v) els.url.value = v;
     }
+    const [icon, word] = !S.url
+      ? ["search", "No page is open"]
+      : /^https:/.test(S.url)
+        ? S.fail === "cert"
+          ? ["info", "The connection is not safe"]
+          : ["lock", "Safe connection"]
+        : /^http:/.test(S.url)
+          ? S.web
+            ? ["info", "Not a safe connection: others in the network can read along"]
+            : ["desktop", "A page of this computer"]
+          : ["file", "A file of this computer"];
+    els.site.innerHTML = svg(icon);
+    els.site.title = word;
+    els.site.setAttribute("aria-label", word);
+    els.site.disabled = !S.url;
+    els.box.classList.toggle("bad", icon === "info");
     els.dbgN.textContent = S.errN ? String(S.errN > 99 ? "99+" : S.errN) : "";
     els.dbg.classList.toggle("on", S.panel);
+    els.dbg.hidden = !S.panel && (S.web || !S.errN); // else in the … menu
     els.blk.hidden = !S.blocked;
     els.blk.textContent = S.blocked + " request" + (S.blocked > 1 ? "s" : "") + " blocked";
     els.blk.title = "Files from other sites were blocked: " + S.blockedHosts.join(", ") + ". Allow them in the … menu.";
@@ -646,6 +708,7 @@
         (S.act ? ", click and type in it" : "") +
         ". Click to turn it off."
       : "The preview is signed in, so agents cannot see it. Click to allow it until you close the preview.";
+    els.foot.classList.toggle("none", els.ag.hidden && els.blk.hidden && !(S.keep || S.imported) && !S.watch);
     $("#vt").textContent = S.title ? "Preview: " + S.title : "Preview";
     drawTabs();
     drawPh();
@@ -712,8 +775,10 @@
       ["Open in browser", "go", () => send({ op: "external", url })],
     ]);
   }
-  function moreMenu(e) {
-    const m = $("#menu");
+  // The menu under a button; fill(add) puts its lines in.
+  function menuAt(e, fill, fromLeft) {
+    const m = $("#menu"),
+      r = e.currentTarget.getBoundingClientRect();
     m.textContent = "";
     const add = (l, fn, on) => {
       const d = mk("div", null, (on === undefined ? "" : on ? "✓ " : "   ") + l);
@@ -723,12 +788,50 @@
       };
       m.appendChild(d);
     };
-    add("Custom size…", () => askCustom(), S.preset === "custom");
+    fill(add);
+    m.style.top = r.bottom + 4 + "px";
+    m.style.bottom = "";
+    m.style.left = "4px";
+    m.classList.add("on");
+    // placed once its icons are in: they widen it
+    queueMicrotask(() => {
+      const w = m.offsetWidth;
+      m.style.left = Math.max(4, Math.min(fromLeft ? r.left : r.right - w, innerWidth - w - 8)) + "px";
+    });
+    e.stopPropagation();
+  }
+  // What the picture in front of the address says, in words.
+  function siteMenu(e) {
+    menuAt(
+      e,
+      add => {
+        const m = $("#menu"),
+          i = mk("p", "pvsite1");
+        i.append(
+          mk("b", null, PvBar.hostOf(S.url) || "File"),
+          mk("span", null, els.site.title + ". " + els.eng.textContent + "."),
+        );
+        m.appendChild(i);
+        add("Copy the address", () =>
+          navigator.clipboard.writeText(S.url).then(
+            () => toast("Address copied"),
+            () => toast("Could not copy"),
+          ),
+        );
+        if (/^https?:/.test(S.url)) add("Open in your browser", () => send({ op: "external", url: S.url }));
+      },
+      true,
+    );
+  }
+  const moreMenu = e => menuAt(e, moreItems);
+  function moreItems(add) {
+    add("New tab", () => P.newTab());
     add("Open in your browser", () => {
       if (/^https?:/.test(S.url || "")) send({ op: "external", url: S.url });
       else toast("Nothing to open");
     });
     add("Screenshot (copy PNG)", () => P.shot());
+    add("Console and network", () => P.panel(!S.panel), S.panel);
     add("Copy console log", () => P.copyLog());
     add("Auto-reload on file changes", () => setWatch(!S.watch), S.watch);
     if (!S.web)
@@ -761,19 +864,7 @@
           sg(x => x.askForget()),
         );
     }
-    add("New tab", () => P.newTab());
     add("Close the preview", () => closeFile(PVP));
-    const r = e.currentTarget.getBoundingClientRect();
-    m.style.top = r.bottom + 4 + "px";
-    m.style.bottom = "";
-    m.style.left = "4px";
-    m.classList.add("on");
-    // placed once its icons are in: they widen it
-    queueMicrotask(() => {
-      const w = m.offsetWidth;
-      m.style.left = Math.max(4, Math.min(r.right - w, innerWidth - w - 8)) + "px";
-    });
-    e.stopPropagation();
   }
   function setWatch(on) {
     const dir = /^file:/.test(S.url)
@@ -1046,6 +1137,8 @@
         // only a page that opened, so that a dead address does not come back
         if (S.url && !S.fail && !S.loading && S.loadMs >= 0 && !/^about:/.test(S.url) && window.previewRemember)
           previewRemember(S.url, S.sid, S.web);
+        if (S.url && !S.fail && !S.loading && S.loadMs >= 0 && !S.imported)
+          PvBar.visited(previewPlainUrl(S.url), S.title);
         if (S.fail === "down" && window.previewDead) previewDead(S.url);
         // it gave its memory back while it was hidden
         if (S.asleep && !quiet && root && !o.busy && !S.fail) send({ op: "wake" });
@@ -1074,6 +1167,9 @@
         break;
       case "pickSaved":
         if (S.pick && S.pick.saved) S.pick.saved(o.path || "");
+        break;
+      case "icon":
+        if (PvBar.keepIcon(o.url || "", o.picture || "") && !quiet) drawTabs();
         break;
       case "still":
         onStill(o);
@@ -1210,6 +1306,13 @@
     const u = previewFromInput(raw);
     if (!u) return;
     let r = previewCheck(u, allowHosts());
+    const bar = o && o.bar;
+    if (bar) o = { typed: o.typed };
+    const words = !r.ok && bar && previewSearch(raw);
+    if (words) {
+      r = previewCheck(words, [], true);
+      o = { typed: true, web: true };
+    }
     if (!r.ok) {
       // a website: "example.org" means https, like in every browser
       const w = previewCheck(/^\s*http:/i.test(raw) ? u : u.replace(/^http:/, "https:"), [], true);

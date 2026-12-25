@@ -610,6 +610,9 @@ partial class MainForm
         CleanShots(UiShotsPath, all ? 0 : UiMaxShots - 1, UiShotMinutes);
     }
 
+    readonly SemaphoreSlim uiShotOne = new SemaphoreSlim(1); // two at once would show each other what is hidden
+    const int ShotDrawMs = 120;
+
     string UiScreenshot(JsonObject a)
     {
         if (!ready || core == null)
@@ -633,16 +636,25 @@ partial class MainForm
                                 throw new InvalidOperationException("a tab of another machine is open");
                             if (await core.ExecuteScriptAsync("window.Machines?Machines.visible():true") != "false")
                                 throw new InvalidOperationException("something of another machine is on screen");
-                            // pictures of the preview stay out: it can show a website, or a page where the user is signed in
-                            if (await core.ExecuteScriptAsync("document.body.classList.add('noshot'),true") != "true")
-                                throw new InvalidOperationException("the window is not ready");
+                            // what the preview shows stays out: it can be a website, or a page where the user is signed in
+                            await uiShotOne.WaitAsync();
                             try
                             {
-                                await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, ms);
+                                if (await core.ExecuteScriptAsync("document.body.classList.add('noshot'),true") != "true")
+                                    throw new InvalidOperationException("the window is not ready");
+                                try
+                                {
+                                    await Task.Delay(ShotDrawMs); // the window is drawn without it
+                                    await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, ms);
+                                }
+                                finally
+                                {
+                                    await core.ExecuteScriptAsync("document.body.classList.remove('noshot')");
+                                }
                             }
                             finally
                             {
-                                _ = core.ExecuteScriptAsync("document.body.classList.remove('noshot')");
+                                uiShotOne.Release();
                             }
                             if (ms.Length == 0)
                                 throw new InvalidOperationException("no image");

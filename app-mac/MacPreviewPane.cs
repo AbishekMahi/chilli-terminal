@@ -798,7 +798,7 @@ partial class MainForm
                             return true;
                         }
                         string combo = (cmd ? "cmd+" : "") + (ctrl ? "ctrl+" : "") + (alt ? "alt+" : "") + (shift ? "shift+" : "") + k;
-                        if (p.f.pvKeys.Contains(combo))
+                        if (p.f.pvKeys.Contains(combo) || PvBarKeys.Contains(combo))
                         {
                             p.PvPost(new { ev = "key", combo });
                             return true;

@@ -97,6 +97,43 @@ t("fromInput drive path is accepted end to end", () =>
   assert.strictEqual(P.previewCheck(P.previewFromInput("C:\\my site\\index.html"), []).ok, true),
 );
 
+// words that are no address are a search; what looks like an address never leaves as one
+const G = "https://www.google.com/search?q=";
+for (const [a, b] of [
+  ["how to bake bread", G + "how%20to%20bake%20bread"],
+  ["example", G + "example"],
+  ["a&b #1", G + "a%26b%20%231"],
+  ["என் இசை", G + encodeURIComponent("என் இசை")],
+  ["what is example.org", G + "what%20is%20example.org"],
+  ["example.org", ""],
+  ["example.org/pricing?a=1", ""],
+  ["localhost", ""],
+  ["localhost:3000/a", ""],
+  ["nas/admin?token=abc", ""],
+  ["devbox?key=abc", ""],
+  ["127.0.0.1:8080/report?token=abc def", ""],
+  ["http//localhost:3000/?token=abc", ""],
+  ["and/or in music?", G + "and%2For%20in%20music%3F"],
+  ["is 2+2=4?", G + "is%202%2B2%3D4%3F"],
+  ["5173", ""],
+  [":5173", ""],
+  ["devbox:3000", ""],
+  ["https://a.com/x y", ""],
+  ["javascript:alert(1)", ""],
+  ["C:\\my site\\index.html", ""],
+  ["/home/me/a b.html", ""],
+  ["", ""],
+])
+  t("search " + a, () => {
+    assert.strictEqual(P.previewSearch(a), b);
+    if (b) assert.strictEqual(P.previewCheck(b, [], true).ok, true);
+  });
+for (const [a, b] of [
+  ["https://example.org/pricing?token=1#x", "https://example.org/pricing"],
+  ["https://a.com/reset/abcdefghijklmnopqrstuvwxyz0123", "https://a.com/"],
+])
+  t("kept on the disk " + a, () => assert.strictEqual(P.previewPlainUrl(a), b));
+
 // terminal URL detection (the chip never opens anything by itself)
 const seen = [
   ["  VITE v5  ready\n  ➜  Local:   http://localhost:5173/\n", "http://localhost:5173/"],

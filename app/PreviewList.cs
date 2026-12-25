@@ -21,6 +21,17 @@ partial class MainForm
     List<string> pvAllow = new List<string>();
     readonly Dictionary<string, string> pvTrusted = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); // host:port to the SHA-256 of its certificate
     HashSet<string> pvKeys = new HashSet<string>(StringComparer.Ordinal);
+
+    // address, new tab, close the tab: like in every browser they are not for the page
+    static readonly HashSet<string> PvBarKeys = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "ctrl+l",
+        "ctrl+t",
+        "ctrl+w",
+        "cmd+l",
+        "cmd+t",
+        "cmd+w",
+    };
     System.Windows.Forms.Timer pvSleepT;
     static readonly JsonSerializerOptions PvJson = new JsonSerializerOptions { IncludeFields = true };
 

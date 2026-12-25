@@ -156,7 +156,9 @@ partial class MainForm
         if (name == null)
             return null;
         bool fkey = name.Length > 1 && name[0] == 'f' && char.IsDigit(name[1]);
-        // Ctrl and a letter stays with the preview: copy, paste, undo, select all.
+        if (e.Control && !e.Alt && !e.Shift && PvBarKeys.Contains("ctrl+" + name))
+            return "ctrl+" + name;
+        // Ctrl and another letter stays with the preview: copy, paste, undo, select all.
         if (
             !(
                 e.Alt

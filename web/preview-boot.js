@@ -44,7 +44,7 @@
       css.href = "preview.css";
       document.head.appendChild(css);
       ready = withUrl()
-        .then(() => loadScript("preview.js"))
+        .then(() => Promise.all([loadScript("preview-bar.js"), loadScript("preview.js")]))
         .then(() => window.Preview)
         .catch(e => {
           ready = null;
@@ -84,8 +84,7 @@
     const m = store.get("preview.last", {}) || {};
     const k = lastKey(t);
     if (!k) return;
-    // an address can hold a key, so what looks like one is not kept on the disk
-    if (web) u = u.replace(/[?#].*$/, "").replace(/^(https?:\/\/[^\/]+\/).*[^\/]{24}.*$/, "$1");
+    if (web) u = previewPlainUrl(u); // an address can hold a key, so what looks like one is not kept on the disk
     delete m[k];
     m[k] = u;
     const ks = Object.keys(m);
@@ -229,6 +228,8 @@
         );
       if (o.ev === "key") {
         if (o.combo === "escape") return void (window.Preview && Preview.max(false));
+        const bar = /^(?:ctrl|cmd)\+([ltw])$/.exec(o.combo);
+        if (bar) return void (window.Preview && Preview.key(bar[1]));
         const a = KEYMAP[o.combo];
         if (a) run(a);
         return;
@@ -400,7 +401,7 @@
   window.previewTabs = function (bar) {
     const here = V.path === PVP,
       list = (window.Preview && Preview.tabs()) || [];
-    if (!list.length) list.push({ n: 0, title: "Preview", url: "", on: true });
+    if (!list.length) list.push({ n: 0, title: "New tab", url: "", on: true });
     for (const o of list) {
       const d = document.createElement("div"),
         l = document.createElement("span"),
@@ -415,7 +416,9 @@
       d.pvTab = o.n;
       d.className = "vtab pvt" + (on ? " on" : "");
       d.title = o.url ? o.title + "\n" + o.url : o.title;
-      d.innerHTML = svg("globe");
+      if (o.loading) d.appendChild(document.createElement("i")).className = "pvspin";
+      else if (window.PvBar && o.url) d.appendChild(PvBar.iconEl(o.url));
+      else d.innerHTML = svg("globe");
       l.textContent = o.title;
       x.className = "vtx";
       x.textContent = "×";
@@ -446,7 +449,7 @@
     add.tabPath = PVP; // stays with the tabs of the preview
     add.className = "vtadd";
     add.innerHTML = svg("plus");
-    add.title = "New tab in the preview";
+    add.title = osT("New tab in the preview (Ctrl+T)");
     add.setAttribute("aria-label", add.title);
     add.onclick = () =>
       openPreview("", { still: true }).then(() => window.Preview && V.path === PVP && Preview.newTab());

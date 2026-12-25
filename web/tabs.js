@@ -647,6 +647,7 @@
     [/phone/i, "phone"],
     [/machine/i, "machine"],
     [/queue/i, "list"],
+    [/^console/i, "term"],
     [/copy/i, "copy"],
     [/external|default app|^open with|^open in [^cv]/i, "ext"],
     [/add path|attach|add file/i, "clip"],

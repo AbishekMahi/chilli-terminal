@@ -734,9 +734,7 @@ setTimeout(()=>console.log("RACEA console late"),1500);</script>`,
         ["tablet", 820],
         ["desktop", 1440],
       ]) {
-        await c.evaluate(
-          `(()=>{const s=document.querySelector('.pvdev');s.value='${k}';s.dispatchEvent(new Event('change'));return true})()`,
-        );
+        await c.evaluate(`(()=>{Preview.size('${k}');return true})()`);
         await sleep(900);
         await agent.call(profile, { t: "preview.reload" });
         await sleep(400);
@@ -754,9 +752,7 @@ setTimeout(()=>console.log("RACEA console late"),1500);</script>`,
         if (k === "phone") wshot("1400-preset-400.png");
         if (k === "desktop") wshot("1400-preset-1440-scaled.png");
       }
-      await c.evaluate(
-        "(()=>{const s=document.querySelector('.pvdev');s.value='fit';s.dispatchEvent(new Event('change'));return true})()",
-      );
+      await c.evaluate("(()=>{Preview.size('fit');return true})()");
       await sleep(600);
       wshot("1400-preview-fit.png");
       // chip: a localhost URL printed in a terminal (never opens anything by itself)

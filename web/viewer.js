@@ -10,7 +10,7 @@ function openFile(path, line) {
 }
 function drawVTabs() {
   const bar = $("#vtabs");
-  if (tabDrag && tabDrag.on) return; // drawn when the tab is dropped
+  if (tabDrag) return void (tabDrag.late = true); // a click or a drag would lose its tab: drawn when the button is up
   bar.textContent = "";
   if (V.tabs.length < 2 && !V.tabs.length) return;
   for (const p of V.tabs) {
@@ -194,6 +194,7 @@ function endTabDrag(keep) {
   if (g.on && keep) keepTabOrder();
   tabDrag = null;
   if (g.on) drawVTabs();
+  else if (g.late) setTimeout(drawVTabs, 0); // after the click
 }
 $("#vtabs").addEventListener("pointerdown", e => {
   const d = e.target.closest(".vtab");
@@ -204,7 +205,7 @@ $("#vtabs").addEventListener("pointerdown", e => {
 addEventListener("pointermove", e => {
   const g = tabDrag;
   if (!g || e.pointerId !== g.id) return;
-  if (!g.d.isConnected) return endTabDrag(false); // the tabs were drawn again before the drag began
+  if (!e.buttons) return endTabDrag(false); // the button went up outside the window
   if (!g.on) {
     if (Math.abs(e.clientX - g.x) < 6) return;
     g.on = true;

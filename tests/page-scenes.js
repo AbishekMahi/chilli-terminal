@@ -300,10 +300,10 @@ const SCENES = [
       await p.wait(200);
       await p.host({ t: "preview", ev: "state", sid: 2, open: true, url: "http://localhost:3000/", title: "Two" });
       await p.wait(100);
-      await must("own address", "document.querySelector('.pvurl').value==='http://localhost:3000/'");
+      await must("own address", "document.querySelector('.pvurl').value==='localhost:3000'");
       await p.ev("activate(byId[1])");
       await p.wait(200);
-      await must("back again", "document.querySelector('.pvurl').value==='http://localhost:5173/late'");
+      await must("back again", "document.querySelector('.pvurl').value==='localhost:5173/late'");
       await p.ev("window.__sent.length=0;closeFile(PVP)");
       await must(
         "closing ends only this one",
@@ -383,6 +383,79 @@ const SCENES = [
     },
   },
   {
+    // a new tab offers the pages the user has been to
+    name: "preview-new-tab",
+    go: async p => {
+      await recent(p);
+      await p.ev("openPreview()");
+      await p.wait(700);
+      const got = await p.ev('[...document.querySelectorAll(".pvgo .a")].map(x=>x.textContent).join()');
+      if (got !== "Example: A sample site,Pricing | Example,GitHub,localhost:3000")
+        throw new Error("start: " + got);
+      await p.ev('document.querySelectorAll(".pvdel")[1].click()');
+      const kept = await p.ev(
+        'PvBar.visited("https://a.com/","https://a.com/cb?code=1");PvBar.visited("https://b.com/","b.com/x");const k=PvBar.list().slice(0,2).map(x=>x.t).join();PvBar.forget("https://a.com/");PvBar.forget("https://b.com/");k',
+      );
+      if (kept !== ",") throw new Error("an address is kept as a title: " + kept);
+      await p.ev("document.body.classList.add('noshot')");
+      if (
+        await p.ev(
+          '[".pvstart",".pvt",".pvurl"].some(q=>getComputedStyle(document.querySelector(q)).visibility!=="hidden")',
+        )
+      )
+        throw new Error("an agent's picture shows the pages");
+      await p.ev("document.body.classList.remove('noshot')");
+      const left = await p.ev('PvBar.list().map(x=>x.t).join()+document.querySelectorAll(".pvgo").length');
+      if (left !== "Example: A sample site,GitHub,3") throw new Error("one is forgotten: " + left);
+    },
+  },
+  {
+    // words under the address: pages that fit, or a search
+    name: "preview-suggest",
+    go: async p => {
+      await recent(p);
+      await p.ev(
+        'window.__opened=()=>__sent.filter(m=>m[0]==="J").map(m=>JSON.parse(m.slice(1))).filter(o=>o.op==="open").map(o=>o.url+" "+!!o.web).join()',
+      );
+      await p.ev("__reply.preview=o=>o.op==='still'?null:null;openPreview('http://localhost:5173/')");
+      await p.wait(400);
+      await p.host({ t: "preview", ev: "state", open: true, url: "http://localhost:5173/", title: "Shop", loadMs: 20 });
+      const rows = () =>
+        p.ev(
+          '[...document.querySelectorAll(".pvsr")].map(x=>[...x.querySelectorAll("span")].map(y=>y.textContent).join(" / ")).join(" | ")',
+        );
+      const must = async (what, want) => {
+        const got = await rows();
+        if (got !== want) throw new Error(what + ": " + got);
+      };
+      await p.click(".pvurl");
+      if ((await p.ev("document.querySelector('.pvurl').value")) !== "http://localhost:5173/")
+        throw new Error("not the whole address");
+      await p.type("how to bake bread");
+      await must("words", "how to bake bread / Search with Google");
+      await p.ev("__sent.length=0");
+      await p.key("Enter", "Enter", 13);
+      if ((await p.ev("__opened()")) !== "https://www.google.com/search?q=how%20to%20bake%20bread true")
+        throw new Error("search: " + (await p.ev("__opened()")));
+      await p.click(".pvurl");
+      await p.ev("document.querySelector('.pvurl').select()");
+      await p.type("lyn");
+      await must(
+        "pages",
+        "exa / Search with Google | Example: A sample site / example.org | Pricing | Example / example.org/pricing",
+      );
+      await p.key("ArrowDown", "ArrowDown", 40);
+      await p.ev("__sent.length=0");
+      await p.key("Enter", "Enter", 13);
+      if ((await p.ev("__opened()+document.querySelectorAll('#pvsug').length")) !== "https://example.org/ true0")
+        throw new Error("picked: " + (await p.ev("__opened()")));
+      await p.click(".pvurl");
+      await p.ev("document.querySelector('.pvurl').select()");
+      await p.type("lyn");
+      await p.wait(500);
+    },
+  },
+  {
     // tabs change places: with the mouse, with the keys, not with Escape; and a drag is not a click
     name: "viewer-tab-order",
     go: async p => {
@@ -394,7 +467,7 @@ const SCENES = [
         drag = (from, to, end) =>
           p.ev(`(async()=>{const t=[...document.querySelectorAll("#vtabs .vtab")],bar=document.querySelector("#vtabs");
           const at=(i,part)=>{const r=t[i].getBoundingClientRect();return r.left+r.width*part};
-          const go=(type,x,el)=>el.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:1,button:0,clientX:x,clientY:100}));
+          const go=(type,x,el)=>el.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:1,button:0,buttons:1,clientX:x,clientY:100}));
           bar.setPointerCapture=()=>{};
           const a=at(${from},.4),b=at(${to},${to > from ? 0.9 : 0.1});go("pointerdown",a,t[${from}].querySelector("span"));
           for(let i=1;i<=12;i++)go("pointermove",a+(b-a)*i/12,bar);
@@ -415,6 +488,7 @@ const SCENES = [
       await p.ev(
         "V.tabs.push('C:\\\\work\\\\a.txt','C:\\\\work\\\\b.txt');drawVTabs();document.querySelector('#view').style.minWidth='min(700px,100vw)'",
       );
+      await p.wait(500); // the pane has its new width
       await must("at first", "One,Two,Three,a.txt,b.txt");
       await drag(0, 2);
       await must("the first page to the end", "Two,Three,One,a.txt,b.txt");
@@ -438,6 +512,13 @@ const SCENES = [
       await p.wait(200);
       if ((await front()) !== "One") throw new Error("click: " + (await front()));
       await must("after a click", "b.txt,One,Three,Two,a.txt");
+      // the row is drawn again between press and release, for example because a page is ready: the click still counts
+      await p.ev("addEventListener('pointerdown',()=>setTimeout(drawVTabs,0),{once:true})");
+      await p.click("#vtabs .vtab:nth-child(4) span");
+      await p.wait(200);
+      if ((await front()) !== "Two") throw new Error("a click was lost: " + (await front()));
+      await p.click("#vtabs .vtab:nth-child(2) span");
+      await p.wait(200);
       const [x, y, x2] = await p.ev(
         '(t=>{const a=t[3].getBoundingClientRect(),b=t[1].getBoundingClientRect();return [a.left+40,a.top+a.height/2,b.left+12]})([...document.querySelectorAll("#vtabs .vtab")])',
       );
@@ -495,7 +576,7 @@ const SCENES = [
       const pic = await p.ev(
         "(i=>[i.naturalWidth>400,i.getBoundingClientRect().height>300,document.querySelector('.pvbar input').value].join())(document.querySelector('.pvstill'))",
       );
-      if (pic !== "true,true,https://example.org/") throw new Error("menu: the picture is not seen: " + pic);
+      if (pic !== "true,true,example.org") throw new Error("menu: the picture is not seen: " + pic);
     },
   },
   {
@@ -669,7 +750,8 @@ const SCENES = [
       await p.ev("openPreview()");
       await p.wait(400);
       await p.host({ t: "preview", ev: "state", open: true, url: "http://localhost:5173/", http: 500 });
-      await p.click('.pvsz[data-size="tablet"]');
+      await p.click(".pvdev");
+      await p.ev("[...document.querySelectorAll('#menu div')].find(d=>/Tablet/.test(d.textContent)).click()");
       await p.ev("Preview.max(true)");
       await p.wait(200);
     },
@@ -1004,4 +1086,9 @@ const SCENES = [
     },
   },
 ];
+const recent = p =>
+  p.ev(
+    `__reply.preview=()=>null;store.set("preview.recent",[{u:"https://example.org/",t:"Example: A sample site"},{u:"https://example.org/pricing",t:"Pricing | Example"},{u:"https://github.com/",t:"GitHub"},{u:"http://localhost:3000/",t:""}])`,
+  );
+
 module.exports = { SCENES, setup };

@@ -160,7 +160,7 @@ async function inPage(url, expression, method = "Runtime.evaluate", more) {
     r = await agent.call(profile, { t: "preview.click", ref: save });
     ok("agent: a program outside has to name the session to click", !r.ok && r.code === "refused", r);
     for (const size of ["fit", "phone", "desktop"]) {
-      await ev(`document.querySelector('.pvsz[data-size="${size}"]').click();true`);
+      await ev(`Preview.size('${size}');true`);
       await sleep(500);
       r = await agent.call(profile, { t: "preview.type", ref: name, text: "Ünï " + size, session: a });
       ok("agent: types into a field (" + size + ")", r.ok, r);
@@ -173,7 +173,7 @@ async function inPage(url, expression, method = "Runtime.evaluate", more) {
     r = await agent.call(profile, { t: "preview.scroll", by: 500, session: a });
     await sleep(500);
     ok("agent: scrolls", r.ok && (await inPage(form, "scrollY")) > 100, r);
-    await ev("document.querySelector('.pvsz[data-size=\"fit\"]').click();true");
+    await ev("Preview.size('fit');true");
     r = await agent.call(profile, { t: "preview.reload" });
     r = await agent.call(profile, { t: "preview.click", ref: save, session: a });
     ok("agent: old numbers do not count on a new page", !r.ok && /read it again/.test(r.error), r);

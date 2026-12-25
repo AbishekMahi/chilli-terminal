@@ -649,7 +649,12 @@
       .hljs-strong {
         font-weight: 700;
       }
+      /* the tabs are the top row; the header of the file is under them */
       #vtabs {
+        order: -1;
+        height: 38px;
+        box-sizing: border-box;
+        align-items: stretch;
         display: flex;
         overflow-x: auto;
         flex: none;
@@ -670,7 +675,8 @@
         white-space: nowrap;
         cursor: default;
         max-width: 210px;
-        flex: none;
+        min-width: 84px;
+        flex: 0 1 auto;
         user-select: none;
       }
       .vtab.drag {

@@ -231,6 +231,22 @@
     return "http://" + s;
   }
 
+  // Words that are no address -> the address of a search for them, else "". Only for what the user typed.
+  function search(s) {
+    s = String(s == null ? "" : s).trim();
+    if (!s || s.length > 500 || /^[a-z][a-z0-9+.-]*:/i.test(s) || /^[\/\\:]/.test(s) || /^[0-9]{1,5}$/.test(s))
+      return "";
+    const word = s.split(/\s/)[0],
+      first = s.split(/[/?#]/)[0];
+    // an address with a mistake in it stays here: it can hold a key
+    if (/^(localhost|\d+(\.\d+){3}|\[)/i.test(word) && /[:/]/.test(word)) return "";
+    if (/^https?\W/i.test(word) || /\/.*[?=&]/.test(word) || /[?&][^\s=]*=/.test(word)) return "";
+    if (!/\s/.test(s) && (/[.:]/.test(first) || /^localhost$/i.test(first))) return "";
+    return "https://www.google.com/search?q=" + encodeURIComponent(s);
+  }
+  // Without the parts of an address that can hold a key: for what is kept on the disk.
+  const plainUrl = u => u.replace(/[?#].*$/, "").replace(/^(https?:\/\/[^\/]+\/).*[^\/]{24}.*$/, "$1");
+
   // a localhost URL printed in a terminal ("Local: http://localhost:5173/"); text is already free of ANSI codes
   // The whole token is taken (up to a space or quote) and must pass check(): "http://localhost@evil.com" is refused, not cut short.
   const SEEN = /\bhttps?:\/\/[^\s'"<>`)]+/gi;
@@ -255,6 +271,8 @@
     previewHostClass: hostClass,
     previewCleanAllow: cleanAllow,
     previewFromInput: fromInput,
+    previewSearch: search,
+    previewPlainUrl: plainUrl,
     previewFindLocalUrl: findLocalUrl,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
