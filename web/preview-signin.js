@@ -20,7 +20,7 @@
       choose(
         "Stay signed in?",
         osT(
-          "The preview then keeps its sign-ins and site data when you close it, in its own place on this PC. It uses about 60 MB more memory while it is open. A page that is open now loads again, and you sign in once more. Other programs that run as you could read what is kept. You can delete it at any time.",
+          "The preview then keeps your sign-ins on websites and on pages of this PC when you close it, like a browser of its own, for all sessions. You sign in once more; pages that are open load again. It uses about 60 MB more memory while it is open. Agents that you allowed to use the browser can use these sites as you, but never get your cookies. Other programs that run as you could read what is kept. You can delete it at any time. Google may refuse a sign-in in a built-in browser.",
         ),
         [
           ["Cancel", null],
@@ -266,9 +266,36 @@
     sw.onclick = () => S.askKeep(!s.keep);
     row(
       "Stay signed in",
-      osT("Off: the preview forgets everything when you close it. On: it keeps its own sign-ins on this PC."),
+      osT(
+        "Off: the preview forgets everything when you close it. On: it stays signed in on websites and pages of this PC, like a browser of its own. Incognito tabs never keep anything.",
+      ),
       sw,
     );
+    if (s.keep) {
+      const pw = mk("button", "tg" + (s.passwords ? " on" : ""));
+      pw.appendChild(mk("i"));
+      pw.setAttribute("role", "switch");
+      pw.setAttribute("aria-checked", String(!!s.passwords));
+      pw.setAttribute("aria-label", "Offer to save passwords");
+      pw.onclick = () =>
+        s.passwords
+          ? send({ op: "passwords", on: false })
+          : askSafe(
+              "Offer to save passwords?",
+              osT(
+                "When you sign in on a website, the preview asks whether it should remember the password, and fills it in next time. The passwords stay in the preview on this PC. An agent that you allowed to use the browser can sign in with a password that is filled in, and a page could show it. Staying signed in works without this.",
+              ),
+              [
+                ["Cancel", null],
+                ["Offer to save", "go", () => send({ op: "passwords", on: true })],
+              ],
+            );
+      row(
+        "Offer to save passwords",
+        "Off is safer when agents use the browser. Turning it off keeps the saved ones until you delete the saved sign-ins.",
+        pw,
+      );
+    }
     row(
       "Import from a file",
       "Use a sign-in you exported from your browser. Chilli never reads your browsers itself.",
@@ -286,7 +313,7 @@
       mk(
         "p",
         "note",
-        "While the preview is signed in, agents cannot see it unless you allow it in the preview. They can never read cookies.",
+        "While a page of this PC is signed in, agents cannot see it unless you allow it in the preview. They never get your cookies.",
       ),
     );
   };

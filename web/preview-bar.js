@@ -175,13 +175,24 @@
   }
 
   // ---------------- the page of a new tab ----------------
-  function start(box, go) {
+  function start(box, go, secret, incognito) {
     const here = live(),
-      been = list()
-        .filter(x => !here.some(h => h.url === x.u))
-        .slice(0, 8);
+      been = (secret ? [] : list()).filter(x => !here.some(h => h.url === x.u)).slice(0, 8);
     box.textContent = "";
-    const setup = window.browserSetup && browserSetup();
+    if (secret) {
+      const p = mk("div", "pvsecret");
+      p.innerHTML = svg("incognito");
+      p.append(
+        mk("b", null, "Incognito tab"),
+        mk(
+          "span",
+          null,
+          "It starts without any sign-in and forgets everything when you close it. Good for a fresh test.",
+        ),
+      );
+      box.appendChild(p);
+    }
+    const setup = !secret && window.browserSetup && browserSetup();
     if (setup) box.appendChild(setup);
     const part = (name, rows, clear) => {
       if (!rows.length) return;
@@ -192,7 +203,7 @@
         c.title = "Forget these pages";
         c.onclick = () => {
           forget();
-          start(box, go);
+          start(box, go, secret, incognito);
         };
         h.appendChild(c);
       }
@@ -212,7 +223,7 @@
           d.setAttribute("aria-label", "Remove " + x.title);
           d.onclick = () => {
             forget(x.url);
-            start(box, go);
+            start(box, go, secret, incognito);
           };
           cell.appendChild(d);
         }
@@ -237,9 +248,19 @@
         "pvhint",
         here.length || been.length
           ? "Type an address or a search above."
-          : "Type an address or a search above. 5173 opens localhost:5173. Pages you open, and servers that your sessions start, appear here.",
+          : secret
+            ? "Type an address or a search above."
+            : "Type an address or a search above. 5173 opens localhost:5173. Pages you open, and servers that your sessions start, appear here.",
       ),
     );
+    if (!secret && incognito && !Os.mac) {
+      const b = mk("button", "pvinc");
+      b.innerHTML = svg("incognito");
+      b.append(mk("span", null, "New incognito tab"));
+      b.title = "Starts without any sign-in and forgets everything when you close it";
+      b.onclick = incognito;
+      box.appendChild(b);
+    }
   }
 
   window.PvBar = { visited, forget, list, keepIcon, iconOf, iconEl, suggest, attach, start, short, hostOf };

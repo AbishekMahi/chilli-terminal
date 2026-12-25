@@ -55,6 +55,8 @@
     imported: false,
     signed: false,
     signGen: 0,
+    secret: false, // incognito
+    lab: false, // incognito, and an agent opened it: it can read everything in it
     paused: false,
     lastRect: "",
     errN: 0,
@@ -67,9 +69,53 @@
     if (!g) {
       const s = fresh(id);
       groups.set(id, (g = { list: [s], cur: s, next: 2 }));
+      bringBack(id, g);
     }
     return g;
   }
+  // The tabs of the last time. They sleep until they are looked at, so this costs no memory.
+  function bringBack(id, g) {
+    const kept = store.get("preview.tabs", {})[id];
+    if (!kept || !Array.isArray(kept.tabs) || (typeof byId !== "undefined" && !byId[id])) return;
+    const list = kept.tabs
+      .filter(x => x && typeof x.u === "string" && previewCheck(x.u, allowHosts(), !!x.w).ok)
+      .slice(0, MAX_TABS)
+      .map((x, i) =>
+        Object.assign(fresh(id, i + 1), { url: x.u, web: !!x.w, title: String(x.t || "").slice(0, 120), asleep: true }),
+      );
+    if (!list.length) return;
+    g.list = list;
+    g.cur = list[kept.cur] || list[0];
+    g.next = list.length + 1;
+    for (const s of list) J({ t: "preview", op: "later", sid: id, tab: s.n, url: s.url, web: s.web });
+  }
+  // Never an incognito tab, one with imported sign-ins, or a key in an address.
+  const KEYS_IN = /[?&#;][^=&#]*(?:token|code|key|secret|sess|auth|sig|pass|state|ticket|nonce|otp)[^=&#]*=/i;
+  let keepT = 0;
+  function keepTabs() {
+    if (!keepT) keepT = setTimeout(keepNow, 400);
+  }
+  function keepNow() {
+    clearTimeout(keepT);
+    keepT = 0;
+    const all = store.get("preview.tabs", {}),
+      was = JSON.stringify(all);
+    for (const [id, g] of groups) {
+      const list = g.list.filter(s => s.url && !s.secret && !s.imported);
+      if (list.length)
+        all[id] = {
+          cur: Math.max(0, list.indexOf(g.cur)),
+          tabs: list.map(s => ({
+            u: KEYS_IN.test(s.url) ? previewPlainUrl(s.url) : s.url,
+            w: s.web ? 1 : 0,
+            t: String(s.title || "").slice(0, 120),
+          })),
+        };
+      else delete all[id];
+    }
+    if (JSON.stringify(all) !== was) store.set("preview.tabs", all);
+  }
+  addEventListener("pagehide", keepNow);
   let S = fresh(0),
     quiet = false, // S is a session that is not on the screen, so nothing is drawn
     maxed = false;
@@ -559,14 +605,20 @@
     } else if (S.waiting) text = "Opening " + plain(S.url) + "…";
     // the same card is not drawn twice, so a button keeps the focus and a screen reader says it once
     els.ph.classList.toggle("new", fill);
-    const key = JSON.stringify([S.sid, head, text, btns.map(b => b[0]), fill && previewSeen()]);
+    const key = JSON.stringify([S.sid, head, text, btns.map(b => b[0]), fill && [S.secret, previewSeen()]]);
     if (els.ph.dataset.key === key) return;
     els.ph.dataset.key = key;
     els.phH.textContent = head;
     els.phT.textContent = text;
     els.phL.textContent = "";
     els.start.textContent = "";
-    if (fill) PvBar.start(els.start, u => P.go(u));
+    if (fill)
+      PvBar.start(
+        els.start,
+        u => P.go(u),
+        S.secret,
+        () => P.newTab("", { secret: true }),
+      );
     for (const [l, fn, tip] of btns) {
       const b = mk("button", "pill", l);
       if (tip) b.title = tip;
@@ -586,12 +638,14 @@
           loading: !!(s.loading || s.creating),
           icon: PvBar.iconOf(s.url),
           on: s === g.cur,
-          title: s.title || (s.url ? plain(s.url) : "New tab"),
+          title: s.title || (s.url ? plain(s.url) : s.secret ? "Incognito" : "New tab"),
           url: s.url,
+          secret: s.secret,
         }))
       : [];
   };
   function drawTabs() {
+    keepTabs();
     const key = JSON.stringify([S.sid, P.tabs()]);
     if (key === tabsKey || V.path !== PVP) return;
     tabsKey = key;
@@ -619,6 +673,10 @@
       return toast("There are " + MAX_TABS + " tabs already. Close one first");
     }
     const s = fresh(active.id, g.next++);
+    if (o && o.secret) {
+      s.secret = true;
+      J({ t: "preview", op: "secret", sid: s.sid, tab: s.n });
+    }
     g.list.splice(g.list.indexOf(g.cur) + 1, 0, s);
     front(s);
     if (url) P.go(url, o);
@@ -630,6 +688,7 @@
     if (!g) return;
     g.list.sort((a, b) => numbers.indexOf(a.n) - numbers.indexOf(b.n));
     tabsKey = JSON.stringify([S.sid, P.tabs()]);
+    keepTabs();
   };
   P.pickTab = function (n) {
     const g = active && groups.get(active.id),
@@ -648,6 +707,21 @@
     drawTabs();
   };
 
+  function dropTab(g, s, bring, before) {
+    const i = g.list.indexOf(s);
+    if (g.cur === s) bring((before && g.list[i - 1]) || g.list[i + 1] || g.list[i - 1]);
+    g.list.splice(i, 1);
+    J({ t: "preview", op: "close", sid: s.sid, tab: s.n, front: g.cur.n });
+  }
+  // A page that opened as a window of another one (a sign-in) closes itself: back to where it came from.
+  function closeMe(sid, n) {
+    const g = groups.get(sid),
+      s = g && g.list.find(x => x.n === n);
+    if (!s || g.list.length < 2) return;
+    dropTab(g, s, x => (active && active.id === sid ? front(x) : (g.cur = x)), true);
+    if (active && active.id === sid) drawTabs();
+  }
+
   // An agent that may use the whole browser asks for the tabs of its session, or changes them. The session may not be on the screen.
   function agentTab(o, sid) {
     const answer = (g, why, d) =>
@@ -663,6 +737,33 @@
         h: d ? d.h : 0,
       });
     if (!byId[sid]) return answer(null, "no such session");
+    if (o.what === "max" || o.what === "ask") {
+      // the window belongs to what the user looks at
+      if (!active || active.id !== sid)
+        return answer(null, "the user is looking at another session, so this is not possible now");
+      if (o.what === "max" && o.on === false) {
+        P.max(false);
+        return answer(groupOf(sid));
+      }
+      if (o.what === "ask" && !P.isOpen()) return answer(null, "no preview is open");
+      if (V.path !== PVP) openFile(PVP);
+      P.show();
+      if (o.what === "max") P.max(true);
+      else P.pick(true);
+      return answer(groupOf(sid));
+    }
+    if (o.what === "closeAll") {
+      if (active && active.id === sid && V.tabs.includes(PVP)) closeFile(PVP);
+      else {
+        const t = byId[sid];
+        if (t.vs && t.vs.tabs) {
+          const tabs = t.vs.tabs.filter(x => x !== PVP);
+          t.vs = { ...t.vs, tabs, path: t.vs.path === PVP ? tabs[tabs.length - 1] || "" : t.vs.path };
+        }
+      }
+      if (groups.has(sid)) P.close(sid);
+      return answer(null);
+    }
     const g = groupOf(sid),
       bring = s => (active && active.id === sid ? front(s) : (g.cur = s)),
       s = o.n ? g.list.find(x => x.n === o.n) : g.cur;
@@ -678,6 +779,8 @@
     if (o.what === "new") {
       if (g.list.length >= MAX_TABS) return answer(g, "there are " + MAX_TABS + " tabs already, close one first");
       const made = fresh(sid, g.next++);
+      made.secret = !!o.secret;
+      made.lab = !!(o.secret && o.lab);
       g.list.splice(g.list.indexOf(g.cur) + 1, 0, made);
       bring(made);
     } else if (o.what !== "list") {
@@ -685,10 +788,7 @@
       if (o.what === "pick") bring(s);
       else {
         if (g.list.length < 2) return answer(g, "the last tab stays open");
-        const i = g.list.indexOf(s);
-        if (g.cur === s) bring(g.list[i + 1] || g.list[i - 1]);
-        g.list.splice(i, 1);
-        J({ t: "preview", op: "close", sid, tab: s.n, front: g.cur.n });
+        dropTab(g, s, bring);
       }
     }
     answer(g);
@@ -731,15 +831,17 @@
     els.blk.textContent = S.blocked + " request" + (S.blocked > 1 ? "s" : "") + " blocked";
     els.blk.title = "Files from other sites were blocked: " + S.blockedHosts.join(", ") + ". Allow them in the … menu.";
     els.eng.textContent = S.open
-      ? (S.web
-          ? S.agent
-            ? "Website"
-            : "Website, agents cannot see it"
-          : S.keep
-            ? "Stays signed in"
-            : S.imported
-              ? "Signed in until you close it"
-              : "Not signed in") +
+      ? (S.lab
+          ? "Incognito, opened by an agent: it can read everything in it"
+          : S.secret
+            ? "Incognito: nothing is kept"
+            : S.web
+              ? (S.agent ? "Website" : "Website, agents cannot see it") + (S.keep ? " · stays signed in" : "")
+              : S.keep
+                ? "Stays signed in"
+                : S.imported
+                  ? "Signed in until you close it"
+                  : "Not signed in") +
         (S.external && !S.web ? " · other sites allowed" : "") +
         (S.watch ? " · auto-reload" : "") +
         (S.suspended ? " · paused" : "") +
@@ -764,7 +866,10 @@
           (S.agentWeb ? ", open websites and use its tabs" : "") +
           ". Click to turn it off."
         : "The preview is signed in, so agents cannot see it. Click to allow it until you close the preview.";
-    els.foot.classList.toggle("none", els.ag.hidden && els.blk.hidden && !(S.keep || S.imported) && !S.watch);
+    els.foot.classList.toggle(
+      "none",
+      els.ag.hidden && els.blk.hidden && !(S.keep || S.imported || S.secret) && !S.watch,
+    );
     $("#vt").textContent = S.title ? "Preview: " + S.title : "Preview";
     drawTabs();
     drawPh();
@@ -892,6 +997,8 @@
   const moreMenu = e => menuAt(e, moreItems);
   function moreItems(add) {
     add("New tab", () => P.newTab());
+    // not in the Mac version yet
+    if (!Os.mac) add("New incognito tab", () => P.newTab("", { secret: true })).dataset.icon = "incognito";
     add("Open in your browser", () => {
       if (/^https?:/.test(S.url || "")) send({ op: "external", url: S.url });
       else toast("Nothing to open");
@@ -910,8 +1017,7 @@
       );
     // not in the Mac version yet
     if (!Os.mac) add.sw("Let agents use the browser", () => setAgent(!agentsOn()), agentsOn(), "agent");
-    // a website is always private
-    if (!Os.mac && !S.web) {
+    if (!Os.mac && !S.secret) {
       const sg = f => () =>
         withSignin()
           .then(f)
@@ -923,10 +1029,11 @@
         "lock",
       );
       add.line();
-      add(
-        "Import sign-ins from a file…",
-        sg(x => x.askImport()),
-      ).dataset.icon = "file";
+      if (!S.web)
+        add(
+          "Import sign-ins from a file…",
+          sg(x => x.askImport()),
+        ).dataset.icon = "file";
       if (S.keep || S.imported)
         add(
           S.keep ? "Delete saved sign-ins…" : "Forget imported sign-ins…",
@@ -977,7 +1084,7 @@
         (signed
           ? "This preview is signed in: they can also use this tab with your sign-ins, including other pages of this PC, until you close it. A page that an agent wrote itself could show it the sign-in. "
           : "") +
-        "Text on a website can try to trick an agent, so sign in only where that is fine. Chilli never gives them cookies or saved passwords, a label shows while this is on, and every call is logged. Allow counts for this session. Always allow counts for every session, also after a restart, until you turn it off in Settings > Preview.",
+        "Text on a website can try to trick an agent, so sign in only where that is fine. Chilli never gives them your cookies or passwords. In incognito tabs that they open themselves they can also run scripts and read cookies; your sign-ins are never there. A label shows while this is on, and every call is logged. Allow counts for this session. Always allow counts for every session, also after a restart, until you turn it off in Settings > Preview.",
       [
         ["Cancel", null],
         ["Always allow", "", () => yes(true)],
@@ -1134,6 +1241,7 @@
   P.onHost = function (o) {
     const sid = o.sid || S.sid;
     if (o.ev === "agentTab") return agentTab(o, sid);
+    if (o.ev === "closeMe") return closeMe(sid, o.tab);
     if (sid === S.sid && (!o.tab || o.tab === S.n)) return onHost(o);
     if (typeof byId !== "undefined" && !byId[sid]) return;
     const g = groupOf(sid);
@@ -1172,6 +1280,8 @@
         S.imported = !!o.imported;
         S.signed = !!o.signed;
         S.signGen = o.signGen;
+        S.secret = !!o.secret;
+        S.lab = !!o.lab;
         S.paused = !!o.agentPaused;
         S.url = o.blank ? "" : o.url || "";
         S.title = o.title || "";
@@ -1192,7 +1302,8 @@
         S.watch = o.watch;
         S.error = o.error || "";
         S.suspended = o.suspended;
-        if (S.url && !S.fail && !S.loading && S.loadMs >= 0 && !S.imported)
+        if (quiet) keepTabs();
+        if (S.url && !S.fail && !S.loading && S.loadMs >= 0 && !S.imported && !S.secret)
           PvBar.visited(previewPlainUrl(S.url), S.title);
         if (S.fail === "down" && window.previewDead) previewDead(S.url);
         // it gave its memory back while it was hidden
@@ -1433,6 +1544,11 @@
       S = fresh(0);
     }
     groups.delete(id);
+    const kept = store.get("preview.tabs", {});
+    if (kept[id]) {
+      delete kept[id];
+      store.set("preview.tabs", kept);
+    }
     J({ t: "preview", op: "close", sid: id });
     window.drawPreviewChip && drawPreviewChip();
   };

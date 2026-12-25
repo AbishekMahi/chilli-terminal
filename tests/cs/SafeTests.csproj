@@ -41,6 +41,8 @@
     <Compile Include="..\..\app\PreviewPick.cs" Link="app\PreviewPick.cs" />
     <Compile Include="..\..\app\PreviewRules.cs" Link="app\PreviewRules.cs" />
     <Compile Include="..\..\app\PreviewUrl.cs" Link="app\PreviewUrl.cs" />
+    <Compile Include="..\..\app\PreviewVideo.cs" Link="app\PreviewVideo.cs" />
+    <Compile Include="..\..\app\PreviewWords.cs" Link="app\PreviewWords.cs" />
     <Compile Include="..\..\app\Profile.cs" Link="app\Profile.cs" />
     <Compile Include="..\..\app\ProgPath.cs" Link="app\ProgPath.cs" />
     <Compile Include="..\..\app\Pty.cs" Link="app\Pty.cs" />

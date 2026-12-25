@@ -14,10 +14,14 @@ partial class MainForm
         return WinShell.Find(CfgStr("shell", "auto"));
     }
 
-    // chilli-cli.exe lies next to this program: found in every session, behind everything the user's own PATH has
+    // chilli-cli is found in every session, behind everything the user's own PATH has. An installed Chilli has a small one in a
+    // place that updates keep (tools/cli-start); otherwise it lies next to this program.
     static string CliPath()
     {
-        string dir = AppContext.BaseDirectory.TrimEnd('\\');
+        string dir = AppContext.BaseDirectory.TrimEnd('\\'),
+            root = Path.GetFullPath(Path.Combine(dir, "..", "..", ".."));
+        if (File.Exists(Path.Combine(root, "current.txt")) && File.Exists(Path.Combine(root, "cli", "chilli-cli.exe")))
+            dir = Path.Combine(root, "cli");
         return File.Exists(Path.Combine(dir, "chilli-cli.exe")) ? "$env:PATH=$env:PATH+';" + dir.Replace("'", "''") + "'; " : "";
     }
 
@@ -41,7 +45,7 @@ partial class MainForm
                 + PromptHook
                 + (claude != null ? "; " + AgentStart.GuardPs(claude) : "");
             if (uiOn && envId > 0)
-                script = AgentHint.WithPowerShell(script); // last, so a claude typed later knows where it runs too
+                script = AgentHint.WithPowerShell(script, NoteFile()); // last, so a claude typed later knows where it runs too
             return WinShell.PowerShell(shell, script);
         }
         string start = "\"" + shell + "\"";

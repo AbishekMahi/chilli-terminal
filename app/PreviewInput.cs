@@ -210,6 +210,13 @@ static class PreviewInput
     // The middle of the first part of the element that has a size (the answer of DOM.getContentQuads). Null when it has none.
     public static double[] Middle(string quads)
     {
+        var b = Bounds(quads);
+        return b == null ? null : new[] { b[0] + b[2] / 2, b[1] + b[3] / 2 };
+    }
+
+    // The same as left, top, width and height.
+    public static double[] Bounds(string quads)
+    {
         using (var d = JsonDocument.Parse(quads))
         {
             if (!d.RootElement.TryGetProperty("quads", out var list) || list.ValueKind != JsonValueKind.Array)
@@ -218,9 +225,7 @@ static class PreviewInput
             {
                 if (q.ValueKind != JsonValueKind.Array || q.GetArrayLength() != 8)
                     continue;
-                double x = 0,
-                    y = 0,
-                    minX = double.MaxValue,
+                double minX = double.MaxValue,
                     maxX = double.MinValue,
                     minY = double.MaxValue,
                     maxY = double.MinValue;
@@ -228,15 +233,13 @@ static class PreviewInput
                 {
                     double px = q[i].GetDouble(),
                         py = q[i + 1].GetDouble();
-                    x += px / 4;
-                    y += py / 4;
                     minX = Math.Min(minX, px);
                     maxX = Math.Max(maxX, px);
                     minY = Math.Min(minY, py);
                     maxY = Math.Max(maxY, py);
                 }
                 if (maxX - minX >= 1 && maxY - minY >= 1)
-                    return new[] { x, y };
+                    return new[] { minX, minY, maxX - minX, maxY - minY };
             }
             return null;
         }

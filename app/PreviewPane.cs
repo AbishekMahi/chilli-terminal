@@ -97,6 +97,8 @@ partial class MainForm
                 && ProfileName != null
                 && Session == x.Session
                 && pvWeb == x.pvWeb
+                && pvSecret == x.pvSecret
+                && (!pvSecret || pvContext.Length > 0 && pvContext == x.pvContext && pvLab == x.pvLab)
                 && !pvKeptProfile
                 && !pvImported
                 && !x.pvImported;
@@ -114,6 +116,7 @@ partial class MainForm
                 Hidden = pvAway || f.pvMinHidden,
                 Busy = pvAgentUses > 0 || pvCreating || pvLoadWatch.IsRunning,
                 LosesSignin = pvImported,
+                Stays = pvSecret,
             };
         }
 
@@ -138,12 +141,15 @@ partial class MainForm
             : f.pvYes.Acts(Session);
 
         // May an agent open a website (web) or a page of this PC here? The other kind gets a new web view, without the sign-ins of this one.
-        bool PvAgentMayOpen(bool web)
+        public bool PvAgentMayOpen(bool web)
         {
             return web == pvWeb ? PvAgentAllowed
                 : web ? f.pvYes.Web(Session)
-                : f.pvYes.Sees(Session) && !f.PvKeep;
+                : f.pvYes.Sees(Session) && !PvKeeps;
         }
+
+        // Do its sign-ins stay? Never in an incognito tab.
+        bool PvKeeps => f.PvKeep && !pvSecret;
 
         PreviewUrlResult PvAgentCheck(string url)
         {
@@ -244,6 +250,9 @@ partial class MainForm
                     keep = f.PvKeep,
                     imported = pvImported,
                     signed = PvSignedIn,
+                    secret = pvSecret,
+                    lab = pvLab,
+                    passwords = f.PvPasswords,
                     signGen = pvSignGen,
                     agentPaused = f.pvYes.Sees(Session) && !PvAgentAllowed,
                     busy = f.pvKeepBusy,
@@ -468,7 +477,7 @@ partial class MainForm
             if (!byAgent && by != PvBy.Reopen && !web)
             {
                 // Cookies are shared by all ports of a host. In a signed-in preview a link to a port that is new in this run asks first.
-                if (f.pvOrigins.MustAsk(chk, pvWeb ? f.PvKeep : PvSignedIn, by == PvBy.UserYes))
+                if (f.pvOrigins.MustAsk(chk, pvWeb ? PvKeeps : PvSignedIn, by == PvBy.UserYes))
                 {
                     PvState();
                     PvPost(
@@ -545,7 +554,7 @@ partial class MainForm
             pvFail = "";
             PvState();
             f.PvStartPipe();
-            bool keep = f.PvKeep && !pvWeb;
+            bool keep = PvKeeps;
             try
             {
                 pvEngine = keep || f.CfgStr("preview.engine", "shared") == "separate" ? "separate" : "shared";
@@ -570,14 +579,18 @@ partial class MainForm
                         );
                     env = f.pvSepEnv;
                 }
-                // Kept sign-ins are one set for all sessions. A private preview has a profile that no other open one uses.
+                // Kept sign-ins are one set for all sessions: one for websites, one for pages of this PC, which never meet. A private
+                // preview has a profile that no other open one uses.
                 bool shared = false;
-                ProfileName = keep ? "preview" : f.PvPrivateProfile(this, out shared);
+                ProfileName =
+                    !keep ? f.PvPrivateProfile(this, out shared)
+                    : pvWeb ? "web"
+                    : "preview";
                 pvKeptProfile = keep;
                 var opts = env.CreateCoreWebView2ControllerOptions();
                 opts.ProfileName = ProfileName; // not the profile of Chilli's own page
                 opts.IsInPrivateModeEnabled = !keep; // private: nothing stays on the disk
-                if (pvClosing || keep != (f.PvKeep && !pvWeb))
+                if (pvClosing || keep != PvKeeps)
                     return false;
                 var w = new WebView2 { Visible = false, DefaultBackgroundColor = Color.White };
                 f.Controls.Add(w);
@@ -686,7 +699,8 @@ partial class MainForm
                 return;
             try
             {
-                if (!pvKept && (await c.CookieManager.GetCookiesAsync(null)).Count > 0)
+                // an incognito tab that an agent left behind starts fresh next time
+                if (!pvKept && !pvLab && (await c.CookieManager.GetCookiesAsync(null)).Count > 0)
                     return;
             }
             catch
@@ -708,7 +722,17 @@ partial class MainForm
             if (!PvSignedIn || f.pvOrigins.Has(PreviewUrl.Check(url, f.PvAllowHosts())))
                 PvOpen(url, PvBy.Reopen, pvWeb);
             else
-                PvState();
+                PvOpen(url, PvBy.Link); // asks about the port first
+        }
+
+        // A tab of the last time: it sleeps until it is shown.
+        public void PvLater(string url, bool web)
+        {
+            if (Awake || pvSleepUrl != null || !PreviewUrl.Check(url, web ? null : f.PvAllowHosts(), web).Ok)
+                return;
+            pvWeb = web;
+            pvSleepUrl = url;
+            PvState();
         }
 
         string PvReopenUrl()
@@ -858,6 +882,8 @@ partial class MainForm
             pvSentCons = pvCons.LastSeq;
             pvSentNet = pvNet.LastSeq;
             pvHistory?.Clear();
+            pvAll.Clear();
+            PvMoreEnded();
             pvBlocked = 0;
             pvBlockedHosts.Clear();
             pvAllowExternal = false;
@@ -1045,7 +1071,7 @@ partial class MainForm
             st.IsWebMessageEnabled = false;
             st.AreHostObjectsAllowed = false;
             st.AreDevToolsEnabled = f.CfgBool("preview.devtools", false);
-            st.IsPasswordAutosaveEnabled = false;
+            st.IsPasswordAutosaveEnabled = pvKept && f.PvPasswords;
             st.IsGeneralAutofillEnabled = false;
             st.IsZoomControlEnabled = false; // Chilli sets the zoom for the device sizes
             st.IsSwipeNavigationEnabled = false;
@@ -1055,7 +1081,7 @@ partial class MainForm
             c.NavigationStarting += (s, e) =>
             {
                 // What an agent clicks leads only where the agent may go itself.
-                var chk = pvActing && e.Uri != "about:blank" ? PvAgentCheck(e.Uri) : PvCheck(e.Uri);
+                var chk = (pvActing || pvLab) && e.Uri != "about:blank" ? PvAgentCheck(e.Uri) : PvCheck(e.Uri);
                 if (!chk.Ok && e.Uri != "about:blank")
                 {
                     e.Cancel = true;
@@ -1078,6 +1104,8 @@ partial class MainForm
                 pvMainTarget = e.Uri;
                 pvGoing = null;
                 pvNavSeq++;
+                PvMoreLeft();
+                pvAllFrom = pvAll.LastSeq;
                 pvNavId = e.NavigationId;
                 pvWaiting = pvWaiting || pvFail.Length > 0 || pvFirst;
                 pvFail = "";
@@ -1115,7 +1143,7 @@ partial class MainForm
             {
                 // Never a second window: what is allowed opens in a tab or here, the rest is offered to the browser of the system.
                 e.Handled = true;
-                if (PvNewTab(e.Uri, e.IsUserInitiated))
+                if (PvPopup(e) || !pvSecret && PvNewTab(e.Uri, e.IsUserInitiated))
                     return;
                 var chk = PvCheck(e.Uri);
                 if (chk.Ok)
@@ -1136,18 +1164,27 @@ partial class MainForm
             c.WebResourceRequested += PvOnRequest;
             c.PermissionRequested += (s, e) =>
             {
-                e.State = CoreWebView2PermissionState.Deny;
+                e.State = pvLab && PvPermitted(e.PermissionKind) ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
                 e.Handled = true;
                 e.SavesInProfile = false;
             };
+            c.WindowCloseRequested += (s, e) =>
+            {
+                if (pvOpened)
+                    PvPost(new { ev = "closeMe" });
+            };
             c.DownloadStarting += (s, e) =>
             {
+                if (PvDownload(e))
+                    return;
                 e.Cancel = true;
                 e.Handled = true;
                 PvNotice("Download blocked: " + PreviewRedact.Url(e.DownloadOperation?.Uri ?? ""));
             };
             c.BasicAuthenticationRequested += (s, e) =>
             {
+                if (PvAuthGiven(e))
+                    return;
                 e.Cancel = true;
                 PvNotice("Sign-in prompt blocked (HTTP basic auth is not shown in the preview)");
             };
@@ -1264,6 +1301,9 @@ partial class MainForm
             {
                 c.GetDevToolsProtocolEventReceiver(name).DevToolsProtocolEventReceived += (s, e) => handle(e.ParameterObjectAsJson);
             }
+            PvWireMore(On);
+            if (pvLab)
+                On("Runtime.bindingCalled", PvOnBinding);
             On("Page.frameNavigated", PvHist.FrameNavigated);
             On("Page.frameDetached", PvHist.FrameDetached);
             On("Page.navigatedWithinDocument", PvHist.SameDocument);
@@ -1364,6 +1404,8 @@ partial class MainForm
             string url = e.Request.Uri;
             var env = pcore?.Environment;
             bool main = e.ResourceContext == CoreWebView2WebResourceContext.Document && url == pvMainTarget;
+            if (pvLab && env != null && PvLabRequest(e, env))
+                return;
             if (env != null && PvAgentSubBlocked(url, main))
             {
                 PvBlockRequest(e, env, BlockedText + " (Claude can read this page)");

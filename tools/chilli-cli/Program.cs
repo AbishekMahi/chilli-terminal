@@ -446,9 +446,13 @@ The profile comes from CHILLI_PROFILE (same as the app). The CLI never starts Ch
     static int Preview(List<string> a)
     {
         Dictionary<string, object> request;
-        string sub;
+        string sub,
+            save;
         try
         {
+            if (a.Count > 0 && a[0] == "run")
+                return PreviewSteps(a);
+            save = PreviewCli.TakeOut(a);
             request = PreviewCli.Parse(a, out sub);
         }
         catch (ArgumentException ex)
@@ -480,7 +484,25 @@ The profile comes from CHILLI_PROFILE (same as the app). The CLI never starts Ch
             return Fail(code, message);
         PreviewCli.Read(answer, out var data, out code, out message);
         if (code != null)
+        {
+            if (code == "dialog" && data.TryGetProperty("dialog", out var asks) && asks.ValueKind == JsonValueKind.Object)
+                message += " (it says: " + UiCli.Clean(asks.GetProperty("message").ToString(), 500) + ")";
             return Fail(code, message);
+        }
+        if (save != null)
+            try
+            {
+                PreviewCli.Save(sub, data, save);
+                if (!json)
+                {
+                    Console.WriteLine(Path.GetFullPath(save));
+                    return 0;
+                }
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
+            {
+                return Fail("not_saved", ex.Message);
+            }
         Console.WriteLine(
             json
                 ? JsonSerializer.Serialize(
@@ -493,6 +515,32 @@ The profile comes from CHILLI_PROFILE (same as the app). The CLI never starts Ch
                 )
                 : PreviewCli.Human(sub, data)
         );
+        return 0;
+    }
+
+    static int PreviewSteps(List<string> a)
+    {
+        if (a.Count != 2)
+            throw new ArgumentException("run FILE");
+        List<List<string>> steps;
+        try
+        {
+            steps = PreviewCli.Steps(File.ReadAllText(a[1]));
+        }
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+        {
+            return Fail("bad_request", ex.Message);
+        }
+        for (int i = 0; i < steps.Count; i++)
+        {
+            string said = steps[i][0];
+            int code = Preview(steps[i]);
+            if (code != 0)
+            {
+                Console.Error.WriteLine("stopped at step " + (i + 1) + " of " + steps.Count + " (" + said + ")");
+                return code;
+            }
+        }
         return 0;
     }
 

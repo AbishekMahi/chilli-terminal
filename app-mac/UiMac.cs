@@ -1035,7 +1035,12 @@ Object.defineProperty(window,'__chilliIn',{value:d=>{for(const f of list.slice()
             d["CHILLI_TAB_ID"] = SessionEnv.Id(id);
             d["CHILLI_BIN"] = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "Resources", "bin"));
             if (uiOn)
+            {
                 d[AgentHint.Var] = AgentHint.Text;
+                string note = NoteFile();
+                if (note.Length > 0 && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("OPENCODE_CONFIG_CONTENT")))
+                    d["OPENCODE_CONFIG_CONTENT"] = AgentHint.OpenCode(note);
+            }
         }
         return d;
     }

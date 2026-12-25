@@ -6,7 +6,8 @@ using Microsoft.Web.WebView2.Core;
 
 // What an agent may do in the page of a preview when the user allowed it: click, type, press a key, scroll, hover, drag, choose. It is real input
 // through the web view, like that of a mouse; no script runs in the page. Elements are named by the numbers that preview.text
-// gave out, and those end with the page. The switch is in app/PreviewAgent.cs, the rules in app/PreviewInput.cs.
+// gave out, which end with the page, or by their words. More of it is in app/PreviewMore.cs, the switch in
+// app/PreviewAgent.cs, the rules in app/PreviewInput.cs and app/PreviewWords.cs.
 partial class MainForm
 {
     sealed partial class PreviewPane
@@ -42,11 +43,135 @@ partial class MainForm
                 throw new ActFailed("the user is picking a part of the page, try again in a moment");
         }
 
+        PreviewInput.Key PvKeyOf(string name, out int mods)
+        {
+            var key = PreviewWords.Key(name, out mods);
+            if (key == null)
+                throw new ActFailed("no such key. Examples: enter, a, F2, ctrl+k, shift+tab, " + PreviewInput.KeyNames);
+            if (PreviewWords.IsClipboard(key, mods | pvHeldMods))
+                throw new ActFailed("the clipboard belongs to the user: use type to put text into the page, text or eval to read it");
+            return key;
+        }
+
+        async Task<bool> PvChoose(CoreWebView2 c, long nav, int id, string entry)
+        {
+            var all = PreviewInput.Choices(
+                await PvCall(
+                    c,
+                    "DOM.describeNode",
+                    new
+                    {
+                        backendNodeId = id,
+                        depth = -1,
+                        pierce = false,
+                    }
+                )
+            );
+            PvStillMay(c, nav);
+            if (all == null)
+                throw new ActFailed("this is not a plain dropdown: click it, read the page again and click the entry");
+            int down = PreviewInput.Steps(all, entry);
+            if (down < 0 || down > MaxSteps)
+                throw new ActFailed("no such entry, or it is off. Read the page (preview.text) for the entries");
+            await PvCall(c, "DOM.scrollIntoViewIfNeeded", new { backendNodeId = id });
+            await PvCall(c, "DOM.focus", new { backendNodeId = id });
+            if (!await PvKeyPress(c, nav, PreviewInput.Find("home")))
+                return false;
+            for (; down > 0 && pvNavSeq == nav; down--)
+                if (!await PvKeyPress(c, nav, PreviewInput.Find("down")))
+                    return false;
+            return true;
+        }
+
+        // slowly: key by key, for a field that reacts to each one
+        async Task<bool> PvTypeInto(CoreWebView2 c, long nav, int id, string raw, bool append, bool slowly)
+        {
+            string text = PreviewInput.Text(raw);
+            if (text == null)
+                throw new ActFailed("text is missing, has control characters or is longer than " + PreviewInput.MaxText);
+            PvStillMay(c, nav);
+            await PvCall(c, "DOM.scrollIntoViewIfNeeded", new { backendNodeId = id });
+            await PvCall(c, "DOM.focus", new { backendNodeId = id });
+            if (!append)
+            {
+                PvStillMay(c, nav);
+                if (!await PvKeyPress(c, nav, PreviewWords.Key("ctrl+a", out _), "selectAll"))
+                    return false;
+                if (text.Length == 0)
+                    return await PvKeyPress(c, nav, PreviewInput.Find("delete"));
+            }
+            if (slowly)
+            {
+                if (text.Length > MaxSlow)
+                    throw new ActFailed("slowly: at most " + MaxSlow + " characters");
+                foreach (char x in text)
+                {
+                    var key = x == '\n' ? PreviewInput.Find("enter") : PreviewWords.Key(x.ToString(), out _);
+                    PvStillMay(c, nav);
+                    if (key == null ? !await PvInput(c, "Input.insertText", new { text = x.ToString() }) : !await PvKeyPress(c, nav, key))
+                        return false;
+                }
+                return true;
+            }
+            PvStillMay(c, nav);
+            return await PvInput(c, "Input.insertText", new { text });
+        }
+
+        // An element by its number (e12), its words (button=Save, text=Save) or a selector (#save).
+        async Task<int> PvTargetOf(CoreWebView2 c, string text)
+        {
+            var by = PreviewInput.Ref(text) > 0 ? null : PreviewWords.Find(text);
+            if (by == null)
+                return PvRefOf(text);
+            long nav = pvNavSeq;
+            int id,
+                found;
+            if (by.Css != null)
+                (id, found) = await PvSelect(c, by.Css);
+            else
+            {
+                var all = PreviewAx.Named(PreviewAx.Nodes(await PvAxTree(c)), by.Role, by.Name);
+                found = all.Count;
+                id = found > 0 ? all[0].Id : 0;
+            }
+            if (pcore != c || pvNavSeq != nav || PvAgentLeaving || !PvAgentMayRead())
+                throw new ActFailed("the page changed, read it again (preview.text)");
+            if (found == 0)
+                throw new ActFailed("there is no such element: " + PreviewRedact.Cap(text, 200));
+            if (found > 1)
+                throw new ActFailed(found + " elements fit \"" + PreviewRedact.Cap(text, 200) + "\": use the number of one (preview.text)");
+            return id;
+        }
+
+        static async Task<(int Id, int Found)> PvSelect(CoreWebView2 c, string css)
+        {
+            try
+            {
+                int root;
+                using (var d = JsonDocument.Parse(await c.CallDevToolsProtocolMethodAsync("DOM.getDocument", "{\"depth\":0}")))
+                    root = Ji(Jo(d.RootElement, "root"), "nodeId");
+                using (var d = JsonDocument.Parse(await PvCall(c, "DOM.querySelectorAll", new { nodeId = root, selector = css })))
+                {
+                    var list = Jo(d.RootElement, "nodeIds");
+                    if (list.GetArrayLength() != 1)
+                        return (0, list.GetArrayLength());
+                    using (var n = JsonDocument.Parse(await PvCall(c, "DOM.describeNode", new { nodeId = list[0].GetInt32() })))
+                        return (Ji(Jo(n.RootElement, "node"), "backendNodeId"), 1);
+                }
+            }
+            catch (Exception e) when (e is not ActFailed)
+            {
+                throw new ActFailed("this selector does not work: " + PreviewRedact.Cap(css, 200));
+            }
+        }
+
         int PvRefOf(string text)
         {
             int id = PreviewInput.Ref(text);
             if (id == 0)
-                throw new ActFailed("name an element by its number from preview.text, for example e12");
+                throw new ActFailed(
+                    "name an element by its number from preview.text (e12), by its words (button=Save, text=Save) or by a selector (#save)"
+                );
             if (pvRefsNav != pvNavSeq || !pvRefs.Contains(id))
                 throw new ActFailed("this number is not of the page as it is now, read it again (preview.text)");
             return id;
@@ -68,6 +193,8 @@ partial class MainForm
             long nav = pvNavSeq;
             string before = c.Source;
             bool waits = false;
+            var more = new Dictionary<string, object>();
+            pvPopup = 0;
             pvActing = true;
             PvUseBegin();
             try
@@ -78,76 +205,35 @@ partial class MainForm
                 {
                     case "preview.click":
                     {
-                        var at = await PvPlaceOf(c, PvRefOf(S("ref")));
+                        int mods = PreviewWords.Mods(S("mods"));
+                        if (mods < 0)
+                            throw new ActFailed("mods: shift, ctrl, alt or meta");
+                        int id = await PvTargetOf(c, S("ref"));
+                        await PvShowAction(c, id);
+                        var at = await PvPlaceOf(c, id);
                         PvStillMay(c, nav);
-                        waits = !await PvMouse(c, nav, at, S("button") == "right" ? "right" : "left", B("double") ? 2 : 1);
+                        string button = S("button") == "right" || S("button") == "middle" ? S("button") : "left";
+                        waits = !await PvMouse(c, nav, at, button, B("double") ? 2 : 1, mods);
                         break;
                     }
                     case "preview.hover":
                     {
-                        var at = await PvPlaceOf(c, PvRefOf(S("ref")));
+                        var at = await PvPlaceOf(c, await PvTargetOf(c, S("ref")));
                         PvStillMay(c, nav);
                         waits = !await PvMouseSend(c, "mouseMoved", at, "none", 0, 0);
                         break;
                     }
                     case "preview.select":
-                    {
-                        int id = PvRefOf(S("ref"));
-                        var all = PreviewInput.Choices(
-                            await PvCall(
-                                c,
-                                "DOM.describeNode",
-                                new
-                                {
-                                    backendNodeId = id,
-                                    depth = -1,
-                                    pierce = false,
-                                }
-                            )
-                        );
-                        PvStillMay(c, nav);
-                        if (all == null)
-                            throw new ActFailed("this is not a plain dropdown: click it, read the page again and click the entry");
-                        int down = PreviewInput.Steps(all, S("text"));
-                        if (down < 0 || down > MaxSteps)
-                            throw new ActFailed("no such entry, or it is off. Read the page (preview.text) for the entries");
-                        PvStillMay(c, nav);
-                        await PvCall(c, "DOM.scrollIntoViewIfNeeded", new { backendNodeId = id });
-                        await PvCall(c, "DOM.focus", new { backendNodeId = id });
-                        waits = !await PvKeyPress(c, nav, PreviewInput.Find("home"));
-                        for (; down > 0 && !waits && pvNavSeq == nav; down--)
-                            waits = !await PvKeyPress(c, nav, PreviewInput.Find("down"));
+                        waits = !await PvChoose(c, nav, await PvTargetOf(c, S("ref")), S("text"));
                         break;
-                    }
                     case "preview.drag":
-                        waits = !await PvDrag(c, nav, r, S("to"));
+                        waits = !await PvDrag(c, nav, r, S("ref"), S("to"));
                         break;
                     case "preview.type":
                     {
-                        string text = PreviewInput.Text(S("text"));
-                        if (text == null)
-                            throw new ActFailed("text is missing, has control characters or is longer than " + PreviewInput.MaxText);
-                        int id = PvRefOf(S("ref"));
-                        PvStillMay(c, nav);
-                        await PvCall(c, "DOM.scrollIntoViewIfNeeded", new { backendNodeId = id });
-                        await PvCall(c, "DOM.focus", new { backendNodeId = id });
-                        if (!B("append"))
-                        {
-                            PvStillMay(c, nav);
-                            waits |= !await PvKeyPress(
-                                c,
-                                nav,
-                                new PreviewInput.Key
-                                {
-                                    Name = "a",
-                                    Code = "KeyA",
-                                    Vk = 65,
-                                },
-                                "selectAll"
-                            );
-                        }
-                        PvStillMay(c, nav);
-                        waits |= !await PvInput(c, "Input.insertText", new { text });
+                        int id = await PvTargetOf(c, S("ref"));
+                        await PvShowAction(c, id);
+                        waits = !await PvTypeInto(c, nav, id, S("text"), B("append"), B("slowly"));
                         if (B("enter"))
                         {
                             PvStillMay(c, nav);
@@ -157,11 +243,9 @@ partial class MainForm
                     }
                     case "preview.key":
                     {
-                        var key = PreviewInput.Find(S("key"));
-                        if (key == null)
-                            throw new ActFailed("key must be one of: " + PreviewInput.KeyNames);
+                        var key = PvKeyOf(S("key"), out int mods);
                         PvStillMay(c, nav);
-                        waits = !await PvKeyPress(c, nav, key);
+                        waits = !await PvKeyPress(c, nav, key, null, mods | pvHeldMods);
                         break;
                     }
                     case "preview.scroll":
@@ -186,6 +270,9 @@ partial class MainForm
                         );
                         break;
                     }
+                    default:
+                        waits = !await PvMore(c, nav, t, r, more);
+                        break;
                 }
                 // Time for the page to react, and for a page that it opens.
                 await Task.Delay(SettleMs);
@@ -207,23 +294,28 @@ partial class MainForm
                 if (pcore == c)
                     try
                     {
-                        await c.CallDevToolsProtocolMethodAsync("Page.setInterceptFileChooserDialog", "{\"enabled\":false}");
+                        await Task.WhenAny(
+                            c.CallDevToolsProtocolMethodAsync("Page.setInterceptFileChooserDialog", "{\"enabled\":false}"),
+                            Task.Delay(SettleMs)
+                        );
                     }
                     catch { } // the page is just ending
                 PvUseEnd();
             }
             bool readable = PvAgentMayRead() && !PvAgentLeaving;
             string url = readable ? pcore?.Source ?? "" : "(hidden: not readable by Claude)";
-            return JsonSerializer.Serialize(
-                new
-                {
-                    ok = true,
-                    url,
-                    navigated = pvNavSeq != nav || pcore?.Source != before,
-                    waiting = waits, // the page did not take the input yet: it may be asking the user something
-                    error = PvAgentError(),
-                }
-            );
+            more["ok"] = true;
+            more["url"] = url;
+            more["navigated"] = pvNavSeq != nav || pcore?.Source != before;
+            more["waiting"] = waits; // the page did not take the input yet: it may be asking the user something
+            if (pvDialog != null && readable)
+                more["dialog"] = pvDialog;
+            if (pvChooser > 0)
+                more["chooser"] = true;
+            if (pvPopup > 0)
+                more["newTab"] = pvPopup;
+            more["error"] = PvAgentError();
+            return JsonSerializer.Serialize(more);
         }
 
         static Task<string> PvCall(CoreWebView2 c, string method, object args)
@@ -231,11 +323,11 @@ partial class MainForm
             return c.CallDevToolsProtocolMethodAsync(method, JsonSerializer.Serialize(args));
         }
 
-        // False when the page did not answer in time.
-        static async Task<bool> PvInput(CoreWebView2 c, string method, object args)
+        // False when the page did not answer in time, also because it asks something (a dialog).
+        async Task<bool> PvInput(CoreWebView2 c, string method, object args)
         {
             var call = PvCall(c, method, args);
-            if (await Task.WhenAny(call, Task.Delay(InputMs)) != call)
+            if (await Task.WhenAny(call, Task.Delay(InputMs), pvDialogCame.Task) != call && !call.IsCompleted)
             {
                 _ = call.ContinueWith(x => x.Exception, TaskContinuationOptions.OnlyOnFaulted);
                 return false;
@@ -305,9 +397,10 @@ partial class MainForm
         }
 
         const int MaxSteps = 500, // entries of a dropdown
-            DragMoves = 10;
+            DragMoves = 10,
+            MaxSlow = 500;
 
-        static Task<bool> PvMouseSend(CoreWebView2 c, string type, double[] at, string button, int buttons, int clickCount)
+        Task<bool> PvMouseSend(CoreWebView2 c, string type, double[] at, string button, int buttons, int clickCount, int mods = 0)
         {
             return PvInput(
                 c,
@@ -320,6 +413,7 @@ partial class MainForm
                     button,
                     buttons,
                     clickCount,
+                    modifiers = mods,
                 }
             );
         }
@@ -327,10 +421,18 @@ partial class MainForm
         long pvRightClick = -NoMenuMs; // a page can hold the click back until long after the call
         const int NoMenuMs = 15000;
 
-        async Task<bool> PvMouse(CoreWebView2 c, long nav, double[] at, string button = "left", int times = 1)
+        static int PvButtons(string button)
         {
+            return button == "right" ? 2
+                : button == "middle" ? 4
+                : 1;
+        }
+
+        async Task<bool> PvMouse(CoreWebView2 c, long nav, double[] at, string button = "left", int times = 1, int mods = 0)
+        {
+            mods |= pvHeldMods;
             PvStillMay(c, nav);
-            if (!await PvMouseSend(c, "mouseMoved", at, "none", 0, 0))
+            if (!await PvMouseSend(c, "mouseMoved", at, "none", 0, 0, mods))
                 return false;
             if (button == "right")
                 pvRightClick = Environment.TickCount64;
@@ -339,10 +441,10 @@ partial class MainForm
                 if (n > 1 && pvNavSeq != nav)
                     return true; // the first click opened another page
                 PvStillMay(c, nav);
-                if (!await PvMouseSend(c, "mousePressed", at, button, button == "right" ? 2 : 1, n))
+                if (!await PvMouseSend(c, "mousePressed", at, button, PvButtons(button), n, mods))
                     return false;
                 PvStillMay(c, nav);
-                if (!await PvMouseSend(c, "mouseReleased", at, button, 0, n))
+                if (!await PvMouseSend(c, "mouseReleased", at, button, 0, n, mods))
                     return false;
             }
             return true;
@@ -350,14 +452,14 @@ partial class MainForm
 
         // From one element to another ("to"), or by a number of pixels ("dx", "dy"). What a page lets go of is kept away from
         // Windows, which would take the real mouse of the user for it.
-        async Task<bool> PvDrag(CoreWebView2 c, long nav, JsonElement r, string to)
+        async Task<bool> PvDrag(CoreWebView2 c, long nav, JsonElement r, string start, string to)
         {
-            int from = PvRefOf(r.TryGetProperty("ref", out var f) && f.ValueKind == JsonValueKind.String ? f.GetString() : null);
+            int from = await PvTargetOf(c, start);
             double N(string k)
             {
                 return r.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : 0;
             }
-            int target = to == null ? 0 : PvRefOf(to);
+            int target = to == null ? 0 : await PvTargetOf(c, to);
             if (target > 0)
                 await PvPlaceOf(c, target);
             var a = await PvPlaceOf(c, from);
@@ -368,6 +470,11 @@ partial class MainForm
             var middle = await PvMiddleOfPage(c);
             if (b == null || !(b[0] >= 0 && b[1] >= 0 && b[0] <= middle[0] * 2 && b[1] <= middle[1] * 2))
                 throw new ActFailed("both places must be visible at the same time: make the page larger (preview size) or scroll");
+            return await PvDragLine(c, nav, a, b);
+        }
+
+        async Task<bool> PvDragLine(CoreWebView2 c, long nav, double[] a, double[] b)
+        {
             string held = null;
             void Held(object s, CoreWebView2DevToolsProtocolEventReceivedEventArgs e)
             {
@@ -437,34 +544,38 @@ partial class MainForm
             }
         }
 
-        async Task<bool> PvKeyPress(CoreWebView2 c, long nav, PreviewInput.Key k, string command = null)
+        async Task<bool> PvKeyPress(CoreWebView2 c, long nav, PreviewInput.Key k, string command = null, int mods = 0)
         {
-            const int control = 2;
+            if (command != null)
+                mods |= PreviewWords.Ctrl;
             foreach (string type in new[] { "keyDown", "keyUp" })
             {
                 if (type == "keyDown")
                     PvStillMay(c, nav);
                 else if (pvNavSeq != nav)
                     return true; // the key opened another page
-                if (
-                    !await PvInput(
-                        c,
-                        "Input.dispatchKeyEvent",
-                        new
-                        {
-                            type = type == "keyDown" && k.Text.Length == 0 ? "rawKeyDown" : type,
-                            key = k.Name,
-                            code = k.Code,
-                            windowsVirtualKeyCode = k.Vk,
-                            text = type == "keyDown" ? k.Text : "",
-                            modifiers = command != null ? control : 0,
-                            commands = command != null && type == "keyDown" ? new[] { command } : new string[0],
-                        }
-                    )
-                )
+                if (!await PvKeySend(c, type, k, command, mods))
                     return false;
             }
             return true;
+        }
+
+        Task<bool> PvKeySend(CoreWebView2 c, string type, PreviewInput.Key k, string command, int mods)
+        {
+            return PvInput(
+                c,
+                "Input.dispatchKeyEvent",
+                new
+                {
+                    type = type == "keyDown" && k.Text.Length == 0 ? "rawKeyDown" : type,
+                    key = k.Name,
+                    code = k.Code,
+                    windowsVirtualKeyCode = k.Vk,
+                    text = type == "keyDown" ? k.Text : "",
+                    modifiers = mods,
+                    commands = command != null && type == "keyDown" ? new[] { command } : new string[0],
+                }
+            );
         }
     }
 }

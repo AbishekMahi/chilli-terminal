@@ -63,6 +63,35 @@ partial class MainForm
             return pvKeepOn.Value;
         }
     }
+
+    // Does the browser offer to save passwords? Only together with "Stay signed in", in the same folder, and off until the user
+    // chose it, because a page can show a password that was filled in.
+    static string PvPasswordsPath => Path.Combine(Profile.RoamingDir, "preview-passwords.json");
+    bool? pvPasswords;
+    bool PvPasswords
+    {
+        get
+        {
+            pvPasswords = pvPasswords ?? PreviewAlways.Read(PvPasswordsPath);
+            return pvPasswords.Value && PvKeep;
+        }
+    }
+
+    void PvPasswordsSet(bool on)
+    {
+        if (on && !PvKeep)
+            return;
+        if (!PreviewAlways.Write(PvPasswordsPath, on))
+        {
+            PostToast("This could not be saved, so nothing was changed");
+            return;
+        }
+        pvPasswords = on;
+        foreach (var p in pvPanes.Values)
+            p.PvPasswordsNow();
+        PvStateAll();
+    }
+
     bool pvKeepBusy;
     Task pvKeepClosing = Task.CompletedTask;
     Process pvKeepProc; // the engine that uses the folder
@@ -452,7 +481,8 @@ partial class MainForm
         System.Windows.Forms.Timer pvKeepT;
 
         // Also true before a kept preview is opened, so an agent cannot be the one who opens it.
-        public bool PvSignedIn => pvKept || pvImported || f.PvKeep && !pvWeb;
+        // Websites have the switch for the whole browser instead, and an incognito tab has no sign-ins of the user.
+        public bool PvSignedIn => pvImported || (pvKept || PvKeeps) && !pvWeb;
 
         public void PvSignChanged()
         {
@@ -461,6 +491,12 @@ partial class MainForm
             pvSignGen++;
             pvNavSeq++; // a read that is running now is refused
             PvCdp();
+        }
+
+        public void PvPasswordsNow()
+        {
+            if (pvKept && pcore != null)
+                pcore.Settings.IsPasswordAutosaveEnabled = f.PvPasswords; // counts from the next page on
         }
 
         void PvKeepSoon()

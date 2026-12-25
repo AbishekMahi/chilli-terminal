@@ -269,7 +269,7 @@ static class PreviewInputTests
         T(
             "cli: wrong use",
             () =>
-                Wrong("eval", "1+1")
+                Wrong("eval", "1+1", "e1", "more")
                 && Wrong("click")
                 && Wrong("type", "e1")
                 && Wrong("open", "a", "b")

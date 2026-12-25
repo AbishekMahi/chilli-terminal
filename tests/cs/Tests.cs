@@ -155,6 +155,7 @@ static class Tests
         G("PreviewHistoryTests", () => PreviewHistoryTests.Run(dir, T));
         G("PreviewPickTests", () => PreviewPickTests.Run(dir, T));
         G("PreviewInputTests", () => PreviewInputTests.Run(dir, T));
+        G("PreviewFullTests", () => PreviewFullTests.Run(T));
         G("PreviewRulesTests", () => PreviewRulesTests.Run(dir, T));
         G("UiAgentTests", () => UiAgentTests.Run(T));
         G("UiDriveTests", () => UiDriveTests.Run(T));

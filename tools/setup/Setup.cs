@@ -19,6 +19,7 @@ using Microsoft.Win32.SafeHandles;
 //   %LOCALAPPDATA%\Programs\Chilli\Chilli.exe           starter (this program): opens the version named in current.txt
 //                                  current.txt          the version in use; previous.txt: the one before (for --previous-version)
 //                                  versions\<version>\  one complete program per version (bin, web, chilli-status.js)
+//                                  cli\chilli-cli.exe  what sessions call; it starts the one of the version in use (tools\cli-start)
 // A new version goes into its own folder, so the running session host (it keeps the user's sessions alive) and an open
 // window are never touched. The switch is one small file replaced in one step: a stopped setup leaves the old version working.
 //   Setup.exe [--quiet]                                  install or update
@@ -284,7 +285,9 @@ sealed class Install
     const long SpareBytes = 50L << 20;
     const int MoveTries = 20,
         StepMs = 250,
-        CloseSteps = 60;
+        CloseSteps = 60,
+        KeepCliDays = 60;
+    const string CliName = "chilli-cli.exe";
 
     public const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Chilli";
     public static string Root
@@ -363,6 +366,12 @@ sealed class Install
             Retry(() => Directory.Move(Path.Combine(part, "app"), Path.Combine(versions, name)));
             foreach (var f in Directory.GetFiles(top))
                 ReplaceFile(f, Path.Combine(root, Path.GetFileName(f)));
+            string cli = Path.Combine(top, "cli", CliName);
+            if (File.Exists(cli))
+            {
+                Directory.CreateDirectory(Path.Combine(root, "cli"));
+                ReplaceFile(cli, Path.Combine(root, "cli", CliName));
+            }
             Switch(root, name, Old);
             Shortcut.Create(Path.Combine(Places.StartMenu, "Chilli.lnk"), Path.Combine(root, "Chilli.exe"));
             Register(root, name);
@@ -473,8 +482,31 @@ sealed class Install
             string name = Path.GetFileName(dir);
             if (name == cur || name == prev || used.Any(i => i.StartsWith(dir + "\\", StringComparison.OrdinalIgnoreCase)))
                 continue;
+            string cli = Path.Combine(dir, "bin", CliName);
+            if (
+                !File.Exists(Path.Combine(dir, "bin", "Chilli.exe"))
+                && File.Exists(cli)
+                && File.GetLastWriteTimeUtc(cli) > DateTime.UtcNow.AddDays(-KeepCliDays)
+            )
+                continue; // only the small program is left
             Files.Delete(dir, null);
+            LeaveCli(root, cli);
         }
+    }
+
+    // Sessions that were started by the version that is gone still look for chilli-cli there.
+    static void LeaveCli(string root, string to)
+    {
+        try
+        {
+            string from = Path.Combine(root, "cli", CliName);
+            if (!File.Exists(from) || File.Exists(to))
+                return;
+            Directory.CreateDirectory(Path.GetDirectoryName(to));
+            File.Copy(from, to);
+            File.SetLastWriteTimeUtc(to, DateTime.UtcNow);
+        }
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { } // those sessions have no chilli-cli then
     }
 
     public static List<Procs.P> OpenWindows()
@@ -566,6 +598,15 @@ sealed class Uninstall
         Files.Delete(Path.Combine(root, "versions"), left);
         foreach (string name in OwnFiles)
             Files.Delete(Path.Combine(root, name), left);
+        string cli = Path.Combine(root, "cli");
+        Files.Delete(Path.Combine(cli, "chilli-cli.exe"), left);
+        Files.Delete(Path.Combine(cli, "chilli-cli.exe.old"), left);
+        try
+        {
+            if (Directory.Exists(cli) && !Directory.EnumerateFileSystemEntries(cli).Any())
+                Directory.Delete(cli);
+        }
+        catch { } // an empty folder stays
         try
         {
             if (Directory.Exists(root) && !Directory.EnumerateFileSystemEntries(root).Any())

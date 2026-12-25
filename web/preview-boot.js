@@ -21,6 +21,8 @@
     tablet: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M11 18h2"/>',
     desktop: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8.500 20h7M12 16v4"/>',
     grow: '<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/>',
+    incognito:
+      '<path d="M3 11h18M6 11l2-6h8l2 6"/><circle cx="7.500" cy="16" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/><path d="M10 15.500q2-1 4 0"/>',
     shrink: '<path d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/>',
   });
 
@@ -95,7 +97,7 @@
       if (isOn(kind)) return setAlways(false);
       askSafe(
         "Let agents use the browser in every session?",
-        "Programs running as you (such as Claude or Codex, through Chilli) can then open any website, pages of this PC and files in the folders you opened in the preview of their session, read them, click, type, send forms and use the tabs, also after a restart. Where you signed in yourself in the preview, they do it as you. Text on a website can try to trick an agent. They never get cookies or saved passwords, and every call is logged.",
+        "Programs running as you (such as Claude or Codex, through Chilli) can then open any website, pages of this PC and files in the folders you opened in the preview of their session, read them, click, type, send forms and use the tabs, also after a restart. Where you signed in yourself in the preview, they do it as you. Text on a website can try to trick an agent. They never get your cookies or passwords. In incognito tabs that they open themselves they can also run scripts and read cookies; your sign-ins are never there. Every call is logged.",
         [
           ["Cancel", null],
           ["Always allow", "go", () => setAlways(true)],
@@ -226,6 +228,10 @@
     A("Preview: new tab", "preview", () =>
       openPreview("", { still: true }).then(() => window.Preview && Preview.newTab()),
     );
+    if (!Os.mac)
+      A("Preview: new incognito tab", "starts fresh, keeps nothing", () =>
+        openPreview("", { still: true }).then(() => window.Preview && Preview.newTab("", { secret: true })),
+      );
     if (window.Preview && Preview.isOpen()) {
       A("Preview: fill the window", CFG.keys.previewMax || "", () => run("previewMax"));
       A("Preview: pick a part of the page and ask", CFG.keys.previewPick || "", () => run("previewPick"));
@@ -240,8 +246,24 @@
     }
     return L;
   };
+  // Tabs that were kept for a session that is gone now. Only when the window starts: later a session may be on its way back.
+  function dropOldTabs() {
+    const kept = store.get("preview.tabs", {});
+    let old = false;
+    for (const id of Object.keys(kept))
+      if (!byId[id]) {
+        delete kept[id];
+        old = true;
+      }
+    if (old) store.set("preview.tabs", kept);
+  }
   const route0 = window.route;
   window.route = function (o) {
+    if (o && o.t === "sessions" && !o.reconnect) {
+      const r = route0.apply(this, arguments);
+      dropOldTabs();
+      return r;
+    }
     if (o && o.t === "preview") {
       if (o.ev === "state" && (!o.sid || (active && o.sid === active.id))) {
         const w = window.pvHost;
@@ -249,7 +271,12 @@
         browserSync();
         if (
           window.settingsRefresh &&
-          (!w || w.keep !== o.keep || w.agentAlways !== o.agentAlways || w.imported !== o.imported || w.busy !== o.busy)
+          (!w ||
+            w.keep !== o.keep ||
+            w.passwords !== o.passwords ||
+            w.agentAlways !== o.agentAlways ||
+            w.imported !== o.imported ||
+            w.busy !== o.busy)
         )
           settingsRefresh();
       }
@@ -261,6 +288,7 @@
       }
       if (o.ev === "alive") return alive(byId[o.sid], o);
       if (o.ev === "agentOpen") return agentOpened(byId[o.sid]);
+      if (o.ev === "closeMe" && !window.Preview) return;
       if ((o.ev === "agentAsk" || o.ev === "agentTab") && !window.Preview)
         return void withPreview().then(
           P => P.onHost(o),
@@ -312,6 +340,11 @@
     const r = ct0.apply(this, arguments);
     if (t && !byId[t.id]) {
       if (window.Preview) Preview.close(t.id);
+      const kept = store.get("preview.tabs", {});
+      if (kept[t.id]) {
+        delete kept[t.id];
+        store.set("preview.tabs", kept);
+      }
       J({ t: "preview", op: "gone", sid: t.id }); // an agent may have opened one that this page never showed
     }
     return r;
@@ -454,8 +487,9 @@
       d.tabPath = PVP;
       d.pvTab = o.n;
       d.className = "vtab pvt" + (on ? " on" : "");
-      d.title = o.url ? o.title + "\n" + o.url : o.title;
+      d.title = (o.url ? o.title + "\n" + o.url : o.title) + (o.secret && o.title !== "Incognito" ? "\nIncognito" : "");
       if (o.loading) d.appendChild(document.createElement("i")).className = "pvspin";
+      else if (o.secret) d.innerHTML = svg("incognito");
       else if (window.PvBar && o.url) d.appendChild(PvBar.iconEl(o.url));
       else d.innerHTML = svg("globe");
       l.textContent = o.title;

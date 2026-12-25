@@ -1,0 +1,283 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+
+// What agents can do in the preview since they have every command: names of elements, keys, files (app/PreviewWords.cs), the video
+// (app/PreviewVideo.cs), chilli-cli preview, and the note that agents get.
+static class PreviewFullTests
+{
+    static Dictionary<string, object> Parse(params string[] a)
+    {
+        return PreviewCli.Parse(a.ToList(), out _);
+    }
+
+    static bool Wrong(params string[] a)
+    {
+        try
+        {
+            Parse(a);
+            return false;
+        }
+        catch (ArgumentException)
+        {
+            return true;
+        }
+    }
+
+    static string Show(string sub, string json)
+    {
+        PreviewCli.Read(json, out var d, out string code, out _);
+        return code ?? PreviewCli.Human(sub, d);
+    }
+
+    static string Fields(params string[] a)
+    {
+        return string.Join(
+            ";",
+            ((List<object>)Parse(new[] { "fill" }.Concat(a).ToArray())["fields"])
+                .Cast<Dictionary<string, string>>()
+                .Select(x => x["ref"] + "|" + x["text"])
+        );
+    }
+
+    public static void Run(Action<string, Func<bool>> T)
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "chilli-preview-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            Tests(dir, T);
+        }
+        finally
+        {
+            Directory.Delete(dir, true); // made above
+        }
+    }
+
+    static void Tests(string dir, Action<string, Func<bool>> T)
+    {
+        T(
+            "elements by selector and by words",
+            () =>
+                PreviewWords.Find("#id").Css == "#id"
+                && PreviewWords.Find(".a > b").Css == ".a > b"
+                && PreviewWords.Find("css=nav a").Css == "nav a"
+                && PreviewWords.Find("testid=save").Css.Contains("save")
+                && PreviewWords.Find("button=Sign in").Role == "button"
+                && PreviewWords.Find("button=Sign in").Name == "Sign in"
+                && PreviewWords.Find("text=Hello").Name == "Hello"
+                && PreviewWords.Find("text=Hello").Role == ""
+                && PreviewWords.Find("just words") == null
+        );
+        T(
+            "keys with others held down",
+            () =>
+                PreviewWords.Key("ctrl+shift+k", out int m) != null
+                && m == (PreviewWords.Ctrl | PreviewWords.Shift)
+                && PreviewWords.Key("enter", out m) != null
+                && m == 0
+                && PreviewWords.Key("ctrl+nokey", out _) == null
+                && PreviewWords.Mods("shift,alt") == (PreviewWords.Shift | PreviewWords.Alt)
+                && PreviewWords.Mods("shift,x") == -1
+                && PreviewWords.Mods(null) == 0
+        );
+        T(
+            "the clipboard of the user is not for agents",
+            () =>
+                new[] { "ctrl+c", "ctrl+v", "ctrl+x", "ctrl+shift+v", "shift+insert", "meta+v" }.All(k =>
+                {
+                    var key = PreviewWords.Key(k, out int m);
+                    return key == null || PreviewWords.IsClipboard(key, m);
+                }) && !PreviewWords.IsClipboard(PreviewWords.Key("ctrl+a", out int a), a)
+        );
+        T(
+            "patterns for addresses",
+            () =>
+                PreviewWords.Glob("**/api/*").IsMatch("https://a.b/x/api/users")
+                && !PreviewWords.Glob("**/api/*").IsMatch("https://a.b/x/other")
+                && PreviewWords.Glob("https://a.b/?").IsMatch("https://a.b/c")
+        );
+        T(
+            "find: words, and patterns that are wrong",
+            () =>
+                PreviewWords.Matcher("Hello")("say hello")
+                && PreviewWords.Matcher("/h.llo/i")("HALLO")
+                && !PreviewWords.Matcher("/h.llo/")("HALLO")
+                && PreviewWords.Matcher("/(/") == null
+        );
+        T(
+            "find shows the lines around",
+            () => PreviewWords.FindIn("a\nb\nHIT\nc\nd", s => s == "HIT", 1, 5, out int n).Contains("b\nHIT\nc") && n == 1
+        );
+        T(
+            "files: only of the session, no secrets",
+            () =>
+            {
+                string root = Path.Combine(dir, "files-of-session"),
+                    other = Path.Combine(dir, "files-elsewhere");
+                Directory.CreateDirectory(root);
+                Directory.CreateDirectory(other);
+                string F(string folder, string name)
+                {
+                    string p = Path.Combine(folder, name);
+                    File.WriteAllText(p, "x");
+                    return p;
+                }
+                var mine = new[] { root };
+                return PreviewWords.FileRefused(F(root, "a.txt"), mine) == null
+                    && new[] { ".env", "id_rsa", "key.pem" }.All(n => PreviewWords.FileRefused(F(root, n), mine) != null)
+                    && PreviewWords.FileRefused(F(other, "a.txt"), mine) != null
+                    && PreviewWords.FileRefused(Path.Combine(root, "..", "files-elsewhere", "a.txt"), mine) != null
+                    && PreviewWords.FileRefused("a.txt", mine) != null
+                    && PreviewWords.FileRefused(Path.Combine(root, "none.txt"), mine) != null
+                    && PreviewWords.FileRefused(F(root, "b.txt"), new string[0]) != null;
+            }
+        );
+        T(
+            "video: a file with every picture",
+            () =>
+            {
+                string file = Path.Combine(dir, "v.avi");
+                var jpeg = new byte[] { 0xff, 0xd8, 1, 2, 3, 0xff, 0xd9 };
+                using (var v = new PreviewVideo(file, 64, 48, 10))
+                {
+                    v.Add(jpeg);
+                    v.Add(null);
+                    v.Add(jpeg);
+                    if (v.Frames != 3)
+                        return false;
+                }
+                var b = File.ReadAllBytes(file);
+                return Encoding.ASCII.GetString(b, 0, 4) == "RIFF"
+                    && BitConverter.ToInt32(b, 4) == b.Length - 8
+                    && Encoding.ASCII.GetString(b, 8, 4) == "AVI "
+                    && Encoding.ASCII.GetString(b).Contains("idx1");
+            }
+        );
+        T(
+            "cli: fill finds where the element ends",
+            () =>
+                Fields("e12=Anna") == "e12|Anna"
+                && Fields("e12=a=b") == "e12|a=b"
+                && Fields("textbox=Name=Anna", "#x=on") == "textbox=Name|Anna;#x|on"
+                && Fields("[name=q]=words") == "[name=q]|words"
+                && Fields("css=input[name=q]=w") == "css=input[name=q]|w"
+                && Wrong("fill")
+                && Wrong("fill", "e12")
+        );
+        T(
+            "cli: the new commands become calls",
+            () =>
+                (string)Parse("uncheck", "e1")["t"] == "preview.check"
+                && (bool)Parse("uncheck", "e1")["off"]
+                && (string)Parse("keydown", "shift")["t"] == "preview.hold"
+                && (string)Parse("mouse", "drag", "1", "2", "3", "4")["do"] == "drag"
+                && (double)Parse("mouse", "drag", "1", "2", "3", "4")["y2"] == 4
+                && (bool)Parse("tab", "new", "--context", "a")["incognito"]
+                && (string)Parse("dialog", "accept", "x")["text"] == "x"
+                && !(bool)Parse("dialog", "dismiss")["accept"]
+                && (int)Parse("wait", "--time", "1.5")["ms"] == 1500
+                && (string)Parse("route", "**/a", "--body", "x")["do"] == "add"
+                && ((Dictionary<string, string>)Parse("headers", "A: b:c")["headers"])["A"] == "b:c"
+                && (string)Parse("storage", "session", "get", "k")["kind"] == "session"
+                && Wrong("mouse", "fly")
+                && Wrong("dialog")
+                && Wrong("online", "maybe")
+                && Wrong("request", "x")
+                && Wrong("eval")
+                && Wrong("screenshot", "--type", "bmp")
+                && Wrong("upload", "no-such-file.txt")
+        );
+        T(
+            "cli: steps of a file",
+            () =>
+            {
+                var s = PreviewCli.Steps(
+                    "# note\n\nopen \"http://a/b c\"\r\nchilli-cli preview type '#x' \"say \\\"hi\\\"\"\ntype e1 \"\"\n"
+                );
+                return s.Count == 3
+                    && s[0].SequenceEqual(new[] { "open", "http://a/b c" })
+                    && s[1].SequenceEqual(new[] { "type", "#x", "say \"hi\"" })
+                    && s[2][2] == "";
+            }
+        );
+        T(
+            "cli: steps never start other steps, quotes must close",
+            () =>
+                new[] { "run other.txt", "click \"a" }.All(x =>
+                {
+                    try
+                    {
+                        PreviewCli.Steps(x);
+                        return false;
+                    }
+                    catch (ArgumentException)
+                    {
+                        return true;
+                    }
+                })
+        );
+        T(
+            "cli: answers as text",
+            () =>
+                Show("eval", "{\"ok\":true,\"value\":{\"a\":1}}") == "{\"a\":1}"
+                && Show("eval", "{\"ok\":true,\"value\":\"x\\u001b[31my\"}").IndexOf('\u001b') < 0
+                && Show("click", "{\"ok\":true,\"dialog\":{\"type\":\"prompt\",\"message\":\"Name?\"}}").Contains("Name?")
+                && Show("click", "{\"ok\":true,\"chooser\":true}").Contains("upload")
+                && Show("video", "{\"ok\":true}") == "ok"
+        );
+        T(
+            "cli: the help names every command",
+            () =>
+                new[]
+                {
+                    "fill",
+                    "check",
+                    "upload",
+                    "drop",
+                    "mouse",
+                    "dialog",
+                    "highlight",
+                    "incognito",
+                    "emulate",
+                    "pick",
+                    "video",
+                    "trace",
+                    "run",
+                    "eval",
+                    "cookies",
+                    "storage",
+                    "saved",
+                    "route",
+                    "request",
+                    "online",
+                    "headers",
+                    "auth",
+                    "permission",
+                    "record",
+                    "verify",
+                    "pdf",
+                    "locator",
+                    "full",
+                    "downloads",
+                }.All(x => PreviewCli.Usage.Contains(x))
+        );
+        T(
+            "hint: Codex and OpenCode get it too, and the user's own setting wins",
+            () =>
+            {
+                string s = AgentHint.WithPowerShell("x", "C:\\a b\\it's.md");
+                using (var d = JsonDocument.Parse(AgentHint.OpenCode("C:\\a b\\n.md")))
+                    return d.RootElement.GetProperty("instructions")[0].GetString() == "C:/a b/n.md"
+                        && s.Contains("function global:codex")
+                        && s.Contains("^\\s*developer_instructions")
+                        && s.Contains("if(-not $env:OPENCODE_CONFIG_CONTENT)")
+                        && s.IndexOf('\n') < 0
+                        && AgentHint.Text.Contains("--incognito");
+            }
+        );
+    }
+}

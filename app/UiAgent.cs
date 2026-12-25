@@ -586,13 +586,13 @@ partial class MainForm
 #endif
 
     // Deletes the pictures in a folder that are too old or too many; keep 0 deletes them all.
-    static void CleanShots(string folder, int keep, int minutes)
+    static void CleanShots(string folder, int keep, int minutes, string which = "*.png")
     {
         try
         {
             if (!Directory.Exists(folder))
                 return;
-            var files = new DirectoryInfo(folder).GetFiles("*.png");
+            var files = new DirectoryInfo(folder).GetFiles(which);
             Array.Sort(files, (x, y) => y.LastWriteTimeUtc.CompareTo(x.LastWriteTimeUtc));
             for (int i = 0; i < files.Length; i++)
                 if (i >= keep || (DateTime.UtcNow - files[i].LastWriteTimeUtc).TotalMinutes >= minutes)

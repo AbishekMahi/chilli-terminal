@@ -18,7 +18,9 @@ partial class MainForm
     sealed partial class PreviewPane
     {
         readonly Ring<ConsoleEntry> pvCons = new Ring<ConsoleEntry>(1000);
-        readonly Ring<NetEntry> pvNet = new Ring<NetEntry>(500);
+        readonly Ring<NetEntry> pvNet = new Ring<NetEntry>(500),
+            pvAll = new Ring<NetEntry>(500); // also those that went well, for agents
+        long pvAllFrom; // where the requests of the page that is open begin
         readonly Dictionary<string, NetEntry> pvPending = new Dictionary<string, NetEntry>();
         readonly Queue<string> pvPendingOrder = new Queue<string>();
         readonly Dictionary<string, double> pvStartTs = new Dictionary<string, double>();
@@ -54,10 +56,12 @@ partial class MainForm
                     PvHist.FrameTree(await c.CallDevToolsProtocolMethodAsync("Page.getFrameTree", "{}"));
                     await c.CallDevToolsProtocolMethodAsync("Runtime.enable", "{}");
                     await c.CallDevToolsProtocolMethodAsync("Log.enable", "{}");
-                    // Zero sizes: the content of answers is not kept.
+                    // Zero sizes: the content of answers is not kept. An incognito tab of an agent keeps some for it.
                     await c.CallDevToolsProtocolMethodAsync(
                         "Network.enable",
-                        "{\"maxTotalBufferSize\":0,\"maxResourceBufferSize\":0,\"maxPostDataSize\":0}"
+                        pvLab
+                            ? "{\"maxTotalBufferSize\":20000000,\"maxResourceBufferSize\":5000000,\"maxPostDataSize\":65536}"
+                            : "{\"maxTotalBufferSize\":0,\"maxResourceBufferSize\":0,\"maxPostDataSize\":0}"
                     );
                 }
                 else
@@ -232,6 +236,7 @@ partial class MainForm
             PvHist.HideRequests(pvPending.Keys);
             pvCons.Clear();
             pvNet.Clear();
+            pvAll.Clear();
             pvSentCons = pvCons.LastSeq;
             pvSentNet = pvNet.LastSeq;
         }
@@ -263,8 +268,11 @@ partial class MainForm
                         pvPending[id] = new NetEntry
                         {
                             method = Js(q, "method"),
-                            url = PreviewRedact.Url(Js(q, "url")),
+                            url = pvLab ? PreviewRedact.Cap(Js(q, "url"), 4000) : PreviewRedact.Url(Js(q, "url")),
                             type = Js(r, "type"),
+                            id = id,
+                            asked = pvLab ? PvKeptHeaders(q) : "",
+                            posted = pvLab ? PreviewRedact.Cap(Js(q, "postData"), MaxHeadersKept) : "",
                         };
                         if (!pvStartTs.ContainsKey(id))
                             pvStartTs[id] = ts;
@@ -286,6 +294,8 @@ partial class MainForm
                             ne.blocked = true;
                         if (ne.type.Length == 0)
                             ne.type = Js(r, "type");
+                        if (pvLab)
+                            ne.answered = PvKeptHeaders(rs);
                         return;
                     }
                     pvStartTs.TryGetValue(id, out double t0);
@@ -301,16 +311,25 @@ partial class MainForm
                         if (Jo(r, "canceled").ValueKind == JsonValueKind.True && ne.error.Length == 0)
                             ne.error = "canceled";
                     }
+                    ne.time = Now();
+                    ne.agentOk = PvHist.RequestOk(id);
+                    // a copy, because each list counts for itself
+                    pvAll.Add(ne.Copy(), (x, s) => x.seq = s);
                     if (kind == "fail" || ne.status >= 400 || ne.blocked || ne.ms >= SlowRequestMs)
                     {
-                        ne.time = Now();
-                        ne.agentOk = PvHist.RequestOk(id);
                         pvNet.Add(ne, (x, s) => x.seq = s);
                         PvPushSoon();
                     }
                 }
             }
             catch { }
+        }
+
+        static string PvKeptHeaders(JsonElement e)
+        {
+            var h = Jo(e, "headers");
+            string s = h.ValueKind == JsonValueKind.Object ? h.GetRawText() : "";
+            return s.Length <= MaxHeadersKept ? s : "";
         }
 
         // The open panel gets new entries at most four times a second.
@@ -444,15 +463,21 @@ partial class MainForm
             return width > 0 ? Math.Clamp(width, 200, 3840) : 0;
         }
 
-        static string PvSaveShot(byte[] png, int width, bool full)
+        static string PvSaveShot(byte[] png, int width, bool full, string type = "png")
         {
             PvCleanShots(false);
             int w = PvShotWidth(width);
             string file = Path.Combine(
                 PrivateFolder(PvShotsPath),
-                "preview-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + (w > 0 ? "-w" + w : "") + (full ? "-full" : "") + ".png"
+                "preview-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + (w > 0 ? "-w" + w : "") + (full ? "-full" : "") + "." + type
             );
             File.WriteAllBytes(file, png);
+            PvCleanLater();
+            return file;
+        }
+
+        static void PvCleanLater()
+        {
             var cleanUp = new System.Windows.Forms.Timer { Interval = ShotMinutes * 60 * 1000 + 2000 };
             cleanUp.Tick += (s, e) =>
             {
@@ -460,7 +485,15 @@ partial class MainForm
                 PvCleanShots(false);
             };
             cleanUp.Start();
-            return file;
+        }
+
+        // What an agent may want of a picture besides its width.
+        sealed class ShotHow
+        {
+            public string Type = "png"; // or jpeg, webp
+            public int Element; // only this one
+            public double Scale = 1;
+            public bool Clear; // without the white behind the page
         }
 
         static bool PvWake(CoreWebView2 c)
@@ -479,8 +512,9 @@ partial class MainForm
         }
 
         // The page as a PNG, in memory only. width is in CSS pixels; full takes the whole length of the page.
-        async Task<byte[]> PvShotPng(int width, bool full)
+        async Task<byte[]> PvShotPng(int width, bool full, ShotHow how = null)
         {
+            how = how ?? new ShotHow();
             if (pcore == null)
                 throw new InvalidOperationException("no preview is open");
             var c = pcore;
@@ -513,10 +547,34 @@ partial class MainForm
                             }
                         )
                     );
+                if (how.Clear)
+                    await PvCall(
+                        c,
+                        "Emulation.setDefaultBackgroundColorOverride",
+                        new
+                        {
+                            color = new
+                            {
+                                r = 0,
+                                g = 0,
+                                b = 0,
+                                a = 0,
+                            },
+                        }
+                    );
                 try
                 {
                     string args;
-                    if (full)
+                    if (how.Element > 0)
+                        args = JsonSerializer.Serialize(
+                            new
+                            {
+                                format = how.Type,
+                                captureBeyondViewport = true,
+                                clip = await PvClipOf(c, how),
+                            }
+                        );
+                    else if (full)
                     {
                         string m2 = await c.CallDevToolsProtocolMethodAsync("Page.getLayoutMetrics", "{}");
                         using (var d = JsonDocument.Parse(m2))
@@ -529,7 +587,7 @@ partial class MainForm
                         args = JsonSerializer.Serialize(
                             new
                             {
-                                format = "png",
+                                format = how.Type,
                                 captureBeyondViewport = true,
                                 clip = new
                                 {
@@ -537,13 +595,13 @@ partial class MainForm
                                     y = 0,
                                     width = fw,
                                     height = Math.Clamp(ch, 1, MaxShotHeight),
-                                    scale = 1,
+                                    scale = how.Scale,
                                 },
                             }
                         );
                     }
                     else
-                        args = "{\"format\":\"png\"}";
+                        args = JsonSerializer.Serialize(new { format = how.Type });
                     string res = await c.CallDevToolsProtocolMethodAsync("Page.captureScreenshot", args);
                     string b64;
                     using (var d = JsonDocument.Parse(res))
@@ -556,6 +614,12 @@ partial class MainForm
                 }
                 finally
                 {
+                    if (how.Clear)
+                        try
+                        {
+                            await c.CallDevToolsProtocolMethodAsync("Emulation.setDefaultBackgroundColorOverride", "{}");
+                        }
+                        catch { }
                     if (w > 0)
                         try
                         {
@@ -567,6 +631,26 @@ partial class MainForm
             finally
             {
                 PvUseEnd();
+            }
+        }
+
+        static async Task<object> PvClipOf(CoreWebView2 c, ShotHow how)
+        {
+            await PvCall(c, "DOM.scrollIntoViewIfNeeded", new { backendNodeId = how.Element });
+            var b = PreviewInput.Bounds(await PvCall(c, "DOM.getContentQuads", new { backendNodeId = how.Element }));
+            if (b == null)
+                throw new ActFailed("this element is not visible");
+            using (var d = JsonDocument.Parse(await c.CallDevToolsProtocolMethodAsync("Page.getLayoutMetrics", "{}")))
+            {
+                var view = Jo(d.RootElement, "cssLayoutViewport"); // the picture counts from the start of the page
+                return new
+                {
+                    x = b[0] + Ji(view, "pageX"),
+                    y = b[1] + Ji(view, "pageY"),
+                    width = Math.Min(b[2], MaxShotHeight),
+                    height = Math.Min(b[3], MaxShotHeight),
+                    scale = how.Scale,
+                };
             }
         }
 

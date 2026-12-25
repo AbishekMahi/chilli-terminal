@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Pipes;
+using System.Linq;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
@@ -12,12 +13,13 @@ using System.Threading.Tasks;
 // The pipe through which an agent looks at the preview (docs/BROWSER-AGENT-API.txt): one JSON line in, one out. Only
 // this user can open it.
 // Every call checks the switch, which is off by default and which no call can change; clicking and typing has its own. A call
-// leaves one line in the log preview-agent.log without content or URLs. No call runs script in the page.
+// leaves one line in the log preview-agent.log without content or URLs. Scripts, cookies and the content of requests exist only
+// in an incognito tab that an agent opened itself (app/PreviewLab.cs).
 partial class MainForm
 {
     static string PreviewPipeName => Os.Pipe(Profile.Name.Length == 0 ? "Chilli.preview" : "Chilli.preview." + Profile.Name);
     bool pvPipeStarted;
-    const int PvMaxRequest = 65536,
+    const int PvMaxRequest = 2 * 1024 * 1024, // scripts and saved storage
         PvRequestMs = 3000,
         PvCallMs = 45000,
         PvNavigateMs = 20000,
@@ -157,33 +159,10 @@ partial class MainForm
         {
             return Err("bad request");
         }
-        string[] known =
-        {
-            "preview.state",
-            "preview.open",
-            "preview.reload",
-            "preview.screenshot",
-            "preview.console",
-            "preview.network",
-            "preview.text",
-            "preview.click",
-            "preview.type",
-            "preview.key",
-            "preview.scroll",
-            "preview.back",
-            "preview.forward",
-            "preview.tabs",
-            "preview.tab",
-            "preview.hover",
-            "preview.select",
-            "preview.drag",
-            "preview.size",
-            "preview.wait",
-        };
-        if (Array.IndexOf(known, t) < 0)
+        if (Array.IndexOf(LookCalls, t) < 0 && Array.IndexOf(ActCalls, t) < 0 && Array.IndexOf(LabCalls, t) < 0)
         {
             PvAudit("other", "refused (unknown call)");
-            return Err("unknown call (no script execution API exists)");
+            return Err("unknown call");
         }
         int caller = pid > 0 ? UiCallerSession(pid) : 0;
         var tcs = new TaskCompletionSource<string>();
@@ -223,7 +202,7 @@ partial class MainForm
             caller,
             asked,
             pvOnScreen,
-            t == "preview.tab" || Array.IndexOf(ActCalls, t) >= 0,
+            t == "preview.tab" || Array.IndexOf(ActCalls, t) >= 0 || Array.IndexOf(LabCalls, t) >= 0,
             s => sessPid.ContainsKey(s) || PvPane(s) != null,
             out string why
         );
@@ -232,6 +211,17 @@ partial class MainForm
             PvAudit(t, "refused (session)");
             return Err(why, "refused");
         }
+        // the page knows the tabs of the last time; it tells them when it is asked for the first time
+        if (PvPane(id) == null && pvYes.Web(id) && pvTabsAsked.Add(id))
+            await PvAskPage(
+                id,
+                ask => new
+                {
+                    ev = "agentTab",
+                    id = ask,
+                    what = "list",
+                }
+            );
         var pane = PvPane(id);
         bool signed = pane?.PvSignedIn ?? PvKeep;
         bool opens = t == "preview.open",
@@ -257,7 +247,7 @@ partial class MainForm
         }
         bool may =
             toWeb ? true
-            : opens && website ? pvYes.Sees(id) && !PvKeep
+            : opens && website ? pane.PvAgentMayOpen(false)
             : pane?.PvAgentAllowed ?? (pvYes.Sees(id) && !signed);
         if (!may)
         {
@@ -310,10 +300,60 @@ partial class MainForm
     }
 
     const string SignedInOff =
-        "Agent access is off while the preview is signed in. The owner can allow it in the preview pane for as long as this preview stays open.";
+        "Agent access is off while the preview is signed in. The owner can allow it in the preview pane for as long as this preview stays open. Or open the page without the sign-ins: chilli-cli preview tab new URL --incognito.";
+
+    readonly HashSet<int> pvTabsAsked = new HashSet<int>();
+
+    static readonly string[] LookCalls =
+    {
+        "preview.state",
+        "preview.open",
+        "preview.reload",
+        "preview.screenshot",
+        "preview.console",
+        "preview.network",
+        "preview.text",
+        "preview.tabs",
+        "preview.tab",
+        "preview.wait",
+        "preview.verify",
+        "preview.locate",
+        "preview.pdf",
+        "preview.video",
+        "preview.trace",
+    };
+
+    // only in an incognito tab of an agent
+    static readonly string[] LabCalls =
+    {
+        "preview.eval",
+        "preview.cookies",
+        "preview.storage",
+        "preview.saved",
+        "preview.route",
+        "preview.request",
+        "preview.online",
+        "preview.permission",
+        "preview.auth",
+        "preview.headers",
+        "preview.downloads",
+        "preview.record",
+    };
 
     static readonly string[] ActCalls =
     {
+        "preview.fill",
+        "preview.check",
+        "preview.upload",
+        "preview.drop",
+        "preview.mouse",
+        "preview.hold",
+        "preview.dialog",
+        "preview.highlight",
+        "preview.emulate",
+        "preview.full",
+        "preview.pick",
+        "preview.close",
         "preview.click",
         "preview.type",
         "preview.key",
@@ -356,7 +396,11 @@ partial class MainForm
     {
         string Do = r.TryGetProperty("do", out var dv) && dv.ValueKind == JsonValueKind.String ? dv.GetString() : "";
         int tab = r.TryGetProperty("tab", out var tv) && tv.ValueKind == JsonValueKind.Number && tv.TryGetInt32(out int n) ? n : 0;
-        string url = r.TryGetProperty("url", out var uv) && uv.ValueKind == JsonValueKind.String ? uv.GetString() : "";
+        string url = r.TryGetProperty("url", out var uv) && uv.ValueKind == JsonValueKind.String ? uv.GetString() : "",
+            context = r.TryGetProperty("context", out var cv) && cv.ValueKind == JsonValueKind.String ? cv.GetString() : "";
+        bool secret = r.TryGetProperty("incognito", out var iv) && iv.ValueKind == JsonValueKind.True;
+        if (context.Length > 60 || context.StartsWith('~'))
+            return Err("context: a name of up to 60 characters");
         if (t == "preview.tabs")
             Do = "list";
         else if (Do != "new" && Do != "pick" && Do != "close")
@@ -381,6 +425,8 @@ partial class MainForm
                 id = ask,
                 what = Do,
                 n = tab,
+                secret,
+                lab = secret,
             }
         );
         if (answer == null)
@@ -396,7 +442,14 @@ partial class MainForm
             return Err("Access to the preview was turned off.", "disabled");
         int front = a.TryGetProperty("front", out var fv) && fv.TryGetInt32(out int fn) && fn > 0 ? fn : 1;
         pvFront[id] = front;
-        PvAudit(t, "ok session " + id);
+        if (Do == "new" && secret)
+        {
+            var made = PvPaneOrNew(id, front);
+            made.PvMakeSecret(context, true);
+            if (!made.Lab)
+                return Err("the incognito tab could not be made");
+        }
+        PvAudit(t, (secret ? "ok (incognito) session " : "ok session ") + id);
         if (Do == "new" && url.Length > 0)
             using (
                 var d = JsonDocument.Parse(
@@ -425,6 +478,8 @@ partial class MainForm
                             front = k == front,
                             url = u,
                             title,
+                            incognito = pane != null && pane.Secret,
+                            yours = pane != null && pane.Lab,
                         }
                     );
                 }
@@ -500,6 +555,15 @@ partial class MainForm
 
         public async Task<string> AgentCall(string t, JsonElement r, int caller)
         {
+            long at = Environment.TickCount64;
+            string res = await PvAgentKept(t, r, caller);
+            if (pvTrace != null && PvAgentAllowed)
+                await PvTraceStep(t, r, res, Environment.TickCount64 - at);
+            return res;
+        }
+
+        async Task<string> PvAgentKept(string t, JsonElement r, int caller)
+        {
             if (Array.IndexOf(LoadCalls, t) < 0)
                 return await PvAgentCall(t, r, caller);
             PvUseBegin();
@@ -512,6 +576,9 @@ partial class MainForm
                 PvUseEnd();
             }
         }
+
+        static readonly string[] ConsoleLevels = { "debug", "info", "warn", "error" };
+        long pvConsFrom; // an agent cleared the list for itself; the panel of the user keeps it
 
         const int WaitAgainMs = 400,
             LayoutMs = 300;
@@ -595,7 +662,8 @@ partial class MainForm
                 PvAudit(t, "refused (switch off)");
                 return Err(AgentOff, "disabled");
             }
-            bool acts = Array.IndexOf(ActCalls, t) >= 0;
+            bool lab = Array.IndexOf(LabCalls, t) >= 0,
+                acts = lab || Array.IndexOf(ActCalls, t) >= 0;
             if (acts && !PvAgentMayAct)
             {
                 PvAudit(t, "refused (may only look)");
@@ -627,18 +695,91 @@ partial class MainForm
                 "refused: the preview shows a page Claude may not read (Claude may read localhost pages, files from folders you opened yourself, and websites when you allowed the whole browser)";
             if (
                 !mayRead
-                && (
-                    acts
-                    || t == "preview.text"
-                    || t == "preview.screenshot"
-                    || t == "preview.console"
-                    || t == "preview.network"
-                    || t == "preview.wait"
-                )
+                && Array.IndexOf(
+                    new[]
+                    {
+                        "preview.state",
+                        "preview.open",
+                        "preview.reload",
+                        "preview.back",
+                        "preview.forward",
+                        "preview.full",
+                        "preview.close",
+                    },
+                    t
+                ) < 0
             )
                 t = "refused";
-            switch (t)
+            // the page waits for an answer, so everything else would wait with it
+            else if (
+                pvDialog != null
+                && (acts || t == "preview.text" || t == "preview.verify" || t == "preview.locate" || t == "preview.pdf")
+                && t != "preview.dialog"
+            )
+                t = "asks";
+            switch (lab && t != "refused" && t != "asks" ? "lab" : t)
             {
+                case "asks":
+                    res = JsonSerializer.Serialize(
+                        new
+                        {
+                            ok = false,
+                            code = "dialog",
+                            error = "The page asks something first. Answer it: chilli-cli preview dialog accept [TEXT] | dismiss",
+                            dialog = pvDialog,
+                        }
+                    );
+                    break;
+                case "lab":
+                    res = await PvLabCall(t, r);
+                    break;
+                case "preview.fill":
+                case "preview.check":
+                case "preview.upload":
+                case "preview.drop":
+                case "preview.mouse":
+                case "preview.hold":
+                case "preview.highlight":
+                case "preview.emulate":
+                    res = await PvAct(t, r);
+                    break;
+                case "preview.dialog":
+                    res = await PvAnswerDialog(r);
+                    break;
+                case "preview.verify":
+                    res = await PvVerify(r);
+                    break;
+                case "preview.locate":
+                    res = await PvLocate(r);
+                    break;
+                case "preview.pdf":
+                    res = await PvPdf(B("landscape"));
+                    break;
+                case "preview.video":
+                    res = await PvVideoCall(r);
+                    break;
+                case "preview.trace":
+                    res = PvTraceCall(S("do"));
+                    break;
+                case "preview.full":
+                    res = await PvAskWindow("max", !B("off"));
+                    break;
+                case "preview.pick":
+                    res = await PvAskWindow("ask");
+                    break;
+                case "preview.close":
+                    if (f.pvPanes.Any(x => x.Key.Session == Session && !x.Value.PvAgentAllowed))
+                    {
+                        res = Err(
+                            "One of the tabs is signed in, so only the owner closes it. Close yours: chilli-cli preview tab close N",
+                            "refused"
+                        );
+                        break;
+                    }
+                    res = await PvAskWindow("closeAll");
+                    PvAudit(t, "ok");
+                    return res; // this tab is gone
+
                 case "preview.click":
                 case "preview.type":
                 case "preview.key":
@@ -652,8 +793,14 @@ partial class MainForm
                     res = await PvAgentSize(S("size"), (int)L("w", 0), (int)L("h", 0));
                     break;
                 case "preview.wait":
-                    res = await PvWaitText(S("text"), B("gone"), (int)Math.Clamp(L("ms", 10000), 500, 20000));
+                {
+                    int ms = (int)Math.Clamp(L("ms", 10000), 100, 30000);
+                    res =
+                        S("url").Length > 0 || S("request").Length > 0 || B("idle") || B("just")
+                            ? await PvWaitFor(r, ms)
+                            : await PvWaitText(S("text"), B("gone"), ms);
                     break;
+                }
                 case "preview.back":
                 case "preview.forward":
                 {
@@ -717,6 +864,11 @@ partial class MainForm
                             consoleLast = pvCons.LastSeq,
                             networkLast = pvNet.LastSeq,
                             http = pvHttp,
+                            incognito = pvSecret,
+                            yours = pvLab,
+                            dialog = mayRead ? pvDialog : null,
+                            video = pvVideo != null,
+                            trace = pvTrace != null,
                             error = PvAgentError(),
                         }
                     );
@@ -793,7 +945,28 @@ partial class MainForm
                 {
                     string src0 = pcore?.Source;
                     long nav0 = pvNavSeq;
-                    string file = await PvShot((int)Math.Max(0, Math.Min(3840, L("width", 0))), B("fullPage"));
+                    string file;
+                    try
+                    {
+                        var how = new ShotHow
+                        {
+                            Type =
+                                S("type") == "jpeg" ? "jpeg"
+                                : S("type") == "webp" ? "webp"
+                                : "png",
+                            Scale = Math.Clamp(Tn(r, "scale", 1), 0.1, 4),
+                            Clear = B("clear"),
+                        };
+                        if (S("ref").Length > 0)
+                            how.Element = await PvTargetOf(pcore ?? throw new ActFailed("no preview is open"), S("ref"));
+                        int width = (int)Math.Max(0, Math.Min(3840, L("width", 0)));
+                        file = PvSaveShot(await PvShotPng(width, B("fullPage"), how), width, B("fullPage"), how.Type);
+                    }
+                    catch (ActFailed e)
+                    {
+                        res = Err(e.Message);
+                        break;
+                    }
                     if (!PvAgentAllowed || !PvAgentMayRead() || PvAgentLeaving || pcore?.Source != src0 || pvNavSeq != nav0)
                     {
                         try
@@ -818,7 +991,21 @@ partial class MainForm
                 case "preview.console":
                 {
                     int lim = (int)Math.Max(1, Math.Min(1000, L("limit", 200)));
-                    var list = pvCons.Since(L("since", 0), lim, x => x.seq, x => x.agentOk);
+                    string level = S("level");
+                    int least = Array.IndexOf(ConsoleLevels, level);
+                    if (level.Length > 0 && least < 0)
+                    {
+                        res = Err("level: " + string.Join(", ", ConsoleLevels));
+                        break;
+                    }
+                    if (B("clear"))
+                        pvConsFrom = pvCons.LastSeq;
+                    var list = pvCons.Since(
+                        Math.Max(L("since", 0), pvConsFrom),
+                        lim,
+                        x => x.seq,
+                        x => x.agentOk && Array.IndexOf(ConsoleLevels, x.level) >= least
+                    );
                     res = JsonSerializer.Serialize(
                         new
                         {
@@ -834,13 +1021,28 @@ partial class MainForm
                 case "preview.network":
                 {
                     int lim = (int)Math.Max(1, Math.Min(500, L("limit", 200)));
-                    var list = pvNet.Since(L("since", 0), lim, x => x.seq, x => x.agentOk);
+                    bool every = B("all"),
+                        parts = B("parts");
+                    string find = S("filter");
+                    var match = find.Length > 0 ? PreviewWords.Matcher(find) : _ => true;
+                    if (match == null)
+                    {
+                        res = Err("filter: words, or a pattern like /api/i");
+                        break;
+                    }
+                    var from = every ? pvAll : pvNet;
+                    var list = from.Since(
+                        L("since", 0),
+                        lim,
+                        x => x.seq,
+                        x => x.agentOk && match(x.url) && (!every || parts || !PreviewWords.Plain(x))
+                    );
                     res = JsonSerializer.Serialize(
                         new
                         {
                             ok = true,
                             capturing = pvCdpOn,
-                            last = pvNet.LastSeq,
+                            last = from.LastSeq,
                             entries = list,
                         },
                         PvJson
@@ -848,30 +1050,8 @@ partial class MainForm
                     break;
                 }
                 case "preview.text":
-                {
-                    string src0 = pcore?.Source;
-                    long nav0 = pvNavSeq;
-                    var refs = new List<int>();
-                    string text = await PvText(refs);
-                    if (!PvAgentMayRead() || PvAgentLeaving || pcore?.Source != src0 || pvNavSeq != nav0)
-                    {
-                        res = Err(NotReadable);
-                        break;
-                    }
-                    PvRefsFrom(refs);
-                    res = JsonSerializer.Serialize(
-                        new
-                        {
-                            ok = true,
-                            url = pcore?.Source ?? "",
-                            mayAct = PvAgentMayAct,
-                            website = pvWeb,
-                            chars = text.Length,
-                            text,
-                        }
-                    );
+                    res = await PvReadText(r);
                     break;
-                }
                 default:
                     res = Err("unknown call");
                     break;

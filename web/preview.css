@@ -1019,3 +1019,47 @@ body.pvside #htour {
   color: var(--accent);
   font-weight: 600;
 }
+/* incognito tabs */
+.pvsecret {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  align-items: center;
+  margin: 0 10px 18px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.pvsecret svg {
+  grid-row: span 2;
+  width: 26px;
+  height: 26px;
+}
+.pvsecret b {
+  font-size: 13.5px;
+  color: var(--fg);
+}
+.pvsecret span {
+  color: var(--muted);
+}
+.pvinc {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 4px 0;
+  padding: 6px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.pvinc svg {
+  width: 16px;
+  height: 16px;
+}
+.pvinc:hover,
+.pvinc:focus-visible {
+  color: var(--fg);
+  background: var(--sel);
+}

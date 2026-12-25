@@ -12,5 +12,15 @@ function _chilli_first --on-event fish_prompt
       if test $add = 1; command claude --append-system-prompt "$CHILLI_AGENT_NOTE" $argv; else; command claude $argv; end
     end
   end
+  # the same for codex, unless its settings have a note of your own
+  if set -q CHILLI_AGENT_NOTE; and not functions -q codex
+    function codex
+      set -l add 1
+      if test (count $argv) -gt 0; and not string match -qr -- '^-|\s|^(resume|fork)$' "$argv[1]"; set add 0; end
+      set -l home $HOME/.codex; set -q CODEX_HOME; and set home $CODEX_HOME
+      if grep -qs '^[[:space:]]*developer_instructions' $home/config.toml; set add 0; end
+      if test $add = 1; command codex -c "developer_instructions=$CHILLI_AGENT_NOTE" $argv; else; command codex $argv; end
+    end
+  end
   if set -q CHILLI_RUN; set -l c $CHILLI_RUN; set -e CHILLI_RUN; eval $c; end
 end

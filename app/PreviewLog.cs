@@ -92,7 +92,15 @@ static class PreviewAx
         MaxName = 500;
 
     // refs gets the numbers of the elements that can be used (app/PreviewInput.cs); they stand as [e12] behind the name.
-    public static string Outline(string json, int max, ICollection<int> refs = null)
+    // from: only this element and what is in it. depth: so many steps down. notes: what to write behind an element.
+    public static string Outline(
+        string json,
+        int max,
+        ICollection<int> refs = null,
+        int from = 0,
+        int depth = 0,
+        IReadOnlyDictionary<int, string> notes = null
+    )
     {
         var sb = new StringBuilder();
         using (var d = JsonDocument.Parse(json))
@@ -107,7 +115,7 @@ static class PreviewAx
                 if (id == null)
                     continue;
                 byId[id] = n;
-                if (root == null && !n.TryGetProperty("parentId", out _))
+                if (root == null && (from > 0 ? Element(n) == from : !n.TryGetProperty("parentId", out _)))
                     root = id;
             }
             if (root == null)
@@ -123,7 +131,9 @@ static class PreviewAx
                 bool ignored = n.TryGetProperty("ignored", out var ig) && ig.ValueKind == JsonValueKind.True;
                 string role = Val(n, "role"),
                     name = Val(n, "name");
-                int depth = top.Value;
+                int at = top.Value;
+                if (depth > 0 && at > depth)
+                    continue;
                 // InlineTextBox repeats its StaticText; wrappers and empty text count only when they have a name
                 bool show =
                     !ignored
@@ -131,27 +141,24 @@ static class PreviewAx
                     && !((role == "none" || role == "generic" || role == "StaticText") && name.Length == 0);
                 if (show)
                 {
-                    sb.Append(' ', Math.Min(depth, MaxIndent) * 2).Append("- ").Append(role.Length > 0 ? role : "node");
+                    sb.Append(' ', Math.Min(at, MaxIndent) * 2).Append("- ").Append(role.Length > 0 ? role : "node");
                     if (name.Length > 0)
                         sb.Append(": ").Append(PreviewRedact.Cap(name, MaxName).Replace("[e", "[ e")); // no made-up numbers
-                    if (
-                        refs != null
-                        && PreviewInput.Usable(role)
-                        && n.TryGetProperty("backendDOMNodeId", out var bv)
-                        && bv.ValueKind == JsonValueKind.Number
-                        && bv.TryGetInt32(out int el)
-                        && el > 0
-                    )
+                    int el = Element(n);
+                    if (refs != null && PreviewInput.Usable(role) && el > 0)
                     {
                         refs.Add(el);
                         sb.Append(" [e").Append(el).Append(']');
                     }
+                    sb.Append(State(n, role));
+                    if (notes != null && notes.TryGetValue(el, out string note))
+                        sb.Append(' ').Append(note);
                     sb.Append('\n');
-                    depth++;
+                    at++;
                 }
                 if (n.TryGetProperty("childIds", out var kids) && kids.ValueKind == JsonValueKind.Array)
                     for (int i = kids.GetArrayLength() - 1; i >= 0; i--)
-                        stack.Push(new KeyValuePair<string, int>(kids[i].ToString(), depth));
+                        stack.Push(new KeyValuePair<string, int>(kids[i].ToString(), at));
             }
         }
         if (sb.Length > max)
@@ -160,6 +167,88 @@ static class PreviewAx
             sb.Append("\n[cut at " + max + " characters]");
         }
         return sb.ToString();
+    }
+
+    static int Element(JsonElement n)
+    {
+        return n.TryGetProperty("backendDOMNodeId", out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out int id) ? id : 0;
+    }
+
+    // What is typed or chosen, as the page shows it: a password is dots here too.
+    static string State(JsonElement n, string role)
+    {
+        if (!PreviewInput.Usable(role))
+            return "";
+        var b = new StringBuilder();
+        string value = Val(n, "value");
+        if (value.Length > 0 && value != Val(n, "name"))
+            b.Append(" = \"").Append(PreviewRedact.Cap(value, MaxName).Replace("[e", "[ e").Replace('\n', ' ')).Append('"');
+        foreach (string k in new[] { "checked", "pressed", "selected", "expanded", "disabled", "required", "invalid" })
+        {
+            string v = Property(n, k);
+            if (v == "true" || v == "mixed")
+                b.Append(v == "mixed" ? " (partly " : " (").Append(k).Append(')');
+            else if (k == "checked" && v == "false")
+                b.Append(" (not checked)");
+        }
+        return b.ToString();
+    }
+
+    public static string Property(JsonElement n, string k)
+    {
+        if (n.TryGetProperty("properties", out var all) && all.ValueKind == JsonValueKind.Array)
+            foreach (var p in all.EnumerateArray())
+                if (p.TryGetProperty("name", out var name) && name.ValueEquals(k))
+                    return Val(p, "value");
+        return "";
+    }
+
+    public sealed class Node
+    {
+        public string Role = "",
+            Name = "",
+            Value = "",
+            Checked = "";
+        public int Id;
+    }
+
+    // Every element of the page that has a role, for looking one up by its words.
+    public static List<Node> Nodes(string json)
+    {
+        var all = new List<Node>();
+        using (var d = JsonDocument.Parse(json))
+            if (d.RootElement.TryGetProperty("nodes", out var nodes) && nodes.ValueKind == JsonValueKind.Array)
+                foreach (var n in nodes.EnumerateArray())
+                    if (!(n.TryGetProperty("ignored", out var ig) && ig.ValueKind == JsonValueKind.True) && Element(n) > 0)
+                        all.Add(
+                            new Node
+                            {
+                                Id = Element(n),
+                                Role = Val(n, "role"),
+                                Name = Val(n, "name").Trim(),
+                                Value = Val(n, "value"),
+                                Checked = Property(n, "checked"),
+                            }
+                        );
+        return all;
+    }
+
+    // The elements with this name: exactly these words first, else the ones that hold them. role "" = one that can be used,
+    // and when there is none, any.
+    public static List<Node> Named(List<Node> all, string role, string name)
+    {
+        var kind = all.FindAll(x =>
+            role.Length > 0 ? x.Role.Equals(role, StringComparison.OrdinalIgnoreCase) : PreviewInput.Usable(x.Role)
+        );
+        foreach (var list in role.Length > 0 ? new[] { kind } : new[] { kind, all.FindAll(x => x.Role != "InlineTextBox") })
+        {
+            var hit = list.FindAll(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+            if (hit.Count == 0)
+                hit = list.FindAll(x => x.Name.Contains(name, StringComparison.OrdinalIgnoreCase));
+            if (hit.Count > 0)
+                return hit;
+        }
+        return new List<Node>();
     }
 
     static string Val(JsonElement n, string k)
@@ -197,6 +286,15 @@ sealed class NetEntry
     public long ms;
     public bool blocked;
     internal bool agentOk;
+    internal string id = "", // what the web view calls it; only an incognito tab of an agent keeps the rest
+        asked = "",
+        answered = "",
+        posted = "";
+
+    public NetEntry Copy()
+    {
+        return (NetEntry)MemberwiseClone();
+    }
 }
 
 static class PreviewRedact

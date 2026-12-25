@@ -167,6 +167,26 @@ partial class MainForm
         return true;
     }
 
+    // OpenCode takes a note only from a file. The same text for everybody; nothing of the user is in it.
+    static string noteFile;
+
+    static string NoteFile()
+    {
+        if (noteFile != null)
+            return noteFile;
+        string file = Path.Combine(Profile.LocalDir, "agent-note.md");
+        try
+        {
+            if (!File.Exists(file) || File.ReadAllText(file) != AgentHint.Text)
+                File.WriteAllText(file, AgentHint.Text);
+            return noteFile = file;
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        {
+            return ""; // OpenCode starts without the note
+        }
+    }
+
 #if !MAC
     // Codex, OpenCode ("agent") or a command typed on the start page ("typed"), in PowerShell like a "command" launcher.
     // null = not one of these (Claude and plain shells go through BuildCommand).
@@ -182,12 +202,16 @@ partial class MainForm
             typed = Str(r, "typed").Trim();
         if (program == null && typed.Length == 0)
             return null;
+        string note = uiOn && id > 0 && local == null ? AgentHint.WithPowerShell(CliPath(), NoteFile()) : "";
+        if (note.Contains(AgentHint.CodexNote) && program == "codex")
+            program += " (" + AgentHint.CodexNote + ")";
         string script =
             (id > 0 ? SessionEnv.PowerShell(id) : "")
-            + StartPrefix("claude", program ?? typed)
+            + StartPrefix("claude", agent != null ? agent.Exe : typed)
             + LocalVariables(id)
             + PromptHook
             + "; "
+            + (note.Length > 0 ? note + "; " : "")
             + AgentStart.GuardPs(local != null ? LocalModels.PowerShellCommand(local) : program ?? AgentStart.TypedCommand(typed));
         return PowerShellCommandLine(script);
     }

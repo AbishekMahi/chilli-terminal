@@ -11,6 +11,14 @@ if [ -n "$CHILLI_AGENT_NOTE" ] && ! declare -F claude >/dev/null && ! alias clau
     if [ -n "$add" ] && [ -n "$CHILLI_AGENT_NOTE" ]; then command claude --append-system-prompt "$CHILLI_AGENT_NOTE" "$@"; else command claude "$@"; fi
   }
 fi
+# the same for codex, unless its settings have a note of your own
+if [ -n "$CHILLI_AGENT_NOTE" ] && ! declare -F codex >/dev/null && ! alias codex >/dev/null 2>&1; then
+  function codex {
+    local add=1; [ $# -gt 0 ] && case "$1" in -*|resume|fork|*[[:space:]]*) ;; *) add=;; esac
+    grep -qs '^[[:space:]]*developer_instructions' "${CODEX_HOME:-$HOME/.codex}/config.toml" && add=
+    if [ -n "$add" ] && [ -n "$CHILLI_AGENT_NOTE" ]; then command codex -c "developer_instructions=$CHILLI_AGENT_NOTE" "$@"; else command codex "$@"; fi
+  }
+fi
 _chilli_prompt() {
   local r=$?
   printf '\033]9;9;%s\007' "$PWD"

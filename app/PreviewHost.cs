@@ -104,6 +104,7 @@ partial class MainForm
                 keep = PvKeep,
                 signed = PvKeep,
                 busy = pvKeepBusy,
+                passwords = PvPasswords,
                 agent = pvYes.Sees(session) && !PvKeep,
                 agentWeb = pvYes.Web(session),
                 agentAlways = pvYes.Always,
@@ -144,6 +145,27 @@ partial class MainForm
                 return true;
             case "agentTab":
                 PvTabsAnswer(sid, r);
+                return true;
+            case "secret": // a new incognito tab
+                if (sid > 0 && r.TryGetProperty("tab", out var st) && st.TryGetInt32(out int secret) && secret > 0)
+                    PvPaneOrNew(sid, secret).PvMakeSecret("", false);
+                return true;
+            case "later": // a tab that was open when the window closed
+                if (
+                    sid > 0
+                    && r.TryGetProperty("tab", out var lt)
+                    && lt.TryGetInt32(out int later)
+                    && later > 0
+                    && PvPane(sid, later) == null
+                )
+                    PvPaneOrNew(sid, later)
+                        .PvLater(
+                            r.TryGetProperty("url", out var lu) && lu.ValueKind == JsonValueKind.String ? lu.GetString() : "",
+                            r.TryGetProperty("web", out var lw) && lw.ValueKind == JsonValueKind.True
+                        );
+                return true;
+            case "passwords":
+                PvPasswordsSet(on);
                 return true;
             case "gone":
                 pvYes.Forget(sid);
@@ -260,8 +282,8 @@ partial class MainForm
         return string.Join("+", m);
     }
 
-    // Two sessions never share cookies. The tabs of one do, like in every browser, but never a website with a page of this PC,
-    // and a tab with imported sign-ins stays alone.
+    // Without "Stay signed in" two sessions never share cookies. The tabs of one do, like in every browser, but never a website with
+    // a page of this PC; a tab with imported sign-ins and an incognito one stay alone.
     string PvPrivateProfile(PreviewPane x, out bool shared)
     {
         var with = pvPanes.Values.FirstOrDefault(p => p != x && p.SharesWith(x));
@@ -302,8 +324,8 @@ partial class MainForm
 
     static void PvCleanShots(bool all)
     {
-        const int maxShots = 20,
+        const int maxShots = 60,
             shotMinutes = 10;
-        CleanShots(PvShotsPath, all ? 0 : maxShots, shotMinutes);
+        CleanShots(PvShotsPath, all ? 0 : maxShots, shotMinutes, "*"); // also PDFs, videos and downloads of agents
     }
 }

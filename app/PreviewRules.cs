@@ -162,13 +162,14 @@ static class PreviewSleep
         public long HiddenAt; // when it was last seen
         public bool Hidden,
             Busy, // an agent uses it, or it is just starting
-            LosesSignin; // sign-ins that are nowhere else
+            LosesSignin, // sign-ins that are nowhere else
+            Stays; // incognito: it would start empty, so only a long time without use ends it
     }
 
     // Too many: the ones hidden longest go first. One that would lose imported sign-ins stays, whatever the number.
     public static List<int> TooMany(List<Item> awake)
     {
-        var may = awake.FindAll(x => x.Hidden && !x.Busy && !x.LosesSignin);
+        var may = awake.FindAll(x => x.Hidden && !x.Busy && !x.LosesSignin && !x.Stays);
         may.Sort((a, b) => a.HiddenAt.CompareTo(b.HiddenAt));
         int n = Math.Max(0, Math.Min(may.Count, awake.Count - MaxAwake));
         return may.GetRange(0, n).ConvertAll(x => x.Id);
@@ -227,7 +228,8 @@ sealed class PreviewYes
     }
 }
 
-// The one choice that outlives the window: agents may use the whole browser in every session. Anything unreadable is a no.
+// A choice that outlives the window: agents may use the whole browser in every session (preview-agent.json), or passwords are
+// saved (preview-passwords.json). Anything unreadable is a no.
 static class PreviewAlways
 {
     public static bool Read(string file)

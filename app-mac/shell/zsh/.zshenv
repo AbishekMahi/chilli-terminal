@@ -14,6 +14,12 @@ if [[ -o interactive ]]; then
         for x in "$@"; do case "$x" in -p|--print|-v|--version|-h|--help|--bare|--system-prompt*|--append-system-prompt*) add=;; esac; done
         if [[ -n "$add" && -n "$CHILLI_AGENT_NOTE" ]]; then command claude --append-system-prompt "$CHILLI_AGENT_NOTE" "$@"; else command claude "$@"; fi'
     fi
+    # the same for codex, unless its settings have a note of your own
+    if [[ -n "$CHILLI_AGENT_NOTE" ]] && (( ! $+functions[codex] && ! $+aliases[codex] )); then
+      functions[codex]='local add=1; (( $# )) && [[ "$1" != -* && "$1" != (resume|fork) && "$1" != *[[:space:]]* ]] && add=
+        grep -qs "^[[:space:]]*developer_instructions" "${CODEX_HOME:-$HOME/.codex}/config.toml" && add=
+        if [[ -n "$add" && -n "$CHILLI_AGENT_NOTE" ]]; then command codex -c "developer_instructions=$CHILLI_AGENT_NOTE" "$@"; else command codex "$@"; fi'
+    fi
     local c="$CHILLI_RUN"; unset CHILLI_RUN
     [[ -n "$c" ]] && { builtin eval "$c"; _chilli_cwd }
   }

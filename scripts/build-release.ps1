@@ -15,6 +15,7 @@ $work = Join-Path $dist "work"
 $appProject = Join-Path $root "app\Chilli.csproj"
 $cliProject = Join-Path $root "tools\chilli-cli\chilli-cli.csproj"
 $setupProject = Join-Path $root "tools\setup\Setup.csproj"
+$cliStartProject = Join-Path $root "tools\cli-start\cli-start.csproj"
 
 if (-not $Version) { $Version = ([xml](Get-Content -Raw -LiteralPath $appProject)).SelectSingleNode("//Version").InnerText }
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "The version must look like 1.2.3, not '$Version'" }
@@ -52,7 +53,7 @@ function Write-Zip([string]$folder, [string]$file) {
 New-Item -ItemType Directory -Force $dist | Out-Null
 Get-ChildItem -LiteralPath $dist | Where-Object { $_.Name -match '^(work|SHA256SUMS\.txt|Chilli-[\d.]+-(Setup\.exe|win-x64\.zip))$' } | Remove-Item -Recurse -Force
 # a changed PathMap does not trigger a new compile, so a release never starts from an old one
-foreach ($project in $appProject, $cliProject, $setupProject) {
+foreach ($project in $appProject, $cliProject, $setupProject, $cliStartProject) {
   $old = Join-Path (Split-Path -Parent $project) "obj\Release"
   if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force }
 }
@@ -76,11 +77,14 @@ foreach ($f in "chilli-status.js", "LICENSE", "THIRD-PARTY-NOTICES.md") { Copy-I
 # the starter at the top of the package
 Invoke-Checked "dotnet" (@("build", $setupProject, "-o", (Join-Path $work "starter")) + $common)
 Copy-Item -LiteralPath (Join-Path $work "starter\Chilli.exe") -Destination $stage
+Invoke-Checked "dotnet" (@("build", $cliStartProject, "-o", (Join-Path $work "cli-start")) + $common)
+New-Item -ItemType Directory -Force (Join-Path $stage "cli") | Out-Null
+Copy-Item -LiteralPath (Join-Path $work "cli-start\chilli-cli.exe") -Destination (Join-Path $stage "cli")
 Copy-Item -Path (Join-Path $root "tools\setup\files\*") -Destination $stage
 Copy-Item -LiteralPath (Join-Path $root "LICENSE") -Destination $stage
 
 Get-ChildItem -LiteralPath $stage -Recurse -Force -File | Where-Object { $_.Name -eq ".DS_Store" -or $_.Extension -eq ".pdb" } | Remove-Item -Force
-foreach ($f in "Chilli.exe", "README.txt", "app\bin\Chilli.exe", "app\web\index.html", "app\licenses") {
+foreach ($f in "Chilli.exe", "README.txt", "app\bin\Chilli.exe", "app\web\index.html", "app\licenses", "cli\chilli-cli.exe") {
   if (-not (Test-Path -LiteralPath (Join-Path $stage $f))) { throw "The package has no $f" }
 }
 # it starts only when every runtime file named in its deps.json is in the package
