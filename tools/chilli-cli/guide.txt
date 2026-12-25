@@ -329,17 +329,18 @@ Every session Chilli starts knows its own number in CHILLI_SESSION_ID (and CHILL
 Where: Inside every session
 
 === preview-agent | Let agents see and use the preview | Claude
-Claude and other agents can open a local page in the preview of their session, read it and take pictures. A second switch lets them click and type, a third gives them the whole browser with websites and tabs. No scripts, no cookies. Windows only for now.
-- All switches are off by default and count for one session unless you choose Always allow. When an agent needs one, Chilli asks in "Needs you"; click Allow. Or use … > Let agents see this preview, … > Let agents click and type here, or … > Let agents use the whole browser.
+Claude and other agents can open websites and local pages in the preview of their session, read them, click and type. One switch gives them the browser of the session. No scripts, no cookies. Windows only for now.
+- Off by default. When an agent needs it, Chilli asks in "Needs you"; click Allow for this session, or Always allow for every session, also after a restart. Or use … > Let agents use the browser. The start page and the first empty preview offer it too.
+- An option in the … menu that can be on or off shows On or Off at the end of its row.
 - Then just ask, for example: open my site in the preview, check it at phone width and fix the errors in the console. Commands for agents: chilli-cli preview help.
 - Claude knows about it by itself. Tell Codex or another agent once: "For web pages use chilli-cli preview, see chilli-cli preview help".
-- To allow it once for every session, also after a restart: "Always allow" in that question, or Settings > Preview > Agents may use the browser in every session.
-- To let agents look from the start: put "preview": {"allowAgent": true} in config.json. Clicking and typing always needs your click first.
+- Take back Always allow in Settings > Preview > Agents may use the browser in every session.
+- To let agents look from the start: put "preview": {"allowAgent": true} in config.json. Websites, clicking and typing need your click first.
 - While it is on the pane shows "Agents can see this preview", "Agents can use this preview" or "Agents can use this browser"; click it to turn access off.
 - While the preview is signed in, agents are blocked until you click "Agents blocked: signed in" and allow it; that ends when the preview closes. No call returns cookies.
 - What a button on your page does, it really does, also when an agent clicks it.
-- With the whole browser allowed, agents act as you on websites where you signed in yourself in this preview, and text on a website can try to trick them. Turn it off when the work is done.
-- Agents may open and read only localhost pages, and local files from a folder you opened in the preview yourself in this run; LAN and allowHosts pages stay yours. Websites only with the whole browser allowed.
+- When you allowed it, agents act as you on websites where you signed in yourself in this preview, and text on a website can try to trick them. Turn it off when the work is done.
+- Agents may open and read only localhost pages, and local files from a folder you opened in the preview yourself in this run; LAN and allowHosts pages stay yours. Websites only when you allowed the browser.
 - Every call is logged without content in %LOCALAPPDATA%\Chilli\logs\preview-agent.log. Details: docs/BROWSER-AGENT-API.txt.
 Where: Preview pane, … menu and footer
 Setting: preview.allowAgent
@@ -1124,10 +1125,11 @@ Version Unreleased
 - Viewer, order of tabs: drag a tab to move it, or press Ctrl+Shift+Left or Right on it. It follows the mouse, and pages and files mix freely.
 - Preview, tabs: the + button opens a new tab, and links that want a new window open in one.
 - Preview, easy to reach: a button in the title bar. It hides the preview and brings back the tabs of the session as you left them. A session without tabs starts with an empty one.
+- Set up the browser (Windows): the start page and the first empty preview ask whether agents may use the browser and whether pages are drawn with the graphics card. The … menu shows On or Off for every option.
 - Preview, smooth pages (Windows): Settings > Preview has a switch that draws with the graphics card. Heavy pages scroll about twice as smoothly; it uses about 190 MB more memory.
 - Preview, no browser error pages: Chilli says in plain words what is wrong, and opens the page by itself as soon as your server is up.
 - Preview, sizes and the whole window: a button for phone, tablet and desktop size, and Ctrl+Shift+M (Cmd+Shift+M) for the whole window.
-- Preview for agents (Windows): chilli-cli preview opens, reads and photographs a local page and shows its errors. With a second switch agents can also click and type, and with a third they use the whole browser of the session: websites, tabs, back and forward. They can also hover, drag, choose from dropdowns, wait for text and change the size of the page. Any agent in a session can use it, not only Claude. All are off until you allow them, for one session or always, and Chilli asks in "Needs you".
+- Preview for agents (Windows): chilli-cli preview opens, reads and photographs a local page and shows its errors. One switch in the … menu gives agents the browser of the session: websites, tabs, clicking and typing. They can also hover, drag, choose from dropdowns, wait for text and change the size of the page. Any agent in a session can use it, not only Claude. All are off until you allow them, for one session or always, and Chilli asks in "Needs you".
 - Links open once: Ctrl+click on a link while Claude Code runs in fullscreen opened it in the preview and in the browser. Right-click a web link to choose where it opens.
 - Lighter: at most three previews stay loaded; the others keep their address and load again when you show them.
 Version 1.6.0 - 2026-12-24

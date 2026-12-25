@@ -70,6 +70,81 @@
   }
   window.withSignin = withSignin;
 
+  // ---- the two choices about the browser: in Settings, on the start page and in the first empty preview ----
+  const isOn = kind => (kind === "gpu" ? !!(CFG.engine && CFG.engine.gpu) : !!(window.pvHost && pvHost.agentAlways));
+  const setAlways = on => J({ t: "preview", op: "agentAlways", on, sid: active ? active.id : 0 });
+  // The switch shows what the program says, not what was clicked.
+  window.browserSync = () => {
+    for (const b of document.querySelectorAll("[data-bsw]")) {
+      const on = isOn(b.dataset.bsw);
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-checked", String(on));
+    }
+  };
+  window.browserSwitch = function (kind, label) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "tg" + (isOn(kind) ? " on" : "");
+    b.dataset.bsw = kind;
+    b.appendChild(document.createElement("i"));
+    b.setAttribute("role", "switch");
+    b.setAttribute("aria-checked", String(isOn(kind)));
+    b.setAttribute("aria-label", label);
+    b.onclick = () => {
+      if (kind === "gpu") return J({ t: "setgpu", on: !isOn(kind) });
+      if (isOn(kind)) return setAlways(false);
+      askSafe(
+        "Let agents use the browser in every session?",
+        "Programs running as you (such as Claude or Codex, through Chilli) can then open any website, pages of this PC and files in the folders you opened in the preview of their session, read them, click, type, send forms and use the tabs, also after a restart. Where you signed in yourself in the preview, they do it as you. Text on a website can try to trick an agent. They never get cookies or saved passwords, and every call is logged.",
+        [
+          ["Cancel", null],
+          ["Always allow", "go", () => setAlways(true)],
+        ],
+      );
+    };
+    return b;
+  };
+  // Shown until the user says it is done. Null when there is nothing to choose.
+  window.browserSetup = function () {
+    if (Os.mac || store.get("preview.setup", 0)) return null;
+    if (!window.pvHost) J({ t: "preview", op: "status", sid: active ? active.id : 0 });
+    const w = document.createElement("div"),
+      put = (to, tag, cls, text) => {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (text) e.textContent = text;
+        to.appendChild(e);
+        return e;
+      };
+    w.className = "bsw";
+    put(w, "b", "", "Set up the browser");
+    put(
+      w,
+      "small",
+      "",
+      "The globe at the top opens a browser beside your session. Two things are off until you choose:",
+    );
+    for (const [kind, label, text] of [
+      ["always", "Let agents use the browser", "Claude and other agents open websites, read, click and type in it"],
+      ["gpu", "Smooth pages", "Pages scroll smoothly. About 190 MB more memory, from the next start of the window"],
+    ]) {
+      const r = put(w, "div", "bswr"),
+        t = put(r, "span", "");
+      put(t, "b", "", label);
+      put(t, "small", "", text);
+      r.appendChild(browserSwitch(kind, label));
+    }
+    const f = put(w, "div", "bswf");
+    put(f, "small", "", "Change it any time in Settings > Preview.");
+    const done = put(f, "button", "pill", "Done");
+    done.type = "button";
+    done.onclick = () => {
+      store.set("preview.setup", 1);
+      document.querySelectorAll(".bsw").forEach(x => x.remove());
+    };
+    return w;
+  };
+
   // Opens the preview of this session with the tabs it had. A session without any gets an empty one: nothing opens by itself.
   let askDef = "";
   function openPreview(url, o) {
@@ -171,6 +246,7 @@
       if (o.ev === "state" && (!o.sid || (active && o.sid === active.id))) {
         const w = window.pvHost;
         window.pvHost = o;
+        browserSync();
         if (
           window.settingsRefresh &&
           (!w || w.keep !== o.keep || w.agentAlways !== o.agentAlways || w.imported !== o.imported || w.busy !== o.busy)

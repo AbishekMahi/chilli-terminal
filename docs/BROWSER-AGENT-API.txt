@@ -22,12 +22,12 @@ Session      every session has its own preview. A program inside a session gets 
 ------------------------------------------------
 Agent access is OFF by default. It is ON when:
  - config.json  "preview": { "allowAgent": true }  (read when the window starts; for all sessions), or
- - the user turns it on in the pane (… menu > "Let agents see this preview", which asks first).
+ - the user turns it on in the pane (… menu > "Let agents use the browser", which asks first and gives all three kinds of access below at once).
 The toggle counts for one session until it is closed, and wins over config.json. Nothing sent on the pipe can turn it on.
 While on, the pane shows the label "Agents can see this preview" (it flashes on each call); clicking it turns access off.
-Clicking, typing, keys and scrolling need the second switch: … menu > "Let agents click and type here". It is off by default
+Clicking, typing, keys and scrolling need the second kind of access. It is off by default
 and has no setting in config.json.
-The whole browser is a third switch: … menu > "Let agents use the whole browser". It includes looking, clicking and typing, and adds
+The whole browser is the third kind. It includes looking, clicking and typing, and adds
 websites and the tabs of the session. Off by default, no setting in config.json, ends with the session. "Always allow" in its question, or
 Settings > Preview, makes it count for every session and after a restart (%APPDATA%\Chilli\preview-agent.json, read when the window
 starts). An answer given in a session itself comes first: turning it off there keeps that session closed until it or the window ends. Without it a preview that

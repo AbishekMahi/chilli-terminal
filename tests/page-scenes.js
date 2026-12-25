@@ -198,6 +198,7 @@ const SCENES = [
       await p.wait(300);
       await p.click('.sag[data-a="codex"]');
       await p.wait(150);
+      if (!(await p.ev("Os.mac||!!document.querySelector('#start .bsw')"))) throw new Error("no setup");
     },
   },
   {
@@ -413,6 +414,31 @@ const SCENES = [
       must("fit", await ask(1, 10, "fit", 0, 0), "10,0,0,");
       must("fits", await p.ev("document.querySelector('.dev')?'yes':'no'"), "no");
       await ask(1, 11, "phone", 0, 0);
+    },
+  },
+  {
+    // the first empty preview offers the choices about the browser; a yes needs the question, and Done ends it for good
+    name: "preview-setup",
+    go: async p => {
+      const must = async (what, js) => {
+        if (!(await p.ev(js))) throw new Error("setup: " + what);
+      };
+      await p.ev("__reply.preview=()=>null;openPreview()");
+      await p.wait(500);
+      await must("shown", "document.querySelectorAll('.pv .bsw [role=switch][aria-checked=false]').length===2");
+      await p.ev("__sent.length=0;document.querySelector('[data-bsw=always]').click()");
+      await p.wait(200);
+      await must("asked first", "!__sent.some(m=>/agentAlways/.test(m))");
+      await p.ev("[...document.querySelectorAll('button')].find(b=>b.textContent==='Always allow').click()");
+      await must("sent", '__sent.some(m=>/agentAlways/.test(m)&&/"on":true/.test(m))');
+      await p.host({ t: "preview", ev: "state", sid: await p.ev("active.id"), open: false, agentAlways: true });
+      await p.wait(200);
+      await must("follows", "document.querySelector('[data-bsw=always]').getAttribute('aria-checked')==='true'");
+      if (process.env.STOP_AT === "setup") return;
+      await p.ev("[...document.querySelectorAll('.bsw .pill')].pop().click();Preview.newTab()");
+      await p.wait(200);
+      await must("done", "!document.querySelector('.bsw')&&!browserSetup()");
+      await p.ev("store.set('preview.setup',0)");
     },
   },
   {
@@ -925,7 +951,8 @@ const SCENES = [
       await p.wait(500);
       await p.ev("NeedsYou.toggle()");
       await p.wait(300);
-      if (!(await p.ev("NeedsYou.list().some(e=>/preview/.test(e.title))"))) throw new Error("no card");
+      if (!(await p.ev("NeedsYou.list().filter(e=>/use the browser/.test(e.title)).length===1")))
+        throw new Error("no card");
     },
   })),
   {
@@ -935,7 +962,7 @@ const SCENES = [
       await p.wait(400);
       await p.host({ t: "preview", ev: "state", sid: 3, open: true, url: "http://localhost:5173/", agent: true });
       await p.click('.pvbar [title="More"]');
-      await p.ev("[...document.querySelectorAll('#menu div')].find(d=>/click and type/.test(d.textContent)).click()");
+      await p.ev("[...document.querySelectorAll('#menu div')].find(d=>/Let agents/.test(d.textContent)).click()");
       await p.wait(200);
     },
   },
@@ -974,7 +1001,12 @@ const SCENES = [
       const want = ["7|2|12|", "8|2|12|there is no tab 9", "9|1|12|", "10|1|1|", "11|1|1|the last tab stays open"];
       if (got.join() !== want.join()) throw new Error("tabs: " + got.join());
       await p.click('.pvbar [title="More"]');
-      await p.ev("[...document.querySelectorAll('#menu div')].find(d=>/whole browser/.test(d.textContent)).click()");
+      const rows = await p.ev(
+        "[...document.querySelectorAll('#menu .pvsw')].map(x=>x.parentNode.textContent.trim()).join('|')",
+      );
+      if (rows !== "Console and networkOff|Auto-reload on file changesOff|Let agents use the browserOff")
+        throw new Error("menu: " + rows);
+      await p.ev("[...document.querySelectorAll('#menu div')].find(d=>/Let agents/.test(d.textContent)).click()");
       await p.wait(200);
       if (await sent("agent")) throw new Error("allowed without the question");
       if (process.env.STOP_AT !== "question") {
@@ -983,6 +1015,37 @@ const SCENES = [
         if (!yes.web || !yes.act || !yes.on || yes.sid !== sid) throw new Error("yes: " + JSON.stringify(yes));
         await p.host({ ...site, agent: true, act: true, agentWeb: true });
         await p.wait(200);
+        // the mouse is still there, so its name is with the tooltip
+        await p.ev("[...document.querySelectorAll('.pvbar > .ib')].pop().click()");
+        await p.wait(100);
+        if (
+          !(await p.ev(
+            "[...document.querySelectorAll('#menu [aria-checked=true]')].map(x=>x.textContent.trim()).join()==='Let agents use the browserOn'",
+          ))
+        )
+          throw new Error("the menu does not say that it is on");
+        // a signed-in page of this PC: the same single yes covers it too
+        await p.ev("document.querySelector('#menu').classList.remove('on')");
+        await p.host({ ...site, web: false, url: "http://localhost:5173/", keep: true, signed: true, agentPaused: true, signGen: 4, agent: false, act: false, agentWeb: true }); // prettier-ignore
+        await p.wait(200);
+        await p.ev("__sent.length=0");
+        await p.click(".pvag");
+        await p.wait(200);
+        await p.ev("[...document.querySelectorAll('button')].find(b=>b.textContent==='Allow').click()");
+        const both = JSON.parse("[" + (await sent("agent")) + "]").map(o => [o.web, o.gen, o.tab > 0].join("|"));
+        if (both.join() !== "true|4|true") throw new Error("signed in: " + both.join());
+        await p.ev("[...document.querySelectorAll('.pvbar > .ib')].pop().click()");
+        await p.wait(200);
+        // they still have the websites, so the row says On and turns everything off
+        const row =
+          "[...document.querySelectorAll('#menu [role=menuitemcheckbox]')].find(d=>/Let agents/.test(d.textContent))";
+        if ((await p.ev(row + ".getAttribute('aria-checked')")) !== "true")
+          throw new Error("Off while agents have access");
+        if (process.env.STOP_AT !== "menu") {
+          await p.ev("__sent.length=0");
+          await p.ev(row + ".click()");
+          if (!/"on":false/.test(await sent("agent"))) throw new Error("not turned off");
+        }
       }
     },
   },

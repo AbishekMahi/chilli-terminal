@@ -638,7 +638,7 @@ function route(o) {
       window.APPVER = o.ver || "";
       HOME = o.home || HOME;
       applyConfig();
-      window.settingsRefresh && settingsRefresh();
+      window.browserSync && browserSync();
       break;
     }
     case "sessions": {

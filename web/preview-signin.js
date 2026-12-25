@@ -241,42 +241,17 @@
       sel,
     );
     if (!Os.mac) {
-      const on = !!(CFG.engine && CFG.engine.gpu),
-        g = mk("button", "tg" + (on ? " on" : ""));
-      g.appendChild(mk("i"));
-      g.setAttribute("role", "switch");
-      g.setAttribute("aria-checked", String(on));
-      g.setAttribute("aria-label", "Smooth pages");
-      g.onclick = () => J({ t: "setgpu", on: !on }); // the page is drawn again when the setting has changed
-      const always = !!(window.pvHost && pvHost.agentAlways),
-        a = mk("button", "tg" + (always ? " on" : ""));
-      a.appendChild(mk("i"));
-      a.setAttribute("role", "switch");
-      a.setAttribute("aria-checked", String(always));
-      a.setAttribute("aria-label", "Agents may use the browser in every session");
-      const set = on => J({ t: "preview", op: "agentAlways", on, sid: active ? active.id : 0 });
-      a.onclick = () =>
-        always
-          ? set(false)
-          : askSafe(
-              "Let agents use the browser in every session?",
-              "Programs running as you (such as Claude or Codex, through Chilli) can then open any website in the preview of their session, read it, click, type, send forms and use the tabs, also after a restart. Where you signed in yourself in the preview, they do it as you. Text on a website can try to trick an agent. They never get cookies or saved passwords, and every call is logged.",
-              [
-                ["Cancel", null],
-                ["Always allow", "go", () => set(true)],
-              ],
-            );
       w.appendChild(mk("h3", "", "Agents"));
       row(
         "Agents may use the browser in every session",
         "Claude and other agents open websites, read, click and type without asking again. You can still turn it off in one session",
-        a,
+        browserSwitch("always", "Agents may use the browser in every session"),
       );
       w.appendChild(mk("h3", "", "Speed"));
       row(
         "Smooth pages",
         "Draws with the graphics card, so pages scroll smoothly. Uses about 190 MB more memory. Close and reopen the window to apply",
-        g,
+        browserSwitch("gpu", "Smooth pages"),
       );
     }
     // keeping and importing sign-ins: not in the Mac version yet

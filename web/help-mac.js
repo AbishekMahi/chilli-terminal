@@ -113,7 +113,7 @@
         "/logs/preview-agent.log. Details: docs/BROWSER-AGENT-API.txt.",
     ],
     [
-      "Claude and other agents can open a local page in the preview",
+      "Claude and other agents can open websites and local pages in the preview",
       "Not in the Mac version yet: agents cannot reach the preview on a Mac.",
     ],
     ["Preview: agents can open and check a local page", ""],

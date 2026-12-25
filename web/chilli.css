@@ -511,7 +511,7 @@ body.light {
   width: 190px;
   accent-color: var(--accent);
 }
-#set .tg {
+:is(#set, .bsw) .tg {
   width: 40px;
   height: 22px;
   border-radius: 11px;
@@ -519,7 +519,7 @@ body.light {
   position: relative;
   transition: background 0.15s;
 }
-#set .tg i {
+:is(#set, .bsw) .tg i {
   position: absolute;
   left: 3px;
   top: 3px;
@@ -528,17 +528,17 @@ body.light {
   border-radius: 50%;
   transition: left 0.15s;
 }
-#set .tg.on {
+:is(#set, .bsw) .tg.on {
   background: linear-gradient(90deg, var(--accent2), var(--accent));
 }
-#set .tg.on i {
+:is(#set, .bsw) .tg.on i {
   left: 21px;
 }
-#set .tg i {
+:is(#set, .bsw) .tg i {
   background: #fff !important;
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
 }
-#set .tgrid {
+:is(#set, .bsw) .tgrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 10px;
@@ -1987,4 +1987,42 @@ body.tabs-top .ghead.sec {
   #title .r {
     gap: 0;
   }
+}
+/* the choices about the browser on the start page and in the first empty preview */
+.bsw {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 18px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  text-align: left;
+}
+.bsw small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.bswr,
+.bswf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.bswr span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.bswr b {
+  font-weight: 600;
+}
+.bsw .tg {
+  flex: none;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
 }

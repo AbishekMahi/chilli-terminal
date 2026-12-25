@@ -37,23 +37,44 @@ partial class MainForm
     static string PvAlwaysPath => Path.Combine(Profile.RoamingDir, "preview-agent.json");
 
     // The user clicked "Always allow", or took it back. session: where that was, its own choice ends with it.
-    void PvAgentAlways(int session, bool on)
+    void PvAgentAlways(int session, bool on, JsonElement r)
     {
-        if (!PreviewAlways.Write(PvAlwaysPath, on) && on)
+        if (!PreviewAlways.Write(PvAlwaysPath, on))
         {
-            PostToast("This could not be saved, so nothing was allowed");
-            return;
+            PostToast(
+                on ? "This could not be saved, so nothing was allowed" : "Off now, but this could not be saved: check it after a restart"
+            );
+            if (on)
+                return;
         }
         pvYes.Always = on;
-        if (session > 0)
+        if (on && session > 0)
             pvYes.Forget(session);
         PvAudit("switch", (on ? "on" : "off") + ", the whole browser in every session (owner)");
-        var all = new HashSet<int> { session };
+        var all = new HashSet<int> { session, pvOnScreen };
         foreach (var x in pvPanes.Keys)
             all.Add(x.Session);
         foreach (int s in all)
             if (s > 0)
                 PvAgentAllTabs(s);
+        if (session <= 0)
+            PvIdleState(0); // the start page and Settings show the switch without a session
+        if (on)
+            PvAgentSignedYes(session, r);
+    }
+
+    // The same yes for the signed-in page that the question named: that tab, in the state it had then (gen).
+    void PvAgentSignedYes(int session, JsonElement r)
+    {
+        if (session <= 0 || !r.TryGetProperty("gen", out var g) || g.ValueKind != JsonValueKind.Number || !g.TryGetInt32(out int gen))
+            return;
+        if (!r.TryGetProperty("tab", out var t) || t.ValueKind != JsonValueKind.Number || !t.TryGetInt32(out int tab) || tab <= 0)
+            return;
+        var p = PvPane(session, tab);
+        if (p == null || !p.PvSignedIn)
+            return;
+        p.PvAgentChanged(true, true, gen);
+        PvAudit("switch", "on, the signed-in page of session " + session + " (owner)");
     }
 
     List<string> PvOwnerDirs(int session)
@@ -118,7 +139,7 @@ partial class MainForm
                 PvAgentSet(sid, on, r.TryGetProperty("act", out var a) && a.ValueKind == JsonValueKind.True, r);
                 return true;
             case "agentAlways":
-                PvAgentAlways(sid, on);
+                PvAgentAlways(sid, on, r);
                 return true;
             case "agentTab":
                 PvTabsAnswer(sid, r);
@@ -152,6 +173,7 @@ partial class MainForm
             pvYes.Set(session, true, true, true);
             PvAudit("switch", "on, the whole browser session " + session + " (owner)");
             PvAgentAllTabs(session);
+            PvAgentSignedYes(session, r);
             return;
         }
         if (!on || !(p?.PvSignedIn ?? PvKeep))

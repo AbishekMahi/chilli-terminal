@@ -1004,3 +1004,18 @@ body.pvside #htour {
     display: none;
   }
 }
+/* on or off, at the end of a row in the menu */
+#menu .pvsw {
+  flex: none;
+  margin-left: auto;
+  padding: 1px 8px;
+  border: 1px solid var(--line2);
+  border-radius: 9px;
+  font-size: 11px;
+  color: var(--muted);
+}
+#menu .pvsw.on {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}

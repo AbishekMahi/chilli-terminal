@@ -13,10 +13,11 @@ What changed for you in each version, newest first. Versions before 1.6.0 were n
 - **Viewer, order of tabs:** drag a tab to move it, or press Ctrl+Shift+Left or Right on it. It follows the mouse, and pages and files mix freely.
 - **Preview, tabs:** the + button opens a new tab, and links that want a new window open in one.
 - **Preview, easy to reach:** a button in the title bar. It hides the preview and brings back the tabs of the session as you left them. A session without tabs starts with an empty one.
+- **Set up the browser (Windows):** the start page and the first empty preview ask whether agents may use the browser and whether pages are drawn with the graphics card. The … menu shows On or Off for every option.
 - **Preview, smooth pages (Windows):** Settings > Preview has a switch that draws with the graphics card. Heavy pages scroll about twice as smoothly; it uses about 190 MB more memory.
 - **Preview, no browser error pages:** Chilli says in plain words what is wrong, and opens the page by itself as soon as your server is up.
 - **Preview, sizes and the whole window:** a button for phone, tablet and desktop size, and Ctrl+Shift+M (Cmd+Shift+M) for the whole window.
-- **Preview for agents (Windows):** `chilli-cli preview` opens, reads and photographs a local page and shows its errors. With a second switch agents can also click and type, and with a third they use the whole browser of the session: websites, tabs, back and forward. They can also hover, drag, choose from dropdowns, wait for text and change the size of the page. Any agent in a session can use it, not only Claude. All are off until you allow them, for one session or always, and Chilli asks in "Needs you".
+- **Preview for agents (Windows):** `chilli-cli preview` opens, reads and photographs a local page and shows its errors. One switch in the … menu gives agents the browser of the session: websites, tabs, clicking and typing. They can also hover, drag, choose from dropdowns, wait for text and change the size of the page. Any agent in a session can use it, not only Claude. All are off until you allow them, for one session or always, and Chilli asks in "Needs you".
 - **Links open once:** Ctrl+click on a link while Claude Code runs in fullscreen opened it in the preview and in the browser. Right-click a web link to choose where it opens.
 - **Lighter:** at most three previews stay loaded; the others keep their address and load again when you show them.
 

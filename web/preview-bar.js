@@ -181,6 +181,8 @@
         .filter(x => !here.some(h => h.url === x.u))
         .slice(0, 8);
     box.textContent = "";
+    const setup = window.browserSetup && browserSetup();
+    if (setup) box.appendChild(setup);
     const part = (name, rows, clear) => {
       if (!rows.length) return;
       const h = mk("div", "pvsh");

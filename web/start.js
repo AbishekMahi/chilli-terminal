@@ -382,6 +382,8 @@
       }
       c.append(list);
     }
+    const setup = window.browserSetup && browserSetup();
+    if (setup) c.append(setup);
     // foot
     const f = el("div", "sfoot"),
       lab = el("label", ""),

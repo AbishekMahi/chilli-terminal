@@ -206,7 +206,7 @@
       setTab("network");
     };
     els.ag = mk("button", "pvag", "Agent access");
-    els.ag.onclick = () => setAgent(!S.agent);
+    els.ag.onclick = () => setAgent(!(S.agent || agentsAll()));
     els.eng = mk("span", "pveng");
     foot.append(els.blk, els.eng, mk("span", "sp"), els.ag);
     root.append(bar, els.msg, els.stage, els.ask, els.dbgBox, foot);
@@ -747,21 +747,23 @@
       : "";
     els.eng.title = els.eng.textContent;
     els.ag.hidden = !S.agent && (S.web || !S.paused);
-    els.ag.classList.toggle("off", !S.agent);
-    els.ag.textContent =
-      S.agentWeb && S.act
-        ? "Agents can use this browser"
-        : S.act
-          ? "Agents can use this preview"
-          : S.agent
-            ? "Agents can see this preview"
+    els.ag.classList.toggle("off", !S.agent && !agentsAll());
+    els.ag.textContent = agentsAll()
+      ? "Agents can use this browser"
+      : S.act
+        ? "Agents can use this preview"
+        : S.agent
+          ? "Agents can see this preview"
+          : S.agentWeb
+            ? "Agents cannot see this signed-in page"
             : "Agents blocked: signed in";
-    els.ag.title = S.agent
-      ? "Agents (Claude and others, through Chilli) can read this preview" +
-        (S.act ? ", click and type in it" : "") +
-        (S.agentWeb ? ", open websites and use its tabs" : "") +
-        ". Click to turn it off."
-      : "The preview is signed in, so agents cannot see it. Click to allow it until you close the preview.";
+    els.ag.title =
+      S.agent || agentsAll()
+        ? "Agents (Claude and others, through Chilli) can read this preview" +
+          (S.act ? ", click and type in it" : "") +
+          (S.agentWeb ? ", open websites and use its tabs" : "") +
+          ". Click to turn it off."
+        : "The preview is signed in, so agents cannot see it. Click to allow it until you close the preview.";
     els.foot.classList.toggle("none", els.ag.hidden && els.blk.hidden && !(S.keep || S.imported) && !S.watch);
     $("#vt").textContent = S.title ? "Preview: " + S.title : "Preview";
     drawTabs();
@@ -841,7 +843,17 @@
         fn();
       };
       m.appendChild(d);
+      return d;
     };
+    // something that is on or off: the row says which
+    add.sw = (l, fn, on, icon) => {
+      const d = add(l, fn);
+      if (icon) d.dataset.icon = icon;
+      d.setAttribute("role", "menuitemcheckbox");
+      d.setAttribute("aria-checked", String(!!on));
+      d.append(mk("span", "pvsw" + (on ? " on" : ""), on ? "On" : "Off"));
+    };
+    add.line = () => m.appendChild(mk("div", "msep"));
     fill(add);
     m.style.top = r.bottom + 4 + "px";
     m.style.bottom = "";
@@ -885,40 +897,43 @@
       else toast("Nothing to open");
     });
     add("Screenshot (copy PNG)", () => P.shot());
-    add("Console and network", () => P.panel(!S.panel), S.panel);
     add("Copy console log", () => P.copyLog());
-    add("Auto-reload on file changes", () => setWatch(!S.watch), S.watch);
+    add.line();
+    add.sw("Console and network", () => P.panel(!S.panel), S.panel);
+    add.sw("Auto-reload on file changes", () => setWatch(!S.watch), S.watch);
     if (!S.web)
-      add("Allow files from other sites for now", () => send({ op: "allowExternal", on: !S.external }), S.external);
-    // not in the Mac version yet
-    if (!Os.mac) add("Let agents use the whole browser", () => setAgent(!S.agentWeb, true, true), S.agentWeb);
-    // a website is always private, and agents see it only with the whole browser
-    if (!Os.mac && !S.web) {
-      add("Let agents see this preview", () => setAgent(!S.agent), S.agent);
-      add(
-        "Let agents click and type here",
-        () => (S.act ? send({ op: "agent", on: true, act: false, gen: S.signGen }) : setAgent(true, true)),
-        S.act,
+      add.sw(
+        "Allow files from other sites for now",
+        () => send({ op: "allowExternal", on: !S.external }),
+        S.external,
+        "globe",
       );
+    // not in the Mac version yet
+    if (!Os.mac) add.sw("Let agents use the browser", () => setAgent(!agentsOn()), agentsOn(), "agent");
+    // a website is always private
+    if (!Os.mac && !S.web) {
       const sg = f => () =>
         withSignin()
           .then(f)
           .catch(() => {});
-      add(
+      add.sw(
         "Stay signed in",
         sg(x => x.askKeep(!S.keep)),
         S.keep,
+        "lock",
       );
+      add.line();
       add(
         "Import sign-ins from a file…",
         sg(x => x.askImport()),
-      );
+      ).dataset.icon = "file";
       if (S.keep || S.imported)
         add(
           S.keep ? "Delete saved sign-ins…" : "Forget imported sign-ins…",
           sg(x => x.askForget()),
-        );
+        ).dataset.icon = "trash";
     }
+    add.line();
     add("Close the preview", () => closeFile(PVP));
   }
   function setWatch(on) {
@@ -933,63 +948,40 @@
     send({ op: "watch", on, dir });
     if (on) toast("Auto-reload: watching " + dir);
   }
-  // act: also clicking and typing
-  // web: the whole browser of the session, with websites and tabs
-  function setAgent(on, act, web) {
+  // One switch for everything: websites, tabs, reading, clicking and typing. A signed-in page of this PC needs a yes of its own.
+  // agentsOn: they have some access here. agentsAll: nothing is left to ask for.
+  const agentsOn = () => S.agentWeb || S.agent;
+  const agentsAll = () => S.agentWeb && (!S.url || S.web || S.act);
+  function setAgent(on) {
+    if (!on) return send({ op: "agent", on: false });
     // the answer is for the session of the question, also when another one is on the screen by then
     const sid = S.sid,
-      name = "Session " + sid + " (" + (byId[sid] ? tabTitle(byId[sid]) : "") + "): ";
-    if (!on) return send({ op: "agent", on: false });
-    if (web)
-      return askSafe(
-        "Let agents use the whole browser?",
-        name +
-          "programs running as you (such as Claude, through Chilli) can then open any website in the preview of this session, read it, take pictures, click, type, send forms and use the tabs. That includes websites where you signed in yourself in this preview: what they do there, they do as you. Text on a website can try to trick an agent, so sign in only where that is fine. They never get cookies or saved passwords. A label shows while this is on; every call is logged (without content). For this session it ends when you turn it off or close the session. Always allow counts for every session, also after a restart, until you turn it off in Settings > Preview.",
-        [
-          ["Cancel", null],
-          ["Always allow", "", () => send({ op: "agentAlways", on: true, sid })],
-          ["Allow", "go", () => send({ op: "agent", on: true, act: true, web: true, sid })],
-        ],
-      );
-    if (S.signed) {
-      const gen = S.signGen;
-      return askSafe(
-        act ? "Let agents use the signed-in preview?" : "Let agents see the signed-in preview?",
-        name +
-          "agents are blocked because this preview is signed in as you" +
-          (S.keep ? " and keeps its sign-ins" : " with sign-ins you imported") +
-          osT(
-            ". If you allow it, they can see everything these pages show you, " +
-              (act ? "do what you can do there by clicking and typing, " : "") +
-              "and open other pages on this PC while signed in. Chilli never gives them cookies or passwords, but a page that an agent wrote itself could show it the sign-in. It ends when you close the preview.",
+      gen = S.signGen,
+      tab = S.n,
+      signed = S.signed && !S.web && !!S.url,
+      yes = always =>
+        send(
+          Object.assign(
+            always ? { op: "agentAlways", on: true } : { op: "agent", on: true, act: true, web: true },
+            { sid, tab },
+            signed ? { gen } : {},
           ),
-        [
-          ["Cancel", null],
-          [
-            act ? "Allow to use it" : "Allow until I close it",
-            "danger",
-            () => send({ op: "agent", on: true, act: !!act, gen, sid }),
-          ],
-        ],
-      );
-    }
-    if (act)
-      return askSafe(
-        "Let agents click and type in the preview?",
-        name +
-          "programs running as you (such as Claude, through Chilli) can then use the pages in this preview like you do: press buttons, fill in fields, send forms. What a button does, it really does. They can also read it. Only pages of this computer, and only this session. A label shows while this is on; every call is logged (without content). It ends when you turn it off or close the session.",
-        [
-          ["Cancel", null],
-          ["Allow", "go", () => send({ op: "agent", on: true, act: true, sid })],
-        ],
-      );
+        );
     askSafe(
-      "Let agents see this preview?",
-      name +
-        "programs running as you (such as Claude, through Chilli) can then read this preview's address, page text, console and failed requests, take screenshots, reload it and open other local addresses in it. They cannot run script in the page or reach other sites. It counts for this session only. A label shows while this is on; every call is logged (without content). Turn it off any time.",
+      "Let agents use the browser?",
+      "Session " +
+        sid +
+        " (" +
+        (byId[sid] ? tabTitle(byId[sid]) : "") +
+        "): Claude and other programs running as you can then open any website here, pages of this PC and files in the folders you opened, read them, take pictures, click, type, send forms and use the tabs. Where you are signed in, they do it as you. " +
+        (signed
+          ? "This preview is signed in: they can also use the page you have open now, until you close it. A page that an agent wrote itself could show it the sign-in. "
+          : "") +
+        "Text on a website can try to trick an agent, so sign in only where that is fine. Chilli never gives them cookies or saved passwords, a label shows while this is on, and every call is logged. Allow counts for this session. Always allow counts for every session, also after a restart, until you turn it off in Settings > Preview.",
       [
         ["Cancel", null],
-        ["Allow", "go", () => send({ op: "agent", on: true, sid })],
+        ["Always allow", "", () => yes(true)],
+        ["Allow", "go", () => yes(false)],
       ],
     );
   }
@@ -1195,11 +1187,7 @@
         S.agent = o.agent;
         S.act = !!o.act;
         S.agentWeb = !!o.agentWeb;
-        if (S.agentWeb && window.NeedsYou) NeedsYou.drop("pv-web-" + S.sid);
-        if (S.agent && window.NeedsYou) {
-          NeedsYou.drop("pv-see-" + S.sid);
-          if (S.act) NeedsYou.drop("pv-act-" + S.sid);
-        }
+        if (agentsAll() && window.NeedsYou) NeedsYou.drop("pv-agent-" + S.sid);
         S.engine = o.engine;
         S.watch = o.watch;
         S.error = o.error || "";
@@ -1311,28 +1299,20 @@
       case "agentAsk": {
         // an agent of this session needs a switch that is off; only a click on the card changes it
         const t = byId[S.sid],
-          key = (o.web ? "pv-web-" : o.act ? "pv-act-" : "pv-see-") + S.sid,
+          key = "pv-agent-" + S.sid,
           sid = S.sid;
         if (!t || !window.NeedsYou) break;
         const open = () => {
           NeedsYou.drop(key);
           if (active !== t) activate(t);
-          openPreview("", { still: true }).then(() => S.sid === sid && setAgent(true, !!o.act, !!o.web));
+          openPreview("", { still: true }).then(() => S.sid === sid && setAgent(true));
         };
         NeedsYou.put({
           key,
           open: sid,
-          title: o.web
-            ? "An agent wants to use the browser"
-            : o.act
-              ? "An agent wants to use the preview"
-              : "An agent wants to see the preview",
+          title: "An agent wants to use the browser",
           where: "Session " + sid + " · " + tabTitle(t),
-          text: o.web
-            ? "It wants to open websites in the preview of this session, read them, click and type there."
-            : o.act
-              ? "It wants to click and type in the page of this session."
-              : "It wants to open, read and take pictures of web pages of this computer.",
+          text: "It wants to open web pages in the preview of this session, read them, click and type there.",
           buttons: [
             { label: "Allow…", main: true, fn: open },
             { label: "Not now", fn: () => NeedsYou.drop(key) },
