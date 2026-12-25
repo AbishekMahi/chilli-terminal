@@ -6,8 +6,9 @@ What changed for you in each version, newest first. Versions before 1.6.0 were n
 
 - **Preview, one for each session:** the page of one session no longer shows in another. Closing a session ends its preview.
 - **Preview, any website:** type or click any link and it opens in the preview, not only local pages. A website gets a private preview of its own, cannot reach this computer or your network, and agents cannot see it.
-- **Preview, pick and ask:** press the pick button (Ctrl+Shift+K, Cmd+Shift+K), click a part of the page and write your question. The session beside it gets the question, what the element is and a picture.
-- **Preview, easy to reach:** a button in the title bar. It opens the local site your session just started.
+- **Preview, pick and ask:** press the pick button (Ctrl+Shift+K, Cmd+Shift+K), click a part of the page and write your question. The part stays marked while you write. The session beside it gets the question, what the element is and a picture.
+- **Preview, tabs:** the + button opens a new tab, and links that want a new window open in one.
+- **Preview, easy to reach:** a button in the title bar. It opens the page you had open last, else the local site your session started. Addresses where nothing answers are not offered.
 - **Preview, no browser error pages:** Chilli says in plain words what is wrong, and opens the page by itself as soon as your server is up.
 - **Preview, sizes and the whole window:** buttons for phone, tablet and desktop, and Ctrl+Shift+M (Cmd+Shift+M) for the whole window.
 - **Preview for agents (Windows):** `chilli-cli preview` opens, reads and photographs a local page and shows its errors. With a second switch agents can also click and type. Both are off until you allow them, and Chilli asks in "Needs you".

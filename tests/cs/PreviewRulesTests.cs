@@ -12,7 +12,7 @@ static class PreviewRulesTests
     {
         return new PreviewSleep.Item
         {
-            Session = id,
+            Id = id,
             HiddenAt = at,
             Hidden = hidden,
             Busy = busy,

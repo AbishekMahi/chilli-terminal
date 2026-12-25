@@ -44,7 +44,7 @@ partial class MainForm
     }
 
     // For Settings and for a session without a preview.
-    void PvIdleState(int session)
+    void PvIdleState(int session, int tab = 0)
     {
         PvPost(
             new
@@ -58,7 +58,8 @@ partial class MainForm
                 agentPaused = pvYes.Sees(session) && PvKeep,
                 url = "",
             },
-            session
+            session,
+            tab
         );
     }
 
@@ -178,9 +179,14 @@ partial class MainForm
         return string.Join("+", m);
     }
 
-    // Two previews never share cookies: each gets a private profile that no other open one uses.
-    string PvFreeProfile()
+    // Two sessions never share cookies. The tabs of one do, like in every browser, but never a website with a page of this PC,
+    // and a tab with imported sign-ins stays alone.
+    string PvPrivateProfile(PreviewPane x, out bool shared)
     {
+        var with = pvPanes.Values.FirstOrDefault(p => p != x && p.SharesWith(x));
+        shared = with != null;
+        if (shared)
+            return with.ProfileName;
         for (int i = 1; ; i++)
         {
             string name = i == 1 ? "preview" : "preview" + i;

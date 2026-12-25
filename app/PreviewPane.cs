@@ -31,7 +31,8 @@ partial class MainForm
             Empty = "about:blank";
 
         readonly MainForm f;
-        public readonly int Session;
+        public readonly int Session,
+            Tab;
         WebView2 pv; // null while no page is open, and while it sleeps
         CoreWebView2 pcore;
         bool pvCreating,
@@ -66,10 +67,11 @@ partial class MainForm
             pvAgentUses; // calls of agents that need the page awake right now
         readonly PreviewRetry pvRetry;
 
-        public PreviewPane(MainForm form, int session)
+        public PreviewPane(MainForm form, int session, int tab)
         {
             f = form;
             Session = session;
+            Tab = tab;
             pvRetry = new PreviewRetry(
                 () =>
                     pcore != null && PreviewFail.Retries(pvFail) && !pvAway && !f.pvMinHidden
@@ -86,13 +88,28 @@ partial class MainForm
 
         public bool ShowsWebsite => pvWeb;
         public string ProfileName { get; private set; }
+
+        // Its private profile is one that a tab of the same session may use too.
+        public bool SharesWith(PreviewPane x)
+        {
+            // pcore is set once its profile is clean
+            return pcore != null
+                && ProfileName != null
+                && Session == x.Session
+                && pvWeb == x.pvWeb
+                && !pvKeptProfile
+                && !pvImported
+                && !x.pvImported;
+        }
+
+        bool pvKeptProfile;
         public bool Awake => pcore != null || pvCreating;
 
-        public PreviewSleep.Item SleepItem()
+        public PreviewSleep.Item SleepItem(int id = 0)
         {
             return new PreviewSleep.Item
             {
-                Session = Session,
+                Id = id,
                 HiddenAt = pvHiddenAt,
                 Hidden = pvAway || f.pvMinHidden,
                 Busy = pvAgentUses > 0 || pvCreating || pvLoadWatch.IsRunning,
@@ -117,7 +134,7 @@ partial class MainForm
 
         void PvPost(object o)
         {
-            f.PvPost(o, Session);
+            f.PvPost(o, Session, Tab);
         }
 
         void PvNotice(string text)
@@ -210,12 +227,19 @@ partial class MainForm
             {
                 case "open":
                     // typed: the user wrote the address, or said yes to the question about its port
-                    PvOpen(S("url"), B("typed") ? PvBy.UserYes : PvBy.User, B("web"));
+                    PvOpen(
+                        S("url"),
+                        B("typed") ? PvBy.UserYes
+                            : B("link") ? PvBy.Link
+                            : PvBy.User,
+                        B("web")
+                    );
                     break;
                 case "wake":
                     PvWakeUp();
                     break;
                 case "rect":
+                    pvMax = B("max");
                     PvRect(
                         D("x", 0),
                         D("y", 0),
@@ -228,9 +252,6 @@ partial class MainForm
                         (int)D("cw", 0),
                         (int)D("ch", 0)
                     );
-                    break;
-                case "max":
-                    pvMax = B("on");
                     break;
                 case "nav":
                     PvNav(S("dir"));
@@ -352,6 +373,7 @@ partial class MainForm
         {
             User, // clicked a link
             UserYes, // typed the address, or agreed to it
+            Link, // clicked a link that a page made for a new tab: it does not count as opened by the user
             Agent,
             Reopen, // Chilli itself, after a sleep or a change of the sign-ins; not counted as opened by the user
         }
@@ -399,8 +421,11 @@ partial class MainForm
                     );
                     return;
                 }
-                PvNoteOwnerFile(chk);
-                f.pvOrigins.Note(chk);
+                if (by != PvBy.Link)
+                {
+                    PvNoteOwnerFile(chk);
+                    f.pvOrigins.Note(chk);
+                }
             }
             if (web != pvWeb)
             {
@@ -485,7 +510,9 @@ partial class MainForm
                     env = f.pvSepEnv;
                 }
                 // Kept sign-ins are one set for all sessions. A private preview has a profile that no other open one uses.
-                ProfileName = keep ? "preview" : f.PvFreeProfile();
+                bool shared = false;
+                ProfileName = keep ? "preview" : f.PvPrivateProfile(this, out shared);
+                pvKeptProfile = keep;
                 var opts = env.CreateCoreWebView2ControllerOptions();
                 opts.ProfileName = ProfileName; // not the profile of Chilli's own page
                 opts.IsInPrivateModeEnabled = !keep; // private: nothing stays on the disk
@@ -507,7 +534,7 @@ partial class MainForm
                     }
                     catch { }
                 }
-                else
+                else if (!shared)
                     // the profile may still hold what the last preview of this name left when it closed
                     await w.CoreWebView2.Profile.ClearBrowsingDataAsync();
                 if (pvClosing || pv != w)
@@ -681,6 +708,26 @@ partial class MainForm
                 return false;
             // not from inside an event of the web view that ends now
             f.BeginInvoke(new Action(() => PvOpen(url, PvBy.UserYes, true)));
+            return true;
+        }
+
+        // A link that asks for a new window opens in a new tab when the user clicked it. False when it is not for a tab.
+        bool PvNewTab(string url, bool userClicked)
+        {
+            if (!userClicked || pvActing || pvImported || !pvShown)
+                return false;
+            bool local = PreviewUrl.Check(url, f.PvAllowHosts()).Ok;
+            // a website does not lead into this PC
+            if (local ? pvWeb : !PreviewUrl.Check(url, null, true).Ok)
+                return false;
+            PvPost(
+                new
+                {
+                    ev = "newTab",
+                    url,
+                    web = !local,
+                }
+            );
             return true;
         }
 
@@ -980,8 +1027,10 @@ partial class MainForm
             };
             c.NewWindowRequested += (s, e) =>
             {
-                // Never a second window: what is allowed opens here, the rest is offered to the browser of the system.
+                // Never a second window: what is allowed opens in a tab or here, the rest is offered to the browser of the system.
                 e.Handled = true;
+                if (PvNewTab(e.Uri, e.IsUserInitiated))
+                    return;
                 var chk = PvCheck(e.Uri);
                 if (chk.Ok)
                     PvNavigate(chk);

@@ -467,10 +467,19 @@ Where: Preview pane, bar
 Shortcut: not set
 In the command palette: Preview: fill the window
 
+=== preview-tabs | Preview tabs | Files & editor
+Several pages in the preview of one session, like in a browser.
+- Click + next to the tabs of the preview. The new tab waits for an address.
+- A link that wants a new window opens in a new tab. A session can have 8 tabs.
+- Close a tab with × or a middle click. Closing the whole preview remembers the page in front, and the globe button opens it again.
+- The tabs of one session share their sign-ins, websites and pages of this PC apart. A tab with imported sign-ins stays on its own.
+Where: Preview pane, tab row
+In the command palette: Preview: new tab
+
 === preview-pick | Pick and ask | Files & editor
 Click a part of a page in the preview, write a question, and send both to the session beside it. The agent gets the element, its styles and a picture.
 - Press the pick button in the preview bar or the shortcut, then click a part of the page. Arrow up takes the part around it, Esc stops.
-- Write what you want to know or change and press Enter. Shift+Enter makes a new line. Copy puts the question on the clipboard instead.
+- The part stays marked in the page while you write. Write what you want to know or change and press Enter. Shift+Enter makes a new line. Copy puts the question on the clipboard instead.
 - The text leaves out what you typed into fields, but the picture shows the page as you see it. Untick it if you do not want that. The picture is deleted after a day.
 Where: Preview pane, bar
 Shortcut: not set
@@ -479,6 +488,7 @@ In the command palette: Preview: pick a part of the page and ask
 === preview-chip | Open preview chip | Files & editor
 When a terminal prints a local URL (for example "Local: http://localhost:5173/"), a small chip offers to open it in the preview.
 - Start your dev server in a session; the chip "Preview localhost:5173" appears in the status bar.
+- It appears only when something answers at that address, and goes when the server ends.
 - Click it to open the preview. It never opens anything by itself; × hides it until a new URL is printed.
 Where: Status bar, next to the folder chip
 
@@ -1090,8 +1100,9 @@ Version Unreleased
 
 - Preview, one for each session: the page of one session no longer shows in another. Closing a session ends its preview.
 - Preview, any website: type or click any link and it opens in the preview, not only local pages. A website gets a private preview of its own, cannot reach this computer or your network, and agents cannot see it.
-- Preview, pick and ask: press the pick button (Ctrl+Shift+K, Cmd+Shift+K), click a part of the page and write your question. The session beside it gets the question, what the element is and a picture.
-- Preview, easy to reach: a button in the title bar. It opens the local site your session just started.
+- Preview, pick and ask: press the pick button (Ctrl+Shift+K, Cmd+Shift+K), click a part of the page and write your question. The part stays marked while you write. The session beside it gets the question, what the element is and a picture.
+- Preview, tabs: the + button opens a new tab, and links that want a new window open in one.
+- Preview, easy to reach: a button in the title bar. It opens the page you had open last, else the local site your session started. Addresses where nothing answers are not offered.
 - Preview, no browser error pages: Chilli says in plain words what is wrong, and opens the page by itself as soon as your server is up.
 - Preview, sizes and the whole window: buttons for phone, tablet and desktop, and Ctrl+Shift+M (Cmd+Shift+M) for the whole window.
 - Preview for agents (Windows): chilli-cli preview opens, reads and photographs a local page and shows its errors. With a second switch agents can also click and type. Both are off until you allow them, and Chilli asks in "Needs you".

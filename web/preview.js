@@ -1,12 +1,13 @@
 // The preview pane, loaded on first use by preview-boot.js. The page shown is not in this document: the window places a separate
 // browser control (own profile, allow-list) over the .pvframe box and is told where that box is (ResizeObserver, no polling).
 // The control draws above everything here, so it is hidden while a menu, dialog or panel overlaps the box (MutationObserver).
-// Every session has its own preview and its own state (S is the one on the screen).
+// Every session has its own preview with one or more tabs, and every tab its own state (S is the one on the screen).
 // Everything shown here comes from the window as data and is put in the page with textContent only.
 (function () {
   "use strict";
-  const fresh = sid => ({
+  const fresh = (sid, n) => ({
     sid,
+    n: n || 1, // the number of the tab in its session
     open: false,
     creating: false,
     asleep: false,
@@ -54,11 +55,16 @@
     lastRect: "",
     errN: 0,
   });
-  const states = new Map(); // by session
-  function stateOf(id) {
-    let s = states.get(id);
-    if (!s) states.set(id, (s = fresh(id)));
-    return s;
+  const MAX_TABS = 8,
+    TAB_PAUSE_MS = 700; // a page that opens many at once gets one
+  const groups = new Map(); // by session: {list: its tabs, cur: the one in front, next: the number of the next one}
+  function groupOf(id) {
+    let g = groups.get(id);
+    if (!g) {
+      const s = fresh(id);
+      groups.set(id, (g = { list: [s], cur: s, next: 2 }));
+    }
+    return g;
   }
   let S = fresh(0),
     quiet = false, // S is a session that is not on the screen, so nothing is drawn
@@ -99,7 +105,7 @@
     return b;
   };
   const allowHosts = () => (CFG.preview && Array.isArray(CFG.preview.allowHosts) ? CFG.preview.allowHosts : []);
-  const send = o => J(Object.assign({ t: "preview", sid: S.sid }, o));
+  const send = o => J(Object.assign({ t: "preview", sid: S.sid, tab: S.n }, o));
   const plain = u => u.replace(/^https?:\/\//, "").replace(/\/$/, "");
 
   // ---------------- build ----------------
@@ -189,7 +195,7 @@
     els.ag.onclick = () => setAgent(!S.agent);
     els.eng = mk("span", "pveng");
     foot.append(els.blk, els.eng, mk("span", "sp"), els.ag);
-    root.append(bar, els.msg, els.ask, els.stage, els.dbgBox, foot);
+    root.append(bar, els.msg, els.stage, els.ask, els.dbgBox, foot);
     b.appendChild(root);
     ro = new ResizeObserver(() => P.measure());
     ro.observe(els.stage);
@@ -265,9 +271,9 @@
     if (on) root.style.setProperty("--pvtop", Math.round($("#body").getBoundingClientRect().top) + "px");
     document.body.classList.toggle("pvmax", on);
     document[on ? "addEventListener" : "removeEventListener"]("keydown", onEsc, true);
-    send({ op: "max", on });
     drawMax();
     layout();
+    sendRect(true); // Esc in the page has to know
   };
   P.isMax = () => maxed;
 
@@ -399,6 +405,7 @@
       zoom: S.scale || 1,
       show,
       away: !viewOn,
+      max: maxed,
       cw: S.cw || Math.round(r.width),
       ch: S.ch || Math.round(r.height),
     };
@@ -462,11 +469,11 @@
     else if (!S.open || S.blank) {
       const seen = window.previewSeen ? previewSeen() : [];
       text = seen.length
-        ? "Open one of these, or type an address above."
+        ? "Type an address above, or open one of these."
         : osT(
             "Type the address of a site on this PC above, for example 5173 or localhost:3000.\nAddresses that your sessions print appear here.",
           );
-      btns = seen.map(x => [plain(x.url), () => P.go(x.url), "Open " + x.url + " (printed by " + x.name + ")"]);
+      btns = seen.map(x => [plain(x.url), () => P.go(x.url), "Open " + x.url + " (" + x.name + ")"]);
     } else if (S.waiting) text = "Opening " + plain(S.url) + "…";
     else if (S.overlay) text = "Preview hidden while a menu or dialog is open";
     // the same card is not drawn twice, so a button keeps the focus and a screen reader says it once
@@ -483,6 +490,70 @@
       els.phL.appendChild(b);
     }
   }
+
+  // ---------------- tabs: drawn in the row of the viewer (preview-boot.js) ----------------
+  const cur = () => (active && groups.get(active.id) && groups.get(active.id).cur) || null;
+  let tabsKey = "";
+  P.tabs = () => {
+    const g = active && groups.get(active.id);
+    return g
+      ? g.list.map(s => ({
+          n: s.n,
+          on: s === g.cur,
+          title: s.title || (s.url ? plain(s.url) : g.list.length > 1 ? "New tab" : "Preview"),
+          url: s.url,
+        }))
+      : [];
+  };
+  function drawTabs() {
+    const key = JSON.stringify([S.sid, P.tabs()]);
+    if (key === tabsKey || V.path !== PVP) return;
+    tabsKey = key;
+    drawVTabs();
+  }
+  // Another tab, or another session, comes to the front.
+  function front(s) {
+    if (S === s) return;
+    const max = maxed && S.sid === s.sid,
+      had = !!root;
+    if (had) P.leave();
+    S = s;
+    groupOf(s.sid).cur = s;
+    if (!had) return;
+    P.show();
+    if (max) P.max(true);
+  }
+  let tabAt = 0;
+  // Without an address it is an empty one and waits for it.
+  P.newTab = function (url, o) {
+    if (!active) return;
+    const g = groupOf(active.id);
+    if (g.list.length >= MAX_TABS) {
+      if (url) return P.go(url, o);
+      return toast("There are " + MAX_TABS + " tabs already. Close one first");
+    }
+    const s = fresh(active.id, g.next++);
+    g.list.splice(g.list.indexOf(g.cur) + 1, 0, s);
+    front(s);
+    if (url) P.go(url, o);
+    else P.focusBar();
+  };
+  P.pickTab = function (n) {
+    const g = active && groups.get(active.id),
+      s = g && g.list.find(x => x.n === n);
+    if (s) front(s);
+  };
+  P.closeTab = function (n) {
+    const g = active && groups.get(active.id),
+      i = g ? g.list.findIndex(x => x.n === n) : -1;
+    if (i < 0) return;
+    if (g.list.length < 2) return closeFile(PVP);
+    const s = g.list[i];
+    if (g.cur === s) front(g.list[i + 1] || g.list[i - 1]);
+    g.list.splice(i, 1);
+    J({ t: "preview", op: "close", sid: s.sid, tab: n, front: g.cur.n });
+    drawTabs();
+  };
 
   // ---------------- bar / banners / footer ----------------
   function drawBar() {
@@ -527,6 +598,7 @@
         ". Click to turn it off."
       : "The preview is signed in, so agents cannot see it. Click to allow it until you close the preview.";
     $("#vt").textContent = S.title ? "Preview: " + S.title : "Preview";
+    drawTabs();
     drawPh();
     drawBanner();
   }
@@ -640,6 +712,7 @@
           sg(x => x.askForget()),
         );
     }
+    add("New tab", () => P.newTab());
     add("Close the preview", () => closeFile(PVP));
     const r = e.currentTarget.getBoundingClientRect();
     m.style.top = r.bottom + 4 + "px";
@@ -861,11 +934,18 @@
   // ---------------- host events ----------------
   P.onHost = function (o) {
     const sid = o.sid || S.sid;
-    if (sid === S.sid) return onHost(o);
-    // the preview of a session in the background
+    if (sid === S.sid && (!o.tab || o.tab === S.n)) return onHost(o);
     if (typeof byId !== "undefined" && !byId[sid]) return;
+    const g = groupOf(sid);
+    let s = o.tab ? g.list.find(x => x.n === o.tab) : g.cur;
+    if (!s) {
+      if (o.tab < g.next) return; // it was closed
+      g.list.push((s = fresh(sid, o.tab)));
+      g.next = o.tab + 1;
+    }
+    // a tab in the background, or the preview of another session
     const shown = S;
-    S = stateOf(sid);
+    S = s;
     quiet = true;
     try {
       onHost(o);
@@ -873,6 +953,7 @@
       S = shown;
       quiet = false;
     }
+    if (sid === S.sid) drawTabs();
   };
   function onHost(o) {
     switch (o.ev) {
@@ -913,8 +994,10 @@
         S.watch = o.watch;
         S.error = o.error || "";
         S.suspended = o.suspended;
-        if (S.url && S.url !== was && previewCheck(S.url, allowHosts()).ok)
-          window.previewRemember && previewRemember(S.url, S.sid);
+        // only a page that opened, so that a dead address does not come back
+        if (S.url && !S.fail && !S.loading && S.loadMs >= 0 && !/^about:/.test(S.url) && window.previewRemember)
+          previewRemember(S.url, S.sid, S.web);
+        if (S.fail === "down" && window.previewDead) previewDead(S.url);
         // it gave its memory back while it was hidden
         if (S.asleep && !quiet && root && !o.busy && !S.fail) send({ op: "wake" });
         drawBar();
@@ -943,6 +1026,15 @@
       case "pickSaved":
         if (S.pick && S.pick.saved) S.pick.saved(o.path || "");
         break;
+      case "newTab": {
+        // the user clicked a link that wants a window of its own
+        if (quiet) break;
+        const now = performance.now(),
+          open = now - tabAt < TAB_PAUSE_MS ? P.go : P.newTab;
+        tabAt = now;
+        open(o.url, o.web ? { typed: true, web: true } : { link: true });
+        break;
+      }
       case "blockedNav":
         banner(
           "warn",
@@ -1040,9 +1132,10 @@
   // ---------------- API used by preview-boot.js / the palette ----------------
   P.show = function () {
     if (!active) return;
-    if (S.sid !== active.id) {
+    const s = groupOf(active.id).cur;
+    if (S !== s) {
       unmount();
-      S = stateOf(active.id);
+      S = s;
     }
     if (!root || !document.body.contains(root)) mount();
     send({ op: "keys", list: Object.keys(KEYMAP) });
@@ -1051,6 +1144,7 @@
     send({ op: "status" });
     if (S.panel) send({ op: "logs" });
   };
+  P.typing = () => !!root && typed && !!els.url.value;
   P.focusBar = function () {
     if (!root) return;
     setTimeout(() => {
@@ -1059,7 +1153,7 @@
       els.url.select();
     }, 0);
   };
-  // o: {typed} the user wrote the address or said yes to its port, {agent} an agent asked for it
+  // o: {typed} the user wrote the address or said yes to its port, {link} a page asked for a new tab, {agent} an agent asked for it
   P.go = function (raw, o) {
     const u = previewFromInput(raw);
     if (!u) return;
@@ -1114,6 +1208,7 @@
   };
   P.leave = function () {
     if (!root) return;
+    tabsKey = "";
     unmount();
     S.shown = false;
     send({ op: "rect", x: 0, y: 0, w: 0, h: 0, dpr: 1, zoom: 1, show: false, away: true });
@@ -1124,16 +1219,17 @@
     $("#vb").classList.remove("full");
   };
   P.close = function (id) {
-    if (!states.has(id)) return;
+    if (!groups.has(id)) return;
+    const c = groups.get(id).cur;
+    if (c.url && !c.fail && c.loadMs >= 0 && window.previewRemember) previewRemember(c.url, id, c.web);
     if (S.sid === id) {
       unmount();
       S = fresh(0);
     }
-    states.delete(id);
+    groups.delete(id);
     J({ t: "preview", op: "close", sid: id });
     window.drawPreviewChip && drawPreviewChip();
   };
-  const cur = () => (active && states.get(active.id)) || null;
   P.isOpen = () => {
     const s = cur();
     return !!s && (s.open || s.creating || s.asleep);

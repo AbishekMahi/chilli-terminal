@@ -14,8 +14,14 @@ It is not a full browser: it has no extensions, no downloads and no saved passwo
   - `https://localhost:8443/`
   - `C:\site\index.html`
   - `example.org` or any other website (becomes `https://`)
-- When a terminal prints a local URL (for example Vite's `Local: http://localhost:5173/`), a small **Preview localhost:5173** chip appears in the status bar. Click it to open the preview. The chip never opens anything by itself; × hides it until a new URL is printed.
-- The last URL you used is remembered for each session folder.
+- When a terminal prints a local URL (for example Vite's `Local: http://localhost:5173/`), a small **Preview localhost:5173** chip appears in the status bar. Click it to open the preview. The chip appears only when something answers at that address, and goes when the server ends. It never opens anything by itself; × hides it until a new URL is printed.
+- The globe opens the page you had open last in this session, or in its folder after a restart. A page of this PC counts only while its server answers. For a website, the end of the address after `?` and very long parts are not kept after a restart, because they can hold a key.
+
+## Tabs
+
+Click **+** in the tab row for a new tab. A link that wants a new window opens in a new tab when you click it. Close a tab with × or a middle click. A session can have 8 tabs; at most three pages stay loaded over all sessions, the others load again when you show them.
+
+The tabs of one session share their sign-ins, but a website never shares with a page of this PC, and a tab with imported sign-ins stays on its own. Agents use the tab in front.
 
 The preview sits in the viewer pane on the right. You can resize that pane by dragging its left edge. In a narrow window (about 400 px) the pane covers the window like the file viewer does. When you switch to another session you see the preview of that session, or none. Closing a session ends its preview.
 
@@ -27,7 +33,7 @@ The preview sits in the viewer pane on the right. You can resize that pane by dr
 
 The session beside the preview gets your question, the address and size of the page, the element with its CSS selector, text, styles and the start of its HTML, and the path of a picture. If the session holds text you have not sent, or asks you something, Chilli says so and types nothing. **Copy** puts the same text on the clipboard.
 
-What you typed into fields is not in the text, and neither is the end of addresses after `?`. The picture shows the page as you see it, so look at it before you send. An `@` in text of the page becomes `(at)`, so that a page cannot make the agent open a file. The picture is made when you pick and written to a private folder (`preview-picks`) only when you send; pictures older than a day are deleted. On a signed-in page of this computer the picture is off until you tick it. The picker runs in a world of its own inside the page, only while you pick, and leaves nothing behind.
+What you typed into fields is not in the text, and neither is the end of addresses after `?`. The picture shows the page as you see it, so look at it before you send. An `@` in text of the page becomes `(at)`, so that a page cannot make the agent open a file. The picture is made when you pick and written to a private folder (`preview-picks`) only when you send; pictures older than a day are deleted. On a signed-in page of this computer the picture is off until you tick it. The picker runs in a world of its own inside the page. While you write, the part stays marked in the page; the mark goes when you send or close the question.
 
 ## When a page does not open
 

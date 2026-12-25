@@ -30,6 +30,17 @@ const pick = {
   vw: 400,
   vh: 860,
 };
+t("a word for every kind of element", () => {
+  const k = {
+    "h1.big": "Heading",
+    "a#x": "Link",
+    "div.cr-copy": "Block",
+    body: "Whole page",
+    "x-card": "Block",
+    "": "Block",
+  };
+  for (const e in k) assert.strictEqual(A.kind(e), k[e], e);
+});
 t("message", () => {
   const m = A.message(" Why red? ", { pick, url: "https://a.b/", title: "T", size: "phone" }, "C:\\p.png");
   const l = m.split("\n");

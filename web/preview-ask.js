@@ -47,8 +47,32 @@
     return o.text ? "text" : "type";
   }
 
+  // A word for people for "div.cr-copy"
+  const KINDS = [
+    [/^h[1-6]$/, "Heading"],
+    [/^(p|span|strong|em|b|i|small|label|blockquote|time)$/, "Text"],
+    [/^a$/, "Link"],
+    [/^(button|summary)$/, "Button"],
+    [/^(img|picture|svg|canvas|path|use)$/, "Picture"],
+    [/^(video|audio|iframe)$/, "Media"],
+    [/^(input|textarea|select)$/, "Field"],
+    [/^form$/, "Form"],
+    [/^(ul|ol|dl)$/, "List"],
+    [/^(li|dt|dd)$/, "List item"],
+    [/^(table|tr|td|th|thead|tbody)$/, "Table"],
+    [/^nav$/, "Menu"],
+    [/^header$/, "Header"],
+    [/^footer$/, "Footer"],
+    [/^(section|main|article|aside)$/, "Section"],
+    [/^body$/, "Whole page"],
+  ];
+  function kind(element) {
+    const tag = (/^[a-z0-9-]+/i.exec(element) || [""])[0].toLowerCase();
+    return (KINDS.find(x => x[0].test(tag)) || [0, "Block"])[1];
+  }
+
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { message, next };
+    module.exports = { message, next, kind };
     return;
   }
 
@@ -104,7 +128,7 @@
     });
   }
 
-  // Fills the box for state s of a session. ctx: {send(o), close(), again()}
+  // Fills the box for state s of a session. ctx: {send(o), close(), again(), draw()}
   function draw(box, s, ctx) {
     const mk = (tag, cls, txt) => {
       const e = document.createElement(tag);
@@ -115,47 +139,77 @@
     const k = s.pick;
     box.textContent = "";
     box.hidden = !k;
+    box.classList.toggle("wait", !!k && !k.info);
     if (!k) return;
-    const x = mk("button", "pvc", "×");
+    const x = mk("button", "ib");
+    x.innerHTML = svg("close");
     x.title = "Close (Esc)";
     x.setAttribute("aria-label", "Close");
     x.onclick = ctx.close;
     if (!k.info) {
-      const row = mk("div", "pvaskt");
+      const row = mk("div", "pvaskt"),
+        t = mk("div", "t");
+      row.innerHTML = svg("pick");
+      t.append(mk("b", null, "Click a part of the page"));
+      const keys = mk("span");
+      for (const [key, says] of [
+        ["↑", "bigger part"],
+        ["↓", "smaller part"],
+        ["Esc", "stop"],
+      ])
+        keys.append(mk("kbd", null, key), says);
+      t.append(keys);
+      row.append(t, x);
       box.append(row);
-      row.append(mk("span", "t", "Click a part of the page. Arrow up takes the part around it, Esc stops."), x);
       return;
     }
     const p = k.info.pick,
+      t = byId[s.sid],
+      canShow = k.info.picture && !(t && t.machine),
       top = mk("div", "pvaskt");
     if (k.info.picture) {
       const img = mk("img");
       img.src = k.info.picture;
-      img.alt = "Picture of the picked part";
+      img.alt = "Picture of the selected part";
       top.append(img);
     }
-    const what = mk("div", "t");
-    what.append(mk("b", null, p.element), mk("span", null, line(p.text || p.name) || p.w + " × " + p.h));
-    const again = mk("button", "pill", "Pick another");
+    const what = mk("div", "t"),
+      head = mk("div", "h"),
+      words = line(p.text || p.name);
+    head.append(mk("b", null, kind(p.element)), mk("code", null, line(p.element)), mk("i", null, p.w + " × " + p.h));
+    what.append(head);
+    if (words) what.append(mk("span", null, words));
+    const again = mk("button", "ib");
+    again.innerHTML = svg("pick");
+    again.title = "Pick another part";
+    again.setAttribute("aria-label", again.title);
     again.onclick = ctx.again;
     top.append(what, again, x);
+
     const q = mk("textarea");
     q.rows = 2;
     q.value = k.q;
-    q.placeholder = "What do you want to know or change here?";
-    q.setAttribute("aria-label", "Your question about the picked part");
+    q.placeholder = "Ask about this part, or say what to change";
+    q.setAttribute("aria-label", "Your question about the selected part");
+    const claude = t && t.kind === "claude",
+      go = mk("button", "pill go", k.busy ? "Sending…" : claude ? "Ask Claude" : "Send"),
+      copy = mk("button", "pill", "Copy"),
+      low = mk("div", "pvaskb"),
+      grow = () => {
+        q.style.height = "auto";
+        q.style.height = Math.min(q.scrollHeight, 160) + "px";
+      };
+    go.title = "Send to this session (Enter). Shift+Enter makes a new line";
+    copy.title = "Copy the question with everything about this part";
     q.oninput = () => {
       k.q = q.value;
       go.disabled = k.busy || !k.q.trim();
+      grow();
     };
-    const go = mk("button", "pill go", k.busy ? "Sending…" : "Send to the session"),
-      copy = mk("button", "pill", "Copy"),
-      low = mk("div", "pvaskb");
     go.disabled = k.busy || !k.q.trim();
-    const t = byId[s.sid];
     // the question can wait for an answer from the window: the picture is written only now
     const withPicture = () =>
-      k.pic && k.info.picture && !(t && t.machine)
+      k.pic && canShow
         ? new Promise(res => {
             k.saved = res;
             ctx.send({ op: "pickSave" });
@@ -189,8 +243,7 @@
         ctx.close();
       }
     };
-    low.append(go, copy);
-    if (k.info.picture && !(t && t.machine)) {
+    if (canShow) {
       const l = mk("label"),
         c = mk("input");
       c.type = "checkbox";
@@ -198,15 +251,19 @@
       c.onchange = () => {
         k.pic = c.checked;
       };
-      l.append(c, "With the picture");
+      l.append(c, "With picture");
       low.append(l);
     }
-    box.append(top, q, low);
+    low.append(mk("span", "sp"), mk("small", null, t ? "to " + tabTitle(t) : ""), copy, go);
+    const card = mk("div", "pvaskc");
+    card.append(q, low);
+    box.append(top, card);
     if (k.why) {
       const w = mk("div", "pvaskw", k.why);
       w.setAttribute("role", "status");
       box.append(w);
     }
+    grow();
     if (!k.busy) q.focus();
   }
   root.PvAsk = { draw };

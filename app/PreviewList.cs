@@ -6,14 +6,15 @@ using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-// The previews of local web pages, on both systems. Every session has its own; this file keeps the list, takes the messages of
+// The previews of web pages, on both systems. Every session has its own, with one or more tabs; this file keeps the list, takes the messages of
 // the page and puts hidden ones to sleep. One preview is a PreviewPane: app/PreviewPane.cs on Windows, app-mac/MacPreviewPane.cs
 // on a Mac. What may be opened is decided in app/PreviewUrl.cs. Nothing here runs before the first preview is opened.
 partial class MainForm
 {
     const int PvSleepLookMs = 60000;
 
-    readonly Dictionary<int, PreviewPane> pvPanes = new Dictionary<int, PreviewPane>(); // by session
+    readonly Dictionary<(int Session, int Tab), PreviewPane> pvPanes = new Dictionary<(int Session, int Tab), PreviewPane>();
+    readonly Dictionary<int, int> pvFront = new Dictionary<int, int>(); // by session: the tab in front. The page gives the numbers, from 1
     int pvOnScreen; // the session whose preview the viewer shows, 0 for none
     bool pvMinHidden;
     string pvAllowText;
@@ -23,12 +24,14 @@ partial class MainForm
     System.Windows.Forms.Timer pvSleepT;
     static readonly JsonSerializerOptions PvJson = new JsonSerializerOptions { IncludeFields = true };
 
-    void PvPost(object o, int session = 0)
+    void PvPost(object o, int session = 0, int tab = 0)
     {
         var node = JsonSerializer.SerializeToNode(o, PvJson).AsObject();
         node["t"] = "preview";
         if (session > 0)
             node["sid"] = session;
+        if (tab > 0)
+            node["tab"] = tab;
         Post(node.ToJsonString());
     }
 
@@ -48,17 +51,41 @@ partial class MainForm
         return pvAllow;
     }
 
-    PreviewPane PvPane(int session)
+    int PvTab(int session)
     {
-        return pvPanes.TryGetValue(session, out var p) ? p : null;
+        return pvFront.TryGetValue(session, out int tab) ? tab : 1;
     }
 
-    PreviewPane PvPaneOrNew(int session)
+    // Without a tab it is the one in front, also for agents.
+    PreviewPane PvPane(int session, int tab = 0)
     {
-        var p = PvPane(session);
+        return pvPanes.TryGetValue((session, tab > 0 ? tab : PvTab(session)), out var p) ? p : null;
+    }
+
+    PreviewPane PvPaneOrNew(int session, int tab = 0)
+    {
+        if (tab <= 0)
+            tab = PvTab(session);
+        var p = PvPane(session, tab);
         if (p == null)
-            pvPanes[session] = p = new PreviewPane(this, session);
+            pvPanes[(session, tab)] = p = new PreviewPane(this, session, tab);
         return p;
+    }
+
+    // Is something running at an address that a terminal printed? Only this computer is asked.
+    async void PvAlive(string url, int session)
+    {
+        var chk = PreviewUrl.Check(url, PvAllowHosts());
+        bool ok = chk.Ok && (!PreviewProbe.May(chk) || await PreviewProbe.Answers(chk.Host, chk.Port));
+        PvPost(
+            new
+            {
+                ev = "alive",
+                url,
+                ok,
+            },
+            session
+        );
     }
 
     // ---- Messages from the page ----
@@ -69,7 +96,12 @@ partial class MainForm
         {
             return r.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : "";
         }
-        int sid = r.TryGetProperty("sid", out var sv) && sv.ValueKind == JsonValueKind.Number && sv.TryGetInt32(out int n) && n > 0 ? n : 0;
+        int N(string key)
+        {
+            return r.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out int n) && n > 0 ? n : 0;
+        }
+        int sid = N("sid"),
+            tab = N("tab");
         string op = S("op");
         if (PvSystemOp(op, sid, r))
             return;
@@ -87,48 +119,65 @@ partial class MainForm
                 LaunchUrl(ExternalUrl.Safe(S("url")));
                 return;
             case "status":
-                if (PvPane(sid) != null)
-                    PvPane(sid).PvState();
+                if (PvPane(sid, tab) != null)
+                    PvPane(sid, tab).PvState();
                 else
-                    PvIdleState(sid);
+                    PvIdleState(sid, tab);
+                return;
+            case "alive":
+                PvAlive(S("url"), sid);
                 return;
         }
         if (sid == 0)
             return;
         switch (op)
         {
-            case "close":
+            case "close": // one tab, or all of the session
             case "gone": // the session was closed
-                PvRemove(sid);
+                PvRemove(sid, op == "close" ? tab : 0);
+                if (op == "close" && N("front") > 0)
+                    pvFront[sid] = N("front"); // else an agent would go on in a tab that is not there
                 return;
             case "rect":
                 if (!(r.TryGetProperty("away", out var away) && away.ValueKind == JsonValueKind.True))
+                {
                     pvOnScreen = sid;
+                    if (tab > 0)
+                        pvFront[sid] = tab;
+                }
                 else if (pvOnScreen == sid)
                     pvOnScreen = 0;
-                PvPane(sid)?.OnPage(op, r);
+                PvPane(sid, tab)?.OnPage(op, r);
                 return;
             case "open":
             case "panel":
             case "importGo":
-                PvPaneOrNew(sid).OnPage(op, r);
+                PvPaneOrNew(sid, tab).OnPage(op, r);
                 return;
             default:
-                PvPane(sid)?.OnPage(op, r);
+                PvPane(sid, tab)?.OnPage(op, r);
                 return;
         }
     }
 
-    void PvRemove(int session)
+    // tab 0 = all of them
+    void PvRemove(int session, int tab)
     {
-        var p = PvPane(session);
-        if (p == null)
+        if (tab == 0)
+        {
+            pvFront.Remove(session);
+            if (pvOnScreen == session)
+                pvOnScreen = 0;
+        }
+        var gone = pvPanes.Where(x => x.Key.Session == session && (tab == 0 || x.Key.Tab == tab)).ToList();
+        if (gone.Count == 0)
             return;
-        pvPanes.Remove(session);
-        if (pvOnScreen == session)
-            pvOnScreen = 0;
-        p.PvClose();
-        p.Dispose();
+        foreach (var x in gone)
+        {
+            pvPanes.Remove(x.Key);
+            x.Value.PvClose();
+            x.Value.Dispose();
+        }
         if (!pvPanes.Values.Any(x => x.Awake))
             PvAllAsleep();
         PvTrimLater();
@@ -149,9 +198,9 @@ partial class MainForm
 
     void PvSleepSome()
     {
-        var awake = pvPanes.Values.Where(p => p.Awake).Select(p => p.SleepItem()).ToList();
-        foreach (int id in PreviewSleep.TooMany(awake))
-            PvPane(id)?.PvSleep();
+        var awake = pvPanes.Values.Where(p => p.Awake).ToList();
+        foreach (int i in PreviewSleep.TooMany(awake.Select((p, i) => p.SleepItem(i)).ToList()))
+            awake[i].PvSleep();
         if (pvSleepT == null)
         {
             pvSleepT = new System.Windows.Forms.Timer { Interval = PvSleepLookMs };

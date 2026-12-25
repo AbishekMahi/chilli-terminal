@@ -114,6 +114,7 @@ partial class MainForm
                         picture = png == null ? "" : "data:image/png;base64," + Convert.ToBase64String(png),
                     }
                 );
+                _ = PvPickRun(c, world, "chilliPick.hold()"); // the part stays marked while the question is written
                 f.wv.Focus(); // the question is typed in Chilli, where the page cannot read it
             }
             catch
@@ -129,19 +130,19 @@ partial class MainForm
         void PvPickStop()
         {
             var c = pcore;
-            bool was = pvPicking;
             PvPickDone();
-            if (was && c != null)
-                _ = PvPickQuiet(c, pvPickWorld);
+            if (pvPickWorld != 0 && c != null)
+                _ = PvPickRun(c, pvPickWorld, "chilliPick.stop()");
+            pvPickWorld = 0;
         }
 
-        static async Task PvPickQuiet(Microsoft.Web.WebView2.Core.CoreWebView2 c, int world)
+        static async Task PvPickRun(Microsoft.Web.WebView2.Core.CoreWebView2 c, int world, string script)
         {
             try
             {
                 await c.CallDevToolsProtocolMethodAsync(
                     "Runtime.evaluate",
-                    JsonSerializer.Serialize(new { expression = "chilliPick.stop()", contextId = world })
+                    JsonSerializer.Serialize(new { expression = script, contextId = world })
                 );
             }
             catch { } // the page is gone, and the outline with it

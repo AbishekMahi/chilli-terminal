@@ -214,7 +214,7 @@ partial class MainForm
             asked,
             pvOnScreen,
             Array.IndexOf(ActCalls, t) >= 0,
-            s => sessPid.ContainsKey(s) || pvPanes.ContainsKey(s),
+            s => sessPid.ContainsKey(s) || PvPane(s) != null,
             out string why
         );
         if (id == 0)

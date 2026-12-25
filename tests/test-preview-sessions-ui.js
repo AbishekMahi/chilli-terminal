@@ -231,12 +231,62 @@ async function inPage(url, expression, method = "Runtime.evaluate", more) {
     await sleep(700);
     await clickPage(form, "button");
     ok("pick: the button is named", await until(async () => /^button/.test(await box("b"))), await box("b"));
+    ok(
+      "pick: the part stays marked in the page",
+      await until(async () => (await inPage(form, "document.documentElement.lastElementChild.localName")) === "div"),
+    );
     ok("pick: with a picture", await ev("(i=>!!i&&i.naturalWidth>20)(document.querySelector('.pvask img'))"));
     await ev(
       "(q=>{q.value='Why?';q.dispatchEvent(new Event('input'))})(document.querySelector('.pvask textarea'));document.querySelector('.pvask .go').click();true",
     );
     ok("pick: a plain shell gets nothing typed", await until(async () => /No Claude/.test(await box(".pvaskw")), 9000));
     await ev("Preview.pick(false);true");
+    ok(
+      "pick: the mark goes with the question",
+      await until(async () => (await inPage(form, "document.documentElement.lastElementChild.localName")) === "body"),
+    );
+
+    // tabs
+    const labels = () => ev("Preview.tabs().map(t=>t.title+(t.on?'*':'')).join('|')");
+    await ev("document.querySelector('.vtadd').click();true");
+    ok(
+      "tabs: a new one is empty and in front",
+      await until(async () => /New tab\*$/.test(await labels())),
+      await labels(),
+    );
+    await ev("Preview.go('" + site + "/set-cookie');true");
+    ok(
+      "tabs: it opens its own page",
+      await until(async () => (await shown()) && (await ev("Preview.url()")) === site + "/set-cookie"),
+    );
+    await ev("document.querySelector('.vtadd').click();true");
+    await ev("Preview.go('" + site + "/');true");
+    await until(shown);
+    await sleep(500);
+    ok(
+      "tabs: tabs of one session share sign-ins",
+      /preview-side/.test(await inPage(site + "/", "document.cookie")),
+      await pages(),
+    );
+    await ev("document.querySelector('.vtab.on .vtx').click();true");
+    await until(async () => (await ev("Preview.url()")) === site + "/set-cookie");
+    await ev("document.querySelector('.vtab.on .vtx').click();true");
+    ok(
+      "tabs: closing them leads back to the first",
+      await until(
+        async () =>
+          (await shown()) && (await ev("Preview.url()")) === form && !(await pages()).some(p => p.url.startsWith(site)),
+      ),
+      [await labels(), (await pages()).map(p => p.url)],
+    );
+    await ev("closeFile(PVP);true");
+    await sleep(500);
+    await ev("byId[active.id].pvSeen='http://127.0.0.1:9414/';openPreview();true");
+    ok(
+      "opened again: the last page, not a dead address",
+      await until(async () => (await shown()) && (await ev("Preview.url()")) === form),
+      await ev("Preview.url()"),
+    );
 
     // a website, when this computer is online
     const online = await fetch("https://example.com/").then(

@@ -810,13 +810,27 @@
       palette: ["Preview: fill the window"],
     },
     {
+      id: "preview-tabs",
+      cat: "files",
+      name: "Preview tabs",
+      what: "Several pages in the preview of one session, like in a browser.",
+      how: [
+        "Click + next to the tabs of the preview. The new tab waits for an address.",
+        "A link that wants a new window opens in a new tab. A session can have 8 tabs.",
+        "Close a tab with × or a middle click. Closing the whole preview remembers the page in front, and the globe button opens it again.",
+        "The tabs of one session share their sign-ins, websites and pages of this PC apart. A tab with imported sign-ins stays on its own.",
+      ],
+      where: "Preview pane, tab row",
+      palette: ["Preview: new tab"],
+    },
+    {
       id: "preview-pick",
       cat: "files",
       name: "Pick and ask",
       what: "Click a part of a page in the preview, write a question, and send both to the session beside it. The agent gets the element, its styles and a picture.",
       how: [
         "Press the pick button in the preview bar or the shortcut, then click a part of the page. Arrow up takes the part around it, Esc stops.",
-        "Write what you want to know or change and press Enter. Shift+Enter makes a new line. Copy puts the question on the clipboard instead.",
+        "The part stays marked in the page while you write. Write what you want to know or change and press Enter. Shift+Enter makes a new line. Copy puts the question on the clipboard instead.",
         "The text leaves out what you typed into fields, but the picture shows the page as you see it. Untick it if you do not want that. The picture is deleted after a day.",
       ],
       where: "Preview pane, bar",
@@ -830,6 +844,7 @@
       what: 'When a terminal prints a local URL (for example "Local: http://localhost:5173/"), a small chip offers to open it in the preview.',
       how: [
         'Start your dev server in a session; the chip "Preview localhost:5173" appears in the status bar.',
+        "It appears only when something answers at that address, and goes when the server ends.",
         "Click it to open the preview. It never opens anything by itself; × hides it until a new URL is printed.",
       ],
       where: "Status bar, next to the folder chip",

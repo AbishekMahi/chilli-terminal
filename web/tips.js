@@ -48,7 +48,11 @@
     const r = cur.getBoundingClientRect(),
       w = box.offsetWidth,
       h = box.offsetHeight,
-      under = r.bottom + 6 + h < innerHeight - 4;
+      page = document.querySelector(".pvframe"),
+      p = page && page.getBoundingClientRect(),
+      // the preview hides its page while something lies over it, so a tip of the buttons above it goes up
+      over = !!p && r.bottom <= p.top && r.bottom + 6 + h > p.top && r.right > p.left,
+      under = r.bottom + 6 + h < innerHeight - 4 && !(over && r.top - h - 6 > 4);
     box.style.left = Math.max(6, Math.min(r.left + Math.min(r.width, 320) / 2 - w / 2, innerWidth - w - 6)) + "px";
     box.style.top = Math.max(4, under ? r.bottom + 6 : r.top - h - 6) + "px";
   }

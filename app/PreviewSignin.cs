@@ -561,6 +561,14 @@ partial class MainForm
             }
             pvImported = true;
             PvSignChanged(); // shuts out agents before the first cookie goes in
+            // The cookies are for this tab only: the other tabs that use its profile go to sleep and get one of their own.
+            if (!pvKeptProfile && ProfileName != null)
+                await Task.WhenAll(
+                    f.pvPanes.Values.Where(p => p != this && p.ProfileName == ProfileName)
+                        .ToList()
+                        .Select(p => p.PvEndKeepingAddress())
+                        .ToList()
+                );
             if (!await PvCreate() || pcore == null)
             {
                 if (pcore == null)

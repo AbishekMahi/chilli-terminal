@@ -13,6 +13,10 @@ function drawVTabs() {
   bar.textContent = "";
   if (V.tabs.length < 2 && !V.tabs.length) return;
   for (const p of V.tabs) {
+    if (p === window.PVP) {
+      previewTabs(bar);
+      continue;
+    }
     const d = document.createElement("div");
     d.className = "vtab" + (p === V.path ? " on" : "");
     const label = ViewHdr.tabLabel(p, leaf);
@@ -118,7 +122,7 @@ function closeOtherTabs(path, ok) {
   else drawVTabs();
 }
 // right click on a tab: closing first, then the menu of the file
-function tabMenu(e, p) {
+function tabMenu(e, p, close) {
   const m = $("#menu");
   if (ViewHdr.isFileTab(p)) fileMenu(e, p);
   else {
@@ -136,7 +140,7 @@ function tabMenu(e, p) {
       m.insertBefore(d, first);
       return d;
     };
-  item("Close tab", () => closeFile(p));
+  item("Close tab", close || (() => closeFile(p)));
   item("Close other tabs", () => closeOtherTabs(p));
   item("Close all tabs", () => closeView());
   if (first) {

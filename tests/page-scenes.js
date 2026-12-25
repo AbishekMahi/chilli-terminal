@@ -312,6 +312,103 @@ const SCENES = [
     },
   },
   {
+    // tabs: a new one waits for an address, a link of the page opens one, and a message goes to its own tab
+    name: "preview-tabs",
+    go: async p => {
+      const must = async (what, code) => {
+        if (!(await p.ev(code)))
+          throw new Error("tabs: " + what + " " + (await p.ev("JSON.stringify([Preview.tabs(),V.path,V.tabs])")));
+      };
+      const sent = f =>
+        p.ev(
+          `__sent.filter(m=>m[0]==="J").map(m=>JSON.parse(m.slice(1))).filter(o=>o.t==="preview"&&(${f})(o)).map(o=>[o.op,o.sid,o.tab,o.url||""].join(" ")).join()`,
+        );
+      const state = (tab, url, title, more) =>
+        p.host({ t: "preview", ev: "state", sid: 1, tab, open: true, url, title, loadMs: 80, ...more });
+      await p.ev("__reply.preview=()=>null;activate(byId[1]);openPreview('http://localhost:5173/')");
+      await p.wait(400);
+      await state(1, "http://localhost:5173/", "Shop");
+      await must("one tab with its title", "Preview.tabs().map(t=>t.title).join()==='Shop'");
+      await p.click(".vtadd");
+      await p.wait(200);
+      await must("a new one in front", "Preview.tabs().map(t=>t.title+t.on).join()==='Shopfalse,New tabtrue'");
+      await must(
+        "it waits for an address",
+        "document.activeElement===document.querySelector('.pvurl')&&!document.activeElement.value",
+      );
+      await p.ev("__sent.length=0;Preview.go('example.org',{typed:true})");
+      if ((await sent("o=>o.op==='open'")) !== "open 1 2 https://example.org/") throw new Error(await sent("()=>1"));
+      await state(2, "https://example.org/", "Example", { web: true });
+      await state(1, "http://localhost:5173/cart", "Cart");
+      await must(
+        "a message goes to its own tab",
+        "Preview.url()==='https://example.org/'&&Preview.tabs().map(t=>t.title).join()==='Cart,Example'",
+      );
+      await p.host({ t: "preview", ev: "newTab", sid: 1, tab: 2, url: "https://example.org/pricing", web: true });
+      await p.wait(200);
+      await state(3, "https://example.org/pricing", "Pricing", { web: true });
+      await must(
+        "a link opens a tab",
+        "Preview.tabs().map(t=>t.title+t.on).join()==='Cartfalse,Examplefalse,Pricingtrue'",
+      );
+      await p.ev("__sent.length=0");
+      await p.click(".vtab.on .vtx");
+      await p.wait(200);
+      if ((await sent("o=>o.op==='close'")) !== "close 1 3 ") throw new Error("close: " + (await sent("()=>1")));
+      await state(3, "https://example.org/pricing", "Late");
+      await must("a closed one stays closed", "Preview.tabs().map(t=>t.title+t.on).join()==='Cartfalse,Exampletrue'");
+      // a link that the page chose does not count as opened by the user, and the window learns which tab is in front now
+      await p.wait(800); // a page gets one new tab at a time
+      await p.ev("__sent.length=0");
+      await p.host({ t: "preview", ev: "newTab", sid: 1, tab: 2, url: "http://localhost:5173/x", web: false });
+      await p.wait(900);
+      await p.click(".vtab.on .vtx");
+      await p.wait(200);
+      if (
+        !(await p.ev(
+          '__sent.some(m=>/"op":"open"/.test(m)&&/"link":true/.test(m)&&!/"typed"/.test(m))&&__sent.some(m=>/"op":"close"/.test(m)&&/"front":[12]\\b/.test(m))',
+        ))
+      )
+        throw new Error("link: " + (await p.ev("JSON.stringify(__sent)")));
+      await p.ev("Preview.pickTab(2)");
+      // closed and opened again: the page that was open last, not what a terminal printed
+      await p.ev("closeFile(PVP);byId[1].pvSeen='http://localhost:3100/';__sent.length=0;openPreview()");
+      await p.wait(500);
+      if ((await sent("o=>o.op==='open'")) !== "open 1 1 https://example.org/")
+        throw new Error("again: " + (await sent("()=>1")));
+      await state(1, "https://example.org/", "Example", { web: true });
+      await p.click(".vtadd");
+      await state(2, "http://localhost:5173/", "Shop");
+      await p.wait(200);
+    },
+  },
+  {
+    // an address that a terminal printed is offered only while something answers there
+    name: "preview-dead-address",
+    go: async p => {
+      await p.ev(
+        "__reply.preview=o=>o.op==='alive'?{t:'preview',ev:'alive',sid:o.sid,url:o.url,ok:/5173/.test(o.url)}:null;activate(byId[2])",
+      );
+      await p.host(text(2, "http://127.0.0.1:9690/\r\n"));
+      await p.wait(400);
+      if (await p.ev("!document.querySelector('#cPv').classList.contains('none')"))
+        throw new Error("a dead address is offered");
+      await p.host(text(2, "Local: http://localhost:5173/\r\n"));
+      await p.wait(400);
+      if (await p.ev("document.querySelector('#cPv').classList.contains('none')")) throw new Error("a live one is not");
+      await p.ev(
+        "__reply.preview=o=>o.op==='alive'?{t:'preview',ev:'alive',sid:o.sid,url:o.url,ok:false}:null;__sent.length=0;openPreview()",
+      );
+      await p.wait(500);
+      if (
+        await p.ev(
+          "__sent.some(m=>/\"op\":\"open\"/.test(m))||!document.querySelector('#cPv').classList.contains('none')",
+        )
+      )
+        throw new Error("its server ended, and it is still opened or offered");
+    },
+  },
+  {
     // a typed website opens here, and a page it came from is one step back
     name: "preview-website",
     go: async p => {

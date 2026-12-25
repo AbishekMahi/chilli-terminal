@@ -12,7 +12,7 @@ partial class MainForm
     }
 
     // For Settings and for a session without a preview.
-    void PvIdleState(int session)
+    void PvIdleState(int session, int tab = 0)
     {
         PvPost(
             new
@@ -21,7 +21,8 @@ partial class MainForm
                 open = false,
                 url = "",
             },
-            session
+            session,
+            tab
         );
     }
 

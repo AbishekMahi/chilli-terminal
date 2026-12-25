@@ -19,7 +19,6 @@
     left: '<path d="M15 6l-6 6 6 6"/>',
     rotate: '<rect x="7" y="3" width="10" height="16" rx="2"/><path d="M3 15a9 9 0 0 0 9 6M3 15l2 3M3 15l3-1"/>',
     fit: '<path d="M4 5v14M20 5v14M7.500 12h9M10 9l-3 3 3 3M14 9l3 3-3 3"/>',
-    pick: '<path d="M4 9V5.500A1.500 1.500 0 0 1 5.500 4H9M15 4h3.500A1.500 1.500 0 0 1 20 5.500V9M9 20H5.500A1.500 1.500 0 0 1 4 18.500V15"/><path d="M11.500 11.500l8.500 3-3.700 1.800L14.500 20z"/>',
     tablet: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M11 18h2"/>',
     desktop: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8.500 20h7M12 16v4"/>',
     grow: '<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/>',
@@ -72,16 +71,21 @@
   }
   window.withSignin = withSignin;
 
-  // the last URL of each session folder
+  // The page the user had open last: of this session, else of its folder. What a terminal prints never takes its place.
   const lastKey = t => ((t && t.cwd) || "").toLowerCase();
   function lastUrl() {
     const m = store.get("preview.last", {});
-    return (m && m[lastKey(active)]) || "";
+    return (active && active.pvLast) || (m && m[lastKey(active)]) || "";
   }
-  function rememberUrl(u, sid) {
+  function rememberUrl(u, sid, web) {
+    const t = byId[sid];
+    if (!t || t.pvLast === u) return;
+    t.pvLast = u;
     const m = store.get("preview.last", {}) || {};
-    const k = lastKey(byId[sid] || active);
+    const k = lastKey(t);
     if (!k) return;
+    // an address can hold a key, so what looks like one is not kept on the disk
+    if (web) u = u.replace(/[?#].*$/, "").replace(/^(https?:\/\/[^\/]+\/).*[^\/]{24}.*$/, "$1");
     delete m[k];
     m[k] = u;
     const ks = Object.keys(m);
@@ -90,22 +94,43 @@
   }
   window.previewRemember = rememberUrl;
 
-  // Opens the preview of this session. Without an address it goes to the one its terminal printed, else to the last one of
-  // this folder, else it waits for one.
+  // Opens the preview of this session. Without an address it goes to the page that was open last, else to the one its terminal
+  // printed, else it waits for one.
   let askDef = "";
   function openPreview(url, o) {
     const t = active;
     if (V.path !== PVP) openFile(PVP);
     return withPreview()
-      .then(P => {
+      .then(async P => {
         if (active !== t) return;
         P.show();
         if (o && o.still) return; // only shows it: an address that an agent printed is not opened by the user's yes
-        const u = url || (P.isOpen() ? "" : detected() || lastUrl());
-        if (u) P.go(u, o);
-        else if (!P.isOpen()) P.focusBar();
+        if (url) return P.go(url, o);
+        if (P.isOpen() || P.tabs().length > 1) return;
+        P.focusBar();
+        const u = await firstAlive([lastUrl(), detected()]);
+        if (u && active === t && V.path === PVP && !P.isOpen() && !P.typing()) P.go(u);
       })
       .catch(() => {});
+  }
+  // The first of these that can be opened now. A page of this PC counts only while its server answers.
+  const waiting = new Map(); // address to who waits for the answer
+  let lastDead = "";
+  async function firstAlive(list) {
+    for (const u of list) {
+      if (!u) continue;
+      if (!isLocalLink(u)) return u;
+      const ok = await new Promise(res => {
+        waiting.set(u, res);
+        J({ t: "preview", op: "alive", sid: active ? active.id : 0, url: u });
+        setTimeout(() => res(true), 1500); // no answer from the window: the page itself will say what is wrong
+      });
+      waiting.delete(u);
+      if (ok) return u;
+      lastDead = u;
+      previewDead(u);
+    }
+    return "";
   }
   // An agent opened a page in the preview of session t. It is shown there, but never in place of what another session shows.
   function agentOpened(t) {
@@ -157,11 +182,14 @@
     A("Preview: open a page…", CFG.keys.preview || "", () =>
       ask(
         "Address to open: a site on this PC (5173, localhost:3000) or a website",
-        (askDef = detected() || lastUrl() || "http://localhost:5173/"),
+        (askDef = lastUrl() || detected() || "http://localhost:5173/"),
         u => {
           if (u && u.trim()) openPreview(u.trim(), { typed: u.trim() !== askDef });
         },
       ),
+    );
+    A("Preview: new tab", "preview", () =>
+      openPreview("", { still: true }).then(() => window.Preview && Preview.newTab()),
     );
     if (window.Preview && Preview.isOpen()) {
       A("Preview: fill the window", CFG.keys.previewMax || "", () => run("previewMax"));
@@ -192,6 +220,7 @@
           .catch(() => {});
         return;
       }
+      if (o.ev === "alive") return alive(byId[o.sid], o);
       if (o.ev === "agentOpen") return agentOpened(byId[o.sid]);
       if (o.ev === "agentAsk" && !window.Preview)
         return void withPreview().then(
@@ -232,6 +261,7 @@
   window.activate = function (t) {
     const r = act0.apply(this, arguments);
     drawChip();
+    askAlive(active);
     return r;
   };
   // a closed session takes its preview with it
@@ -265,10 +295,10 @@
           withUrl()
             .then(() => {
               const u = previewFindLocalUrl(s);
-              if (u && u !== t.pvSeen) {
-                t.pvSeen = u;
-                t.pvHide = false;
-                if (t === active) drawChip();
+              if (u && u !== t.pvSeen && u !== t.pvTry) {
+                t.pvTry = u;
+                t.pvTries = 0;
+                ask1(t, u);
               }
             })
             .catch(() => {});
@@ -276,6 +306,30 @@
     } catch (e) {}
     return r;
   };
+  // An address counts only while something answers there: a terminal also shows old and invented ones.
+  const TRY_AGAIN_MS = [1500, 4000, 10000];
+  const ask1 = (t, url) => J({ t: "preview", op: "alive", sid: t.id, url });
+  const askAlive = t => t && t.pvSeen && ask1(t, t.pvSeen);
+  function alive(t, o) {
+    if (o.ok && lastDead === o.url) lastDead = "";
+    if (waiting.has(o.url)) waiting.get(o.url)(o.ok);
+    if (!t) return;
+    if (o.url === t.pvTry) {
+      const wait = TRY_AGAIN_MS[t.pvTries++];
+      if (o.ok) {
+        t.pvSeen = o.url;
+        t.pvHide = false;
+        t.pvTry = "";
+      } else if (wait) return void setTimeout(() => byId[t.id] === t && t.pvTry === o.url && ask1(t, o.url), wait);
+      else t.pvTry = "";
+    } else if (o.url === t.pvSeen && !o.ok) t.pvSeen = "";
+    if (t === active) drawChip();
+  }
+  window.previewDead = url => {
+    for (const t of tabs) if (t.pvSeen === url) t.pvSeen = "";
+    drawChip();
+  };
+  addEventListener("focus", () => askAlive(active));
   function detected() {
     return (active && active.pvSeen) || "";
   }
@@ -332,12 +386,68 @@
     }
   }
   window.drawPreviewChip = drawChip;
-  // addresses that sessions printed, newest session first (the empty preview offers them)
+  // what an empty preview offers: the page that was open last, then addresses that sessions printed and that answer
   window.previewSeen = () => {
-    const o = [];
+    const o = [],
+      last = lastUrl();
+    if (last && last !== lastDead) o.push({ url: last, name: "open last" });
     for (const t of [active, ...tabs])
-      if (t && t.pvSeen && !o.some(x => x.url === t.pvSeen)) o.push({ url: t.pvSeen, name: tabTitle(t) });
+      if (t && t.pvSeen && !o.some(x => x.url === t.pvSeen))
+        o.push({ url: t.pvSeen, name: "printed by " + tabTitle(t) });
     return o.slice(0, 6);
+  };
+  // The tabs of the preview in the row of the viewer, and the button for a new one.
+  window.previewTabs = function (bar) {
+    const here = V.path === PVP,
+      list = (window.Preview && Preview.tabs()) || [];
+    if (!list.length) list.push({ n: 0, title: "Preview", url: "", on: true });
+    for (const o of list) {
+      const d = document.createElement("div"),
+        l = document.createElement("span"),
+        x = document.createElement("button"),
+        on = here && o.on;
+      const show = () => {
+        if (o.n && window.Preview) Preview.pickTab(o.n);
+        if (V.path !== PVP) selectFile(PVP);
+      };
+      const close = () => (list.length > 1 ? Preview.closeTab(o.n) : closeFile(PVP));
+      d.className = "vtab pvt" + (on ? " on" : "");
+      d.title = o.url ? o.title + "\n" + o.url : o.title;
+      d.innerHTML = svg("globe");
+      l.textContent = o.title;
+      x.className = "vtx";
+      x.textContent = "×";
+      x.title = "Close tab (middle click also closes)";
+      x.setAttribute("aria-label", "Close tab " + o.title);
+      d.tabIndex = 0;
+      if (on) d.setAttribute("aria-current", "true");
+      d.append(l, x);
+      d.onclick = e => (e.target === x ? close() : show());
+      d.onmousedown = e => e.button === 1 && e.preventDefault();
+      d.onauxclick = e => {
+        if (e.button !== 1) return;
+        e.preventDefault();
+        close();
+      };
+      d.onkeydown = e => {
+        if (e.target !== d || (e.key !== "Enter" && e.key !== " ")) return;
+        e.preventDefault();
+        show();
+      };
+      d.oncontextmenu = e => {
+        e.preventDefault();
+        tabMenu(e, PVP, close);
+      };
+      bar.appendChild(d);
+    }
+    const add = document.createElement("button");
+    add.className = "vtadd";
+    add.innerHTML = svg("plus");
+    add.title = "New tab in the preview";
+    add.setAttribute("aria-label", add.title);
+    add.onclick = () =>
+      openPreview("", { still: true }).then(() => window.Preview && V.path === PVP && Preview.newTab());
+    bar.appendChild(add);
   };
   // Settings > Preview (its content loads when it is opened)
   if (window.settingsSections) {

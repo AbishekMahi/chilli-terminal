@@ -4,13 +4,13 @@ Every feature of Chilli 1.6.0 (Chilli Terminal): what it is, how to use it, its 
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
-114 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
+115 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
 
 ## Contents
 
 - [Sessions](#sessions) (25)
 - [Claude](#claude) (11)
-- [Files & editor](#files--editor) (21)
+- [Files & editor](#files--editor) (22)
 - [Splits](#splits) (8)
 - [Tab strip & layout](#tab-strip--layout) (7)
 - [Search & palette](#search--palette) (4)
@@ -769,6 +769,21 @@ How to use:
 **Palette:** *Preview: fill the window*  
 **Help link:** `help:preview-max`
 
+### Preview tabs
+
+Several pages in the preview of one session, like in a browser.
+
+How to use:
+
+1. Click + next to the tabs of the preview. The new tab waits for an address.
+2. A link that wants a new window opens in a new tab. A session can have 8 tabs.
+3. Close a tab with × or a middle click. Closing the whole preview remembers the page in front, and the globe button opens it again.
+4. The tabs of one session share their sign-ins, websites and pages of this PC apart. A tab with imported sign-ins stays on its own.
+
+**Where:** Preview pane, tab row  
+**Palette:** *Preview: new tab*  
+**Help link:** `help:preview-tabs`
+
 ### Pick and ask
 
 Click a part of a page in the preview, write a question, and send both to the session beside it. The agent gets the element, its styles and a picture.
@@ -776,7 +791,7 @@ Click a part of a page in the preview, write a question, and send both to the se
 How to use:
 
 1. Press the pick button in the preview bar or the shortcut, then click a part of the page. Arrow up takes the part around it, Esc stops.
-2. Write what you want to know or change and press Enter. Shift+Enter makes a new line. Copy puts the question on the clipboard instead.
+2. The part stays marked in the page while you write. Write what you want to know or change and press Enter. Shift+Enter makes a new line. Copy puts the question on the clipboard instead.
 3. The text leaves out what you typed into fields, but the picture shows the page as you see it. Untick it if you do not want that. The picture is deleted after a day.
 
 **Where:** Preview pane, bar  
@@ -791,7 +806,8 @@ When a terminal prints a local URL (for example "Local: http://localhost:5173/")
 How to use:
 
 1. Start your dev server in a session; the chip "Preview localhost:5173" appears in the status bar.
-2. Click it to open the preview. It never opens anything by itself; × hides it until a new URL is printed.
+2. It appears only when something answers at that address, and goes when the server ends.
+3. Click it to open the preview. It never opens anything by itself; × hides it until a new URL is printed.
 
 **Where:** Status bar, next to the folder chip  
 **Help link:** `help:preview-chip`

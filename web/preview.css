@@ -553,75 +553,180 @@ body.pvside #htour {
   cursor: default;
 }
 
-/* the question about a picked part */
+/* the question about a picked part: under the page, like the input of a chat, so the page above does not move */
 .pvask {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--line);
-  font-size: 12px;
+  gap: 10px;
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+  font-size: 12.5px;
   flex: none;
 }
-.pvaskt,
+.pvask:not(.wait) {
+  border-top: 2px solid #ff5a36; /* the colour of the outline in the page */
+}
+.pvaskt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pvaskt > svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--accent);
+}
+.pvaskt .ib {
+  flex: none;
+  width: 28px;
+}
+.pvaskt img {
+  width: 64px;
+  height: 44px;
+  flex: none;
+  object-fit: contain;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.pvaskt .t {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.pvaskt .h {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.pvaskt b {
+  font-size: 13px;
+  font-weight: 600;
+  flex: none;
+}
+.pvaskt code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--sel);
+  font:
+    11.5px "JetBrains Mono",
+    Consolas,
+    monospace;
+}
+.pvaskt i {
+  flex: none;
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.pvaskt .t > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.pvask.wait .t > span {
+  white-space: normal;
+}
+.pvaskt kbd {
+  display: inline-block;
+  min-width: 20px;
+  margin: 0 5px 0 12px;
+  padding: 0 5px;
+  border: 1px solid var(--line2);
+  border-radius: 5px;
+  text-align: center;
+  color: var(--fg);
+  font:
+    11px/18px "JetBrains Mono",
+    Consolas,
+    monospace;
+}
+.pvaskt kbd:first-child {
+  margin-left: 0;
+}
+.pvaskc {
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  background: var(--bg);
+}
+.pvaskc:focus-within {
+  border-color: var(--accent);
+}
+.pvask textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  resize: none;
+  min-height: 48px;
+  max-height: 160px;
+  padding: 10px 12px 4px;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font:
+    13px/1.5 "Inter",
+    sans-serif;
+  outline: 0;
+}
 .pvaskb {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  padding: 4px 8px 8px 12px;
 }
-.pvaskt img {
-  width: 56px;
-  height: 40px;
-  object-fit: contain;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 5px;
+.pvaskb .sp {
+  flex: 1;
 }
-.pvaskt .t {
-  flex: 1 1 120px;
+.pvaskb small {
   min-width: 0;
-}
-.pvaskt div.t > * {
-  display: block;
+  max-width: 180px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.pvaskt .t span {
   color: var(--muted);
+  font-size: 11.5px;
 }
-.pvask textarea {
-  resize: vertical;
-  min-height: 44px;
-  max-height: 200px;
-  padding: 7px 9px;
-  border-radius: 7px;
-  border: 1px solid var(--line);
-  background: var(--bg);
-  color: var(--fg);
-  font:
-    13px "Inter",
-    sans-serif;
-  outline: 0;
+.pvaskb label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  color: var(--muted);
+  cursor: pointer;
 }
-.pvask textarea:focus {
-  border-color: var(--accent);
+.pvaskb input {
+  accent-color: var(--accent);
 }
 .pvask .go {
   background: var(--accent);
   color: var(--bg);
+  font-weight: 600;
 }
 .pvask .go:disabled {
   opacity: 0.45;
   cursor: default;
 }
-.pvaskb label {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--muted);
-}
 .pvaskw {
   color: var(--bad);
+}
+@container (max-width: 500px) {
+  .pvaskb small {
+    display: none;
+  }
+}
+@container (max-width: 340px) {
+  .pvaskt code {
+    display: none;
+  }
 }

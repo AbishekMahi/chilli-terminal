@@ -36,7 +36,8 @@ if (!Object.hasOwn(globalThis, "chilliPick"))
     ];
     const PLAIN =
       /^(none|normal|auto|static|visible|start|0px|0|1|rgba\(0, 0, 0, 0\)|row|stretch|0px none .*|medium none .*)$/;
-    let stop = null;
+    let stop = null,
+      last = null; // the part that was picked
 
     const parentOf = e => e.parentElement || (e.getRootNode() instanceof ShadowRoot ? e.getRootNode().host : null);
     const classes = e => (typeof e.className === "string" ? e.className : "").split(/\s+/).filter(Boolean);
@@ -140,56 +141,111 @@ if (!Object.hasOwn(globalThis, "chilliPick"))
       };
     }
 
+    // Styles are set one by one, because the page's own rules (CSP) may forbid a style sheet.
+    const css = (e, o) => {
+      for (const k in o) e.style.setProperty(k, o[k], "important");
+      return e;
+    };
+    // The outline with its name, above everything in the page. held: only a mark, the page works as always.
+    function layer(held) {
+      const cover = css(document.createElement("div"), {
+        all: "initial",
+        position: "fixed",
+        inset: "0",
+        width: "100vw",
+        height: "100vh",
+        "z-index": "2147483647",
+        cursor: "crosshair",
+        "pointer-events": held ? "none" : "auto",
+      });
+      const root = cover.attachShadow({ mode: "closed" });
+      const box = css(document.createElement("div"), {
+        position: "fixed",
+        "box-sizing": "border-box",
+        border: "2px solid #ff5a36",
+        background: held ? "transparent" : "rgba(255, 90, 54, 0.14)",
+        "box-shadow": held ? "0 0 0 200vmax rgba(12, 8, 6, 0.28)" : "none",
+        "border-radius": "3px",
+        display: "none",
+      });
+      const tag = css(document.createElement("div"), {
+        position: "fixed",
+        display: "none",
+        "max-width": "90vw",
+        overflow: "hidden",
+        "text-overflow": "ellipsis",
+        "white-space": "nowrap",
+        padding: "3px 7px",
+        "border-radius": "5px",
+        background: held ? "#ff5a36" : "#1b1613",
+        color: held ? "#1b0c06" : "#fff",
+        font: "12px system-ui, sans-serif",
+      });
+      root.append(box, tag);
+      document.documentElement.appendChild(cover);
+      try {
+        cover.popover = "manual"; // above open dialogs of the page
+        cover.showPopover();
+      } catch {
+        // an older engine: the highest z-index has to do
+      }
+      const draw = el => {
+        const r = el.getBoundingClientRect();
+        css(box, {
+          display: "block",
+          left: r.left + "px",
+          top: r.top + "px",
+          width: r.width + "px",
+          height: r.height + "px",
+        });
+        tag.textContent =
+          (held ? "Selected: " : "") + short(el) + "  " + Math.round(r.width) + " × " + Math.round(r.height);
+        css(tag, { display: "block", left: "0px", top: "0px" });
+        const t = tag.getBoundingClientRect();
+        css(tag, {
+          left: Math.max(4, Math.min(r.left, innerWidth - t.width - 4)) + "px",
+          top:
+            Math.max(
+              4,
+              r.top - t.height - 4 > 0 ? r.top - t.height - 4 : Math.min(r.bottom + 4, innerHeight - t.height - 4),
+            ) + "px",
+        });
+      };
+      return { cover, draw };
+    }
+
+    // Marks the picked part until stop(). It follows the part when the page scrolls or changes.
+    function hold() {
+      if (stop) stop();
+      const el = last;
+      if (!el || !el.isConnected) return;
+      const l = layer(true);
+      let was = "";
+      const look = () => {
+        if (!el.isConnected) return end();
+        const r = el.getBoundingClientRect(),
+          now = [r.left, r.top, r.width, r.height, innerWidth, innerHeight].join();
+        if (now !== was) l.draw(el);
+        was = now;
+      };
+      const timer = setInterval(look, 200); // a part can also move without a scroll
+      const end = () => {
+        if (stop === end) stop = null;
+        clearInterval(timer);
+        removeEventListener("scroll", look, true);
+        l.cover.remove();
+      };
+      addEventListener("scroll", look, { capture: true, passive: true });
+      stop = end;
+      look();
+    }
+
     // Resolves with the description as JSON, or "" when it was stopped.
     function start() {
       if (stop) stop();
       return new Promise(done => {
-        // Styles are set one by one, because the page's own rules (CSP) may forbid a style sheet.
-        const css = (e, o) => {
-          for (const k in o) e.style.setProperty(k, o[k], "important");
-          return e;
-        };
-        const cover = css(document.createElement("div"), {
-          all: "initial",
-          position: "fixed",
-          inset: "0",
-          width: "100vw",
-          height: "100vh",
-          "z-index": "2147483647",
-          cursor: "crosshair",
-          "pointer-events": "auto",
-        });
-        const root = cover.attachShadow({ mode: "closed" });
-        const box = css(document.createElement("div"), {
-          position: "fixed",
-          "box-sizing": "border-box",
-          border: "2px solid #ff5a36",
-          background: "rgba(255, 90, 54, 0.14)",
-          "border-radius": "3px",
-          display: "none",
-        });
-        const tag = css(document.createElement("div"), {
-          position: "fixed",
-          display: "none",
-          "max-width": "90vw",
-          overflow: "hidden",
-          "text-overflow": "ellipsis",
-          "white-space": "nowrap",
-          padding: "3px 7px",
-          "border-radius": "5px",
-          background: "#1b1613",
-          color: "#fff",
-          font: "12px system-ui, sans-serif",
-        });
-        root.append(box, tag);
-        document.documentElement.appendChild(cover);
-        try {
-          cover.popover = "manual"; // above open dialogs of the page
-          cover.showPopover();
-        } catch {
-          // an older engine: the highest z-index has to do
-        }
-
+        const l = layer(false),
+          cover = l.cover;
         let el = null, // what is outlined
           from = null, // what the pointer is on
           frame = 0;
@@ -205,26 +261,7 @@ if (!Object.hasOwn(globalThis, "chilliPick"))
         };
         const draw = () => {
           frame = 0;
-          if (!el) return;
-          const r = el.getBoundingClientRect();
-          css(box, {
-            display: "block",
-            left: r.left + "px",
-            top: r.top + "px",
-            width: r.width + "px",
-            height: r.height + "px",
-          });
-          tag.textContent = short(el) + "  " + Math.round(r.width) + " × " + Math.round(r.height);
-          css(tag, { display: "block", left: "0px", top: "0px" });
-          const t = tag.getBoundingClientRect();
-          css(tag, {
-            left: Math.max(4, Math.min(r.left, innerWidth - t.width - 4)) + "px",
-            top:
-              Math.max(
-                4,
-                r.top - t.height - 4 > 0 ? r.top - t.height - 4 : Math.min(r.bottom + 4, innerHeight - t.height - 4),
-              ) + "px",
-          });
+          if (el) l.draw(el);
         };
         const show = e => {
           el = e;
@@ -237,6 +274,7 @@ if (!Object.hasOwn(globalThis, "chilliPick"))
           cancelAnimationFrame(frame);
           cover.remove();
           if (!e || !e.isConnected) return done("");
+          last = e;
           const text = JSON.stringify(describe(e));
           // the picture is taken next, so the outline must be off the screen
           const go = () => done(text);
@@ -314,5 +352,5 @@ if (!Object.hasOwn(globalThis, "chilliPick"))
         stop = cancel;
       });
     }
-    return { start, stop: () => stop && stop() };
+    return { start, hold, stop: () => stop && stop() };
   })();

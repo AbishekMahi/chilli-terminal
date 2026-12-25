@@ -22,7 +22,8 @@ partial class MainForm
     sealed class PreviewPane : IDisposable
     {
         readonly MainForm f;
-        public readonly int Session;
+        public readonly int Session,
+            Tab;
         PvView pv; // null while no page is open, and while it sleeps
         PvNav pvNav;
         IDisposable pvTitle;
@@ -59,10 +60,11 @@ partial class MainForm
         Timer pvDebounce;
         readonly PreviewRetry pvRetry;
 
-        public PreviewPane(MainForm form, int session)
+        public PreviewPane(MainForm form, int session, int tab)
         {
             f = form;
             Session = session;
+            Tab = tab;
             pvRetry = new PreviewRetry(
                 () =>
                     pv != null && PvSeen && PreviewFail.Retries(pvFail) && pvNav.Last != null
@@ -80,11 +82,11 @@ partial class MainForm
         bool PvSeen => !pvAway && !f.pvMinHidden;
         public bool Awake => pv != null || pvCreating;
 
-        public PreviewSleep.Item SleepItem()
+        public PreviewSleep.Item SleepItem(int id = 0)
         {
             return new PreviewSleep.Item
             {
-                Session = Session,
+                Id = id,
                 HiddenAt = pvHiddenAt,
                 Hidden = !PvSeen,
                 Busy = pvCreating || pvLoading,
@@ -100,7 +102,7 @@ partial class MainForm
 
         void PvPost(object o)
         {
-            f.PvPost(o, Session);
+            f.PvPost(o, Session, Tab);
         }
 
         string PvUrl => pv?.Url?.AbsoluteString ?? "";
@@ -181,6 +183,7 @@ partial class MainForm
                         pvRect = new CGRect(D("x"), D("y"), Math.Max(0, D("w")), Math.Max(0, D("h")));
                         pvZoom = Math.Max(0.25, Math.Min(1, D("zoom") > 0 ? D("zoom") : 1));
                     }
+                    pvMax = B("max");
                     pvWantShow = B("show") && pvRect.Width > 4 && pvRect.Height > 4;
                     pvAway = B("away");
                     if (pvAway)
@@ -190,9 +193,6 @@ partial class MainForm
                     break;
                 case "wake":
                     PvWakeUp();
-                    break;
-                case "max":
-                    pvMax = B("on");
                     break;
                 case "nav":
                     if (pv == null)
@@ -422,7 +422,11 @@ partial class MainForm
         {
             var c = new WKWebViewConfiguration
             {
-                WebsiteDataStore = WKWebsiteDataStore.NonPersistentDataStore, // private, and its own for every preview
+                // private; the tabs of one session share it, but never a website with a page of this Mac
+                WebsiteDataStore =
+                    f.pvPanes.Values.FirstOrDefault(p =>
+                        p != this && p.pv != null && p.Session == Session && p.pvWeb == pvWeb
+                    )?.pv.Configuration.WebsiteDataStore ?? WKWebsiteDataStore.NonPersistentDataStore,
                 ProcessPool = new WKProcessPool(),
             };
             pvNav = new PvNav(this);
@@ -906,7 +910,16 @@ partial class MainForm
                 if (again || a.TargetFrame == null)
                 {
                     decide(WKNavigationActionPolicy.Cancel);
-                    if (c.Ok)
+                    if (c.Ok && a.TargetFrame == null && p.PvSeen)
+                        p.PvPost(
+                            new
+                            {
+                                ev = "newTab",
+                                url = u,
+                                web = p.pvWeb,
+                            }
+                        );
+                    else if (c.Ok)
                         p.f.BeginInvoke(new Action(() => p.PvOpen(u, p.pvWeb)));
                     return;
                 }
@@ -1075,7 +1088,7 @@ partial class MainForm
                 }
             }
 
-            // Never a second window: Policy opens the page here or refuses it.
+            // Never a second window: Policy opens the page in a tab, or refuses it.
             [Export("webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:")]
             public WKWebView NewWindow(WKWebView w, WKWebViewConfiguration c, WKNavigationAction a, WKWindowFeatures x)
             {
@@ -1362,6 +1375,7 @@ try{new PerformanceObserver(l=>{for(const e of l.getEntries()){const s=e.respons
                         picture = png == null ? "" : "data:image/png;base64," + Convert.ToBase64String(png),
                     }
                 );
+                _ = PvPickRun("chilliPick.hold();"); // the part stays marked while the question is written
                 f.win.MakeFirstResponder(f.web); // the question is typed in Chilli, where the page cannot read it
             }
             catch
@@ -1372,15 +1386,19 @@ try{new PerformanceObserver(l=>{for(const e of l.getEntries()){const s=e.respons
             }
         }
 
-        async void PvPickStop()
+        void PvPickStop()
         {
-            bool was = pvPicking;
             PvPickDone();
-            if (!was || pv == null)
+            _ = PvPickRun("globalThis.chilliPick && chilliPick.stop && chilliPick.stop();");
+        }
+
+        async Task PvPickRun(string script)
+        {
+            if (pv == null)
                 return;
             try
             {
-                await PvRun("chilliPick.stop();");
+                await PvRun(script);
             }
             catch { } // the page is gone, and the outline with it
         }

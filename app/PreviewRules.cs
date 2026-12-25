@@ -158,7 +158,7 @@ static class PreviewSleep
 
     public sealed class Item
     {
-        public int Session;
+        public int Id;
         public long HiddenAt; // when it was last seen
         public bool Hidden,
             Busy, // an agent uses it, or it is just starting
@@ -171,7 +171,7 @@ static class PreviewSleep
         var may = awake.FindAll(x => x.Hidden && !x.Busy && !x.LosesSignin);
         may.Sort((a, b) => a.HiddenAt.CompareTo(b.HiddenAt));
         int n = Math.Max(0, Math.Min(may.Count, awake.Count - MaxAwake));
-        return may.GetRange(0, n).ConvertAll(x => x.Session);
+        return may.GetRange(0, n).ConvertAll(x => x.Id);
     }
 
     public static bool LongHidden(Item x, long now)
