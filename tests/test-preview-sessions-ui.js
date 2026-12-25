@@ -133,6 +133,10 @@ async function inPage(url, expression, method = "Runtime.evaluate") {
     let r = await agent.call(profile, { t: "preview.state" });
     ok("agent: the preview on the screen", r.ok && r.session === a, r);
     r = await agent.call(profile, { t: "preview.text", session: b });
+    ok("agent: a yes for one session is none for another", !r.ok && r.code === "disabled", r);
+    await ev(`J({t:'preview',op:'agent',on:true,sid:${b}});true`);
+    await sleep(300);
+    r = await agent.call(profile, { t: "preview.text", session: b });
     ok("agent: a hidden one by its session", r.ok && /Chilli preview test page/.test(r.text), r);
     r = await agent.call(profile, { t: "preview.screenshot", session: b, width: 400 });
     ok("agent: a picture of a hidden one", r.ok && r.bytes > 3000, r);
@@ -147,32 +151,34 @@ async function inPage(url, expression, method = "Runtime.evaluate") {
       (new RegExp("(?:button|textbox|link|checkbox): " + name + " \\[(e\\d+)\\]").exec(r.text || "") || [])[1];
     const [name, save] = [ref("Name"), ref("Save")];
     ok("agent: fields and buttons have numbers", !!name && !!save, r.text);
-    r = await agent.call(profile, { t: "preview.click", ref: save });
+    r = await agent.call(profile, { t: "preview.click", ref: save, session: a });
     ok("agent: may look, not click", !r.ok && r.code === "disabled", r);
     await ev("J({t:'preview',op:'agent',on:true,act:true,sid:active.id});true");
     await sleep(300);
+    r = await agent.call(profile, { t: "preview.click", ref: save });
+    ok("agent: a program outside has to name the session to click", !r.ok && r.code === "refused", r);
     for (const size of ["fit", "phone", "desktop"]) {
       await ev(`document.querySelector('.pvsz[data-size="${size}"]').click();true`);
       await sleep(500);
-      r = await agent.call(profile, { t: "preview.type", ref: name, text: "Ünï " + size });
+      r = await agent.call(profile, { t: "preview.type", ref: name, text: "Ünï " + size, session: a });
       ok("agent: types into a field (" + size + ")", r.ok, r);
-      r = await agent.call(profile, { t: "preview.click", ref: save });
+      r = await agent.call(profile, { t: "preview.click", ref: save, session: a });
       const said = await inPage(form, "document.querySelector('output').textContent");
       ok("agent: clicks a button (" + size + ")", r.ok && said === "saved Ünï " + size, [r, said]);
     }
-    r = await agent.call(profile, { t: "preview.key", key: "f12" });
+    r = await agent.call(profile, { t: "preview.key", key: "f12", session: a });
     ok("agent: no other keys", !r.ok, r);
-    r = await agent.call(profile, { t: "preview.scroll", by: 500 });
+    r = await agent.call(profile, { t: "preview.scroll", by: 500, session: a });
     await sleep(500);
     ok("agent: scrolls", r.ok && (await inPage(form, "scrollY")) > 100, r);
     await ev("document.querySelector('.pvsz[data-size=\"fit\"]').click();true");
     r = await agent.call(profile, { t: "preview.reload" });
-    r = await agent.call(profile, { t: "preview.click", ref: save });
+    r = await agent.call(profile, { t: "preview.click", ref: save, session: a });
     ok("agent: old numbers do not count on a new page", !r.ok && /read it again/.test(r.error), r);
     r = await agent.call(profile, { t: "preview.text" });
     const file = ref("Picture[^\\[]*") || ref("Choose File[^\\[]*");
     if (file) {
-      r = await agent.call(profile, { t: "preview.click", ref: file });
+      r = await agent.call(profile, { t: "preview.click", ref: file, session: a });
       ok("agent: a file field opens no window", r.ok && !r.waiting, r);
     }
 
@@ -180,6 +186,7 @@ async function inPage(url, expression, method = "Runtime.evaluate") {
     for (let i = 0; i < 3; i++) {
       more.push(await added());
       await sleep(500);
+      await ev(`J({t:'preview',op:'agent',on:true,sid:${more[i]}});true`);
       r = await agent.call(profile, { t: "preview.open", url: `http://127.0.0.1:${LATE}/?n=${i}`, session: more[i] });
       ok("agent: opens a page in session " + (i + 3), r.ok, r);
       await sleep(400);

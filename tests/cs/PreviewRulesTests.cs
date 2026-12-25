@@ -109,18 +109,24 @@ static class PreviewRulesTests
                 && !PreviewSleep.LongHidden(It(1, 0, hidden: false), PreviewSleep.HiddenMs * 2)
                 && !PreviewSleep.LongHidden(It(1, 0, signin: true), PreviewSleep.HiddenMs * 2)
         );
-        int Pick(int caller, int asked, int shown)
+        int Pick(int caller, int asked, int shown, bool acts = false)
         {
-            return PreviewTarget.Pick(caller, asked, shown, id => id < 10, out _);
+            return PreviewTarget.Pick(caller, asked, shown, acts, id => id < 10, out _);
         }
         T("agent: a program in a session gets its own preview", () => Pick(3, 0, 5) == 3 && Pick(3, 3, 5) == 3);
         T(
             "agent: never the one of another session",
-            () => Pick(3, 5, 5) == 0 && PreviewTarget.Pick(3, 5, 5, _ => true, out string why) == 0 && why.StartsWith("refused")
+            () => Pick(3, 5, 5) == 0 && PreviewTarget.Pick(3, 5, 5, false, _ => true, out string why) == 0 && why.StartsWith("refused")
         );
         T(
             "agent: from outside, the one named or the one on the screen",
-            () => Pick(0, 4, 5) == 4 && Pick(0, 0, 5) == 5 && Pick(0, 44, 5) == 0 && Pick(0, 0, 0) == 0
+            () =>
+                Pick(0, 4, 5) == 4
+                && Pick(0, 0, 5) == 5
+                && Pick(0, 44, 5) == 0
+                && Pick(0, 0, 0) == 0
+                && Pick(0, 0, 5, true) == 0
+                && Pick(0, 5, 5, true) == 5
         );
     }
 }

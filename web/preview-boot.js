@@ -99,6 +99,7 @@
       .then(P => {
         if (active !== t) return;
         P.show();
+        if (o && o.still) return; // only shows it: an address that an agent printed is not opened by the user's yes
         const u = url || (P.isOpen() ? "" : detected() || lastUrl());
         if (u) P.go(u, o);
         else if (!P.isOpen()) P.focusBar();
@@ -231,7 +232,10 @@
   const ct0 = window.closeTab;
   window.closeTab = function (t) {
     const r = ct0.apply(this, arguments);
-    if (window.Preview && t && !byId[t.id]) Preview.close(t.id);
+    if (t && !byId[t.id]) {
+      if (window.Preview) Preview.close(t.id);
+      J({ t: "preview", op: "gone", sid: t.id }); // an agent may have opened one that this page never showed
+    }
     return r;
   };
   // layout changes move the pane: the preview measures its place again

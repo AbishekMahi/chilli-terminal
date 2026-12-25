@@ -103,7 +103,7 @@ partial class MainForm
             PvCleanShots(true); // left over if the last window crashed
             PvEmptyTrash();
         });
-        PvStartPipe();
+        PvAgentStart();
         await ConnectSessions();
     }
 

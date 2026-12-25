@@ -112,6 +112,25 @@ static class PreviewInput
         return raw;
     }
 
+    // Is hit this element or something in it? node: the answer of DOM.describeNode with everything below.
+    public static bool Holds(string node, int hit)
+    {
+        using (var d = JsonDocument.Parse(node, new JsonDocumentOptions { MaxDepth = 512 }))
+            return hit > 0 && d.RootElement.TryGetProperty("node", out var n) && Holds(n, hit);
+    }
+
+    static bool Holds(JsonElement n, int hit)
+    {
+        if (n.TryGetProperty("backendNodeId", out var id) && id.TryGetInt32(out int x) && x == hit)
+            return true;
+        foreach (string list in new[] { "children", "shadowRoots", "pseudoElements" })
+            if (n.TryGetProperty(list, out var below) && below.ValueKind == JsonValueKind.Array)
+                foreach (var y in below.EnumerateArray())
+                    if (Holds(y, hit))
+                        return true;
+        return false;
+    }
+
     // The middle of the first part of the element that has a size (the answer of DOM.getContentQuads). Null when it has none.
     public static double[] Middle(string quads)
     {

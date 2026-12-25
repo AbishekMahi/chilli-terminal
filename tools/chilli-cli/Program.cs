@@ -462,6 +462,18 @@ The profile comes from CHILLI_PROFILE (same as the app). The CLI never starts Ch
         }
         if (Os.Mac)
             return Fail("not_available", "the preview cannot be used by programs in the Mac version yet");
+        // The window finds out by itself who asks. This helps when it cannot, so that a call never lands in another session.
+        if (
+            !request.ContainsKey("session")
+            && int.TryParse(
+                Environment.GetEnvironmentVariable("CHILLI_SESSION_ID"),
+                NumberStyles.None,
+                CultureInfo.InvariantCulture,
+                out int me
+            )
+            && me > 0
+        )
+            request["session"] = me;
         string pipe = Os.Pipe("Chilli.preview" + Suffix),
             answer = PipeAsk(pipe, request, out string code, out string message, PreviewCli.ReplyMs, PreviewCli.MaxReply);
         if (answer == null)

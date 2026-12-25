@@ -16,7 +16,7 @@ partial class MainForm
         readonly HashSet<int> pvRefs = new HashSet<int>(); // the elements of the last text of the page
         long pvRefsNav = -1;
 
-        static readonly string[] ActCalls = { "preview.click", "preview.type", "preview.key", "preview.scroll" };
+        bool pvActing; // a call that clicks or types runs now
 
         sealed class ActFailed : Exception
         {
@@ -66,6 +66,7 @@ partial class MainForm
             long nav = pvNavSeq;
             string before = c.Source;
             bool waits = false;
+            pvActing = true;
             PvUseBegin();
             try
             {
@@ -77,7 +78,7 @@ partial class MainForm
                     {
                         var at = await PvPlaceOf(c, PvRefOf(S("ref")));
                         PvStillMay(c, nav);
-                        waits = !await PvMouse(c, at);
+                        waits = !await PvMouse(c, nav, at);
                         break;
                     }
                     case "preview.type":
@@ -94,6 +95,7 @@ partial class MainForm
                             PvStillMay(c, nav);
                             waits |= !await PvKeyPress(
                                 c,
+                                nav,
                                 new PreviewInput.Key
                                 {
                                     Name = "a",
@@ -108,7 +110,7 @@ partial class MainForm
                         if (B("enter"))
                         {
                             PvStillMay(c, nav);
-                            waits |= !await PvKeyPress(c, PreviewInput.Find("enter"));
+                            waits |= !await PvKeyPress(c, nav, PreviewInput.Find("enter"));
                         }
                         break;
                     }
@@ -118,7 +120,7 @@ partial class MainForm
                         if (key == null)
                             throw new ActFailed("key must be one of: " + PreviewInput.KeyNames);
                         PvStillMay(c, nav);
-                        waits = !await PvKeyPress(c, key);
+                        waits = !await PvKeyPress(c, nav, key);
                         break;
                     }
                     case "preview.scroll":
@@ -153,8 +155,14 @@ partial class MainForm
             {
                 return Err(e.Message);
             }
+            catch (Exception)
+            {
+                // the page went away or the element cannot take it
+                return Err("it did not work, read the page again (preview.text)");
+            }
             finally
             {
+                pvActing = false;
                 if (pcore == c)
                     try
                     {
@@ -195,6 +203,7 @@ partial class MainForm
             return true;
         }
 
+        // Also makes sure that nothing else lies over the element.
         static async Task<double[]> PvPlaceOf(CoreWebView2 c, int id)
         {
             try
@@ -202,13 +211,47 @@ partial class MainForm
                 await PvCall(c, "DOM.scrollIntoViewIfNeeded", new { backendNodeId = id });
                 var at = PreviewInput.Middle(await PvCall(c, "DOM.getContentQuads", new { backendNodeId = id }));
                 if (at != null)
+                {
+                    if (!await PvIsOnTop(c, id, at))
+                        throw new ActFailed("something else lies over this element, look at a screenshot");
                     return at;
+                }
             }
             catch (Exception e) when (e is not ActFailed)
             {
                 throw new ActFailed("this element is gone, read the page again (preview.text)");
             }
             throw new ActFailed("this element is not visible");
+        }
+
+        static async Task<bool> PvIsOnTop(CoreWebView2 c, int id, double[] at)
+        {
+            double left,
+                top;
+            using (var d = JsonDocument.Parse(await c.CallDevToolsProtocolMethodAsync("Page.getLayoutMetrics", "{}")))
+            {
+                var view = Jo(d.RootElement, "cssLayoutViewport");
+                left = Ji(view, "pageX");
+                top = Ji(view, "pageY");
+            }
+            int hit;
+            // this call counts from the start of the page, not of the visible part
+            string found = await PvCall(c, "DOM.getNodeForLocation", new { x = (int)(at[0] + left), y = (int)(at[1] + top) });
+            using (var d = JsonDocument.Parse(found))
+                hit = Ji(d.RootElement, "backendNodeId");
+            return PreviewInput.Holds(
+                await PvCall(
+                    c,
+                    "DOM.describeNode",
+                    new
+                    {
+                        backendNodeId = id,
+                        depth = -1,
+                        pierce = true,
+                    }
+                ),
+                hit
+            );
         }
 
         static async Task<double[]> PvMiddleOfPage(CoreWebView2 c)
@@ -220,9 +263,11 @@ partial class MainForm
             }
         }
 
-        static async Task<bool> PvMouse(CoreWebView2 c, double[] at)
+        async Task<bool> PvMouse(CoreWebView2 c, long nav, double[] at)
         {
             foreach (var (type, buttons) in new[] { ("mouseMoved", 0), ("mousePressed", 1), ("mouseReleased", 0) })
+            {
+                PvStillMay(c, nav);
                 if (
                     !await PvInput(
                         c,
@@ -239,13 +284,19 @@ partial class MainForm
                     )
                 )
                     return false;
+            }
             return true;
         }
 
-        static async Task<bool> PvKeyPress(CoreWebView2 c, PreviewInput.Key k, string command = null)
+        async Task<bool> PvKeyPress(CoreWebView2 c, long nav, PreviewInput.Key k, string command = null)
         {
             const int control = 2;
             foreach (string type in new[] { "keyDown", "keyUp" })
+            {
+                if (type == "keyDown")
+                    PvStillMay(c, nav);
+                else if (pvNavSeq != nav)
+                    return true; // the key opened another page
                 if (
                     !await PvInput(
                         c,
@@ -263,6 +314,7 @@ partial class MainForm
                     )
                 )
                     return false;
+            }
             return true;
         }
     }

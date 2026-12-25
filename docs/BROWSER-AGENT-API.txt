@@ -16,14 +16,14 @@ Timeout      45 s per call (open/reload wait up to 20 s for the page to load).
 
 Session      every session has its own preview. A program inside a session gets the preview of that session, and a call for
              another one is refused. Chilli finds the session from the process that connects. Other programs give
-             "session": <number>; without it they get the one on the screen.
+             "session": <number>; without it they can only look, at the one on the screen.
 
 2. The switches (checked on EVERY call, host side)
 ------------------------------------------------
 Agent access is OFF by default. It is ON when:
- - config.json  "preview": { "allowAgent": true }  (read at the first call), or
+ - config.json  "preview": { "allowAgent": true }  (read when the window starts; for all sessions), or
  - the user turns it on in the pane (… menu > "Let agents see this preview", which asks first).
-The pane toggle wins for the rest of this window session. Nothing sent on the pipe can turn it on.
+The toggle counts for one session until it is closed, and wins over config.json. Nothing sent on the pipe can turn it on.
 While on, the pane shows the label "Agents can see this preview" (it flashes on each call); clicking it turns access off.
 Clicking, typing, keys and scrolling need the second switch: … menu > "Let agents click and type here". It is off by default
 and has no setting in config.json.
@@ -104,7 +104,7 @@ preview.key {key}
 preview.scroll {by}                    pixels, negative for up
   -> {ok, url, navigated, waiting, error}
   Real input through the browser engine. Before each input Chilli checks again that the switch is on and that the page is the
-  one that was read. waiting: the page did not take the input within 5 s. A click on a file field opens no window.
+  one that was read, and that nothing else lies over the element. waiting: the page did not take the input within 5 s. A click on a file field opens no window.
 
 Anything else (e.g. "preview.eval") -> {"ok":false,"error":"unknown call (no script execution API exists)"}.
 There is deliberately no call that evaluates script, reads cookies/storage or changes settings.

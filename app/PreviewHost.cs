@@ -14,26 +14,25 @@ partial class MainForm
 {
     const int MaxOwnerDirs = 50;
     CoreWebView2Environment pvSepEnv; // only when config.json has "preview.engine": "separate"
-    bool pvAgentOn, // agents may look
-        pvAgentAct, // and click and type; only a click of the user turns it on
-        pvAgentInit;
+    readonly PreviewYes pvYes = new PreviewYes(); // only a click of the user in Chilli's page changes it
     readonly Dictionary<string, KeyValuePair<bool, DateTime>> pvDns = new Dictionary<string, KeyValuePair<bool, DateTime>>(
         StringComparer.OrdinalIgnoreCase
     );
     readonly PreviewOrigins pvOrigins = new PreviewOrigins();
-    readonly List<string> pvOwnerDirs = new List<string>(); // folders from which the user opened a page in this run
+    readonly Dictionary<int, List<string>> pvOwnerDirs = new Dictionary<int, List<string>>(); // by session: folders from which the user opened a page
 
-    bool PvAgentSwitch
+    // Read once when the window starts: a program that changes config.json later does not open the door for itself.
+    void PvAgentStart()
     {
-        get
-        {
-            if (!pvAgentInit)
-            {
-                pvAgentOn = CfgBool("preview.allowAgent", false);
-                pvAgentInit = true;
-            }
-            return pvAgentOn;
-        }
+        pvYes.Start = CfgBool("preview.allowAgent", false);
+        PvStartPipe();
+    }
+
+    List<string> PvOwnerDirs(int session)
+    {
+        if (!pvOwnerDirs.TryGetValue(session, out var list))
+            pvOwnerDirs[session] = list = new List<string>();
+        return list;
     }
 
     void PvStateAll()
@@ -55,8 +54,8 @@ partial class MainForm
                 keep = PvKeep,
                 signed = PvKeep,
                 busy = pvKeepBusy,
-                agent = PvAgentSwitch && !PvKeep,
-                agentPaused = PvAgentSwitch && PvKeep,
+                agent = pvYes.Sees(session) && !PvKeep,
+                agentPaused = pvYes.Sees(session) && PvKeep,
                 url = "",
             },
             session
@@ -87,6 +86,10 @@ partial class MainForm
             case "agent":
                 PvAgentSet(sid, on, r.TryGetProperty("act", out var a) && a.ValueKind == JsonValueKind.True, r);
                 return true;
+            case "gone":
+                pvYes.Forget(sid);
+                pvOwnerDirs.Remove(sid);
+                return false;
         }
         return false;
     }
@@ -97,21 +100,21 @@ partial class MainForm
         pvSepEnv = null; // its browser process ends once nothing uses it
     }
 
-    // The user clicked the switch in the preview of a session. In a signed-in preview the yes counts only for that preview and
-    // for the state that the question was about (gen).
+    // The user clicked the switch in the preview of a session. It counts for that session only. In a signed-in preview the yes
+    // ends with the preview and counts only for the state that the question was about (gen).
     void PvAgentSet(int session, bool on, bool act, JsonElement r)
     {
-        pvAgentOn = on;
-        pvAgentAct = on && act;
-        pvAgentInit = true;
+        if (session <= 0)
+            return;
         int gen = r.TryGetProperty("gen", out var g) && g.ValueKind == JsonValueKind.Number && g.TryGetInt32(out int x) ? x : -1;
-        if (on)
-            PvStartPipe();
-        foreach (var p in pvPanes.Values)
-            p.PvAgentChanged(p.Session == session ? gen : -1, pvAgentAct);
-        PvAudit("switch", (on ? (act ? "on, may act" : "on") : "off") + " (owner)");
-        if (PvPane(session) == null)
+        var p = PvPane(session);
+        if (!on || !(p?.PvSignedIn ?? PvKeep))
+            pvYes.Set(session, on, on && act);
+        PvAudit("switch", (on ? (act ? "on, may act" : "on") : "off") + " session " + session + " (owner)");
+        if (p == null)
             PvIdleState(session);
+        else
+            p.PvAgentChanged(on, on && act, gen);
     }
 
     string PvEngineFlags()

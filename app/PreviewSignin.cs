@@ -452,7 +452,7 @@ partial class MainForm
         System.Windows.Forms.Timer pvKeepT;
 
         // Also true before a kept preview is opened, so an agent cannot be the one who opens it.
-        bool PvSignedIn => pvKept || pvImported || f.PvKeep;
+        public bool PvSignedIn => pvKept || pvImported || f.PvKeep;
 
         public void PvSignChanged()
         {
@@ -678,10 +678,16 @@ partial class MainForm
                 await starting;
         }
 
-        public void PvAgentChanged(int gen, bool act)
+        public void PvAgentChanged(bool on, bool act, int gen)
         {
-            pvSignOk = f.PvAgentSwitch && PvSignedIn && pcore != null && gen == pvSignGen;
+            bool was = PvAgentAllowed;
+            pvSignOk = on && PvSignedIn && pcore != null && gen == pvSignGen;
             pvSignAct = pvSignOk && act;
+            if (!was && PvAgentAllowed && pcore != null && f.PvAllowHosts().Count > 0)
+            {
+                pvFreshFirst = true;
+                PvReload();
+            }
             PvCdp();
             PvState();
         }

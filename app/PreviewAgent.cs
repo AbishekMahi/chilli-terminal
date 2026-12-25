@@ -23,8 +23,7 @@ partial class MainForm
         PvNavigateMs = 20000,
         PvAuditMax = 256 * 1024;
 
-    // Started when the preview first opens, when the switch is turned on, or at start-up when the settings allow
-    // agents.
+    // Started with the window, so that an agent gets an answer and the user a question also before the first preview.
     void PvStartPipe()
     {
         if (pvPipeStarted)
@@ -52,13 +51,12 @@ partial class MainForm
                     string line = ReadLineCapped(srv, PvMaxRequest, PvRequestMs);
                     string reply = line == null ? Err("bad request") : Dispatch(line, UiAgentClient.PidOf(srv));
                     var b = Encoding.UTF8.GetBytes(reply + "\n");
-                    srv.Write(b, 0, b.Length);
-                    srv.Flush();
-                    try
+                    // a program that does not read its answer must not hold up the others
+                    if (srv.WriteAsync(b, 0, b.Length).Wait(PvRequestMs))
                     {
-                        srv.WaitForPipeDrain();
+                        var used = srv;
+                        Task.Run(() => PvDrain(used)).Wait(PvRequestMs);
                     }
-                    catch { }
                 }
                 catch
                 {
@@ -78,6 +76,15 @@ partial class MainForm
             IsBackground = true,
             Name = "preview-agent",
         }.Start();
+    }
+
+    static void PvDrain(NamedPipeServerStream pipe)
+    {
+        try
+        {
+            pipe.WaitForPipeDrain();
+        }
+        catch { } // the other side has gone
     }
 
     // For this user only, with a second instance for the next listener.
@@ -166,7 +173,7 @@ partial class MainForm
         };
         if (Array.IndexOf(known, t) < 0)
         {
-            PvAudit(TextClean.Clean(t, 40), "unknown");
+            PvAudit("other", "refused (unknown call)");
             return Err("unknown call (no script execution API exists)");
         }
         int caller = pid > 0 ? UiCallerSession(pid) : 0;
@@ -202,18 +209,28 @@ partial class MainForm
     async Task<string> PvAgentRoute(string t, JsonElement r, int caller)
     {
         int asked = r.TryGetProperty("session", out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out int x) ? x : 0;
-        int id = PreviewTarget.Pick(caller, asked, pvOnScreen, s => sessPid.ContainsKey(s) || pvPanes.ContainsKey(s), out string why);
-        if (!PvAgentSwitch)
-        {
-            PvAudit(t, "refused (switch off)");
-            return Err(AgentOff + PvAskOwner(caller, false), "disabled");
-        }
+        int id = PreviewTarget.Pick(
+            caller,
+            asked,
+            pvOnScreen,
+            Array.IndexOf(ActCalls, t) >= 0,
+            s => sessPid.ContainsKey(s) || pvPanes.ContainsKey(s),
+            out string why
+        );
         if (id == 0)
         {
             PvAudit(t, "refused (session)");
             return Err(why, "refused");
         }
-        var pane = t == "preview.open" ? PvPaneOrNew(id) : PvPane(id);
+        var pane = PvPane(id);
+        bool signed = pane?.PvSignedIn ?? PvKeep;
+        if (!(pane?.PvAgentAllowed ?? (pvYes.Sees(id) && !signed)))
+        {
+            PvAudit(t, (signed ? "refused (signed in)" : "refused (switch off)") + " session " + id);
+            return Err((signed ? SignedInOff : AgentOff) + PvAskOwner(caller, false), "disabled");
+        }
+        if (t == "preview.open")
+            pane = PvPaneOrNew(id);
         if (pane != null)
             return await pane.AgentCall(t, r, caller);
         PvAudit(t, "no preview");
@@ -248,7 +265,15 @@ partial class MainForm
         return " Chilli asks the owner now (\"Needs you\" in the title bar). Tell them, and try again when they allowed it.";
     }
 
+    const string SignedInOff =
+        "Agent access is off while the preview is signed in. The owner can allow it in the preview pane for as long as this preview stays open.";
+
+    static readonly string[] ActCalls = { "preview.click", "preview.type", "preview.key", "preview.scroll" };
+
     static readonly object auditLock = new object();
+    const int MaxRefusedLines = 30; // in a minute, so that refused calls cannot push the rest out of the log
+    static long auditMinute;
+    static int auditRefused;
 
     static void PvAudit(string call, string result)
     {
@@ -259,6 +284,15 @@ partial class MainForm
             string f = Path.Combine(d, "preview-agent.log");
             lock (auditLock)
             {
+                if (result.StartsWith("refused", StringComparison.Ordinal))
+                {
+                    long minute = Environment.TickCount64 / 60000;
+                    if (minute != auditMinute)
+                        auditRefused = 0;
+                    auditMinute = minute;
+                    if (++auditRefused > MaxRefusedLines)
+                        return;
+                }
                 var fi = new FileInfo(f);
                 if (fi.Exists && fi.Length > PvAuditMax)
                     File.Move(f, f + ".1", true);
@@ -278,9 +312,6 @@ partial class MainForm
                 : none;
         }
 
-        const string SignedInOff =
-            "Agent access is off while the preview is signed in. The owner can allow it in the preview pane for as long as this preview stays open.";
-
         void PvAudit(string call, string result)
         {
             MainForm.PvAudit(call, result + " session " + Session);
@@ -289,11 +320,6 @@ partial class MainForm
         public async Task<string> AgentCall(string t, JsonElement r, int caller)
         {
             int sign0 = pvSignGen;
-            if (f.PvAgentSwitch && !PvAgentAllowed)
-            {
-                PvAudit(t, "refused (signed in)");
-                return Err(SignedInOff, "disabled");
-            }
             if (!PvAgentAllowed)
             {
                 PvAudit(t, "refused (switch off)");
@@ -374,7 +400,7 @@ partial class MainForm
                     break;
                 case "preview.open":
                 {
-                    var chk = PreviewUrl.AgentCheck(S("url"), f.PvAllowHosts(), f.pvOwnerDirs);
+                    var chk = PreviewUrl.AgentCheck(S("url"), f.PvAllowHosts(), f.PvOwnerDirs(Session));
                     if (!chk.Ok)
                     {
                         res = Err("refused: " + chk.Why, "refused");
@@ -522,7 +548,7 @@ partial class MainForm
             if (!PvAgentAllowed || pvSignGen != sign0)
             {
                 PvAudit(t, "refused (turned off meanwhile)");
-                return Err(f.PvAgentSwitch ? SignedInOff : "Access to the preview was turned off.");
+                return Err(PvSignedIn ? SignedInOff : "Access to the preview was turned off.", "disabled");
             }
             PvAudit(t, res.StartsWith("{\"ok\":true") ? "ok" : "failed");
             // the pane flashes its "Agents can see this preview" sign

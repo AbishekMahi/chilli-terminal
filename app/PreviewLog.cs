@@ -133,7 +133,7 @@ static class PreviewAx
                 {
                     sb.Append(' ', Math.Min(depth, MaxIndent) * 2).Append("- ").Append(role.Length > 0 ? role : "node");
                     if (name.Length > 0)
-                        sb.Append(": ").Append(PreviewRedact.Cap(name, MaxName));
+                        sb.Append(": ").Append(PreviewRedact.Cap(name, MaxName).Replace("[e", "[ e")); // no made-up numbers
                     if (
                         refs != null
                         && PreviewInput.Usable(role)

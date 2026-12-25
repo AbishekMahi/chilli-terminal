@@ -60,6 +60,43 @@ static class PreviewInputTests
                 && PreviewInput.Middle("{\"quads\":[]}") == null
                 && PreviewInput.Middle("{}") == null
         );
+        T(
+            "click: what is hit must be the element or in it",
+            () =>
+            {
+                const string n =
+                    "{\"node\":{\"backendNodeId\":5,\"children\":[{\"backendNodeId\":6,\"shadowRoots\":[{\"backendNodeId\":7}]}]}}";
+                return PreviewInput.Holds(n, 5)
+                    && PreviewInput.Holds(n, 7)
+                    && !PreviewInput.Holds(n, 8)
+                    && !PreviewInput.Holds(n, 0)
+                    && !PreviewInput.Holds("{}", 5);
+            }
+        );
+        T(
+            "a yes counts for one session",
+            () =>
+            {
+                var y = new PreviewYes();
+                bool off = !y.Sees(1) && !y.Acts(1);
+                y.Set(1, true, true);
+                bool one = y.Sees(1) && y.Acts(1) && !y.Sees(2) && !y.Acts(2);
+                y.Set(1, true, false);
+                one &= y.Sees(1) && !y.Acts(1);
+                y.Forget(1);
+                return off && one && !y.Sees(1);
+            }
+        );
+        T(
+            "config.json: agents look from the start, never act, and a no counts",
+            () =>
+            {
+                var y = new PreviewYes { Start = true };
+                bool all = y.Sees(1) && !y.Acts(1);
+                y.Set(1, false, false);
+                return all && !y.Sees(1) && y.Sees(2);
+            }
+        );
         const string tree =
             "{\"nodes\":[{\"nodeId\":\"1\",\"role\":{\"value\":\"RootWebArea\"},\"name\":{\"value\":\"Shop\"},\"backendDOMNodeId\":2,\"childIds\":[\"3\",\"4\",\"5\"]},"
             + "{\"nodeId\":\"3\",\"parentId\":\"1\",\"role\":{\"value\":\"button\"},\"name\":{\"value\":\"Pay [e99]\"},\"backendDOMNodeId\":7},"
@@ -71,7 +108,7 @@ static class PreviewInputTests
             {
                 var refs = new List<int>();
                 string s = PreviewAx.Outline(tree, 10000, refs);
-                return s == "- RootWebArea: Shop\n  - button: Pay [e99] [e7]\n  - heading: Cart\n  - textbox [e9]\n"
+                return s == "- RootWebArea: Shop\n  - button: Pay [ e99] [e7]\n  - heading: Cart\n  - textbox [e9]\n"
                     && refs.SequenceEqual(new[] { 7, 9 });
             }
         );

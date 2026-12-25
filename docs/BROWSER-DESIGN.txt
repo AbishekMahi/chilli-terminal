@@ -39,8 +39,8 @@ Code: app/PreviewList.cs (one preview for each session, both systems), app/Previ
    Kept apart    no messages or objects between the page and Chilli, no downloads, permissions, password saving, sign-in
                  windows or extensions. DevTools only with preview.devtools.
    Certificates  never accepted silently. "Trust for this session" works for this PC only and belongs to that one certificate.
-   Agents        own pipe, off at the start, visible while on, one log line per call, no call that runs script. Clicking and
-                 typing has a second switch. A program inside a session reaches only the preview of that session; Chilli
+   Agents        own pipe, off at the start, visible while on, one log line per call, no call that runs script. Both
+                 switches count for one session. Clicking and typing has a second switch. A program inside a session reaches only the preview of that session; Chilli
                  finds out from the process which session it is in. Input is checked again right before it is sent.
    Debug port    there is none, on purpose. It would open Chilli's own page to every program on the PC.
 
@@ -59,7 +59,8 @@ Code: app/PreviewList.cs (one preview for each session, both systems), app/Previ
    - With "Allow external resources" on, a public name could point into your network.
    - Every program that runs as you can use the agent pipe while it is on, and can read the folder with kept sign-ins.
    - An agent that may click can press every button of your local page, also one that deletes something there.
-   - A program that runs as you outside of a session can name any session.
+   - A program outside of a session can name any session, and a program in a session can start one outside of it. So the
+     boundary between sessions is your yes: it counts for one session, and agents get nothing from sessions without it.
    - It is not proven that the engine reports every file that a local .html page loads.
    - A page you opened can link to another localhost port, and the browser sends the cookies along.
    - Imported cookies cannot be wiped from memory, only released.

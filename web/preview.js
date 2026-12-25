@@ -406,6 +406,7 @@
     return [f[0].replace("{a}", a), [f[1], waits ? RETRY : ""].filter(Boolean).join(" "), btns];
   }
   function trust(o) {
+    const sid = S.sid;
     choose(
       "Trust this certificate?",
       "Only do this for your own local dev server. The certificate of " +
@@ -415,7 +416,7 @@
         "…) will be accepted until Chilli closes.",
       [
         ["Cancel", null],
-        ["Trust", "danger", () => send({ op: "trustCert", key: o.key, fp: o.fp })],
+        ["Trust", "danger", () => send({ op: "trustCert", key: o.key, fp: o.fp, sid })],
       ],
     );
   }
@@ -631,12 +632,16 @@
   }
   // act: also clicking and typing
   function setAgent(on, act) {
+    // the answer is for the session of the question, also when another one is on the screen by then
+    const sid = S.sid,
+      name = "Session " + sid + " (" + (byId[sid] ? tabTitle(byId[sid]) : "") + "): ";
     if (!on) return send({ op: "agent", on: false });
     if (S.signed) {
       const gen = S.signGen;
       return askSafe(
         act ? "Let agents use the signed-in preview?" : "Let agents see the signed-in preview?",
-        "Agents are blocked because this preview is signed in as you" +
+        name +
+          "agents are blocked because this preview is signed in as you" +
           (S.keep ? " and keeps its sign-ins" : " with sign-ins you imported") +
           osT(
             ". If you allow it, they can see everything these pages show you, " +
@@ -648,7 +653,7 @@
           [
             act ? "Allow to use it" : "Allow until I close it",
             "danger",
-            () => send({ op: "agent", on: true, act: !!act, gen }),
+            () => send({ op: "agent", on: true, act: !!act, gen, sid }),
           ],
         ],
       );
@@ -656,18 +661,20 @@
     if (act)
       return askSafe(
         "Let agents click and type in the preview?",
-        "Programs running as you (such as Claude, through Chilli) can then use the pages in the preview like you do: press buttons, fill in fields, send forms. What a button does, it really does. They can also read the preview. Only pages of this computer. A label shows while this is on; every call is logged (without content). It ends when you turn it off or close Chilli.",
+        name +
+          "programs running as you (such as Claude, through Chilli) can then use the pages in this preview like you do: press buttons, fill in fields, send forms. What a button does, it really does. They can also read it. Only pages of this computer, and only this session. A label shows while this is on; every call is logged (without content). It ends when you turn it off or close the session.",
         [
           ["Cancel", null],
-          ["Allow", "go", () => send({ op: "agent", on: true, act: true })],
+          ["Allow", "go", () => send({ op: "agent", on: true, act: true, sid })],
         ],
       );
     askSafe(
       "Let agents see this preview?",
-      "Programs running as you (such as Claude, through Chilli) can then read this preview's address, page text, console and failed requests, take screenshots, reload it and open other local addresses in it. They cannot run script in the page or reach other sites. A label shows while this is on; every call is logged (without content). Turn it off any time.",
+      name +
+        "programs running as you (such as Claude, through Chilli) can then read this preview's address, page text, console and failed requests, take screenshots, reload it and open other local addresses in it. They cannot run script in the page or reach other sites. It counts for this session only. A label shows while this is on; every call is logged (without content). Turn it off any time.",
       [
         ["Cancel", null],
-        ["Allow", "go", () => send({ op: "agent", on: true })],
+        ["Allow", "go", () => send({ op: "agent", on: true, sid })],
       ],
     );
   }
@@ -947,13 +954,13 @@
         const open = () => {
           NeedsYou.drop(key);
           if (active !== t) activate(t);
-          openPreview().then(() => S.sid === sid && setAgent(true, !!o.act));
+          openPreview("", { still: true }).then(() => S.sid === sid && setAgent(true, !!o.act));
         };
         NeedsYou.put({
           key,
           open: sid,
           title: o.act ? "An agent wants to use the preview" : "An agent wants to see the preview",
-          where: tabTitle(t),
+          where: "Session " + sid + " · " + tabTitle(t),
           text: o.act
             ? "It wants to click and type in the page of this session."
             : "It wants to open, read and take pictures of web pages of this computer.",

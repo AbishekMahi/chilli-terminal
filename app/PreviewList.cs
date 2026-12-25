@@ -98,6 +98,7 @@ partial class MainForm
         switch (op)
         {
             case "close":
+            case "gone": // the session was closed
                 PvRemove(sid);
                 return;
             case "rect":

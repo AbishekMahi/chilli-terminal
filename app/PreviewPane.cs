@@ -104,8 +104,9 @@ partial class MainForm
         }
 
         // A signed-in preview needs a yes of its own (app/PreviewSignin.cs).
-        bool PvAgentAllowed => f.PvAgentSwitch && (!PvSignedIn || pvSignOk);
-        bool PvAgentMayAct => PvAgentAllowed && f.pvAgentAct && (!PvSignedIn || pvSignAct);
+        public bool PvAgentAllowed => PvSignedIn ? pvSignOk : f.pvYes.Sees(Session);
+        bool PvAgentMayAct => PvSignedIn ? pvSignOk && pvSignAct : f.pvYes.Acts(Session);
+        bool pvFreshFirst; // frames of the page may be older than the yes, so agents wait until it was loaded again
 
         void PvPost(object o)
         {
@@ -161,7 +162,7 @@ partial class MainForm
                     imported = pvImported,
                     signed = PvSignedIn,
                     signGen = pvSignGen,
-                    agentPaused = f.PvAgentSwitch && !PvAgentAllowed,
+                    agentPaused = f.pvYes.Sees(Session) && !PvAgentAllowed,
                     busy = f.pvKeepBusy,
                     blank = pcore != null && !pvNavigated,
                     suspended = pcore != null && SafeSuspended(),
@@ -534,7 +535,7 @@ partial class MainForm
             string d = Path.GetDirectoryName(chk.Path);
             if (string.IsNullOrEmpty(d))
                 return;
-            var known = f.pvOwnerDirs;
+            var known = f.PvOwnerDirs(Session);
             if (!known.Exists(x => string.Equals(x, d, StringComparison.OrdinalIgnoreCase)))
             {
                 known.Add(d);
@@ -600,12 +601,13 @@ partial class MainForm
 
         bool PvAgentMayRead()
         {
-            return pcore == null || PreviewUrl.AgentCheck(pcore.Source ?? "", f.PvAllowHosts(), f.pvOwnerDirs).Ok;
+            return pcore == null || !pvFreshFirst && PreviewUrl.AgentCheck(pcore.Source ?? "", f.PvAllowHosts(), f.PvOwnerDirs(Session)).Ok;
         }
 
         // Every console and network entry is marked, when it is made, with whether agents may read the page that made it.
         PreviewHistory pvHistory;
-        PreviewHistory PvHist => pvHistory ??= new PreviewHistory(u => PreviewUrl.AgentCheck(u, f.PvAllowHosts(), f.pvOwnerDirs).Ok);
+        PreviewHistory PvHist =>
+            pvHistory ??= new PreviewHistory(u => PreviewUrl.AgentCheck(u, f.PvAllowHosts(), f.PvOwnerDirs(Session)).Ok);
 
         // Called when a navigation starts and ends. When a page that agents may not read is left, its open requests stay hidden
         // for good, and agents read nothing until the navigation ends.
@@ -874,7 +876,11 @@ partial class MainForm
             st.AreDefaultContextMenusEnabled = true;
             c.NavigationStarting += (s, e) =>
             {
-                var chk = PreviewUrl.Check(e.Uri, f.PvAllowHosts());
+                // What an agent clicks leads only where the agent may go itself.
+                var chk =
+                    pvActing && e.Uri != "about:blank"
+                        ? PreviewUrl.AgentCheck(e.Uri, f.PvAllowHosts(), f.PvOwnerDirs(Session))
+                        : PreviewUrl.Check(e.Uri, f.PvAllowHosts());
                 if (!chk.Ok && e.Uri != "about:blank")
                 {
                     e.Cancel = true;
@@ -912,6 +918,8 @@ partial class MainForm
                     return;
                 pvWaiting = false;
                 pvFirst = false;
+                pvFreshFirst = false;
+                pvRefs.Clear();
                 PvState();
             };
             c.FrameNavigationStarting += (s, e) =>
@@ -983,18 +991,9 @@ partial class MainForm
                     e.Action = CoreWebView2ServerCertificateErrorAction.AlwaysAllow;
                     return;
                 }
-                e.Action = CoreWebView2ServerCertificateErrorAction.Default; // the normal error page
+                e.Action = CoreWebView2ServerCertificateErrorAction.Default; // it does not open
                 if (chk.Ok && chk.Kind == "http")
-                    PvPost(
-                        new
-                        {
-                            ev = "certError",
-                            key,
-                            fp,
-                            url = PreviewRedact.Url(e.RequestUri),
-                            status = e.ErrorStatus.ToString(),
-                        }
-                    );
+                    pvBadCert = new { key, fp }; // the message offers to trust it
             };
             c.ContextMenuRequested += (s, e) =>
             {

@@ -126,12 +126,12 @@ It **cannot** run script in your page, read cookies or reach other sites.
 
 Agents use the command `chilli-cli preview` ([BROWSER-AGENT-API.txt](BROWSER-AGENT-API.txt)); Claude Code sessions started in Chilli know about it. An agent gets the preview of its own session, not those of others. When the switch it needs is off, Chilli puts the question into **Needs you**, at most every ten minutes for each session.
 
-- **Off by default.** Turn it on with … > **Let agents see this preview** (Chilli asks first), or set `"preview": { "allowAgent": true }` in config.json.
+- **Off by default, and for one session at a time.** Turn it on with … > **Let agents see this preview** (Chilli asks first). It ends when you turn it off or close the session. `"preview": { "allowAgent": true }` in config.json lets agents look in every session from the next start of the window.
 - **Let agents click and type here** is a switch of its own, also off by default. What a button on your page does, it really does.
 - While it is on, the pane shows **Agents can see this preview** or **Agents can use this preview**. It flashes on every call; click it to turn access off.
 - **While the preview is signed in** (kept or imported sign-ins) agents are blocked, even with the switch on. Click **Agents blocked: signed in** to allow them until you close the preview. They then see what the signed-in pages show. No call returns cookies or storage, but a page that an agent wrote itself on this PC could show it the sign-in.
 - Every call is logged without content in `%LOCALAPPDATA%\Chilli\logs\preview-agent.log`.
-- Any program running as you can use it while it is on.
+- Any program running as you can use the preview of a session you allowed.
 
 ## Settings (`%APPDATA%\Chilli\config.json`)
 

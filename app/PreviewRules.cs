@@ -179,12 +179,47 @@ static class PreviewSleep
     }
 }
 
+// What the user allowed agents to do in the previews that are not signed in. A yes is for one session and ends with it.
+sealed class PreviewYes
+{
+    readonly Dictionary<int, bool> act = new Dictionary<int, bool>(); // by session, true = also click and type
+    readonly HashSet<int> no = new HashSet<int>();
+    public bool Start; // config.json lets agents look from the start
+
+    public bool Sees(int session)
+    {
+        return act.ContainsKey(session) || Start && !no.Contains(session);
+    }
+
+    public bool Acts(int session)
+    {
+        return act.TryGetValue(session, out bool a) && a;
+    }
+
+    public void Set(int session, bool see, bool mayAct)
+    {
+        act.Remove(session);
+        no.Remove(session);
+        if (see)
+            act[session] = mayAct;
+        else
+            no.Add(session);
+    }
+
+    public void Forget(int session)
+    {
+        act.Remove(session);
+        no.Remove(session);
+    }
+}
+
 // Which session's preview a call is about. A program in a session gets the preview of that session and no other one.
 static class PreviewTarget
 {
     // caller: the session the program runs in, 0 when unknown. asked: the session in the call, 0 when there is none.
     // shown: the session whose preview is on the screen, 0 for none. 0 = refused, and why says so.
-    public static int Pick(int caller, int asked, int shown, Func<int, bool> exists, out string why)
+    // acts: it clicks or types, so an unknown program has to name the session.
+    public static int Pick(int caller, int asked, int shown, bool acts, Func<int, bool> exists, out string why)
     {
         why = "";
         if (caller > 0)
@@ -201,7 +236,7 @@ static class PreviewTarget
             why = "no such session";
             return 0;
         }
-        if (shown > 0)
+        if (shown > 0 && !acts)
             return shown;
         why = "say which session (\"session\": its number)";
         return 0;

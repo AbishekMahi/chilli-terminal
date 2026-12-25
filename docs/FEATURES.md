@@ -544,7 +544,7 @@ Claude and other agents can open a local page in the preview of their session, r
 
 How to use:
 
-1. Both switches are off by default. When an agent needs one, Chilli asks in "Needs you"; click Allow. Or use … > Let agents see this preview, and … > Let agents click and type here.
+1. Both switches are off by default and count for one session. When an agent needs one, Chilli asks in "Needs you"; click Allow. Or use … > Let agents see this preview, and … > Let agents click and type here.
 2. Then just ask, for example: open my site in the preview, check it at phone width and fix the errors in the console. Commands for agents: chilli-cli preview help.
 3. To let agents look from the start: put "preview": {"allowAgent": true} in config.json. Clicking and typing always needs your click first.
 4. While it is on the pane shows "Agents can see this preview" or "Agents can use this preview"; click it to turn access off.
