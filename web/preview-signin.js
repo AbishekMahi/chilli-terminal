@@ -275,7 +275,6 @@
         "You turned this on for pages of this PC. Websites are still forgotten when you close them.",
         btn("Turn on…", () => S.askKeep(true, true), s.busy),
       );
-    if (s.keep) {
     // WebKit neither saves passwords for other programs nor takes a file here
     if (s.keep && !Os.mac) {
       const pw = mk("button", "tg" + (s.passwords ? " on" : ""));
