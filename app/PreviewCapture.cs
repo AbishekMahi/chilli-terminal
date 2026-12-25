@@ -80,7 +80,7 @@ partial class MainForm
         }
 
         // What a website or a signed-in preview does before the user allowed agents stays hidden from them for good.
-        bool PvAgentMayTag => !PvSignedIn && !pvWeb || PvAgentAllowed;
+        bool PvAgentMayTag => !pvLocalAnswer && (!PvSignedIn && !pvWeb || PvAgentAllowed);
 
         static string Now()
         {
@@ -214,7 +214,10 @@ partial class MainForm
         }
 
         // Follows every request until it ends. Only failed, blocked and slow ones go into the log, without headers or content.
-        bool pvLocalAnswer; // a part of the website came from this PC or its network after all, so agents do not see the page
+        // A part of the website came from this PC or its network after all. Agents then see nothing of this web view until it ends: a
+        // navigation that never arrives would leave the page as it is.
+        bool pvLocalAnswer;
+        bool pvWebChecked; // the website was loaded while agents were allowed, so its names were looked up
 
         // A name can point somewhere else between the look-up and the request, so the address that answered is checked too.
         // A proxy on this PC looks the same: agents then cannot use websites, the user can.
@@ -223,8 +226,14 @@ partial class MainForm
             if (!pvWeb || Js(response, "statusText") == BlockedText || !IsHttp(Js(response, "url")))
                 return;
             string ip = Js(response, "remoteIPAddress").Trim('[', ']');
-            if (IPAddress.TryParse(ip, out var a) && !PreviewUrl.AddressesPublic(new[] { a }))
-                pvLocalAnswer = true;
+            if (pvLocalAnswer || !IPAddress.TryParse(ip, out var a) || PreviewUrl.AddressesPublic(new[] { a }))
+                return;
+            pvLocalAnswer = true;
+            PvHist.HideRequests(pvPending.Keys);
+            pvCons.Clear();
+            pvNet.Clear();
+            pvSentCons = pvCons.LastSeq;
+            pvSentNet = pvNet.LastSeq;
         }
 
         void PvOnNet(string kind, string json)

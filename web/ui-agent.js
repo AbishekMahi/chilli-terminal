@@ -890,8 +890,7 @@
         if (dir) t.exs = exFresh({ on: true, pin: { path: p, tab: t.id, cwd: t.cwd } });
         else {
           const old = (t.vs && t.vs.tabs) || [];
-          if (mode === "editor") V.edit.add(p);
-          t.vs = { path: p, line, tabs: old.includes(p) ? old : [...old, p] };
+          t.vs = { path: p, line, edit: mode === "editor", tabs: old.includes(p) ? old : [...old, p] };
         }
         return;
       }

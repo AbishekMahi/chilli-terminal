@@ -819,6 +819,8 @@ partial class MainForm
         {
             PvPickDone();
             pvClosing = true;
+            pvLocalAnswer = false;
+            pvWebChecked = false;
             pvPendingUrl = null;
             PvWatch(null);
             pvRetry.Stop();
@@ -1058,7 +1060,7 @@ partial class MainForm
                 pvFail = "";
                 pvHttp = 0;
                 pvRetry.Stop();
-                pvLocalAnswer = false;
+                pvWebChecked = pvWeb && PvAgentAllowed;
                 PvAgentNav(false); // here pcore.Source is still the page being left
                 pvLoadWatch.Restart();
                 pvLoadMs = -1;

@@ -694,7 +694,9 @@ partial class MainForm
                 PvAgentChanged(false, false, -1);
                 return;
             }
-            if (PvAgentAllowed && pcore != null && !pvCdpOn && f.PvAllowHosts().Count > 0)
+            // a website that was opened before the yes is loaded again, so that its names are checked
+            bool again = pvWeb ? !pvWebChecked : !pvCdpOn && f.PvAllowHosts().Count > 0;
+            if (PvAgentAllowed && pcore != null && again)
             {
                 pvFreshFirst = true;
                 PvReload();
@@ -706,6 +708,8 @@ partial class MainForm
         public void PvAgentChanged(bool on, bool act, int gen)
         {
             bool was = PvAgentAllowed;
+            if (!was)
+                pvWebChecked = false;
             pvSignOk = on && PvSignedIn && pcore != null && gen == pvSignGen;
             pvSignAct = pvSignOk && act;
             if (!was && PvAgentAllowed && pcore != null && f.PvAllowHosts().Count > 0)
