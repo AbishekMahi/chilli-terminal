@@ -74,7 +74,8 @@ partial class MainForm
         if (p == null || !p.PvSignedIn)
             return;
         p.PvAgentChanged(true, true, gen);
-        PvAudit("switch", "on, the signed-in page of session " + session + " (owner)");
+        if (p.PvAgentAllowed)
+            PvAudit("switch", "on, the signed-in page of session " + session + " (owner)");
     }
 
     List<string> PvOwnerDirs(int session)

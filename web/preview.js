@@ -975,7 +975,7 @@
         (byId[sid] ? tabTitle(byId[sid]) : "") +
         "): Claude and other programs running as you can then open any website here, pages of this PC and files in the folders you opened, read them, take pictures, click, type, send forms and use the tabs. Where you are signed in, they do it as you. " +
         (signed
-          ? "This preview is signed in: they can also use the page you have open now, until you close it. A page that an agent wrote itself could show it the sign-in. "
+          ? "This preview is signed in: they can also use this tab with your sign-ins, including other pages of this PC, until you close it. A page that an agent wrote itself could show it the sign-in. "
           : "") +
         "Text on a website can try to trick an agent, so sign in only where that is fine. Chilli never gives them cookies or saved passwords, a label shows while this is on, and every call is logged. Allow counts for this session. Always allow counts for every session, also after a restart, until you turn it off in Settings > Preview.",
       [
@@ -1438,7 +1438,7 @@
   };
   P.agentsIn = () => {
     const g = active && groups.get(active.id);
-    return !!g && g.list.some(s => s.agent);
+    return !!g && g.list.some(s => s.agent || s.agentWeb);
   };
   P.isOpen = () => {
     const s = cur();
