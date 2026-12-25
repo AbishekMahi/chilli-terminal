@@ -252,6 +252,9 @@ partial class MainForm
                     else
                         PvPickStop();
                     break;
+                case "still":
+                    PvStill((int)D("n"));
+                    break;
                 case "pickSave":
                     PvPickSave();
                     break;
@@ -1266,6 +1269,28 @@ try{new PerformanceObserver(l=>{for(const e of l.getEntries()){const s=e.respons
 """;
 
         // ---- Picture, and reload when files change ----
+
+        // Chilli shows it in place of the page while a menu or dialog lies over it. It is never written anywhere.
+        async void PvStill(int n)
+        {
+            string picture = "";
+            try
+            {
+                var img = await pv.TakeSnapshotAsync(null);
+                using (var rep = new NSBitmapImageRep(img.AsTiff()))
+                using (var d = rep.RepresentationUsingTypeProperties(NSBitmapImageFileType.Jpeg, new NSDictionary()))
+                    picture = "data:image/jpeg;base64," + Convert.ToBase64String(d.ToArray());
+            }
+            catch { } // without a picture the place stays empty until the menu closes
+            PvPost(
+                new
+                {
+                    ev = "still",
+                    n,
+                    picture,
+                }
+            );
+        }
 
         async void PvShot()
         {

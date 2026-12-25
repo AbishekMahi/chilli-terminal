@@ -190,6 +190,19 @@ body.pvmax #body #view {
     0 10px 30px var(--shade);
   border-radius: 4px;
 }
+.pvstill {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 0 0;
+}
+/* while an agent takes a picture of the window: it may not see the page this way */
+body.noshot .pvstill,
+body.noshot .pvask img {
+  visibility: hidden;
+}
 .pvph {
   position: absolute;
   inset: 0;

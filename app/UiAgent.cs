@@ -633,7 +633,17 @@ partial class MainForm
                                 throw new InvalidOperationException("a tab of another machine is open");
                             if (await core.ExecuteScriptAsync("window.Machines?Machines.visible():true") != "false")
                                 throw new InvalidOperationException("something of another machine is on screen");
-                            await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, ms);
+                            // pictures of the preview stay out: it can show a website, or a page where the user is signed in
+                            if (await core.ExecuteScriptAsync("document.body.classList.add('noshot'),true") != "true")
+                                throw new InvalidOperationException("the window is not ready");
+                            try
+                            {
+                                await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, ms);
+                            }
+                            finally
+                            {
+                                _ = core.ExecuteScriptAsync("document.body.classList.remove('noshot')");
+                            }
                             if (ms.Length == 0)
                                 throw new InvalidOperationException("no image");
                             if (ms.Length > MaxShotBytes)

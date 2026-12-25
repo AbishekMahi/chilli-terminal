@@ -27,7 +27,7 @@ Code: app/PreviewList.cs (one preview for each session, both systems), app/Previ
 
 3. DISPLAY
    The page keeps a place free in the viewer and tells the window its size. The window puts the preview control there. It lies
-   above the page, so it is hidden while a menu or dialog is open. Device sizes set the real width and then scale the picture
+   above the page, so a picture of the page takes its place while a menu or dialog is open. Device sizes set the real width and then scale the picture
    to fit. No script is added to your page.
    Chilli shortcuts with Ctrl+Shift, Alt or function keys still work while the preview has the focus. Plain Ctrl shortcuts go
    to your page.

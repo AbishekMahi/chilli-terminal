@@ -383,6 +383,56 @@ const SCENES = [
     },
   },
   {
+    // a menu over the page: the page stays to be seen as a picture, and is itself again when the menu closes
+    name: "preview-behind-menu",
+    go: async p => {
+      const shows = () =>
+        p.ev(
+          `(l=>JSON.stringify([l.length&&l[l.length-1].show,!document.querySelector(".pvstill").hidden,document.querySelector(".pvph").textContent]))(__sent.filter(m=>m[0]==="J").map(m=>JSON.parse(m.slice(1))).filter(o=>o.op==="rect"))`,
+        );
+      const must = async (what, want) => {
+        const got = await shows();
+        if (got !== want) throw new Error("menu: " + what + ": " + got + ", not " + want);
+      };
+      await p.ev(
+        `window.__page=(()=>{const c=document.createElement("canvas");c.width=460;c.height=700;const x=c.getContext("2d");x.fillStyle="#fbf7ef";x.fillRect(0,0,460,700);x.fillStyle="#1b0f33";x.font="600 34px sans-serif";x.fillText("Your releases,",28,120);x.fillText("on one page.",28,164);x.fillStyle="#4b34c9";x.fillRect(28,200,150,44);return c.toDataURL("image/jpeg")})();
+        window.__late=0;__reply.preview=o=>o.op==="still"&&!__late?{t:"preview",ev:"still",sid:o.sid,tab:o.tab,n:o.n,picture:__page}:null;openPreview()`,
+      );
+      await p.wait(400);
+      await p.host({
+        t: "preview",
+        ev: "state",
+        open: true,
+        web: true,
+        url: "https://example.org/",
+        title: "Example",
+        loadMs: 90,
+      });
+      await p.wait(150);
+      await must("the page", '[true,false,""]');
+      await p.click('.pvbar [title="More"]');
+      await p.wait(300);
+      await must("its picture under the menu", '[false,true,""]');
+      await p.ev("$('#menu').classList.remove('on')");
+      await p.wait(500);
+      await must("the page again", '[true,false,""]');
+      // the picture does not come: the menu is not held back for long
+      await p.ev("window.__late=1");
+      await p.click('.pvbar [title="More"]');
+      await p.wait(700);
+      await must("no picture", '[false,false,""]');
+      await p.ev("$('#menu').classList.remove('on');window.__late=0");
+      await p.wait(400);
+      await p.click('.pvbar [title="More"]');
+      await p.wait(300);
+      await must("the picture the next time", '[false,true,""]');
+      const pic = await p.ev(
+        "(i=>[i.naturalWidth>400,i.getBoundingClientRect().height>300,document.querySelector('.pvbar input').value].join())(document.querySelector('.pvstill'))",
+      );
+      if (pic !== "true,true,https://example.org/") throw new Error("menu: the picture is not seen: " + pic);
+    },
+  },
+  {
     // an address that a terminal printed is offered only while something answers there
     name: "preview-dead-address",
     go: async p => {

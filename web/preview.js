@@ -1,6 +1,7 @@
 // The preview pane, loaded on first use by preview-boot.js. The page shown is not in this document: the window places a separate
 // browser control (own profile, allow-list) over the .pvframe box and is told where that box is (ResizeObserver, no polling).
-// The control draws above everything here, so it is hidden while a menu, dialog or panel overlaps the box (MutationObserver).
+// The control draws above everything here, so while a menu, dialog or panel overlaps the box (MutationObserver) a picture of the
+// page takes its place.
 // Every session has its own preview with one or more tabs, and every tab its own state (S is the one on the screen).
 // Everything shown here comes from the window as data and is put in the page with textContent only.
 (function () {
@@ -43,6 +44,7 @@
     rot: !!store.get("preview.rot", false),
     custom: store.get("preview.custom", { w: 1280, h: 800 }),
     overlay: false,
+    still: 0, // the number of the picture that is awaited; the page stays until it is here. -1: asked, not awaited any more
     shown: false,
     banner: null,
     note: null,
@@ -181,7 +183,10 @@
     els.phT = mk("div", "t");
     els.phL = mk("div", "pvseen");
     els.ph.append(els.phH, els.phT, els.phL);
-    els.frame.appendChild(els.ph);
+    els.still = mk("img", "pvstill");
+    els.still.alt = "";
+    els.still.hidden = true;
+    els.frame.append(els.ph, els.still);
     els.info = mk("div", "pvinfo");
     els.stage.append(els.frame, els.info);
     els.dbgBox = mk("div", "pvdbg");
@@ -371,6 +376,41 @@
     P.measure();
   }
 
+  // ---------------- a picture of the page while something of Chilli lies over it ----------------
+  const STILL_WAIT_MS = 400;
+  let stillN = 0,
+    stillT = 0;
+  function askStill() {
+    const s = S,
+      n = (s.still = ++stillN);
+    send({ op: "still", n });
+    clearTimeout(stillT);
+    stillT = setTimeout(() => s.still === n && endStill(s), STILL_WAIT_MS);
+  }
+  function endStill(s) {
+    s.still = -1; // asked once for each menu, else a page without a picture would stay above it
+    if (s === S) sendRect();
+  }
+  async function onStill(o) {
+    const s = S,
+      img = els.still;
+    if (quiet || !img || !o.picture || s.still !== o.n) return;
+    img.src = o.picture;
+    await img.decode().catch(() => {});
+    if (s.still !== o.n) return;
+    img.hidden = false;
+    endStill(s);
+  }
+  // The page is back above it, so it is not seen going.
+  function dropStill() {
+    const img = els.still;
+    if (!img || img.hidden) return;
+    setTimeout(() => {
+      if (S.shown) img.hidden = true;
+      if (S.shown) img.removeAttribute("src");
+    }, 250);
+  }
+
   // ---------------- rectangle to the host ----------------
   P.measure = function () {
     if (raf) return;
@@ -390,7 +430,12 @@
     document.body.classList.toggle("pvside", side);
     if (side) document.body.style.setProperty("--pvr", Math.round(innerWidth - vl) + "px");
     S.overlay = viewOn && overlayOver(r);
-    const show = viewOn && !S.overlay && S.open && !S.blank && !S.fail && !S.waiting && r.width > 4 && r.height > 4;
+    const page = viewOn && S.open && !S.blank && !S.fail && !S.waiting && r.width > 4 && r.height > 4;
+    if (!page || !S.overlay) S.still = 0;
+    else if (S.shown && !S.still && els.still.hidden) askStill();
+    const show = page && (!S.overlay || S.still > 0);
+    if (!page) els.still.hidden = true;
+    else if (!S.overlay) dropStill();
     if (show !== S.shown) {
       S.shown = show;
       drawPh();
@@ -475,7 +520,6 @@
           );
       btns = seen.map(x => [plain(x.url), () => P.go(x.url), "Open " + x.url + " (" + x.name + ")"]);
     } else if (S.waiting) text = "Opening " + plain(S.url) + "…";
-    else if (S.overlay) text = "Preview hidden while a menu or dialog is open";
     // the same card is not drawn twice, so a button keeps the focus and a screen reader says it once
     const key = JSON.stringify([S.sid, head, text, btns.map(b => b[0])]);
     if (els.ph.dataset.key === key) return;
@@ -1025,6 +1069,9 @@
         break;
       case "pickSaved":
         if (S.pick && S.pick.saved) S.pick.saved(o.path || "");
+        break;
+      case "still":
+        onStill(o);
         break;
       case "newTab": {
         // the user clicked a link that wants a window of its own

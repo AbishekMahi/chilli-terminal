@@ -546,6 +546,30 @@ partial class MainForm
             }
         }
 
+        // Chilli shows it in place of the page while a menu or dialog lies over it. It is never written anywhere.
+        async void PvStill(int n)
+        {
+            string picture = "";
+            try
+            {
+                string r = await pcore.CallDevToolsProtocolMethodAsync(
+                    "Page.captureScreenshot",
+                    "{\"format\":\"jpeg\",\"quality\":85,\"optimizeForSpeed\":true}"
+                );
+                using (var d = JsonDocument.Parse(r))
+                    picture = "data:image/jpeg;base64," + Js(d.RootElement, "data");
+            }
+            catch { } // without a picture the place stays empty until the menu closes
+            PvPost(
+                new
+                {
+                    ev = "still",
+                    n,
+                    picture,
+                }
+            );
+        }
+
         async void PvUserShot()
         {
             bool signed = PvSignedIn;

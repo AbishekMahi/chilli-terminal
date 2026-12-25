@@ -290,6 +290,9 @@ partial class MainForm
                     else
                         PvPickStop();
                     break;
+                case "still":
+                    PvStill((int)D("n", 0));
+                    break;
                 case "pickSave":
                     PvPickSave();
                     break;
