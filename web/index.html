@@ -893,6 +893,23 @@
       .ipv img:hover {
         border-color: var(--accent);
       }
+      #bPv {
+        position: relative;
+      }
+      #bPv.on {
+        background: var(--sel);
+        color: var(--fg);
+      }
+      #bPv.has::after {
+        content: "";
+        position: absolute;
+        top: 4px;
+        right: 4px;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--accent);
+      }
       #bBell {
         position: relative;
         margin-right: 4px;
@@ -1358,7 +1375,8 @@
           <span data-i="search"></span><span>Search sessions, files, commands…</span>
         </div>
         <div class="r">
-          <button class="ib" id="bBell" title="Notifications" data-i="bell"></button
+          <button class="ib" id="bPv" title="Preview" aria-label="Preview" data-i="globe"></button
+          ><button class="ib" id="bBell" title="Notifications" data-i="bell"></button
           ><button class="ib" id="sSet" title="Settings" data-i="gear"></button>
           <div id="wc">
             <button id="wMin" title="Minimize" data-i="min"></button

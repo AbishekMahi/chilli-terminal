@@ -1,0 +1,176 @@
+// Every session has its own preview; a page that does not open gets Chilli's own message and opens when its server is up;
+// hidden previews give their memory back. Run by scripts/test-preview.ps1 against a hidden test window.
+"use strict";
+const http = require("http");
+const { connect } = require("./cdp.js");
+const agent = require("./preview-agent.js");
+const { port, profile } = require("./test-profile.js")("preview");
+const site = process.argv[process.argv.indexOf("--site") + 1];
+const LATE = 9413;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let n = 0,
+  fail = 0;
+const ok = (name, cond, extra) => {
+  n++;
+  if (!cond) fail++;
+  console.log((cond ? "PASS " : "FAIL ") + name + (cond || extra === undefined ? "" : "  " + JSON.stringify(extra)));
+};
+async function until(f, ms = 10000) {
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(150)) {
+    const v = await f().catch(() => null);
+    if (v) return v;
+  }
+  return null;
+}
+// the pages of previews that exist now
+const pages = async () =>
+  (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).filter(
+    p => p.type === "page" && !/^https:\/\/app\.term\//.test(p.url),
+  );
+async function inPage(url, expression, method = "Runtime.evaluate") {
+  const p = (await pages()).find(x => x.url.startsWith(url));
+  if (!p) throw new Error("no preview page at " + url);
+  const ws = new WebSocket(p.webSocketDebuggerUrl);
+  await new Promise((res, rej) => {
+    ws.onopen = res;
+    ws.onerror = rej;
+  });
+  const answer = new Promise(res => {
+    ws.onmessage = e => res(JSON.parse(e.data));
+  });
+  ws.send(JSON.stringify({ id: 1, method, params: expression ? { expression, returnByValue: true } : {} }));
+  const r = await Promise.race([answer, sleep(3000)]);
+  ws.close();
+  return r && r.result && r.result.result && r.result.result.value;
+}
+
+(async () => {
+  const c = await connect(port);
+  const ev = x => c.evaluate(x);
+  const card = () => ev("(document.querySelector('.pvph .h')||{}).textContent||''");
+  const shown = () =>
+    ev("!!document.querySelector('.pv')&&Preview.isOpen()&&!document.querySelector('.pvph .h').textContent");
+  const added = () => ev("(()=>{const t=newTab('shell',{cwd:active.cwd});return t?t.id:active.id})()");
+  try {
+    const a = await ev("active.id");
+    await ev(`openPreview('${site}/set-cookie');true`);
+    ok("the first session opens a page", await until(async () => (await pages()).some(p => p.url.startsWith(site))));
+    await sleep(500);
+
+    const b = await added();
+    await until(() => ev(`active.id===${b}`));
+    await sleep(600);
+    ok("another session does not show it", !(await ev("V.tabs.includes(PVP)||!!document.querySelector('.pv')")));
+    await ev(`openPreview('${site}/');true`);
+    ok("the other session opens its own", await until(async () => (await pages()).length === 2));
+    await sleep(800);
+    ok(
+      "sign-ins of one are not in the other",
+      !/preview-side/.test(await inPage(site + "/", "document.cookie")),
+      await pages(),
+    );
+    await ev(`activate(byId[${a}]);true`);
+    ok("the first one is still at its page", await until(async () => /set-cookie/.test(await ev("Preview.url()"))));
+
+    await ev(`Preview.go('http://127.0.0.1:${LATE}/');true`);
+    ok(
+      "no server: Chilli's own words",
+      await until(async () => /Nothing answers at 127\.0\.0\.1:9413/.test(await card())),
+      await card(),
+    );
+    ok(
+      "the browser's error page is not on the screen",
+      (await ev("Preview.isOpen()")) && !(await ev("document.body.classList.contains('pvshown')")),
+    );
+    const server = http.createServer((q, r) => {
+      if (q.url === "/cut") return q.socket.destroy();
+      if (q.url === "/500") return (r.writeHead(500), r.end());
+      r.writeHead(200, { "Content-Type": "text/html" });
+      r.end("<title>Late</title><h1>Late page</h1><button>Press</button>");
+    });
+    await new Promise(r => server.listen(LATE, "127.0.0.1", r));
+    ok(
+      "it opens by itself when the server is up",
+      await until(async () => (await shown()) && /Late/.test(await ev("$('#vt').textContent")), 9000),
+      await card(),
+    );
+    await ev(`Preview.go('http://127.0.0.1:${LATE}/cut');true`);
+    ok("a server that hangs up", await until(async () => /did not send a page/.test(await card())), await card());
+    await ev(`Preview.go('http://127.0.0.1:${LATE}/500');true`);
+    ok(
+      "an empty error page of the server is named",
+      await until(async () => /error 500/.test(await ev("document.querySelector('.pvmsg').textContent"))),
+      await card(),
+    );
+    await ev(`Preview.go('http://127.0.0.1:${LATE}/');true`);
+    await until(shown);
+    await sleep(500);
+    inPage(`http://127.0.0.1:${LATE}`, null, "Page.crash").catch(() => {});
+    ok("a page that crashes says so", await until(async () => /stopped working/.test(await card())), await card());
+    await ev("Preview.nav('reload');true");
+    ok("and loads again", await until(shown), await card());
+
+    await ev("Preview.max(true);true");
+    await sleep(400);
+    ok(
+      "fills the window",
+      await ev(
+        "(r=>r.left===0&&Math.abs(r.right-innerWidth)<1&&Math.abs(r.bottom-innerHeight)<1)(document.querySelector('.pv').getBoundingClientRect())",
+      ),
+    );
+    await ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));true");
+    ok("Esc brings the pane back", !(await ev("Preview.isMax()")));
+
+    // agents from outside a session name one
+    await ev("J({t:'preview',op:'agent',on:true,sid:active.id});true");
+    await sleep(400);
+    let r = await agent.call(profile, { t: "preview.state" });
+    ok("agent: the preview on the screen", r.ok && r.session === a, r);
+    r = await agent.call(profile, { t: "preview.text", session: b });
+    ok("agent: a hidden one by its session", r.ok && /Chilli preview test page/.test(r.text), r);
+    r = await agent.call(profile, { t: "preview.screenshot", session: b, width: 400 });
+    ok("agent: a picture of a hidden one", r.ok && r.bytes > 3000, r);
+    r = await agent.call(profile, { t: "preview.text", session: 9999 });
+    ok("agent: no such session", !r.ok && /no such session/.test(r.error), r);
+
+    const more = [];
+    for (let i = 0; i < 3; i++) {
+      more.push(await added());
+      await sleep(500);
+      r = await agent.call(profile, { t: "preview.open", url: `http://127.0.0.1:${LATE}/?n=${i}`, session: more[i] });
+      ok("agent: opens a page in session " + (i + 3), r.ok, r);
+      await sleep(400);
+    }
+    ok(
+      "at most three previews stay loaded",
+      await until(async () => (await pages()).length <= 3),
+      (await pages()).map(p => p.url),
+    );
+    await ev(`activate(byId[${b}]);true`);
+    ok(
+      "one that slept opens again where it was",
+      await until(async () => (await shown()) && (await ev("Preview.url()")) === site + "/"),
+      await ev("Preview.url()"),
+    );
+
+    await ev("window.confirmClose=0;closeTab(active);true");
+    await sleep(800);
+    ok(
+      "closing a session ends its preview",
+      !(await pages()).some(p => p.url === site + "/"),
+      (await pages()).map(p => p.url),
+    );
+    for (const id of [a, ...more]) await ev(`(activate(byId[${id}]),closeFile(PVP),true)`);
+    ok(
+      "closing them all leaves no page",
+      await until(async () => (await pages()).length === 0),
+      (await pages()).map(p => p.url),
+    );
+    server.close();
+    server.closeAllConnections();
+  } catch (e) {
+    ok("no error: " + e.message, false);
+  }
+  console.log(`\n${n - fail}/${n} passed`);
+  process.exit(fail ? 1 : 0);
+})();

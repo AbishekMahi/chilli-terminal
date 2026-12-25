@@ -141,7 +141,7 @@ const inFiles = (dir, needle) =>
       s = await go(lsite + "/");
       ok("off: closed and opened again = forgotten (cookie and storage)", s.last.sent === false && s.ls === "none", s);
       ok("off: no sign-in folder on disk", !fs.existsSync(keepDir));
-      await ev("J({t:'preview',op:'agent',on:true});true");
+      await ev("J({t:'preview',op:'agent',sid:active.id,on:true});true");
       await sleep(1200);
       let r = await say({ t: "preview.text" });
       ok("off + agents allowed: an agent reads the page as before", r.ok && /signed out/.test(r.text));
@@ -191,10 +191,10 @@ const inFiles = (dir, needle) =>
       const gen = await ev("pvHost.signGen");
       await press("/Cancel/");
       await refused("Cancel");
-      await ev("J({t:'preview',op:'agent',on:true});true");
+      await ev("J({t:'preview',op:'agent',sid:active.id,on:true});true");
       await sleep(300);
       await refused("switch without the signed-in answer");
-      await ev(`J({t:'preview',op:'agent',on:true,gen:${gen - 1}});true`);
+      await ev(`J({t:'preview',op:'agent',sid:active.id,on:true,gen:${gen - 1}});true`);
       await sleep(300);
       await refused("answer to an older question");
       await ev("Preview.nav('reload');true");
@@ -218,14 +218,14 @@ const inFiles = (dir, needle) =>
       }
       // race: a slow read is running when the user switches off
       const slow = say({ t: "preview.screenshot", fullPage: true });
-      await ev("J({t:'preview',op:'agent',on:false});true");
+      await ev("J({t:'preview',op:'agent',sid:active.id,on:false});true");
       r = await slow;
       ok(
         "switched off while a screenshot runs: refused or finished before, never after",
         r.ok === false || r.ok === true,
         r.ok ? "finished first" : r.error,
       );
-      await ev("J({t:'preview',op:'agent',on:true});true");
+      await ev("J({t:'preview',op:'agent',sid:active.id,on:true});true");
       await sleep(300);
       await refused("off and on again needs a new yes");
       await close();
@@ -289,7 +289,7 @@ const inFiles = (dir, needle) =>
       d = await pick(H + ck("bank.example", "sid", "IMPORTSECRET"));
       ok("only other sites: nothing to import", /no sign-ins for a site/.test(d), d);
       await press("/Close/");
-      await ev("J({t:'preview',op:'agent',on:true});true");
+      await ev("J({t:'preview',op:'agent',sid:active.id,on:true});true");
       await sleep(400);
       r = await say({ t: "preview.state" });
       ok("private preview: agents allowed", r.ok);
@@ -336,7 +336,7 @@ const inFiles = (dir, needle) =>
       await refused("after an import");
       s = await go(site.replace("127.0.0.1", "app.localhost") + "/");
       ok("a site that was not chosen got nothing", s.last.sent === false, s);
-      await ev("J({t:'preview',op:'importGo',id:'x',hosts:['localhost']});true");
+      await ev("J({t:'preview',op:'importGo',sid:active.id,id:'x',hosts:['localhost']});true");
       await sleep(500);
       ok("import without a chosen file: refused", /Choose the file again/.test(await ask()));
       await press("/Close/");
@@ -369,7 +369,7 @@ const inFiles = (dir, needle) =>
       fs.writeFileSync(cookieFile, H + ck("bank.example", "sid", "IMPORTSECRET"));
       await ev("J({t:'preview',op:'importPick'});true");
       await until("window.__id");
-      await ev("J({t:'preview',op:'importGo',id:window.__id,hosts:['bank.example']});true");
+      await ev("J({t:'preview',op:'importGo',sid:active.id,id:window.__id,hosts:['bank.example']});true");
       r = await until("window.__res", 12000);
       ok("a site that may not open cannot be forced", !!r && r.ev === "imported" && r.added === 0 && r.failed === 0, r);
       await ev("PvSign.onHost=window.__on;true");
@@ -480,7 +480,7 @@ const inFiles = (dir, needle) =>
       await ev("J({t:'preview',op:'keep',on:true});true");
       await until("pvHost.keep&&!pvHost.busy");
       await close();
-      await ev("J({t:'preview',op:'agent',on:true,gen:pvHost.signGen});true");
+      await ev("J({t:'preview',op:'agent',sid:active.id,on:true,gen:pvHost.signGen});true");
       await sleep(300);
       await refused("a yes while the preview is closed does not count");
       // leave signed in for the restart
@@ -508,13 +508,13 @@ const inFiles = (dir, needle) =>
       ok("after a restart: an agent cannot open the signed-in preview", r.ok === false, r.error);
       s = await go(lsite + "/");
       ok("after a restart of Chilli: still signed in", s.last.signedIn === true, s);
-      await ev("J({t:'preview',op:'agent',on:true});true");
+      await ev("J({t:'preview',op:'agent',sid:active.id,on:true});true");
       await sleep(400);
       await refused("after a restart, switch on");
     }
     if (phase === "narrow") {
       await go(lsite + "/");
-      await ev("J({t:'preview',op:'agent',on:true});true");
+      await ev("J({t:'preview',op:'agent',sid:active.id,on:true});true");
       await sleep(800);
       wshot("kept-400.png");
       ok(

@@ -49,7 +49,7 @@ partial class MainForm
                     }
                     catch { }
                     string line = ReadLineCapped(srv, PvMaxRequest, PvRequestMs);
-                    string reply = line == null ? Err("bad request") : Dispatch(line);
+                    string reply = line == null ? Err("bad request") : Dispatch(line, UiAgentClient.PidOf(srv));
                     var b = Encoding.UTF8.GetBytes(reply + "\n");
                     srv.Write(b, 0, b.Length);
                     srv.Flush();
@@ -126,7 +126,8 @@ partial class MainForm
     }
 
     // Runs on the thread of the pipe; the work itself runs on the window thread.
-    string Dispatch(string line)
+    // pid: the calling program. The session it runs in decides which preview it gets.
+    string Dispatch(string line, int pid)
     {
         string t = "";
         JsonElement r;
@@ -155,6 +156,7 @@ partial class MainForm
             PvAudit(TextClean.Clean(t, 40), "unknown");
             return Err("unknown call (no script execution API exists)");
         }
+        int caller = pid > 0 ? UiCallerSession(pid) : 0;
         var tcs = new TaskCompletionSource<string>();
         try
         {
@@ -163,7 +165,7 @@ partial class MainForm
                 {
                     try
                     {
-                        tcs.TrySetResult(await AgentCall(t, r));
+                        tcs.TrySetResult(await PvAgentRoute(t, r, caller));
                     }
                     catch (Exception ex)
                     {
@@ -179,244 +181,38 @@ partial class MainForm
         return tcs.Task.Wait(PvCallMs) ? tcs.Task.Result : Err("timed out");
     }
 
-    const string SignedInOff =
-        "Agent access is off while the preview is signed in. The owner can allow it in the preview pane for as long as this preview stays open.";
+    const string AgentOff =
+        "Agent access to the preview is off. The owner can turn it on in the preview pane (or \"preview\": {\"allowAgent\": true} in config.json).";
 
-    async Task<string> AgentCall(string t, JsonElement r)
+    // Picks the preview of the call: a program in a session gets that session's, never another one's.
+    async Task<string> PvAgentRoute(string t, JsonElement r, int caller)
     {
-        int sign0 = pvSignGen;
-        if (PvAgentSwitch && !PvAgentAllowed)
-        {
-            PvAudit(t, "refused (signed in)");
-            return Err(SignedInOff);
-        }
-        if (!PvAgentAllowed)
+        if (!PvAgentSwitch)
         {
             PvAudit(t, "refused (switch off)");
-            return Err(
-                "Agent access to the preview is off. The owner can turn it on in the preview pane (or \"preview\": {\"allowAgent\": true} in config.json)."
-            );
+            return Err(AgentOff);
         }
-        long L(string k, long def)
+        int asked = r.TryGetProperty("session", out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out int x) ? x : 0;
+        int id = PreviewTarget.Pick(caller, asked, pvOnScreen, s => sessPid.ContainsKey(s) || pvPanes.ContainsKey(s), out string why);
+        if (id == 0)
         {
-            return r.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out long x) ? x : def;
+            PvAudit(t, "refused (session)");
+            return Err(why);
         }
-        bool B(string k)
-        {
-            return r.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.True;
-        }
-        string S(string k)
-        {
-            return r.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : "";
-        }
-        string res;
-        // an allowed page can move the preview elsewhere, so every read asks again
-        bool mayRead = PvAgentMayRead() && !PvAgentLeaving;
-        const string NotReadable =
-            "refused: the preview shows a page Claude may not read (Claude may read localhost pages and files from folders you opened yourself)";
-        if (!mayRead && (t == "preview.text" || t == "preview.screenshot" || t == "preview.console" || t == "preview.network"))
-            t = "refused";
-        switch (t)
-        {
-            case "refused":
-                res = Err(NotReadable);
-                break;
-            case "preview.state":
-                res = JsonSerializer.Serialize(
-                    new
-                    {
-                        ok = true,
-                        open = pcore != null,
-                        url = mayRead ? pcore?.Source ?? "" : "(hidden: not readable by Claude)",
-                        title = pcore != null && mayRead ? TextClean.Clean(pcore.DocumentTitle, 300) : "",
-                        readable = mayRead,
-                        loading = pvLoadWatch.IsRunning,
-                        loadMs = pvLoadMs,
-                        shown = pvShown,
-                        suspended = pcore != null && SafeSuspended(),
-                        viewport = new
-                        {
-                            width = pvCssW,
-                            height = pvCssH,
-                            zoom = pvZoom,
-                        },
-                        engine = pvEngine,
-                        blocked = pvBlocked,
-                        consoleLast = pvCons.LastSeq,
-                        networkLast = pvNet.LastSeq,
-                        error = pvLastError,
-                    }
-                );
-                break;
-            case "preview.open":
-            {
-                var chk = PreviewUrl.AgentCheck(S("url"), PvAllowHosts(), pvOwnerDirs);
-                if (!chk.Ok)
+        var pane = t == "preview.open" ? PvPaneOrNew(id) : PvPane(id);
+        if (pane != null)
+            return await pane.AgentCall(t, r);
+        PvAudit(t, "no preview");
+        return t == "preview.state"
+            ? JsonSerializer.Serialize(
+                new
                 {
-                    res = Err("refused: " + chk.Why);
-                    break;
+                    ok = true,
+                    session = id,
+                    open = false,
                 }
-                var wait = PvWaitNav(PvNavigateMs);
-                // the page opens the pane and then asks for this address; it does not count as opened by the user
-                if (pcore == null)
-                {
-                    pvAgentPending = chk.Url;
-                    PvPost(
-                        new
-                        {
-                            t = "preview",
-                            ev = "agentOpen",
-                            url = chk.Url,
-                        }
-                    );
-                }
-                else
-                    PvNavigate(chk);
-                bool ok = await wait;
-                if (!PvAgentMayRead())
-                {
-                    res = Err(NotReadable);
-                    break;
-                }
-                res = JsonSerializer.Serialize(
-                    new
-                    {
-                        ok,
-                        url = pcore?.Source ?? "",
-                        title = pcore != null ? TextClean.Clean(pcore.DocumentTitle, 300) : "",
-                        error = ok ? "" : (pvLastError.Length > 0 ? pvLastError : "not loaded within 20 s"),
-                    }
-                );
-                break;
-            }
-            case "preview.reload":
-            {
-                if (pcore == null)
-                {
-                    res = Err("no preview is open");
-                    break;
-                }
-                var wait = PvWaitNav(PvNavigateMs);
-                try
-                {
-                    if (pcore.IsSuspended)
-                        pcore.Resume();
-                }
-                catch { }
-                pcore.Reload();
-                bool ok = await wait;
-                res = JsonSerializer.Serialize(
-                    new
-                    {
-                        ok,
-                        url = PvAgentMayRead() ? pcore?.Source ?? "" : "(hidden: not readable by Claude)",
-                        error = ok ? "" : pvLastError,
-                    }
-                );
-                if (!pvShown)
-                    PvSuspendSoon();
-                break;
-            }
-            case "preview.screenshot":
-            {
-                string src0 = pcore?.Source;
-                long nav0 = pvNavSeq;
-                string f = await PvShot((int)Math.Max(0, Math.Min(3840, L("width", 0))), B("fullPage"));
-                if (!PvAgentAllowed || !PvAgentMayRead() || PvAgentLeaving || pcore?.Source != src0 || pvNavSeq != nav0)
-                {
-                    try
-                    {
-                        File.Delete(f);
-                    }
-                    catch { }
-                    res = Err(NotReadable);
-                    break;
-                }
-                res = JsonSerializer.Serialize(
-                    new
-                    {
-                        ok = true,
-                        path = f,
-                        bytes = new FileInfo(f).Length,
-                        deleteAfterMinutes = 10,
-                    }
-                );
-                break;
-            }
-            case "preview.console":
-            {
-                int lim = (int)Math.Max(1, Math.Min(1000, L("limit", 200)));
-                var list = pvCons.Since(L("since", 0), lim, x => x.seq, x => x.agentOk);
-                res = JsonSerializer.Serialize(
-                    new
-                    {
-                        ok = true,
-                        capturing = pvCdpOn,
-                        last = pvCons.LastSeq,
-                        entries = list,
-                    },
-                    PvJson
-                );
-                break;
-            }
-            case "preview.network":
-            {
-                int lim = (int)Math.Max(1, Math.Min(500, L("limit", 200)));
-                var list = pvNet.Since(L("since", 0), lim, x => x.seq, x => x.agentOk);
-                res = JsonSerializer.Serialize(
-                    new
-                    {
-                        ok = true,
-                        capturing = pvCdpOn,
-                        last = pvNet.LastSeq,
-                        entries = list,
-                    },
-                    PvJson
-                );
-                break;
-            }
-            case "preview.text":
-            {
-                string src0 = pcore?.Source;
-                long nav0 = pvNavSeq;
-                string text = await PvText();
-                if (!PvAgentMayRead() || PvAgentLeaving || pcore?.Source != src0 || pvNavSeq != nav0)
-                {
-                    res = Err(NotReadable);
-                    break;
-                }
-                res = JsonSerializer.Serialize(
-                    new
-                    {
-                        ok = true,
-                        url = pcore?.Source ?? "",
-                        chars = text.Length,
-                        text,
-                    }
-                );
-                break;
-            }
-            default:
-                res = Err("unknown call");
-                break;
-        }
-        // a sign-in or the switch changed while this call ran
-        if (!PvAgentAllowed || pvSignGen != sign0)
-        {
-            PvAudit(t, "refused (turned off meanwhile)");
-            return Err(PvAgentSwitch ? SignedInOff : "Access to the preview was turned off.");
-        }
-        PvAudit(t, res.StartsWith("{\"ok\":true") ? "ok" : "failed");
-        // the pane flashes its "Agents can see this preview" sign
-        PvPost(
-            new
-            {
-                t = "preview",
-                ev = "agentCall",
-                call = t,
-            }
-        );
-        return res;
+            )
+            : Err("no preview is open in session " + id + " (open one first)");
     }
 
     static readonly object auditLock = new object();
@@ -437,5 +233,248 @@ partial class MainForm
             }
         }
         catch { }
+    }
+
+    sealed partial class PreviewPane
+    {
+        // What the page of Chilli shows in place of a page that did not open, in words for a program.
+        string PvAgentError(string none = "")
+        {
+            return pvFail.Length > 0 ? PreviewFail.ForAgent(pvFail)
+                : pvLastError.Length > 0 ? pvLastError
+                : none;
+        }
+
+        const string SignedInOff =
+            "Agent access is off while the preview is signed in. The owner can allow it in the preview pane for as long as this preview stays open.";
+
+        public async Task<string> AgentCall(string t, JsonElement r)
+        {
+            int sign0 = pvSignGen;
+            if (f.PvAgentSwitch && !PvAgentAllowed)
+            {
+                PvAudit(t, "refused (signed in)");
+                return Err(SignedInOff);
+            }
+            if (!PvAgentAllowed)
+            {
+                PvAudit(t, "refused (switch off)");
+                return Err(AgentOff);
+            }
+            long L(string k, long def)
+            {
+                return r.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out long x) ? x : def;
+            }
+            bool B(string k)
+            {
+                return r.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.True;
+            }
+            string S(string k)
+            {
+                return r.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : "";
+            }
+            // A preview that sleeps opens again for the agent.
+            if (pcore == null && pvSleepUrl != null && t != "preview.state" && t != "preview.open")
+            {
+                var awake = PvWaitNav(PvNavigateMs);
+                PvWakeUp();
+                await awake;
+            }
+            string res;
+            // an allowed page can move the preview elsewhere, so every read asks again
+            bool mayRead = PvAgentMayRead() && !PvAgentLeaving;
+            const string NotReadable =
+                "refused: the preview shows a page Claude may not read (Claude may read localhost pages and files from folders you opened yourself)";
+            if (!mayRead && (t == "preview.text" || t == "preview.screenshot" || t == "preview.console" || t == "preview.network"))
+                t = "refused";
+            switch (t)
+            {
+                case "refused":
+                    res = Err(NotReadable);
+                    break;
+                case "preview.state":
+                    res = JsonSerializer.Serialize(
+                        new
+                        {
+                            ok = true,
+                            session = Session,
+                            open = pcore != null,
+                            asleep = pcore == null && pvSleepUrl != null,
+                            url = mayRead ? pcore?.Source ?? "" : "(hidden: not readable by Claude)",
+                            title = pcore != null && mayRead ? TextClean.Clean(pcore.DocumentTitle, 300) : "",
+                            readable = mayRead,
+                            loading = pvLoadWatch.IsRunning,
+                            loadMs = pvLoadMs,
+                            shown = pvShown,
+                            suspended = pcore != null && SafeSuspended(),
+                            viewport = new
+                            {
+                                width = pvCssW,
+                                height = pvCssH,
+                                zoom = pvZoom,
+                            },
+                            engine = pvEngine,
+                            blocked = pvBlocked,
+                            consoleLast = pvCons.LastSeq,
+                            networkLast = pvNet.LastSeq,
+                            http = pvHttp,
+                            error = PvAgentError(),
+                        }
+                    );
+                    break;
+                case "preview.open":
+                {
+                    var chk = PreviewUrl.AgentCheck(S("url"), f.PvAllowHosts(), f.pvOwnerDirs);
+                    if (!chk.Ok)
+                    {
+                        res = Err("refused: " + chk.Why);
+                        break;
+                    }
+                    var wait = PvWaitNav(PvNavigateMs);
+                    // It does not count as opened by the user. The page shows the preview in the viewer of its session.
+                    if (pcore == null)
+                    {
+                        PvOpen(chk.Url, PvBy.Agent);
+                        PvPost(new { ev = "agentOpen", url = chk.Url });
+                    }
+                    else
+                        PvNavigate(chk);
+                    bool ok = await wait;
+                    if (!PvAgentMayRead())
+                    {
+                        res = Err(NotReadable);
+                        break;
+                    }
+                    res = JsonSerializer.Serialize(
+                        new
+                        {
+                            ok,
+                            url = pcore?.Source ?? "",
+                            title = pcore != null ? TextClean.Clean(pcore.DocumentTitle, 300) : "",
+                            error = ok ? "" : PvAgentError("not loaded within 20 s"),
+                        }
+                    );
+                    break;
+                }
+                case "preview.reload":
+                {
+                    if (pcore == null)
+                    {
+                        res = Err("no preview is open");
+                        break;
+                    }
+                    var wait = PvWaitNav(PvNavigateMs);
+                    try
+                    {
+                        if (pcore.IsSuspended)
+                            pcore.Resume();
+                    }
+                    catch { }
+                    pcore.Reload();
+                    bool ok = await wait;
+                    res = JsonSerializer.Serialize(
+                        new
+                        {
+                            ok,
+                            url = PvAgentMayRead() ? pcore?.Source ?? "" : "(hidden: not readable by Claude)",
+                            error = ok ? "" : PvAgentError("not loaded within 20 s"),
+                        }
+                    );
+                    break;
+                }
+                case "preview.screenshot":
+                {
+                    string src0 = pcore?.Source;
+                    long nav0 = pvNavSeq;
+                    string file = await PvShot((int)Math.Max(0, Math.Min(3840, L("width", 0))), B("fullPage"));
+                    if (!PvAgentAllowed || !PvAgentMayRead() || PvAgentLeaving || pcore?.Source != src0 || pvNavSeq != nav0)
+                    {
+                        try
+                        {
+                            File.Delete(file);
+                        }
+                        catch { }
+                        res = Err(NotReadable);
+                        break;
+                    }
+                    res = JsonSerializer.Serialize(
+                        new
+                        {
+                            ok = true,
+                            path = file,
+                            bytes = new FileInfo(file).Length,
+                            deleteAfterMinutes = 10,
+                        }
+                    );
+                    break;
+                }
+                case "preview.console":
+                {
+                    int lim = (int)Math.Max(1, Math.Min(1000, L("limit", 200)));
+                    var list = pvCons.Since(L("since", 0), lim, x => x.seq, x => x.agentOk);
+                    res = JsonSerializer.Serialize(
+                        new
+                        {
+                            ok = true,
+                            capturing = pvCdpOn,
+                            last = pvCons.LastSeq,
+                            entries = list,
+                        },
+                        PvJson
+                    );
+                    break;
+                }
+                case "preview.network":
+                {
+                    int lim = (int)Math.Max(1, Math.Min(500, L("limit", 200)));
+                    var list = pvNet.Since(L("since", 0), lim, x => x.seq, x => x.agentOk);
+                    res = JsonSerializer.Serialize(
+                        new
+                        {
+                            ok = true,
+                            capturing = pvCdpOn,
+                            last = pvNet.LastSeq,
+                            entries = list,
+                        },
+                        PvJson
+                    );
+                    break;
+                }
+                case "preview.text":
+                {
+                    string src0 = pcore?.Source;
+                    long nav0 = pvNavSeq;
+                    string text = await PvText();
+                    if (!PvAgentMayRead() || PvAgentLeaving || pcore?.Source != src0 || pvNavSeq != nav0)
+                    {
+                        res = Err(NotReadable);
+                        break;
+                    }
+                    res = JsonSerializer.Serialize(
+                        new
+                        {
+                            ok = true,
+                            url = pcore?.Source ?? "",
+                            chars = text.Length,
+                            text,
+                        }
+                    );
+                    break;
+                }
+                default:
+                    res = Err("unknown call");
+                    break;
+            }
+            // a sign-in or the switch changed while this call ran
+            if (!PvAgentAllowed || pvSignGen != sign0)
+            {
+                PvAudit(t, "refused (turned off meanwhile)");
+                return Err(f.PvAgentSwitch ? SignedInOff : "Access to the preview was turned off.");
+            }
+            PvAudit(t, res.StartsWith("{\"ok\":true") ? "ok" : "failed");
+            // the pane flashes its "Agents can see this preview" sign
+            PvPost(new { ev = "agentCall", call = t });
+            return res;
+        }
     }
 }

@@ -1097,11 +1097,6 @@ Object.defineProperty(window,'__chilliIn',{value:d=>{for(const f of list.slice()
         return MacShell.Command(shell, AddPath(shell, AgentStart.FirstWord(text, out _)) + text, SessionVars(id));
     }
 
-    // ---------------- not on the Mac yet: the localhost preview (its rules need their own look for WebKit) ----------------
-    void PreviewShutdown() { }
-
-    void PreviewIdle(bool idle) { }
-
     internal static void Menu(string action)
     {
         Current?.PostAction(action);

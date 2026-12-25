@@ -1,11 +1,12 @@
-// The preview of local web pages, the part that is always loaded: palette entries, the shortcut, the "Open preview" chip for
-// localhost addresses printed in a terminal, and the "preview:" pseudo-file in the viewer. preview-url.js, preview.js and
-// preview.css load on first use; no browser control exists until a preview is opened. User guide: docs/BROWSER.md.
+// The preview of local web pages, the part that is always loaded: the button in the title bar, palette entries, the shortcuts,
+// the "Open preview" chip for localhost addresses printed in a terminal, and the "preview:" pseudo-file in the viewer. Every
+// session has its own preview. preview-url.js, preview.js and preview.css load on first use; no browser control exists until
+// a preview is opened. User guide: docs/BROWSER.md.
 (function () {
   "use strict";
   const REMEMBERED_FOLDERS = 50;
   const SCAN_CHARS = 8192;
-  const PK = { preview: "ctrl+shift+u" }; // the tests read this map
+  const PK = { preview: "ctrl+shift+u", previewMax: "ctrl+shift+m" }; // the tests read this map
   for (const k in PK) {
     if (!(k in DEFAULTS.keys)) DEFAULTS.keys[k] = PK[k];
     if (CFG.keys && !(k in CFG.keys)) CFG.keys[k] = PK[k];
@@ -13,10 +14,16 @@
   Os.fixKeys(DEFAULTS.keys, CFG.keys);
   const PVP = "preview:";
   window.PVP = PVP;
-  // two extra icons for the preview bar (P: the icon map of app.js)
-  if (!P.left) P.left = '<path d="M15 6l-6 6 6 6"/>';
-  if (!P.rotate)
-    P.rotate = '<rect x="7" y="3" width="10" height="16" rx="2"/><path d="M3 15a9 9 0 0 0 9 6M3 15l2 3M3 15l3-1"/>';
+  // the icons of the preview bar (P: the icon map of icons.js)
+  Object.assign(P, {
+    left: '<path d="M15 6l-6 6 6 6"/>',
+    rotate: '<rect x="7" y="3" width="10" height="16" rx="2"/><path d="M3 15a9 9 0 0 0 9 6M3 15l2 3M3 15l3-1"/>',
+    fit: '<path d="M4 5v14M20 5v14M7.500 12h9M10 9l-3 3 3 3M14 9l3 3-3 3"/>',
+    tablet: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M11 18h2"/>',
+    desktop: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8.500 20h7M12 16v4"/>',
+    grow: '<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/>',
+    shrink: '<path d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/>',
+  });
 
   let ready = null,
     urlReady = null;
@@ -65,14 +72,14 @@
   window.withSignin = withSignin;
 
   // the last URL of each session folder
-  const lastKey = () => ((active && active.cwd) || "").toLowerCase();
+  const lastKey = t => ((t && t.cwd) || "").toLowerCase();
   function lastUrl() {
     const m = store.get("preview.last", {});
-    return (m && m[lastKey()]) || "";
+    return (m && m[lastKey(active)]) || "";
   }
-  function rememberUrl(u) {
+  function rememberUrl(u, sid) {
     const m = store.get("preview.last", {}) || {};
-    const k = lastKey();
+    const k = lastKey(byId[sid] || active);
     if (!k) return;
     delete m[k];
     m[k] = u;
@@ -82,17 +89,31 @@
   }
   window.previewRemember = rememberUrl;
 
-  // open the pane (and, with a URL, the page); without one: the URL bar gets the detected / last URL, nothing loads yet
+  // Opens the preview of this session. Without an address it goes to the one its terminal printed, else to the last one of
+  // this folder, else it waits for one.
   let askDef = "";
   function openPreview(url, o) {
+    const t = active;
     if (V.path !== PVP) openFile(PVP);
-    withPreview()
+    return withPreview()
       .then(P => {
+        if (active !== t) return;
         P.show();
-        if (url) P.go(url, o);
-        else P.focusBar(detected() || lastUrl());
+        const u = url || (P.isOpen() ? "" : detected() || lastUrl());
+        if (u) P.go(u, o);
+        else if (!P.isOpen()) P.focusBar();
       })
       .catch(() => {});
+  }
+  // An agent opened a page in the preview of session t. It is shown there, but never in place of what another session shows.
+  function agentOpened(t) {
+    if (!t) return;
+    if (t !== active) {
+      const old = (t.vs && t.vs.tabs) || [];
+      t.vs = { path: PVP, tabs: old.includes(PVP) ? old : [...old, PVP] };
+      return;
+    }
+    if (V.path !== PVP) openFile(PVP);
   }
   function togglePreview() {
     if (V.path === PVP) closeFile(PVP);
@@ -112,6 +133,10 @@
   const run0 = window.run;
   window.run = function (a) {
     if (a === "preview") return togglePreview();
+    if (a === "previewMax") {
+      if (window.Preview && V.path === PVP) return Preview.max(!Preview.isMax());
+      return void openPreview().then(() => V.path === PVP && window.Preview && Preview.max(true));
+    }
     return run0.apply(this, arguments);
   };
   const items0 = window.items;
@@ -133,6 +158,7 @@
       ),
     );
     if (window.Preview && Preview.isOpen()) {
+      A("Preview: fill the window", CFG.keys.previewMax || "", () => run("previewMax"));
       A("Preview: reload", "preview", () => Preview.nav("reload"));
       A("Preview: close", "preview", () => closeFile(PVP));
       A("Preview: screenshot", "copies a PNG", () => Preview.shot());
@@ -147,7 +173,7 @@
   const route0 = window.route;
   window.route = function (o) {
     if (o && o.t === "preview") {
-      if (o.ev === "state") {
+      if (o.ev === "state" && (!o.sid || (active && o.sid === active.id))) {
         const w = window.pvHost;
         window.pvHost = o;
         if (window.settingsRefresh && (!w || w.keep !== o.keep || w.imported !== o.imported || w.busy !== o.busy))
@@ -159,11 +185,9 @@
           .catch(() => {});
         return;
       }
-      if (o.ev === "agentOpen") {
-        openPreview(o.url, { agent: true });
-        return;
-      }
+      if (o.ev === "agentOpen") return agentOpened(byId[o.sid]);
       if (o.ev === "key") {
+        if (o.combo === "escape") return void (window.Preview && Preview.max(false));
         const a = KEYMAP[o.combo];
         if (a) run(a);
         return;
@@ -180,37 +204,29 @@
     if (window.Preview) Preview.leave();
     return r;
   };
-  // closing the "Preview" viewer tab destroys the preview (frees its process)
-  const close0 = window.closeFile;
-  window.closeFile = function (p, ok) {
-    const r = close0.apply(this, arguments);
-    if (p === PVP && window.Preview && !V.tabs.includes(PVP)) Preview.close();
-    return r;
-  };
-  // switching sessions keeps a shown preview in view (like the activity view)
+  // Closing the "Preview" tab, or the viewer with it, ends the preview of this session and frees its process. closeView with
+  // hide only makes room for the tabs of another session.
+  for (const name of ["closeFile", "closeOtherTabs", "closeView"]) {
+    const f0 = window[name];
+    window[name] = function (a, hide) {
+      const had = V.tabs.includes(PVP),
+        t = active;
+      const r = f0.apply(this, arguments);
+      if (had && window.Preview && t && !V.tabs.includes(PVP) && !(name === "closeView" && hide)) Preview.close(t.id);
+      return r;
+    };
+  }
   const act0 = window.activate;
   window.activate = function (t) {
-    if (t && active && t !== active && V.path === PVP) {
-      const vs = t.vs || { path: "", tabs: [] };
-      const tb = vs.tabs.filter(x => x !== PVP);
-      tb.push(PVP);
-      t.vs = { path: PVP, tabs: tb };
-    }
     const r = act0.apply(this, arguments);
     drawChip();
     return r;
   };
-  // a closed session that held the preview tab: close the preview when no other session (nor the viewer) holds it
+  // a closed session takes its preview with it
   const ct0 = window.closeTab;
   window.closeTab = function (t) {
     const r = ct0.apply(this, arguments);
-    if (
-      window.Preview &&
-      Preview.isOpen() &&
-      !V.tabs.includes(PVP) &&
-      !tabs.some(x => x.vs && x.vs.tabs && x.vs.tabs.includes(PVP))
-    )
-      Preview.close();
+    if (window.Preview && t && !byId[t.id]) Preview.close(t.id);
     return r;
   };
   // layout changes move the pane: the preview measures its place again
@@ -269,7 +285,26 @@
     }
     openPreview(detected());
   };
+  // The button in the title bar. A dot shows that the session printed an address nobody has opened yet.
+  const btn = $("#bPv");
+  if (btn) btn.onclick = togglePreview;
+  function drawButton() {
+    if (!btn) return;
+    const u = detected(),
+      open = V.path === PVP,
+      news = !!u && !open && active.pvOpened !== u;
+    btn.classList.toggle("on", open);
+    btn.classList.toggle("has", news);
+    btn.setAttribute("aria-pressed", String(open));
+    btn.title =
+      (open ? "Close the preview" : news ? "Preview " + u : "Preview a page of this PC") +
+      " (" +
+      keyName(CFG.keys.preview || PK.preview) +
+      ")";
+    btn.title = osT(btn.title);
+  }
   function drawChip() {
+    drawButton();
     const u = detected();
     const on =
       !!u &&
@@ -301,7 +336,8 @@
     );
     settingsPages.preview = () => {
       const w = document.createElement("div");
-      if (!window.pvHost) J({ t: "preview", op: "status" });
+      if (!window.pvHost || !active || pvHost.sid !== active.id)
+        J({ t: "preview", op: "status", sid: active ? active.id : 0 });
       if (window.PvSign) PvSign.page(w);
       else
         withSignin()
@@ -312,4 +348,5 @@
   }
   const cwdChip = $("#cCwd");
   if (cwdChip && cwdChip.parentNode) cwdChip.parentNode.insertBefore(chip, cwdChip);
+  drawChip();
 })();

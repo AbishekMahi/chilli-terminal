@@ -255,6 +255,73 @@ const SCENES = [
       await p.wait(100);
     },
   },
+  ...[
+    ["down", { fail: "down" }],
+    ["cert", { fail: "cert", url: "https://localhost:5173/", cert: { key: "localhost:5173", fp: "ab".repeat(32) } }],
+    ["crashed", { fail: "crashed" }],
+    ["waiting", { waiting: true, loading: true }],
+  ].map(([n, x]) => ({
+    name: "preview-" + n,
+    go: async p => {
+      await p.ev("openPreview()");
+      await p.wait(400);
+      await p.host({ t: "preview", ev: "state", open: true, url: "http://localhost:5173/", ...x });
+      await p.wait(100);
+    },
+  })),
+  {
+    // every session has its own preview; nothing of one shows in another
+    name: "preview-two-sessions",
+    go: async p => {
+      const must = async (what, code) => {
+        if (!(await p.ev(code)))
+          throw new Error(
+            "preview of two sessions: " +
+              what +
+              " " +
+              (await p.ev("JSON.stringify([active&&active.id,V.path,V.tabs,tabs.map(t=>[t.id,t.vs])])")),
+          );
+      };
+      await p.ev("__reply.preview=()=>null;activate(byId[1]);openPreview()");
+      await p.wait(400);
+      await p.host({ t: "preview", ev: "state", sid: 1, open: true, url: "http://localhost:5173/", title: "One" });
+      await p.wait(100);
+      await must("shown in the first", "V.path===PVP&&Preview.isOpen()&&Preview.url()==='http://localhost:5173/'");
+      await p.ev("window.__sent.length=0;activate(byId[2])");
+      await p.wait(200);
+      await must("not in the second", "!V.tabs.includes(PVP)&&!document.querySelector('.pv')&&!Preview.isOpen()");
+      await must(
+        "hidden, not closed",
+        `(s=>s.some(o=>o.op==="rect"&&o.sid===1&&o.away)&&!s.some(o=>o.op==="close"))(__sent.filter(m=>m[0]==="J").map(m=>JSON.parse(m.slice(1))).filter(o=>o.t==="preview"))`,
+      );
+      await p.host({ t: "preview", ev: "state", sid: 1, open: true, url: "http://localhost:5173/late", title: "Late" });
+      await must("a late message draws nothing", "!document.querySelector('.pv')");
+      await p.ev("openPreview('http://localhost:3000/')");
+      await p.wait(200);
+      await p.host({ t: "preview", ev: "state", sid: 2, open: true, url: "http://localhost:3000/", title: "Two" });
+      await p.wait(100);
+      await must("own address", "document.querySelector('.pvurl').value==='http://localhost:3000/'");
+      await p.ev("activate(byId[1])");
+      await p.wait(200);
+      await must("back again", "document.querySelector('.pvurl').value==='http://localhost:5173/late'");
+      await p.ev("window.__sent.length=0;closeFile(PVP)");
+      await must(
+        "closing ends only this one",
+        `__sent.filter(m=>m[0]==="J").map(m=>JSON.parse(m.slice(1))).filter(o=>o.op==="close").map(o=>o.sid).join()==="1"`,
+      );
+    },
+  },
+  {
+    name: "preview-max",
+    go: async p => {
+      await p.ev("openPreview()");
+      await p.wait(400);
+      await p.host({ t: "preview", ev: "state", open: true, url: "http://localhost:5173/", http: 500 });
+      await p.click('.pvsz[data-size="tablet"]');
+      await p.ev("Preview.max(true)");
+      await p.wait(200);
+    },
+  },
   {
     name: "preview-menu",
     go: async p => {

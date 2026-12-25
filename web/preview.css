@@ -56,17 +56,52 @@
   border-color: var(--accent);
 }
 .pvdev {
+  display: flex;
   height: 28px;
   border-radius: 7px;
   border: 1px solid var(--line);
   background: var(--bg);
-  color: var(--fg);
+  flex: none;
+  overflow: hidden;
+}
+.pvsz {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 30px;
+  padding: 0 8px;
+  color: var(--muted);
   font:
     12px "Inter",
     sans-serif;
-  padding: 0 2px;
+}
+.pvsz svg {
+  width: 15px;
+  height: 15px;
   flex: none;
-  width: 92px;
+}
+.pvsz:hover {
+  color: var(--fg);
+  background: var(--hover);
+}
+.pvsz.on {
+  color: var(--fg);
+  background: var(--sel);
+}
+.pvsz:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+/* The pane over everything below the title bar. The viewer keeps its place, so no terminal changes its size. */
+body.pvmax .pv {
+  position: fixed;
+  inset: var(--pvtop, 40px) 0 0;
+  height: auto;
+  background: var(--panel);
+}
+body.pvmax #body #view {
+  z-index: 13;
 }
 .pvn {
   position: absolute;
@@ -167,6 +202,16 @@
   font-size: 12.5px;
   padding: 16px;
   line-height: 1.6;
+  text-wrap: balance;
+}
+.pvph .h {
+  color: var(--fg);
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.pvph .h:empty {
+  display: none;
 }
 .pvinfo {
   position: absolute;
@@ -392,9 +437,6 @@
   color: var(--fg);
 }
 @media (max-width: 520px) {
-  .pvdev {
-    max-width: 84px;
-  }
   .pvbar {
     padding: 4px;
   }
@@ -405,8 +447,13 @@
     display: none;
   }
 }
+@container (max-width: 860px) {
+  .pvsz span {
+    display: none;
+  }
+}
 /* narrow pane: the address gets its own line, the footer wraps */
-@container (max-width:380px) {
+@container (max-width: 540px) {
   .pvbar {
     flex-wrap: wrap;
   }
@@ -416,10 +463,18 @@
   }
   .pvdev {
     flex: 1;
-    max-width: none;
+  }
+  .pvsz {
+    flex: 1;
   }
   .pvfoot {
     flex-wrap: wrap;
+  }
+}
+@container (max-width: 340px) {
+  .pvdev {
+    order: 1;
+    flex: 1 0 100%;
   }
 }
 body.pvside #toast,

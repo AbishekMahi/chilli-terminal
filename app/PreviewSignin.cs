@@ -63,25 +63,9 @@ partial class MainForm
             return pvKeepOn.Value;
         }
     }
-    bool pvKept, // the open preview uses the folder
-        pvImported,
-        pvSignOk, // the user allowed agents in this signed-in preview
-        pvKeepBusy;
-    int pvSignGen; // goes up when the sign-ins change, so an old yes does not count
+    bool pvKeepBusy;
     Task pvKeepClosing = Task.CompletedTask;
     Process pvKeepProc; // the engine that uses the folder
-    System.Windows.Forms.Timer pvKeepT;
-
-    // Also true before a kept preview is opened, so an agent cannot be the one who opens it.
-    bool PvSignedIn => pvKept || pvImported || PvKeep;
-
-    void PvSignChanged()
-    {
-        pvSignOk = false;
-        pvSignGen++;
-        pvNavSeq++; // a read that is running now is refused
-        PvCdp();
-    }
 
     // The user said yes. Makes an empty folder and then the sealed file. What was there before is deleted and never used.
     static bool PvTurnOn()
@@ -126,42 +110,6 @@ partial class MainForm
                     k.Expires = DateTime.UtcNow.AddDays(SessionCookieDays);
                     m.AddOrUpdateCookie(k);
                 }
-        }
-        catch { }
-    }
-
-    void PvKeepSoon()
-    {
-        if (!pvKept || pcore == null)
-            return;
-        if (pvKeepT == null)
-        {
-            pvKeepT = new System.Windows.Forms.Timer { Interval = KeepDelayMs };
-            pvKeepT.Tick += (s, e) =>
-            {
-                pvKeepT.Stop();
-                if (pvKept && pcore != null)
-                    _ = PvKeepSessions(pcore);
-            };
-        }
-        pvKeepT.Stop();
-        pvKeepT.Start();
-    }
-
-    // Saves the last sign-ins of a preview that is closing, then ends it.
-    async Task PvKeepRelease(WebView2 w)
-    {
-        try
-        {
-            w.Visible = false;
-            if (w.CoreWebView2 != null)
-                await Task.WhenAny(PvKeepSessions(w.CoreWebView2), Task.Delay(ReleaseMs));
-        }
-        catch { }
-        try
-        {
-            Controls.Remove(w);
-            w.Dispose();
         }
         catch { }
     }
@@ -253,14 +201,7 @@ partial class MainForm
     {
         File.WriteAllText(PvKeepDel, ""); // from here on they count as deleted, whatever happens
         pvKeepOn = null;
-        PvClose();
-        try
-        {
-            if (pvCreateTask != null)
-                await pvCreateTask; // it may just be starting
-            await pvKeepClosing;
-        }
-        catch { }
+        await PvEndAll(pvPanes.Values.ToList());
         var p = pvKeepProc;
         pvKeepProc = null;
         if (p != null)
@@ -282,32 +223,32 @@ partial class MainForm
             : "Some saved files are still in use. The preview cannot use them any more, and Chilli deletes them when it starts next time.";
     }
 
-    string PvReopenUrl()
+    // Closes these previews and remembers their addresses. Returns when their engine has let go of the sign-ins.
+    async Task PvEndAll(List<PreviewPane> panes)
     {
-        string u = pcore != null && pvNavigated ? pcore.Source : null;
-        return u == "about:blank" ? null : u;
+        var starting = panes.Select(p => p.PvEndKeepingAddress()).ToArray();
+        try
+        {
+            await Task.WhenAll(starting);
+            await pvKeepClosing;
+        }
+        catch { } // a preview that could not start has nothing to save
     }
 
     async void PvKeepSet(bool on)
     {
         if (pvKeepBusy || on == PvKeep)
         {
-            PvState();
+            PvStateAll();
             return;
         }
-        string url = PvReopenUrl(),
-            why = "";
+        string why = "";
         pvKeepBusy = true;
         try
         {
             if (on)
             {
-                PvClose();
-                try
-                {
-                    await pvKeepClosing;
-                }
-                catch { }
+                await PvEndAll(pvPanes.Values.ToList());
                 if (!await Task.Run(() => PvTurnOn()))
                     why = "The sign-ins you deleted before are still in use by another program. Try again after restarting Chilli.";
             }
@@ -320,15 +261,15 @@ partial class MainForm
                 ? "Staying signed in could not be turned on: the folder for it could not be made."
                 : "The saved sign-ins could not be deleted.";
         }
-        PvKeepDone(on ? "on" : "off", why, url);
+        PvKeepDone(on ? "on" : "off", why);
     }
 
-    async void PvForget()
+    // Kept sign-ins belong to all sessions, imported ones to the preview of one.
+    async void PvForget(int session)
     {
         if (pvKeepBusy)
             return;
-        string url = PvReopenUrl(),
-            why = "";
+        string why = "";
         pvKeepBusy = true;
         try
         {
@@ -339,34 +280,33 @@ partial class MainForm
                     why = "The sign-ins are deleted, but staying signed in is off now. Turn it on again.";
             }
             else
-                PvClose();
+                await PvEndAll(pvPanes.Values.Where(p => p.Session == session).ToList());
         }
         catch
         {
             why = "The saved sign-ins could not be deleted.";
         }
-        PvKeepDone("deleted", why, url);
+        PvKeepDone("deleted", why);
     }
 
-    void PvKeepDone(string done, string why, string url)
+    void PvKeepDone(string done, string why)
     {
         pvKeepOn = null;
         pvKeepBusy = false;
-        PvSignChanged();
-        PvState();
+        foreach (var p in pvPanes.Values)
+            p.PvSignChanged();
+        PvStateAll();
         PvPost(
             new
             {
-                t = "preview",
                 ev = "signins",
                 done,
                 ok = why.Length == 0,
                 why,
             }
         );
-        // Chilli opens it again, not the user, so a signed-in preview only gets a page that the user had opened before.
-        if (url != null && (!PvSignedIn || pvOrigins.Has(PreviewUrl.Check(url, PvAllowHosts()))))
-            PvOpen(url, PvBy.Reopen);
+        // The others open again when they are shown.
+        PvPane(pvOnScreen)?.PvWakeUp();
     }
 
     // ---- Import from a file that the user picks ----
@@ -384,14 +324,7 @@ partial class MainForm
 
     void PvImportFail(string why)
     {
-        PvPost(
-            new
-            {
-                t = "preview",
-                ev = "importFailed",
-                why,
-            }
-        );
+        PvPost(new { ev = "importFailed", why });
     }
 
     void PvImportPick()
@@ -485,7 +418,6 @@ partial class MainForm
         PvPost(
             new
             {
-                t = "preview",
                 ev = "import",
                 id = mine.Id,
                 file = mine.File,
@@ -498,175 +430,6 @@ partial class MainForm
         );
     }
 
-    // Did the user open the page on the screen, and the one that is just loading, in this run?
-    bool PvOwnerPage()
-    {
-        bool Own(string u)
-        {
-            return pvOrigins.Has(PreviewUrl.Check(u ?? "", PvAllowHosts()));
-        }
-        return Own(pcore?.Source) && (pvGoing == null || Own(pvGoing)) && (!pvLoadWatch.IsRunning || Own(pvMainTarget));
-    }
-
-    // Goes to an empty page and ends the workers of the old one. False when the old page is still there.
-    async Task<bool> PvLeavePage(CoreWebView2 c)
-    {
-        try
-        {
-            if (c.IsSuspended)
-                c.Resume();
-            c.Stop();
-            c.Navigate("about:blank");
-        }
-        catch
-        {
-            return false;
-        }
-        for (int i = 0; i < LeaveTries; i++)
-        {
-            await Task.Delay(LeaveTryMs);
-            if (pcore != c)
-                return false;
-            if (c.Source != "about:blank" || pvLoadWatch.IsRunning)
-                continue;
-            pvNavigated = false;
-            pvGoing = null;
-            try
-            {
-                await c.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.ServiceWorkers);
-            }
-            catch
-            {
-                return false;
-            }
-            return pcore == c;
-        }
-        return false;
-    }
-
-    async void PvImportGo(string id, List<string> hosts)
-    {
-        var im = pvImport;
-        pvImport = null; // used once, also when it fails
-        if (im == null || im.Id != id || hosts.Count == 0 || (DateTime.UtcNow - im.At).TotalMinutes > ImportMinutes)
-        {
-            PvImportFail("Choose the file again.");
-            return;
-        }
-        if (pvKeepBusy)
-        {
-            PvImportFail("The saved sign-ins are being changed. Try again in a moment.");
-            return;
-        }
-        pvImported = true;
-        PvSignChanged(); // shuts out agents before the first cookie goes in
-        if (!await PvCreate() || pcore == null)
-        {
-            if (pcore == null)
-            {
-                pvImported = false;
-                PvSignChanged();
-            }
-            PvState();
-            PvImportFail("The preview could not start.");
-            return;
-        }
-        var c = pcore;
-        pvImported = true;
-        // Cookies are shared by all ports of a host, so a page that the user did not open is left before the first cookie goes
-        // in, and "Back" cannot return to it.
-        bool left = pvNavigated && !PvOwnerPage();
-        if (left && !await PvLeavePage(c))
-        {
-            PvState();
-            PvImportFail("The page that is open could not be closed. Close the preview, then import again.");
-            return;
-        }
-        if (pvNavigated || left || c.CanGoBack || c.CanGoForward)
-            try
-            {
-                await c.CallDevToolsProtocolMethodAsync("Page.resetNavigationHistory", "{}");
-            }
-            catch
-            {
-                PvState();
-                PvImportFail("The preview could not be made ready. Close it, then import again.");
-                return;
-            }
-        if (pcore != c)
-        {
-            PvImportFail("The preview was closed.");
-            return;
-        }
-        int want = 0,
-            added = 0;
-        try
-        {
-            var put = new HashSet<string>(StringComparer.Ordinal);
-            var allow = PvAllowHosts();
-            foreach (var x in im.Items)
-            foreach (var t in CookieFile.Targets(x, allow))
-            {
-                if (!hosts.Contains(t.Key))
-                    continue;
-                want++;
-                try
-                {
-                    var k = c.CookieManager.CreateCookie(x.Name, x.Value, t.Value, x.Path);
-                    k.IsSecure = x.Secure;
-                    k.IsHttpOnly = x.HttpOnly;
-                    if (x.SameSite != SameSiteRule.NotGiven)
-                        k.SameSite =
-                            x.SameSite == SameSiteRule.Lax ? CoreWebView2CookieSameSiteKind.Lax
-                            : x.SameSite == SameSiteRule.Strict ? CoreWebView2CookieSameSiteKind.Strict
-                            : CoreWebView2CookieSameSiteKind.None;
-                    if (x.Expires.HasValue)
-                        k.Expires = x.Expires.Value;
-                    c.CookieManager.AddOrUpdateCookie(k);
-                    put.Add(x.Name + "\n" + t.Value + "\n" + x.Path + "\n" + x.Value);
-                }
-                catch { }
-            }
-            // The engine refuses some cookies without an error, so only those that are really there are counted.
-            foreach (var k in await c.CookieManager.GetCookiesAsync(null))
-                if (put.Contains(k.Name + "\n" + k.Domain + "\n" + k.Path + "\n" + k.Value))
-                    added++;
-        }
-        catch { }
-        if (pcore != c)
-        {
-            PvImportFail("The preview was closed.");
-            return;
-        }
-        // It may have gone somewhere else meanwhile.
-        if (pvNavigated && !PvOwnerPage())
-        {
-            left = true;
-            await PvLeavePage(c);
-        }
-        PvKeepSoon();
-        PvState();
-        PvPost(
-            new
-            {
-                t = "preview",
-                ev = "imported",
-                left,
-                added,
-                failed = Math.Max(0, want - added),
-                sites = hosts.Count,
-                file = im.File,
-                keep = pvKept,
-            }
-        );
-        try
-        {
-            if (pvNavigated && !left)
-                c.Reload();
-        }
-        catch { }
-    }
-
     void PvImportReveal()
     {
         string p = pvImportPath;
@@ -677,5 +440,250 @@ partial class MainForm
             ShellOpen(new ProcessStartInfo(ProgPath.Explorer, "/select,\"" + p + "\"") { UseShellExecute = true });
         }
         catch { }
+    }
+
+    sealed partial class PreviewPane
+    {
+        bool pvKept, // the open page uses the folder
+            pvImported,
+            pvSignOk, // the user allowed agents to look at this signed-in preview
+            pvSignAct; // and to click and type in it
+        int pvSignGen; // goes up when the sign-ins change, so an old yes does not count
+        System.Windows.Forms.Timer pvKeepT;
+
+        // Also true before a kept preview is opened, so an agent cannot be the one who opens it.
+        bool PvSignedIn => pvKept || pvImported || f.PvKeep;
+
+        public void PvSignChanged()
+        {
+            pvSignOk = false;
+            pvSignAct = false;
+            pvSignGen++;
+            pvNavSeq++; // a read that is running now is refused
+            PvCdp();
+        }
+
+        void PvKeepSoon()
+        {
+            if (!pvKept || pcore == null)
+                return;
+            if (pvKeepT == null)
+            {
+                pvKeepT = new System.Windows.Forms.Timer { Interval = KeepDelayMs };
+                pvKeepT.Tick += (s, e) =>
+                {
+                    pvKeepT.Stop();
+                    if (pvKept && pcore != null)
+                        _ = PvKeepSessions(pcore);
+                };
+            }
+            pvKeepT.Stop();
+            pvKeepT.Start();
+        }
+
+        // Saves the last sign-ins of a preview that is closing, then ends it.
+        async Task PvKeepRelease(WebView2 w)
+        {
+            try
+            {
+                w.Visible = false;
+                if (w.CoreWebView2 != null)
+                    await Task.WhenAny(PvKeepSessions(w.CoreWebView2), Task.Delay(ReleaseMs));
+            }
+            catch { }
+            try
+            {
+                f.Controls.Remove(w);
+                w.Dispose();
+            }
+            catch { }
+        }
+
+        // Did the user open the page on the screen, and the one that is just loading, in this run?
+        bool PvOwnerPage()
+        {
+            bool Own(string u)
+            {
+                return f.pvOrigins.Has(PreviewUrl.Check(u ?? "", f.PvAllowHosts()));
+            }
+            return Own(pcore?.Source) && (pvGoing == null || Own(pvGoing)) && (!pvLoadWatch.IsRunning || Own(pvMainTarget));
+        }
+
+        // Goes to an empty page and ends the workers of the old one. False when the old page is still there.
+        async Task<bool> PvLeavePage(CoreWebView2 c)
+        {
+            try
+            {
+                if (c.IsSuspended)
+                    c.Resume();
+                c.Stop();
+                c.Navigate("about:blank");
+            }
+            catch
+            {
+                return false;
+            }
+            for (int i = 0; i < LeaveTries; i++)
+            {
+                await Task.Delay(LeaveTryMs);
+                if (pcore != c)
+                    return false;
+                if (c.Source != "about:blank" || pvLoadWatch.IsRunning)
+                    continue;
+                pvNavigated = false;
+                pvGoing = null;
+                try
+                {
+                    await c.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.ServiceWorkers);
+                }
+                catch
+                {
+                    return false;
+                }
+                return pcore == c;
+            }
+            return false;
+        }
+
+        async void PvImportGo(string id, List<string> hosts)
+        {
+            var im = f.pvImport;
+            f.pvImport = null; // used once, also when it fails
+            if (im == null || im.Id != id || hosts.Count == 0 || (DateTime.UtcNow - im.At).TotalMinutes > ImportMinutes)
+            {
+                f.PvImportFail("Choose the file again.");
+                return;
+            }
+            if (f.pvKeepBusy)
+            {
+                f.PvImportFail("The saved sign-ins are being changed. Try again in a moment.");
+                return;
+            }
+            pvImported = true;
+            PvSignChanged(); // shuts out agents before the first cookie goes in
+            if (!await PvCreate() || pcore == null)
+            {
+                if (pcore == null)
+                {
+                    pvImported = false;
+                    PvSignChanged();
+                }
+                PvState();
+                f.PvImportFail("The preview could not start.");
+                return;
+            }
+            var c = pcore;
+            pvImported = true;
+            // Cookies are shared by all ports of a host, so a page that the user did not open is left before the first cookie goes
+            // in, and "Back" cannot return to it.
+            bool left = pvNavigated && !PvOwnerPage();
+            if (left && !await PvLeavePage(c))
+            {
+                PvState();
+                f.PvImportFail("The page that is open could not be closed. Close the preview, then import again.");
+                return;
+            }
+            if (pvNavigated || left || c.CanGoBack || c.CanGoForward)
+                try
+                {
+                    await c.CallDevToolsProtocolMethodAsync("Page.resetNavigationHistory", "{}");
+                }
+                catch
+                {
+                    PvState();
+                    f.PvImportFail("The preview could not be made ready. Close it, then import again.");
+                    return;
+                }
+            if (pcore != c)
+            {
+                f.PvImportFail("The preview was closed.");
+                return;
+            }
+            int want = 0,
+                added = 0;
+            try
+            {
+                var put = new HashSet<string>(StringComparer.Ordinal);
+                var allow = f.PvAllowHosts();
+                foreach (var x in im.Items)
+                foreach (var t in CookieFile.Targets(x, allow))
+                {
+                    if (!hosts.Contains(t.Key))
+                        continue;
+                    want++;
+                    try
+                    {
+                        var k = c.CookieManager.CreateCookie(x.Name, x.Value, t.Value, x.Path);
+                        k.IsSecure = x.Secure;
+                        k.IsHttpOnly = x.HttpOnly;
+                        if (x.SameSite != SameSiteRule.NotGiven)
+                            k.SameSite =
+                                x.SameSite == SameSiteRule.Lax ? CoreWebView2CookieSameSiteKind.Lax
+                                : x.SameSite == SameSiteRule.Strict ? CoreWebView2CookieSameSiteKind.Strict
+                                : CoreWebView2CookieSameSiteKind.None;
+                        if (x.Expires.HasValue)
+                            k.Expires = x.Expires.Value;
+                        c.CookieManager.AddOrUpdateCookie(k);
+                        put.Add(x.Name + "\n" + t.Value + "\n" + x.Path + "\n" + x.Value);
+                    }
+                    catch { }
+                }
+                // The engine refuses some cookies without an error, so only those that are really there are counted.
+                foreach (var k in await c.CookieManager.GetCookiesAsync(null))
+                    if (put.Contains(k.Name + "\n" + k.Domain + "\n" + k.Path + "\n" + k.Value))
+                        added++;
+            }
+            catch { }
+            if (pcore != c)
+            {
+                f.PvImportFail("The preview was closed.");
+                return;
+            }
+            // It may have gone somewhere else meanwhile.
+            if (pvNavigated && !PvOwnerPage())
+            {
+                left = true;
+                await PvLeavePage(c);
+            }
+            PvKeepSoon();
+            PvState();
+            PvPost(
+                new
+                {
+                    ev = "imported",
+                    left,
+                    added,
+                    failed = Math.Max(0, want - added),
+                    sites = hosts.Count,
+                    file = im.File,
+                    keep = pvKept,
+                }
+            );
+            try
+            {
+                if (pvNavigated && !left)
+                    c.Reload();
+            }
+            catch { }
+        }
+
+        // Ends the page, also one that is just starting. The address stays.
+        public async Task PvEndKeepingAddress()
+        {
+            string url = PvReopenUrl();
+            var starting = pvCreateTask;
+            PvEnd();
+            pvSleepUrl = url;
+            if (starting != null)
+                await starting;
+        }
+
+        public void PvAgentChanged(int gen, bool act)
+        {
+            pvSignOk = f.PvAgentSwitch && PvSignedIn && pcore != null && gen == pvSignGen;
+            pvSignAct = pvSignOk && act;
+            PvCdp();
+            PvState();
+        }
     }
 }

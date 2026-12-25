@@ -4,13 +4,13 @@ Every feature of Chilli 1.6.0 (Chilli Terminal): what it is, how to use it, its 
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
-112 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
+113 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
 
 ## Contents
 
 - [Sessions](#sessions) (25)
 - [Claude](#claude) (11)
-- [Files & editor](#files--editor) (19)
+- [Files & editor](#files--editor) (20)
 - [Splits](#splits) (8)
 - [Tab strip & layout](#tab-strip--layout) (7)
 - [Search & palette](#search--palette) (4)
@@ -735,20 +735,36 @@ How to use:
 
 ### Localhost preview
 
-A pane next to the terminal that shows your local web app (localhost, 127.0.0.1, [::1] or a local .html file), with device sizes and a console / network panel. Not a general browser.
+A pane next to the terminal that shows your local web app (localhost, 127.0.0.1, [::1] or a local .html file), with phone, tablet and desktop sizes and a console / network panel. Every session has its own. Not a general browser.
 
 How to use:
 
-1. Press the shortcut or run "Preview: open localhost…" and type an address such as 5173, localhost:3000 or C:\site\index.html.
-2. Back, forward and reload are in the bar; the device menu lays the page out at 400, 820 or 1440 px (or a custom size) and scales it to fit; rotate swaps width and height.
-3. Close it with the × on its viewer tab, "Preview: close" or the shortcut again: its process ends and its memory is freed.
-4. The last address is remembered for each session folder.
+1. Click the globe in the title bar, or press the shortcut. It opens the address this session printed, else the last one of its folder. A dot on the globe means there is a new address.
+2. Or type an address in the bar, such as 5173, localhost:3000 or C:\site\index.html.
+3. Fit, Phone (400), Tablet (820) and Desktop (1440) lay the page out at that width and scale it to fit; the button beside them turns it sideways. … > Custom size for any other.
+4. If the server is not running, Chilli says so and opens the page by itself when it is up.
+5. Close it with the × on its viewer tab, "Preview: close" or the shortcut again: its process ends and its memory is freed. Closing the session does the same.
+6. At most three previews stay loaded. One you have not looked at for longest gives its memory back and loads again when you return.
 
 **Where:** Viewer pane (right); covers the window when it is narrow  
 **Shortcut:** `not set`  
 **Setting:** `preview`, `preview.engine`, `preview.devtools`  
 **Palette:** *Preview: open localhost…*, *Preview: reload*, *Preview: close*  
 **Help link:** `help:preview`
+
+### Preview fills the window
+
+The preview over the whole window, for example to see a page at 1440. Your sessions run on behind it.
+
+How to use:
+
+1. Press the shortcut, or the corners button in the preview bar.
+2. Esc, the same button or the shortcut brings the pane back.
+
+**Where:** Preview pane, bar  
+**Shortcut:** `not set`  
+**Palette:** *Preview: fill the window*  
+**Help link:** `help:preview-max`
 
 ### Open preview chip
 

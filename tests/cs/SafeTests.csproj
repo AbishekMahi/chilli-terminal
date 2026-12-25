@@ -37,6 +37,7 @@
     <Compile Include="..\..\app\PreviewCookies.cs" Link="app\PreviewCookies.cs" />
     <Compile Include="..\..\app\PreviewHistory.cs" Link="app\PreviewHistory.cs" />
     <Compile Include="..\..\app\PreviewLog.cs" Link="app\PreviewLog.cs" />
+    <Compile Include="..\..\app\PreviewRules.cs" Link="app\PreviewRules.cs" />
     <Compile Include="..\..\app\PreviewUrl.cs" Link="app\PreviewUrl.cs" />
     <Compile Include="..\..\app\Profile.cs" Link="app\Profile.cs" />
     <Compile Include="..\..\app\ProgPath.cs" Link="app\ProgPath.cs" />

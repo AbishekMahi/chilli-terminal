@@ -29,6 +29,7 @@
     needsYou: ["ctrl+shift+y", "cmd+shift+y"],
     activity: ["ctrl+shift+a", "cmd+shift+a"],
     preview: ["ctrl+shift+u", "cmd+shift+u"],
+    previewMax: ["ctrl+shift+m", "cmd+shift+m"],
     help: ["f1", "cmd+?"],
     splitRight: ["ctrl+shift+d", "cmd+d"],
     splitDown: ["ctrl+shift+o", "cmd+shift+d"],

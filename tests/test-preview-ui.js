@@ -333,7 +333,7 @@ async function until(c, expr, ms = 8000) {
       }
 
       // agent on (in the UI this needs the user's confirm; the test sends the confirmed message)
-      await c.evaluate(`Preview.go('${site}/');J({t:'preview',op:'agent',on:true});true`);
+      await c.evaluate(`Preview.go('${site}/');J({t:'preview',op:'agent',sid:active.id,on:true});true`);
       await sleep(2500);
       s = await st();
       ok(
@@ -773,7 +773,7 @@ setTimeout(()=>console.log("RACEA console late"),1500);</script>`,
         chip,
       );
       wshot("1400-chip.png");
-      await c.evaluate("J({t:'preview',op:'agent',on:false});true");
+      await c.evaluate("J({t:'preview',op:'agent',sid:active.id,on:false});true");
       await sleep(300);
       r = await agent.call(profile, { t: "preview.state" }).catch(e => ({ ok: false, error: e.message }));
       ok("agent OFF again: refused", r.ok === false, r);

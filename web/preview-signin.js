@@ -9,7 +9,7 @@
     if (txt != null) e.textContent = txt;
     return e;
   };
-  const send = o => J(Object.assign({ t: "preview" }, o)),
+  const send = o => J(Object.assign({ t: "preview", sid: active ? active.id : 0 }, o)),
     st = () => window.pvHost || {};
   const n = (c, one, many) => c + " " + (c === 1 ? one : many);
   const S = {};

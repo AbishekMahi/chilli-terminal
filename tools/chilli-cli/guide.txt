@@ -442,15 +442,25 @@ Shortcut: Ctrl+G
 In the command palette: Rich input, Speak a message
 
 === preview | Localhost preview | Files & editor
-A pane next to the terminal that shows your local web app (localhost, 127.0.0.1, [::1] or a local .html file), with device sizes and a console / network panel. Not a general browser.
-- Press the shortcut or run "Preview: open localhost…" and type an address such as 5173, localhost:3000 or C:\site\index.html.
-- Back, forward and reload are in the bar; the device menu lays the page out at 400, 820 or 1440 px (or a custom size) and scales it to fit; rotate swaps width and height.
-- Close it with the × on its viewer tab, "Preview: close" or the shortcut again: its process ends and its memory is freed.
-- The last address is remembered for each session folder.
+A pane next to the terminal that shows your local web app (localhost, 127.0.0.1, [::1] or a local .html file), with phone, tablet and desktop sizes and a console / network panel. Every session has its own. Not a general browser.
+- Click the globe in the title bar, or press the shortcut. It opens the address this session printed, else the last one of its folder. A dot on the globe means there is a new address.
+- Or type an address in the bar, such as 5173, localhost:3000 or C:\site\index.html.
+- Fit, Phone (400), Tablet (820) and Desktop (1440) lay the page out at that width and scale it to fit; the button beside them turns it sideways. … > Custom size for any other.
+- If the server is not running, Chilli says so and opens the page by itself when it is up.
+- Close it with the × on its viewer tab, "Preview: close" or the shortcut again: its process ends and its memory is freed. Closing the session does the same.
+- At most three previews stay loaded. One you have not looked at for longest gives its memory back and loads again when you return.
 Where: Viewer pane (right); covers the window when it is narrow
 Shortcut: not set
 In the command palette: Preview: open localhost…, Preview: reload, Preview: close
 Setting: preview, preview.engine, preview.devtools
+
+=== preview-max | Preview fills the window | Files & editor
+The preview over the whole window, for example to see a page at 1440. Your sessions run on behind it.
+- Press the shortcut, or the corners button in the preview bar.
+- Esc, the same button or the shortcut brings the pane back.
+Where: Preview pane, bar
+Shortcut: not set
+In the command palette: Preview: fill the window
 
 === preview-chip | Open preview chip | Files & editor
 When a terminal prints a local URL (for example "Local: http://localhost:5173/"), a small chip offers to open it in the preview.

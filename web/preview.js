@@ -1,12 +1,19 @@
 // The preview pane, loaded on first use by preview-boot.js. The page shown is not in this document: the window places a separate
 // browser control (own profile, allow-list) over the .pvframe box and is told where that box is (ResizeObserver, no polling).
 // The control draws above everything here, so it is hidden while a menu, dialog or panel overlaps the box (MutationObserver).
+// Every session has its own preview and its own state (S is the one on the screen).
 // Everything shown here comes from the window as data and is put in the page with textContent only.
 (function () {
   "use strict";
-  const S = {
+  const fresh = sid => ({
+    sid,
     open: false,
     creating: false,
+    asleep: false,
+    waiting: false,
+    fail: "",
+    http: 0,
+    cert: null,
     url: "",
     title: "",
     back: false,
@@ -42,12 +49,21 @@
     paused: false,
     lastRect: "",
     errN: 0,
-  };
+  });
+  const states = new Map(); // by session
+  function stateOf(id) {
+    let s = states.get(id);
+    if (!s) states.set(id, (s = fresh(id)));
+    return s;
+  }
+  let S = fresh(0),
+    quiet = false, // S is a session that is not on the screen, so nothing is drawn
+    maxed = false;
   const PRESETS = {
     fit: null,
-    phone: { w: 400, h: 860, l: "400 phone" },
-    tablet: { w: 820, h: 1180, l: "820 tablet" },
-    desktop: { w: 1440, h: 900, l: "1440 desktop" },
+    phone: { w: 400, h: 860, l: "Phone" },
+    tablet: { w: 820, h: 1180, l: "Tablet" },
+    desktop: { w: 1440, h: 900, l: "Desktop" },
     custom: null,
   };
   const ZOOM_MIN = 0.25; // WebView2 cannot zoom further out
@@ -79,7 +95,8 @@
     return b;
   };
   const allowHosts = () => (CFG.preview && Array.isArray(CFG.preview.allowHosts) ? CFG.preview.allowHosts : []);
-  const send = o => J(Object.assign({ t: "preview" }, o));
+  const send = o => J(Object.assign({ t: "preview", sid: S.sid }, o));
+  const plain = u => u.replace(/^https?:\/\//, "").replace(/\/$/, "");
 
   // ---------------- build ----------------
   function mount() {
@@ -112,43 +129,45 @@
         els.url.blur();
       }
     };
-    els.dev = mk("select", "pvdev");
-    els.dev.title = "Page size";
+    els.dev = mk("div", "pvdev");
+    els.dev.setAttribute("role", "group");
     els.dev.setAttribute("aria-label", "Page size");
-    for (const [k, l] of [
-      ["fit", "Fit pane"],
-      ["phone", "400 phone"],
-      ["tablet", "820 tablet"],
-      ["desktop", "1440 desktop"],
-      ["custom", "Custom…"],
+    for (const [k, l, icon] of [
+      ["fit", "Fit", "fit"],
+      ["phone", "Phone", "phone"],
+      ["tablet", "Tablet", "tablet"],
+      ["desktop", "Desktop", "desktop"],
     ]) {
-      const o = mk("option", null, l);
-      o.value = k;
-      els.dev.appendChild(o);
+      const b = mk("button", "pvsz"),
+        d = PRESETS[k];
+      b.innerHTML = svg(icon);
+      b.appendChild(mk("span", null, l));
+      b.dataset.size = k;
+      b.title = d ? l + " size: " + d.w + " × " + d.h : "As wide as this pane";
+      b.setAttribute("aria-label", b.title);
+      b.onclick = () => setPreset(k);
+      els.dev.appendChild(b);
     }
-    els.dev.value = S.preset;
-    els.dev.onchange = () => {
-      const v = els.dev.value;
-      if (v === "custom") return askCustom();
-      setPreset(v);
-    };
-    els.rot = ib("rotate", "Rotate (swap width and height)", () => {
+    els.rot = ib("rotate", "Turn the page sideways", () => {
       S.rot = !S.rot;
       store.set("preview.rot", S.rot);
       layout();
     });
+    els.max = ib("grow", "", () => P.max(!maxed));
     els.dbg = ib("term", "Console and network (errors are counted here)", () => P.panel(!S.panel));
     els.dbgN = mk("i", "pvn");
     els.dbg.appendChild(els.dbgN);
     els.more = ib("more", "More", e => moreMenu(e));
-    bar.append(els.back, els.fwd, els.rel, els.url, els.dev, els.rot, els.dbg, els.more);
+    bar.append(els.back, els.fwd, els.rel, els.url, els.dev, els.rot, els.max, els.dbg, els.more);
     els.msg = mk("div", "pvmsg");
     els.stage = mk("div", "pvstage");
     els.frame = mk("div", "pvframe");
     els.ph = mk("div", "pvph");
+    els.ph.setAttribute("role", "status");
+    els.phH = mk("div", "h");
     els.phT = mk("div", "t");
     els.phL = mk("div", "pvseen");
-    els.ph.append(els.phT, els.phL);
+    els.ph.append(els.phH, els.phT, els.phL);
     els.frame.appendChild(els.ph);
     els.info = mk("div", "pvinfo");
     els.stage.append(els.frame, els.info);
@@ -172,8 +191,10 @@
     drawBar();
     drawPanel();
     layout();
+    drawMax();
   }
   function unmount() {
+    if (maxed) P.max(false);
     if (ro) {
       ro.disconnect();
       ro = null;
@@ -182,6 +203,7 @@
       mo.disconnect();
       mo = null;
     }
+    if (root) root.remove();
     root = null;
     els = {};
   }
@@ -213,6 +235,34 @@
     return false;
   }
 
+  // ---------------- fill the window: only the pane grows, the terminals behind it keep their size and run on ----------------
+  function drawMax() {
+    if (!els.max) return;
+    const l = maxed ? "Back to the pane (Esc)" : "Fill the window (" + keyName(CFG.keys.previewMax || "") + ")";
+    els.max.innerHTML = svg(maxed ? "shrink" : "grow");
+    els.max.title = l;
+    els.max.setAttribute("aria-label", l);
+    els.max.setAttribute("aria-pressed", String(maxed));
+  }
+  function onEsc(e) {
+    if (e.key !== "Escape" || e.target === els.url || $("#menu").classList.contains("on") || S.overlay) return;
+    e.preventDefault();
+    e.stopPropagation();
+    P.max(false);
+  }
+  P.max = function (on) {
+    on = !!on && !!root;
+    if (on === maxed) return;
+    maxed = on;
+    if (on) root.style.setProperty("--pvtop", Math.round($("#body").getBoundingClientRect().top) + "px");
+    document.body.classList.toggle("pvmax", on);
+    document[on ? "addEventListener" : "removeEventListener"]("keydown", onEsc, true);
+    send({ op: "max", on });
+    drawMax();
+    layout();
+  };
+  P.isMax = () => maxed;
+
   // ---------------- device presets (host viewport size + zoom; nothing is injected into the page) ----------------
   function dims() {
     let d = S.preset === "custom" ? { w: S.custom.w, h: S.custom.h, l: "custom" } : PRESETS[S.preset];
@@ -222,7 +272,6 @@
   function setPreset(v) {
     S.preset = v;
     store.set("preview.preset", v);
-    if (els.dev) els.dev.value = v;
     layout();
   }
   function askCustom() {
@@ -230,7 +279,6 @@
       const m = /^\s*(\d{2,4})\s*[x×*, ]\s*(\d{2,5})\s*$/i.exec(v || "");
       if (!m) {
         toast("Type a size like 375x667");
-        if (els.dev) els.dev.value = S.preset;
         return;
       }
       S.custom = { w: Math.min(3840, Math.max(200, +m[1])), h: Math.min(10000, Math.max(200, +m[2])) };
@@ -239,11 +287,16 @@
     });
   }
   function layout() {
-    if (!root) return;
+    if (!root || quiet) return;
+    for (const b of els.dev.children) {
+      const on = b.dataset.size === S.preset;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", String(on));
+    }
     const d = dims();
     const st = els.stage;
     const aw = Math.max(50, st.clientWidth - 16),
-      ah = Math.max(50, st.clientHeight - 30);
+      ah = Math.max(50, st.clientHeight - 44);
     els.rot.hidden = !d;
     if (!d) {
       els.frame.style.cssText = "";
@@ -289,7 +342,7 @@
     });
   };
   function sendRect(force) {
-    if (!root || !els.frame) return;
+    if (!root || !els.frame || quiet) return;
     const r = els.frame.getBoundingClientRect();
     const viewOn = $("#view").classList.contains("on") && V.path === PVP;
     // the browser control covers the page, so the toast and the tour card move left of the viewer while it shows; in a narrow
@@ -299,7 +352,7 @@
     document.body.classList.toggle("pvside", side);
     if (side) document.body.style.setProperty("--pvr", Math.round(innerWidth - vl) + "px");
     S.overlay = viewOn && overlayOver(r);
-    const show = viewOn && !S.overlay && S.open && !S.blank && r.width > 4 && r.height > 4;
+    const show = viewOn && !S.overlay && S.open && !S.blank && !S.fail && !S.waiting && r.width > 4 && r.height > 4;
     if (show !== S.shown) {
       S.shown = show;
       drawPh();
@@ -323,43 +376,89 @@
       send(msg);
     }
   }
+  // What Chilli shows in place of a page that did not open. {a} is the address.
+  const RETRY = "Chilli keeps looking and opens the page when it is up.";
+  const FAILS = {
+    down: ["Nothing answers at {a}", "Start your dev server.", true],
+    slow: ["{a} takes too long to answer", "Something runs there but has not sent a page yet.", true],
+    broken: ["{a} did not send a page", "The server closed the connection, or it does not speak http here.", true],
+    cert: ["The certificate of {a} is not trusted", "This is normal for your own dev server with https."],
+    name: ["There is no site called {a}", "Check the address."],
+    missing: ["This file could not be opened", "It may have been moved or deleted."],
+    stopped: ["Loading was stopped", ""],
+    crashed: ["The page stopped working", "Your sessions are not affected."],
+    other: ["The page did not open", ""],
+  };
+  function failCard() {
+    const f = FAILS[S.fail] || FAILS.other,
+      web = /^https?:/.test(S.url),
+      a = web ? plain(S.url).replace(/[/?#].*$/, "") : S.url,
+      c = web ? previewCheck(S.url, allowHosts()) : null,
+      waits = f[2] && c && c.ok && c.cls === "loopback";
+    const btns = [];
+    if (S.fail === "cert" && S.cert) btns.push(["Trust it until Chilli closes…", () => trust(S.cert)]);
+    else
+      btns.push([S.fail === "crashed" || S.fail === "stopped" ? "Load it again" : "Try again", () => P.nav("reload")]);
+    if (S.fail === "broken" && /^http:/.test(S.url))
+      btns.push(["Try https", () => P.go(S.url.replace(/^http:/, "https:"))]);
+    if (web) btns.push(["Open in your browser", () => send({ op: "external", url: S.url })]);
+    return [f[0].replace("{a}", a), [f[1], waits ? RETRY : ""].filter(Boolean).join(" "), btns];
+  }
+  function trust(o) {
+    choose(
+      "Trust this certificate?",
+      "Only do this for your own local dev server. The certificate of " +
+        o.key +
+        " (SHA-256 " +
+        o.fp.slice(0, 16) +
+        "…) will be accepted until Chilli closes.",
+      [
+        ["Cancel", null],
+        ["Trust", "danger", () => send({ op: "trustCert", key: o.key, fp: o.fp })],
+      ],
+    );
+  }
   function drawPh() {
-    if (!els.ph) return;
-    if (S.none) {
-      els.phT.textContent = "The preview is not on the Mac yet.\nOpen the address in your browser instead.";
-      els.phL.textContent = "";
-      return;
-    }
-    const empty = !S.creating && (!S.open || S.blank),
-      L = empty && window.previewSeen ? previewSeen() : [];
-    els.phT.textContent = S.creating
-      ? "Starting the preview…"
-      : empty
-        ? L.length
-          ? "Open one of these, or type an address above."
-          : osT(
-              "Type the address of a site on this PC above, for example 5173 or localhost:3000.\nAddresses that your sessions print appear here.",
-            )
-        : S.overlay
-          ? "Preview hidden while a menu or dialog is open"
-          : "";
+    if (!els.ph || quiet) return;
+    let head = "",
+      text = "",
+      btns = [];
+    if (S.none) text = "The preview is not on the Mac yet.\nOpen the address in your browser instead.";
+    else if (S.creating || S.asleep) text = "Opening " + (S.url ? plain(S.url) : "the preview") + "…";
+    else if (S.fail) [head, text, btns] = failCard();
+    else if (!S.open || S.blank) {
+      const seen = window.previewSeen ? previewSeen() : [];
+      text = seen.length
+        ? "Open one of these, or type an address above."
+        : osT(
+            "Type the address of a site on this PC above, for example 5173 or localhost:3000.\nAddresses that your sessions print appear here.",
+          );
+      btns = seen.map(x => [plain(x.url), () => P.go(x.url), "Open " + x.url + " (printed by " + x.name + ")"]);
+    } else if (S.waiting) text = "Opening " + plain(S.url) + "…";
+    else if (S.overlay) text = "Preview hidden while a menu or dialog is open";
+    // the same card is not drawn twice, so a button keeps the focus and a screen reader says it once
+    const key = JSON.stringify([S.sid, head, text, btns.map(b => b[0])]);
+    if (els.ph.dataset.key === key) return;
+    els.ph.dataset.key = key;
+    els.phH.textContent = head;
+    els.phT.textContent = text;
     els.phL.textContent = "";
-    for (const x of L) {
-      const b = mk("button", "pill", x.url.replace(/^https?:\/\//, "").replace(/\/$/, ""));
-      b.title = "Open " + x.url + " (printed by " + x.name + ")";
-      b.onclick = () => P.go(x.url);
+    for (const [l, fn, tip] of btns) {
+      const b = mk("button", "pill", l);
+      if (tip) b.title = tip;
+      b.onclick = fn;
       els.phL.appendChild(b);
     }
   }
 
   // ---------------- bar / banners / footer ----------------
   function drawBar() {
-    if (!root) return;
+    if (!root || quiet) return;
     els.back.disabled = !S.back;
     els.fwd.disabled = !S.fwd;
     els.rel.innerHTML = svg(S.loading ? "close" : "refresh");
     els.rel.title = S.loading ? "Stop" : "Reload";
-    if (document.activeElement !== els.url) {
+    if (document.activeElement !== els.url || !typed) {
       els.url.value = S.url;
       typed = false;
     }
@@ -387,21 +486,35 @@
     drawBanner();
   }
   function banner(kind, text, btns, ttl) {
-    S.banner = { kind, text, btns: btns || [] };
+    const s = S;
+    s.banner = { kind, text, btns: btns || [] };
     drawBanner();
-    clearTimeout(S.bt);
+    clearTimeout(s.bt);
     if (ttl)
-      S.bt = setTimeout(() => {
-        S.banner = null;
-        drawBanner();
+      s.bt = setTimeout(() => {
+        s.banner = null;
+        if (s === S) drawBanner();
       }, ttl);
   }
+  // A server's own error page is shown, but it can be empty, so the number is said too.
+  const httpNote = () =>
+    S.http && S.http !== S.httpSeen && !S.fail
+      ? {
+          kind: "warn",
+          text:
+            "The server answered with error " +
+            S.http +
+            (S.http === 404 ? " (there is no such page)." : S.http >= 500 ? " (the server has a problem)." : "."),
+          btns: [["Reload", () => P.nav("reload")]],
+        }
+      : null;
   function drawBanner() {
-    if (!root) return;
+    if (!root || quiet) return;
     const m = els.msg;
     m.textContent = "";
     const b =
-      S.banner || (S.error ? { kind: "err", text: S.error, btns: [["Reload", () => P.nav("reload")]] } : S.note);
+      S.banner ||
+      (S.error ? { kind: "err", text: S.error, btns: [["Reload", () => P.nav("reload")]] } : S.note || httpNote());
     m.hidden = !b;
     if (!b) return P.measure();
     m.className = "pvmsg " + b.kind;
@@ -416,7 +529,10 @@
     c.title = "Dismiss";
     c.setAttribute("aria-label", "Dismiss");
     c.onclick = () => {
-      if (!S.banner && !S.error) S.note = null;
+      if (!S.banner && !S.error) {
+        if (S.note) S.note = null;
+        else S.httpSeen = S.http;
+      }
       S.banner = null;
       S.error = "";
       drawBanner();
@@ -445,6 +561,7 @@
       };
       m.appendChild(d);
     };
+    add("Custom size…", () => askCustom(), S.preset === "custom");
     add("Open in your browser", () => {
       if (/^https?:/.test(S.url || "")) send({ op: "external", url: S.url });
       else toast("Nothing to open");
@@ -533,7 +650,7 @@
     drawPanel();
   }
   function drawPanel() {
-    if (!root) return;
+    if (!root || quiet) return;
     const box = els.dbgBox;
     box.hidden = !S.panel;
     root.classList.toggle("dbgon", S.panel);
@@ -598,7 +715,7 @@
   }
   function drawList() {
     const l = els.list;
-    if (!l) return;
+    if (!l || quiet) return;
     l.textContent = "";
     const q = S.q.toLowerCase();
     if (S.tab === "page") {
@@ -673,11 +790,32 @@
 
   // ---------------- host events ----------------
   P.onHost = function (o) {
+    const sid = o.sid || S.sid;
+    if (sid === S.sid) return onHost(o);
+    // the preview of a session in the background
+    if (typeof byId !== "undefined" && !byId[sid]) return;
+    const shown = S;
+    S = stateOf(sid);
+    quiet = true;
+    try {
+      onHost(o);
+    } finally {
+      S = shown;
+      quiet = false;
+    }
+  };
+  function onHost(o) {
     switch (o.ev) {
       case "state": {
         const was = S.url;
-        S.open = o.open;
-        S.creating = o.creating;
+        S.open = !!o.open;
+        S.creating = !!o.creating;
+        S.asleep = !!o.asleep;
+        S.waiting = !!o.waiting;
+        S.fail = o.fail || "";
+        S.http = o.http || 0;
+        if (!S.http) S.httpSeen = 0;
+        S.cert = o.cert || null;
         S.blank = !!o.blank;
         S.keep = !!o.keep;
         S.imported = !!o.imported;
@@ -699,7 +837,9 @@
         S.error = o.error || "";
         S.suspended = o.suspended;
         if (S.url && S.url !== was && previewCheck(S.url, allowHosts()).ok)
-          window.previewRemember && previewRemember(S.url);
+          window.previewRemember && previewRemember(S.url, S.sid);
+        // it gave its memory back while it was hidden
+        if (S.asleep && !quiet && root && !o.busy && !S.fail) send({ op: "wake" });
         drawBar();
         if (S.panel && S.tab === "page") drawList();
         window.drawPreviewChip && drawPreviewChip();
@@ -740,30 +880,6 @@
           ],
         );
         break;
-      case "certError":
-        banner(
-          "err",
-          "The certificate of " + o.key + " is not trusted (" + o.status + "). The page shows the browser's error.",
-          [
-            [
-              "Trust for this session",
-              () =>
-                choose(
-                  "Trust this certificate?",
-                  "Only do this for your own local dev server. The certificate of " +
-                    o.key +
-                    " (SHA-256 " +
-                    o.fp.slice(0, 16) +
-                    "…) will be accepted until Chilli closes.",
-                  [
-                    ["Cancel", null],
-                    ["Trust", "danger", () => send({ op: "trustCert", key: o.key, fp: o.fp })],
-                  ],
-                ),
-            ],
-          ],
-        );
-        break;
       case "unavailable":
         // the program has no preview (yet)
         S.none = true;
@@ -790,29 +906,33 @@
         break;
       }
       case "agentCall":
-        if (els.ag) {
+        if (els.ag && !quiet) {
           els.ag.classList.add("flash");
           clearTimeout(flashT);
           flashT = setTimeout(() => els.ag && els.ag.classList.remove("flash"), 1200);
         }
         break;
     }
-  };
+  }
 
   // ---------------- API used by preview-boot.js / the palette ----------------
   P.show = function () {
+    if (!active) return;
+    if (S.sid !== active.id) {
+      unmount();
+      S = stateOf(active.id);
+    }
     if (!root || !document.body.contains(root)) mount();
     send({ op: "keys", list: Object.keys(KEYMAP) });
     layout();
     sendRect(true);
+    send({ op: "status" });
+    if (S.panel) send({ op: "logs" });
   };
-  P.focusBar = function (prefill) {
+  P.focusBar = function () {
     if (!root) return;
-    if (!S.open && prefill && !els.url.value) {
-      els.url.value = prefill;
-      typed = false;
-    }
     setTimeout(() => {
+      if (!els.url) return;
       els.url.focus();
       els.url.select();
     }, 0);
@@ -831,7 +951,12 @@
       return;
     }
     S.banner = null;
-    if (!S.open) S.creating = true;
+    const t = typeof byId !== "undefined" && byId[S.sid];
+    if (t) t.pvOpened = t.pvSeen;
+    if (!S.open) {
+      S.creating = true;
+      S.url = r.url;
+    }
     drawBar();
     send(Object.assign({ op: "open", url: r.url }, o));
     if (els.url) els.url.blur();
@@ -859,28 +984,30 @@
   };
   P.leave = function () {
     if (!root) return;
+    unmount();
     S.shown = false;
     send({ op: "rect", x: 0, y: 0, w: 0, h: 0, dpr: 1, zoom: 1, show: false, away: true });
     S.lastRect = "";
-    $("#vb").classList.remove("full");
-    unmount();
-  };
-  P.close = function () {
-    send({ op: "close" });
-    S.open = false;
-    S.url = "";
-    S.title = "";
+    // the window has them, and they are asked for again
     S.cons = [];
     S.net = [];
-    S.errN = 0;
-    S.panel = false;
-    S.banner = null;
-    S.blank = false;
-    S.lastRect = "";
-    unmount();
+    $("#vb").classList.remove("full");
+  };
+  P.close = function (id) {
+    if (!states.has(id)) return;
+    if (S.sid === id) {
+      unmount();
+      S = fresh(0);
+    }
+    states.delete(id);
+    J({ t: "preview", op: "close", sid: id });
     window.drawPreviewChip && drawPreviewChip();
   };
-  P.isOpen = () => S.open || S.creating;
-  P.url = () => S.url;
+  const cur = () => (active && states.get(active.id)) || null;
+  P.isOpen = () => {
+    const s = cur();
+    return !!s && (s.open || s.creating || s.asleep);
+  };
+  P.url = () => (cur() || {}).url || "";
   window.Preview = P;
 })();
