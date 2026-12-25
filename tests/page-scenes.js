@@ -371,15 +371,110 @@ const SCENES = [
       )
         throw new Error("link: " + (await p.ev("JSON.stringify(__sent)")));
       await p.ev("Preview.pickTab(2)");
-      // closed and opened again: the page that was open last, not what a terminal printed
-      await p.ev("closeFile(PVP);byId[1].pvSeen='http://localhost:3100/';__sent.length=0;openPreview()");
+      // the globe hides the tabs and brings the same ones back; nothing is closed or loaded again
+      const was = await p.ev("JSON.stringify(Preview.tabs())");
+      await p.ev("closeView(true);__sent.length=0");
+      await must("closing the viewer ends them", "!Preview.isOpen()&&!Preview.tabs().length");
+      if (!/Example/.test(was)) throw new Error("tabs: " + was);
+      // closed and opened again: an empty one, neither the page from before nor what a terminal printed
+      await p.ev("byId[1].pvSeen='http://localhost:3100/';document.querySelector('#bPv').click()");
       await p.wait(500);
-      if ((await sent("o=>o.op==='open'")) !== "open 1 1 https://example.org/")
-        throw new Error("again: " + (await sent("()=>1")));
+      if (await sent("o=>o.op==='open'")) throw new Error("again: " + (await sent("()=>1")));
+      await must("empty again", "Preview.tabs().map(t=>t.title).join()==='New tab'");
       await state(1, "https://example.org/", "Example", { web: true });
       await p.click(".vtadd");
       await state(2, "http://localhost:5173/", "Shop");
       await p.wait(200);
+    },
+  },
+  {
+    // an agent gives the page a size: only this tab, and a hidden session answers too
+    name: "preview-agent-size",
+    go: async p => {
+      const ask = async (sid, id, size, w, h) => {
+        await p.ev("__sent.length=0");
+        await p.host({ t: "preview", ev: "agentTab", sid, id, what: "size", size, w, h });
+        await p.wait(200);
+        return p.ev(
+          "(m=>m&&[m.id,m.w,m.h,m.why].join())(__sent.filter(m=>m[0]==='J').map(m=>JSON.parse(m.slice(1))).find(m=>m.op==='agentTab'))",
+        );
+      };
+      const must = (what, got, want) => {
+        if (got !== want) throw new Error("size: " + what + ": " + got + ", not " + want);
+      };
+      await p.ev("__reply.preview=()=>null;activate(byId[1]);openPreview('http://localhost:5173/')");
+      await p.wait(400);
+      await p.host({ t: "preview", ev: "state", sid: 1, open: true, url: "http://localhost:5173/", title: "Shop" });
+      must("phone", await ask(1, 7, "phone", 0, 0), "7,400,860,");
+      must("shown", await p.ev("document.querySelector('.dev')?'yes':'no'"), "yes");
+      must("own", await ask(1, 8, "custom", 1000, 700), "8,1000,700,");
+      must("another session", await ask(2, 9, "tablet", 0, 0), "9,820,1180,");
+      must("the size for new tabs stays", await p.ev("String(store.get('preview.preset','fit'))"), "fit");
+      must("fit", await ask(1, 10, "fit", 0, 0), "10,0,0,");
+      must("fits", await p.ev("document.querySelector('.dev')?'yes':'no'"), "no");
+      await ask(1, 11, "phone", 0, 0);
+    },
+  },
+  {
+    // the globe hides the preview and brings back the tabs of this session as they were; another session starts empty
+    name: "preview-globe",
+    go: async p => {
+      const must = async (what, js) => {
+        if (!(await p.ev(js)))
+          throw new Error(
+            "globe: " + what + " " + (await p.ev("JSON.stringify([Preview.tabs(),V.path,V.tabs,__sent])")),
+          );
+      };
+      const globe = async () => {
+        await p.click("#bPv");
+        await p.wait(300);
+      };
+      const page = (tab, url, title) =>
+        p.host({ t: "preview", ev: "state", sid: 1, tab, open: true, web: true, url, title, loadMs: 5 });
+      const names = "Preview.tabs().map(t=>t.title+t.on).join()";
+      const quiet = '!__sent.some(m=>/"op":"(open|close)"/.test(m))';
+      await p.ev("__reply.preview=()=>null;activate(byId[1]);openPreview('https://example.org/',{typed:true})");
+      await p.wait(400);
+      await page(1, "https://example.org/", "Example");
+      await p.click(".vtadd");
+      await p.ev("Preview.go('https://a.com/',{typed:true})");
+      await page(2, "https://a.com/", "A");
+      await p.ev("Preview.pickTab(1);__sent.length=0");
+      await globe();
+      await must("hidden", "!V.tabs.includes(PVP)&&!document.querySelector('.pv')&&" + quiet);
+      await must("no agents", "!document.querySelector('#bPv').classList.contains('agents')");
+      await p.host({
+        t: "preview",
+        ev: "state",
+        sid: 1,
+        tab: 1,
+        open: true,
+        web: true,
+        agent: true,
+        url: "https://example.org/",
+        title: "Example",
+      });
+      await must("a sign for agents", "document.querySelector('#bPv').classList.contains('agents')");
+      await globe();
+      await must("the same tabs", names + "==='Exampletrue,Afalse'&&V.path===PVP&&" + quiet);
+      // next to a file, and with another session in between
+      await p.ev("V.tabs.push('C:\\\\work\\\\a.txt');drawVTabs()");
+      await globe();
+      await must("the file stays", "V.tabs.length===1&&V.path!==PVP&&" + quiet);
+      await p.ev("activate(byId[2])");
+      await globe();
+      await must("another session is empty", names + "==='New tabtrue'&&!Preview.isOpen()&&" + quiet);
+      await p.ev("activate(byId[1])");
+      await globe();
+      await must("back in the first", names + "==='Exampletrue,Afalse'&&" + quiet);
+      // closing every tab: from scratch
+      await p.click(".vtab.on .vtx");
+      await p.wait(200);
+      await p.click(".vtab.on .vtx");
+      await p.wait(200);
+      await p.ev("__sent.length=0");
+      await globe();
+      await must("from scratch", names + "==='New tabtrue'&&!Preview.isOpen()&&" + quiet);
     },
   },
   {
@@ -944,6 +1039,13 @@ const SCENES = [
     go: async p => {
       await p.ev(`openSettings("preview")`);
       await p.wait(400);
+      // the graphics card: a click asks the program, and the switch follows config.json
+      const sw = "document.querySelector('[aria-label=\"Smooth pages\"]')";
+      await p.ev("__sent.length=0;" + sw + ".click()");
+      if (!(await p.ev('__sent.some(m=>/setgpu/.test(m)&&/"on":true/.test(m))'))) throw new Error("not asked");
+      await p.ev("CFG=prefMerge({...CFG,engine:{...CFG.engine,gpu:true}});applyConfig();settingsRefresh()");
+      await p.wait(300);
+      if ((await p.ev(sw + ".getAttribute('aria-checked')")) !== "true") throw new Error("the switch does not follow");
     },
   },
   {

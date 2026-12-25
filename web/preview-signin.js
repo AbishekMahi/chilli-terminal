@@ -240,6 +240,21 @@
       ),
       sel,
     );
+    if (!Os.mac) {
+      const on = !!(CFG.engine && CFG.engine.gpu),
+        g = mk("button", "tg" + (on ? " on" : ""));
+      g.appendChild(mk("i"));
+      g.setAttribute("role", "switch");
+      g.setAttribute("aria-checked", String(on));
+      g.setAttribute("aria-label", "Smooth pages");
+      g.onclick = () => J({ t: "setgpu", on: !on }); // the page is drawn again when the setting has changed
+      w.appendChild(mk("h3", "", "Speed"));
+      row(
+        "Smooth pages",
+        "Draws with the graphics card, so pages scroll smoothly. Uses about 190 MB more memory. Close and reopen the window to apply",
+        g,
+      );
+    }
     // keeping and importing sign-ins: not in the Mac version yet
     if (Os.mac) return void w.appendChild(mk("p", "note", "The preview forgets everything when you close it."));
     w.appendChild(mk("h3", "", "Sign-ins"));

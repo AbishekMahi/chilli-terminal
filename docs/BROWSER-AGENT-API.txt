@@ -109,12 +109,21 @@ preview.text
   per node, indented. Capped at 200 KB. No script is run in the page.
   A button, link or field ends with its number: "- button: Save [e12]". The numbers end when the page loads again.
 
-preview.click {ref}                    ref: "e12" from preview.text of the page as it is now
+preview.wait {text, gone?, ms?}
+  -> {ok, url}   as soon as the words are on the page (gone: no longer there); code "timeout" after ms (500-20000, default 10000)
+
+preview.size {size:"fit"|"phone"|"tablet"|"desktop"|"custom", w?, h?}      needs the switch for clicking and typing
+  -> {ok, size, width, height, shown}   the page of this tab is laid out at that size until it gets another; what the user set for new tabs stays
+
+preview.click {ref, button?:"right", double?}      ref: "e12" from preview.text of the page as it is now
 preview.type {ref, text, append?, enter?}
   Replaces what is in the field (append: adds to it); enter presses Enter afterwards. At most 4000 characters.
 preview.key {key}
   enter, tab, escape, space, backspace, delete, up, down, left, right, home, end, pageup, pagedown. No shortcuts.
 preview.scroll {by}                    pixels, negative for up
+preview.hover {ref}
+preview.select {ref, text}             an entry of a plain dropdown by its words. Done with the keyboard, so the page can see the entries on the way
+preview.drag {ref, to} or {ref, dx, dy}      to another element, or by pixels. Both places must be visible at once
   -> {ok, url, navigated, waiting, error}
   Real input through the browser engine. Before each input Chilli checks again that the switch is on and that the page is the
   one that was read, and that nothing else lies over the element. waiting: the page did not take the input within 5 s. A click on a file field opens no window.

@@ -148,8 +148,14 @@ partial class MainForm
     {
         try
         {
-            string text = File.ReadAllText(CfgPath),
-                changed = Regex.Replace(text, "\"gpu\"\\s*:\\s*(true|false)", "\"gpu\": " + (on ? "true" : "false"));
+            const string setting = "\"gpu\"\\s*:\\s*(true|false)";
+            string text = File.ReadAllText(CfgPath);
+            if (!Regex.IsMatch(text, setting))
+            {
+                PostToast("config.json has no \"engine.gpu\". Add it there: \"engine\": { \"gpu\": " + (on ? "true" : "false") + " }");
+                return;
+            }
+            string changed = Regex.Replace(text, setting, "\"gpu\": " + (on ? "true" : "false"));
             if (changed != text)
                 SafeFile.WriteAtomic(CfgPath, changed);
             PostToast("GPU rendering " + (on ? "on" : "off") + ". Close and reopen the Chilli window to apply.");

@@ -4,7 +4,6 @@
 // a preview is opened. User guide: docs/BROWSER.md.
 (function () {
   "use strict";
-  const REMEMBERED_FOLDERS = 50;
   const SCAN_CHARS = 8192;
   const PK = { preview: "ctrl+shift+u", previewMax: "ctrl+shift+m", previewPick: "ctrl+shift+k" }; // the tests read this map
   for (const k in PK) {
@@ -71,65 +70,20 @@
   }
   window.withSignin = withSignin;
 
-  // The page the user had open last: of this session, else of its folder. What a terminal prints never takes its place.
-  const lastKey = t => ((t && t.cwd) || "").toLowerCase();
-  function lastUrl() {
-    const m = store.get("preview.last", {});
-    return (active && active.pvLast) || (m && m[lastKey(active)]) || "";
-  }
-  function rememberUrl(u, sid, web) {
-    const t = byId[sid];
-    if (!t || t.pvLast === u) return;
-    t.pvLast = u;
-    const m = store.get("preview.last", {}) || {};
-    const k = lastKey(t);
-    if (!k) return;
-    if (web) u = previewPlainUrl(u); // an address can hold a key, so what looks like one is not kept on the disk
-    delete m[k];
-    m[k] = u;
-    const ks = Object.keys(m);
-    while (ks.length > REMEMBERED_FOLDERS) delete m[ks.shift()];
-    store.set("preview.last", m);
-  }
-  window.previewRemember = rememberUrl;
-
-  // Opens the preview of this session. Without an address it goes to the page that was open last, else to the one its terminal
-  // printed, else it waits for one.
+  // Opens the preview of this session with the tabs it had. A session without any gets an empty one: nothing opens by itself.
   let askDef = "";
   function openPreview(url, o) {
     const t = active;
     if (V.path !== PVP) openFile(PVP);
     return withPreview()
-      .then(async P => {
+      .then(P => {
         if (active !== t) return;
         P.show();
-        if (o && o.still) return; // only shows it: an address that an agent printed is not opened by the user's yes
+        if (o && o.still) return;
         if (url) return P.go(url, o);
-        if (P.isOpen() || P.tabs().length > 1) return;
-        P.focusBar();
-        const u = await firstAlive([lastUrl(), detected()]);
-        if (u && active === t && V.path === PVP && !P.isOpen() && !P.typing()) P.go(u);
+        if (!P.isOpen() && P.tabs().length < 2) P.focusBar();
       })
       .catch(() => {});
-  }
-  // The first of these that can be opened now. A page of this PC counts only while its server answers.
-  const waiting = new Map(); // address to who waits for the answer
-  let lastDead = "";
-  async function firstAlive(list) {
-    for (const u of list) {
-      if (!u) continue;
-      if (!isLocalLink(u)) return u;
-      const ok = await new Promise(res => {
-        waiting.set(u, res);
-        J({ t: "preview", op: "alive", sid: active ? active.id : 0, url: u });
-        setTimeout(() => res(true), 1500); // no answer from the window: the page itself will say what is wrong
-      });
-      waiting.delete(u);
-      if (ok) return u;
-      lastDead = u;
-      previewDead(u);
-    }
-    return "";
   }
   // An agent opened a page in the preview of session t. It is shown there, but never in place of what another session shows.
   function agentOpened(t) {
@@ -141,9 +95,16 @@
     }
     if (V.path !== PVP) openFile(PVP);
   }
+  // The globe and the shortcut hide the preview and bring it back; only closing its tabs ends them.
+  let hiding = false;
   function togglePreview() {
-    if (V.path === PVP) closeFile(PVP);
-    else openPreview();
+    if (V.path !== PVP) return void openPreview();
+    hiding = true;
+    try {
+      closeFile(PVP);
+    } finally {
+      hiding = false;
+    }
   }
   window.openPreview = openPreview;
   window.togglePreview = togglePreview;
@@ -181,7 +142,7 @@
     A("Preview: open a page…", CFG.keys.preview || "", () =>
       ask(
         "Address to open: a site on this PC (5173, localhost:3000) or a website",
-        (askDef = lastUrl() || detected() || "http://localhost:5173/"),
+        (askDef = detected() || "http://localhost:5173/"),
         u => {
           if (u && u.trim()) openPreview(u.trim(), { typed: u.trim() !== askDef });
         },
@@ -254,7 +215,8 @@
       const had = V.tabs.includes(PVP),
         t = active;
       const r = f0.apply(this, arguments);
-      if (had && window.Preview && t && !V.tabs.includes(PVP) && !(name === "closeView" && hide)) Preview.close(t.id);
+      if (had && !hiding && window.Preview && t && !V.tabs.includes(PVP) && !(name === "closeView" && hide))
+        Preview.close(t.id);
       return r;
     };
   }
@@ -312,8 +274,6 @@
   const ask1 = (t, url) => J({ t: "preview", op: "alive", sid: t.id, url });
   const askAlive = t => t && t.pvSeen && ask1(t, t.pvSeen);
   function alive(t, o) {
-    if (o.ok && lastDead === o.url) lastDead = "";
-    if (waiting.has(o.url)) waiting.get(o.url)(o.ok);
     if (!t) return;
     if (o.url === t.pvTry) {
       const wait = TRY_AGAIN_MS[t.pvTries++];
@@ -362,12 +322,20 @@
     if (!btn) return;
     const u = detected(),
       open = V.path === PVP,
-      news = !!u && !open && active.pvOpened !== u;
+      news = !!u && !open && active.pvOpened !== u,
+      agents = !open && !!window.Preview && Preview.agentsIn(); // the label in the pane cannot be seen now
     btn.classList.toggle("on", open);
-    btn.classList.toggle("has", news);
+    btn.classList.toggle("has", news || agents);
+    btn.classList.toggle("agents", agents);
     btn.setAttribute("aria-pressed", String(open));
     btn.title =
-      (open ? "Close the preview" : news ? "Preview " + u : "Preview a page of this PC") +
+      (open
+        ? "Hide the preview"
+        : agents
+          ? "Open the preview. Agents can use it"
+          : news
+            ? "Open the preview: " + u + " is running"
+            : "Open the preview") +
       " (" +
       keyName(CFG.keys.preview || PK.preview) +
       ")";
@@ -387,16 +355,8 @@
     }
   }
   window.drawPreviewChip = drawChip;
-  // what an empty preview offers: the page that was open last, then addresses that sessions printed and that answer
-  window.previewSeen = () => {
-    const o = [],
-      last = lastUrl();
-    if (last && last !== lastDead) o.push({ url: last, name: "open last" });
-    for (const t of [active, ...tabs])
-      if (t && t.pvSeen && !o.some(x => x.url === t.pvSeen))
-        o.push({ url: t.pvSeen, name: "printed by " + tabTitle(t) });
-    return o.slice(0, 6);
-  };
+  // what an empty preview offers: the server that this session started
+  window.previewSeen = () => (detected() ? [{ url: detected(), name: "running in this session" }] : []);
   // The tabs of the preview in the row of the viewer, and the button for a new one.
   window.previewTabs = function (bar) {
     const here = V.path === PVP,

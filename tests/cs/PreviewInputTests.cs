@@ -180,6 +180,57 @@ static class PreviewInputTests
                 && Wrong("screenshot", "--width")
         );
         T(
+            "dropdown: entries, what is off, and how far down one is",
+            () =>
+            {
+                string O(string text, string attributes = "")
+                {
+                    return "{\"nodeName\":\"OPTION\",\"attributes\":["
+                        + attributes
+                        + "],\"children\":[{\"nodeName\":\"#text\",\"nodeValue\":\""
+                        + text
+                        + "\"}]}";
+                }
+                var all = PreviewInput.Choices(
+                    "{\"node\":{\"nodeName\":\"SELECT\",\"children\":["
+                        + O(" Red ")
+                        + ","
+                        + O("Grey", "\"disabled\",\"\"")
+                        + ",{\"nodeName\":\"OPTGROUP\",\"attributes\":[\"label\",\"x\"],\"children\":["
+                        + O("Blue  sky")
+                        + ","
+                        + O("zz", "\"label\",\"Lab\"")
+                        + "]}]}}"
+                );
+                return all.Count == 4
+                    && PreviewInput.Steps(all, "red") == 0
+                    && PreviewInput.Steps(all, "Grey") == -1
+                    && PreviewInput.Steps(all, "Blue sky") == 1
+                    && PreviewInput.Steps(all, "Lab") == 2
+                    && PreviewInput.Steps(all, "no") == -1
+                    && PreviewInput.Choices("{\"node\":{\"nodeName\":\"DIV\"}}") == null;
+            }
+        );
+        T(
+            "cli: hover, select, drag, size, wait",
+            () =>
+                (string)Parse("hover", "e4")["ref"] == "e4"
+                && (string)Parse("select", "e4", "Blue sky")["text"] == "Blue sky"
+                && (string)Parse("drag", "e4", "e5")["to"] == "e5"
+                && (int)Parse("drag", "e4", "-10,20")["dx"] == -10
+                && (int)Parse("drag", "e4", "-10,20")["dy"] == 20
+                && Wrong("drag", "e4")
+                && (string)Parse("size", "phone")["size"] == "phone"
+                && (int)Parse("size", "1024x768")["h"] == 768
+                && (string)Parse("size", "1024x768")["size"] == "custom"
+                && Wrong("size", "10x10")
+                && (int)Parse("wait", "Saved", "--timeout", "5")["ms"] == 5000
+                && (bool)Parse("wait", "Saving", "--gone")["gone"]
+                && Wrong("wait", "x", "--timeout", "60")
+                && (string)Parse("click", "e4", "--right")["button"] == "right"
+                && (bool)Parse("click", "e4", "--double")["double"]
+        );
+        T(
             "cli: click, type, key, scroll",
             () =>
             {

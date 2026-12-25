@@ -908,6 +908,21 @@ partial class MainForm
             f.PvSleepSome();
         }
 
+        // An agent gave the page a size. On the screen the page of Chilli lays it out; a hidden one gets it here.
+        public (int W, int H, bool Shown) PvAgentSized(int w, int h)
+        {
+            if (!pvShown && w > 0 && h > 0)
+            {
+                double dpr = f.DeviceDpi / 96.0;
+                pvRect = new Rectangle(pvRect.X, pvRect.Y, (int)Math.Round(w * dpr), (int)Math.Round(h * dpr));
+                pvZoom = 1;
+                pvCssW = w;
+                pvCssH = h;
+                PvApplyBounds();
+            }
+            return (pvCssW, pvCssH, pvShown);
+        }
+
         public void PvApplyBounds()
         {
             if (pv == null || pcore == null)
@@ -937,6 +952,11 @@ partial class MainForm
                 {
                     pv.Visible = pvAgentUses > 0;
                     pv.SendToBack();
+                }
+                if (!show && pvAgentUses > 0 && !pv.Visible)
+                {
+                    pv.SendToBack(); // made for an agent just now
+                    pv.Visible = true;
                 }
                 pvShown = show;
                 if (seen)
@@ -997,6 +1017,8 @@ partial class MainForm
                 pvSuspendT = new System.Windows.Forms.Timer { Interval = 1000 };
                 pvSuspendT.Tick += async (s, e) =>
                 {
+                    if (pcore != null && pvLoadWatch.IsRunning)
+                        return; // it asks again until the page is loaded
                     pvSuspendT.Stop();
                     if (pcore != null && !pvShown && (pvAway || f.pvMinHidden) && pvAgentUses == 0)
                     {
@@ -1155,6 +1177,12 @@ partial class MainForm
             };
             c.ContextMenuRequested += (s, e) =>
             {
+                if (pvActing || Environment.TickCount64 - pvRightClick < NoMenuMs)
+                {
+                    pvRightClick = -NoMenuMs; // only this one
+                    e.Handled = true; // the right click of an agent is for the page, no menu opens in front of the user
+                    return;
+                }
                 // Only copy, paste and navigation: no "save as", "print" or "open link in new window".
                 var keep = new HashSet<string>
                 {

@@ -174,6 +174,11 @@ partial class MainForm
             "preview.forward",
             "preview.tabs",
             "preview.tab",
+            "preview.hover",
+            "preview.select",
+            "preview.drag",
+            "preview.size",
+            "preview.wait",
         };
         if (Array.IndexOf(known, t) < 0)
         {
@@ -315,9 +320,26 @@ partial class MainForm
         "preview.scroll",
         "preview.back",
         "preview.forward",
+        "preview.hover",
+        "preview.select",
+        "preview.drag",
+        "preview.size",
     };
 
-    // ---- Tabs: the page of Chilli has them, so it is asked and answers with the op "agentTab" ----
+    // ---- Tabs and sizes: the page of Chilli has them, so it is asked and answers with the op "agentTab" ----
+
+    // The answer, or null when the window did not give one in time.
+    async Task<JsonElement?> PvAskPage(int session, Func<int, object> question)
+    {
+        var tcs = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int ask = ++pvTabAsk;
+        pvTabAsks[ask] = tcs;
+        PvPost(question(ask), session);
+        if (await Task.WhenAny(tcs.Task, Task.Delay(TabAskMs)) == tcs.Task)
+            return tcs.Task.Result;
+        pvTabAsks.Remove(ask);
+        return null;
+    }
 
     readonly Dictionary<int, TaskCompletionSource<JsonElement>> pvTabAsks = new Dictionary<int, TaskCompletionSource<JsonElement>>();
     int pvTabAsk;
@@ -351,25 +373,19 @@ partial class MainForm
             PvAudit(t, "refused (signed in) session " + id);
             return Err("This tab is signed in, so only the owner closes it.", "refused");
         }
-        var tcs = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
-        int ask = ++pvTabAsk;
-        pvTabAsks[ask] = tcs;
-        PvPost(
-            new
+        var answer = await PvAskPage(
+            id,
+            ask => new
             {
                 ev = "agentTab",
                 id = ask,
                 what = Do,
                 n = tab,
-            },
-            id
+            }
         );
-        if (await Task.WhenAny(tcs.Task, Task.Delay(TabAskMs)) != tcs.Task)
-        {
-            pvTabAsks.Remove(ask);
+        if (answer == null)
             return Err("the window did not answer", "window_busy");
-        }
-        var a = tcs.Task.Result;
+        var a = answer.Value;
         string why = a.TryGetProperty("why", out var wv) && wv.ValueKind == JsonValueKind.String ? wv.GetString() : "";
         if (why.Length > 0)
         {
@@ -479,7 +495,98 @@ partial class MainForm
             return (pvSleepUrl == null || PvAgentCheck(pvSleepUrl).Ok ? pvSleepUrl ?? "" : "(hidden: not readable by Claude)", "");
         }
 
+        // A page that nobody looks at would be paused in the middle of loading, so these calls keep it awake until they end.
+        static readonly string[] LoadCalls = { "preview.open", "preview.reload", "preview.back", "preview.forward", "preview.wait" };
+
         public async Task<string> AgentCall(string t, JsonElement r, int caller)
+        {
+            if (Array.IndexOf(LoadCalls, t) < 0)
+                return await PvAgentCall(t, r, caller);
+            PvUseBegin();
+            try
+            {
+                return await PvAgentCall(t, r, caller);
+            }
+            finally
+            {
+                PvUseEnd();
+            }
+        }
+
+        const int WaitAgainMs = 400,
+            LayoutMs = 300;
+
+        async Task<string> PvAgentSize(string size, int w, int h)
+        {
+            if (pcore == null)
+                return Err("no preview is open", "not_open");
+            if (Array.IndexOf(new[] { "fit", "phone", "tablet", "desktop", "custom" }, size) < 0)
+                return Err("size: fit, phone, tablet, desktop or custom");
+            if (size == "custom" && (w < 200 || w > 3840 || h < 200 || h > 3840))
+                return Err("w and h: 200 to 3840");
+            var a = await f.PvAskPage(
+                Session,
+                ask => new
+                {
+                    ev = "agentTab",
+                    id = ask,
+                    what = "size",
+                    size,
+                    w,
+                    h,
+                }
+            );
+            if (a == null)
+                return Err("the window did not answer", "window_busy");
+            int N(string k)
+            {
+                return a.Value.TryGetProperty(k, out var v) && v.TryGetInt32(out int n) ? n : 0;
+            }
+            await Task.Delay(LayoutMs);
+            if (pcore == null || !PvAgentMayAct)
+                return Err("Access to the preview was turned off.", "disabled");
+            var now = PvAgentSized(N("w"), N("h"));
+            return JsonSerializer.Serialize(
+                new
+                {
+                    ok = true,
+                    size,
+                    width = now.W,
+                    height = now.H,
+                    shown = now.Shown,
+                }
+            );
+        }
+
+        // Says only whether the words are there. The page may change meanwhile, so each look asks again whether it may be read.
+        async Task<string> PvWaitText(string text, bool gone, int ms)
+        {
+            if (text.Length == 0 || text.Length > 500)
+                return Err("text: 1 to 500 characters");
+            long end = Environment.TickCount64 + ms;
+            while (true)
+            {
+                if (pcore == null)
+                    return Err("no preview is open", "not_open");
+                string src = pcore.Source;
+                long nav = pvNavSeq;
+                string page = pvLoadWatch.IsRunning ? null : await PvText(new List<int>());
+                if (!PvAgentAllowed || !PvAgentMayRead() || PvAgentLeaving)
+                    return Err("the page changed to one that Claude may not read", "refused");
+                if (
+                    page != null
+                    && pcore?.Source == src
+                    && pvNavSeq == nav
+                    && page.Contains(text, StringComparison.OrdinalIgnoreCase) != gone
+                )
+                    return JsonSerializer.Serialize(new { ok = true, url = src });
+                if (Environment.TickCount64 >= end)
+                    return Err((gone ? "still there" : "not there") + " after " + ms / 1000 + " s", "timeout");
+                await Task.Delay(WaitAgainMs);
+            }
+        }
+
+        async Task<string> PvAgentCall(string t, JsonElement r, int caller)
         {
             int sign0 = pvSignGen;
             // where an address may be opened is judged with the address itself
@@ -518,7 +625,17 @@ partial class MainForm
             bool mayRead = PvAgentMayRead() && !PvAgentLeaving;
             const string NotReadable =
                 "refused: the preview shows a page Claude may not read (Claude may read localhost pages, files from folders you opened yourself, and websites when you allowed the whole browser)";
-            if (!mayRead && (acts || t == "preview.text" || t == "preview.screenshot" || t == "preview.console" || t == "preview.network"))
+            if (
+                !mayRead
+                && (
+                    acts
+                    || t == "preview.text"
+                    || t == "preview.screenshot"
+                    || t == "preview.console"
+                    || t == "preview.network"
+                    || t == "preview.wait"
+                )
+            )
                 t = "refused";
             switch (t)
             {
@@ -526,7 +643,16 @@ partial class MainForm
                 case "preview.type":
                 case "preview.key":
                 case "preview.scroll":
+                case "preview.hover":
+                case "preview.select":
+                case "preview.drag":
                     res = await PvAct(t, r);
+                    break;
+                case "preview.size":
+                    res = await PvAgentSize(S("size"), (int)L("w", 0), (int)L("h", 0));
+                    break;
+                case "preview.wait":
+                    res = await PvWaitText(S("text"), B("gone"), (int)Math.Clamp(L("ms", 10000), 500, 20000));
                     break;
                 case "preview.back":
                 case "preview.forward":

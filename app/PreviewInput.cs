@@ -131,6 +131,82 @@ static class PreviewInput
         return false;
     }
 
+    public sealed class Choice
+    {
+        public string Label;
+        public bool Off;
+    }
+
+    // The entries of a dropdown (the answer of DOM.describeNode with everything below). Null when it is none of the browser's own.
+    public static List<Choice> Choices(string node)
+    {
+        using (var d = JsonDocument.Parse(node, new JsonDocumentOptions { MaxDepth = 512 }))
+        {
+            if (!d.RootElement.TryGetProperty("node", out var n) || Name(n) != "SELECT")
+                return null;
+            var all = new List<Choice>();
+            Choices(n, false, all);
+            return all;
+        }
+    }
+
+    static string Name(JsonElement n)
+    {
+        return n.TryGetProperty("nodeName", out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : "";
+    }
+
+    static void Choices(JsonElement n, bool off, List<Choice> all)
+    {
+        if (!n.TryGetProperty("children", out var below) || below.ValueKind != JsonValueKind.Array)
+            return;
+        foreach (var x in below.EnumerateArray())
+        {
+            string label = null;
+            bool dead = off;
+            if (x.TryGetProperty("attributes", out var a) && a.ValueKind == JsonValueKind.Array)
+                for (int i = 0; i + 1 < a.GetArrayLength(); i += 2)
+                    if (a[i].GetString() == "disabled")
+                        dead = true;
+                    else if (a[i].GetString() == "label")
+                        label = a[i + 1].GetString();
+            if (Name(x) == "OPTION")
+            {
+                string own = "";
+                if (x.TryGetProperty("children", out var words) && words.ValueKind == JsonValueKind.Array)
+                    foreach (var w in words.EnumerateArray())
+                        if (Name(w) == "#text" && w.TryGetProperty("nodeValue", out var v))
+                            own += v.GetString();
+                all.Add(new Choice { Label = OneLine(string.IsNullOrEmpty(label) ? own : label), Off = dead });
+            }
+            else
+                Choices(x, dead, all);
+        }
+    }
+
+    static string OneLine(string s)
+    {
+        return string.Join(" ", s.Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    // How often "down" is pressed from the first entry to reach this one; entries that are off are jumped over. -1: not there or off.
+    public static int Steps(List<Choice> all, string label)
+    {
+        label = OneLine(label ?? "");
+        foreach (var how in new[] { StringComparison.Ordinal, StringComparison.OrdinalIgnoreCase })
+        {
+            int n = 0;
+            foreach (var x in all)
+            {
+                if (x.Off)
+                    continue;
+                if (string.Equals(x.Label, label, how))
+                    return n;
+                n++;
+            }
+        }
+        return -1;
+    }
+
     // The middle of the first part of the element that has a size (the answer of DOM.getContentQuads). Null when it has none.
     public static double[] Middle(string quads)
     {

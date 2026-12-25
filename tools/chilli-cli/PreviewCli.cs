@@ -19,6 +19,7 @@ static class PreviewCli
   chilli-cli preview screenshot [--width N|phone|tablet|desktop] [--full-page]    a PNG, deleted after 10 minutes
   chilli-cli preview console [--since N] [--limit N]                              messages and errors of the page
   chilli-cli preview network [--since N] [--limit N]                              failed, blocked and slow requests
+  chilli-cli preview wait TEXT [--gone] [--timeout SECONDS]                       until the words are there, or gone
   chilli-cli preview reload | state
 
 With the switch for the whole browser (it includes clicking and typing):
@@ -27,10 +28,14 @@ With the switch for the whole browser (it includes clicking and typing):
   chilli-cli preview tab new [URL] | tab N | tab close [N]
 
 With the switch for clicking and typing:
-  chilli-cli preview click e12
+  chilli-cli preview click e12 [--double | --right]
+  chilli-cli preview hover e12
   chilli-cli preview type e12 TEXT [--enter] [--append]     replaces what is in the field, or adds to it
   chilli-cli preview key enter|tab|escape|space|backspace|delete|up|down|left|right|home|end|pageup|pagedown
   chilli-cli preview scroll up|down|PIXELS
+  chilli-cli preview select e12 ENTRY         an entry of a dropdown, by its words
+  chilli-cli preview drag e12 e15 | drag e12 X,Y                                  to an element, or by pixels
+  chilli-cli preview size phone|tablet|desktop|fit|WIDTHxHEIGHT                   the page itself, so clicks count there too
   chilli-cli preview back | forward
 
 You get the preview of your own session. Outside a session add --session ID; without it you get the one on the screen.
@@ -95,7 +100,55 @@ All take --json. Exit codes: 0 ok, 1 error, 2 timeout, 3 refused.";
                     r["limit"] = Whole(limit, "--limit", 1, 1000);
                 break;
             }
+            case "hover":
+                r["ref"] = One(a, "an element like e12");
+                break;
+            case "select":
+                r["ref"] = One(a, "an element like e12");
+                r["text"] = One(a, "the words of the entry");
+                break;
+            case "drag":
+            {
+                r["ref"] = One(a, "an element like e12");
+                string to = One(a, "an element like e15, or X,Y");
+                int comma = to.IndexOf(',');
+                if (comma < 0)
+                    r["to"] = to;
+                else
+                {
+                    r["dx"] = Whole(to.Substring(0, comma), "X", -5000, 5000);
+                    r["dy"] = Whole(to.Substring(comma + 1), "Y", -5000, 5000);
+                }
+                break;
+            }
+            case "size":
+            {
+                string size = One(a, "phone, tablet, desktop, fit or WIDTHxHEIGHT").ToLowerInvariant();
+                int by = size.IndexOf('x');
+                bool named = size == "phone" || size == "tablet" || size == "desktop" || size == "fit";
+                r["size"] = named ? size : "custom";
+                if (!named)
+                {
+                    r["w"] = Whole(by < 0 ? size : size.Substring(0, by), "WIDTH", 200, 3840);
+                    r["h"] = by < 0 ? 900 : Whole(size.Substring(by + 1), "HEIGHT", 200, 3840);
+                }
+                break;
+            }
+            case "wait":
+            {
+                string seconds = Option(a, "--timeout");
+                if (seconds != null)
+                    r["ms"] = Whole(seconds, "--timeout", 1, 20) * 1000;
+                if (a.Remove("--gone"))
+                    r["gone"] = true;
+                r["text"] = One(a, "TEXT");
+                break;
+            }
             case "click":
+                if (a.Remove("--double"))
+                    r["double"] = true;
+                if (a.Remove("--right"))
+                    r["button"] = "right";
                 r["ref"] = One(a, "an element like e12");
                 break;
             case "type":
@@ -270,6 +323,9 @@ All take --json. Exit codes: 0 ok, 1 error, 2 timeout, 3 refused.";
                 break;
             case "screenshot":
                 b.Append(Text(r, "path"));
+                break;
+            case "size":
+                b.Append(Raw(r, "width")).Append(" x ").Append(Raw(r, "height"));
                 break;
             case "state":
                 if (!Yes(r, "open"))

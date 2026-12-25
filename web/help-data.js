@@ -784,12 +784,12 @@
       name: "Localhost preview",
       what: "A pane next to the terminal that shows your local web app (localhost, 127.0.0.1, [::1] or a local .html file), or a website, with phone, tablet and desktop sizes and a console / network panel. Every session has its own.",
       how: [
-        "Click the globe in the title bar, or press the shortcut. It opens the address this session printed, else the last one of its folder. A dot on the globe means there is a new address.",
+        "Click the globe in the title bar, or press the shortcut. It shows the tabs of this session as you left them, or an empty tab. A click again only hides them. A dot on the globe means this session started a local site.",
         "Type an address (5173, localhost:3000, example.org) or words to search for. Pages you opened before are suggested while you type.",
         "Ctrl+L goes to the address, Ctrl+T opens a new tab, Ctrl+R loads the page again, and Ctrl+W closes the tab.",
         "The size button lays the page out as on a phone (400), a tablet (820) or a desktop (1440) and scales it to fit; the button beside it turns it sideways.",
         "If the server is not running, Chilli says so and opens the page by itself when it is up.",
-        'Close it with the × on its viewer tab, "Preview: close" or the shortcut again: its process ends and its memory is freed. Closing the session does the same.',
+        'Close it with the × on its tabs or "Preview: close": its process ends, its memory is freed, and the next time starts with an empty tab. Closing the session does the same.',
         "At most three previews stay loaded. One you have not looked at for longest gives its memory back and loads again when you return.",
       ],
       where: "Viewer pane (right); covers the window when it is narrow",
@@ -817,10 +817,10 @@
       name: "Preview tabs",
       what: "Several pages in the preview of one session, like in a browser.",
       how: [
-        "Click + next to the tabs of the preview. A new tab shows running servers and the pages you opened before; × beside one or Clear forgets them.",
+        "Click + next to the tabs of the preview. A new tab shows the server of this session and the pages you opened before; × beside one or Clear forgets them.",
         "A link that wants a new window opens in a new tab. A session can have 8 tabs.",
-        "Drag a tab left or right to move it, or press Ctrl+Shift+Left or Right on it. Preview tabs stay together, and open files move around them.",
-        "Close a tab with × or a middle click. Closing the whole preview remembers the page in front, and the globe button opens it again.",
+        "Drag a tab left or right to move it, or press Ctrl+Shift+Left or Right on it. Pages and files mix freely.",
+        "Close a tab with × or a middle click. After the last one, the globe button starts with an empty tab.",
         "The tabs of one session share their sign-ins, websites and pages of this PC apart. A tab with imported sign-ins stays on its own.",
       ],
       where: "Preview pane, tab row",
@@ -1024,6 +1024,7 @@
       how: [
         'All switches are off by default and count for one session. When an agent needs one, Chilli asks in "Needs you"; click Allow. Or use … > Let agents see this preview, … > Let agents click and type here, or … > Let agents use the whole browser.',
         "Then just ask, for example: open my site in the preview, check it at phone width and fix the errors in the console. Commands for agents: chilli-cli preview help.",
+        'Claude knows about it by itself. Tell Codex or another agent once: "For web pages use chilli-cli preview, see chilli-cli preview help".',
         'To let agents look from the start: put "preview": {"allowAgent": true} in config.json. Clicking and typing always needs your click first.',
         'While it is on the pane shows "Agents can see this preview", "Agents can use this preview" or "Agents can use this browser"; click it to turn access off.',
         'While the preview is signed in, agents are blocked until you click "Agents blocked: signed in" and allow it; that ends when the preview closes. No call returns cookies.',
@@ -1402,11 +1403,14 @@
       what: "WebGL (default) draws box lines and powerline arrows exactly; DOM uses 40 to 90 MB less memory. GPU rendering is off by default.",
       how: [
         "Settings > Terminal > Renderer. New sessions use it; reopen the window for all of them.",
-        '"engine.gpu": true lets WebView2 use the graphics card (about 150 MB more); the memory panel offers to turn it off.',
+        '"engine.gpu": true, or Settings > Preview > Smooth pages, draws with the graphics card (about 190 MB more). Pages scroll smoothly then.',
       ],
       where: "Settings > Terminal",
       config: ["engine.renderer", "engine.gpu"],
-      settings: [["terminal", "Renderer"]],
+      settings: [
+        ["terminal", "Renderer"],
+        ["preview", "Smooth pages"],
+      ],
       tryIt: { k: "settings", sec: "terminal", row: "Renderer" },
     },
     {

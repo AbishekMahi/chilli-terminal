@@ -151,7 +151,7 @@
       "WebGL (default) draws box lines",
       "WebGL (default) draws box lines and powerline arrows exactly; DOM uses about 40 MB less memory.",
     ],
-    ['"engine.gpu": true lets WebView2', ""],
+    ['"engine.gpu": true, or Settings', ""],
     [
       "What uses RAM:",
       "What uses RAM: Chilli's parts and each session (with every program it started). Clear background history.",
@@ -252,6 +252,7 @@
       if (e.keys) e.keys = e.keys.filter(k => !Os.KEYS[k] || Os.KEYS[k][1]);
       if (e.config) e.config = e.config.filter(k => k !== "engine.gpu" && k !== "engine.extraFlags");
       if (e.actions) e.actions = e.actions.filter(k => k !== "memFree");
+      if (e.settings) e.settings = e.settings.filter(s => s[1] !== "Smooth pages");
     }
     for (const r of H.FIXED_KEYS) {
       if (r[0] === "Ctrl+C with a selection") r[1] = "Select all / clear the terminal";

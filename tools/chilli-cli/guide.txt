@@ -332,6 +332,7 @@ Where: Inside every session
 Claude and other agents can open a local page in the preview of their session, read it and take pictures. A second switch lets them click and type, a third gives them the whole browser with websites and tabs. No scripts, no cookies. Windows only for now.
 - All switches are off by default and count for one session. When an agent needs one, Chilli asks in "Needs you"; click Allow. Or use … > Let agents see this preview, … > Let agents click and type here, or … > Let agents use the whole browser.
 - Then just ask, for example: open my site in the preview, check it at phone width and fix the errors in the console. Commands for agents: chilli-cli preview help.
+- Claude knows about it by itself. Tell Codex or another agent once: "For web pages use chilli-cli preview, see chilli-cli preview help".
 - To let agents look from the start: put "preview": {"allowAgent": true} in config.json. Clicking and typing always needs your click first.
 - While it is on the pane shows "Agents can see this preview", "Agents can use this preview" or "Agents can use this browser"; click it to turn access off.
 - While the preview is signed in, agents are blocked until you click "Agents blocked: signed in" and allow it; that ends when the preview closes. No call returns cookies.
@@ -450,12 +451,12 @@ In the command palette: Rich input, Speak a message
 
 === preview | Localhost preview | Files & editor
 A pane next to the terminal that shows your local web app (localhost, 127.0.0.1, [::1] or a local .html file), or a website, with phone, tablet and desktop sizes and a console / network panel. Every session has its own.
-- Click the globe in the title bar, or press the shortcut. It opens the address this session printed, else the last one of its folder. A dot on the globe means there is a new address.
+- Click the globe in the title bar, or press the shortcut. It shows the tabs of this session as you left them, or an empty tab. A click again only hides them. A dot on the globe means this session started a local site.
 - Type an address (5173, localhost:3000, example.org) or words to search for. Pages you opened before are suggested while you type.
 - Ctrl+L goes to the address, Ctrl+T opens a new tab, Ctrl+R loads the page again, and Ctrl+W closes the tab.
 - The size button lays the page out as on a phone (400), a tablet (820) or a desktop (1440) and scales it to fit; the button beside it turns it sideways.
 - If the server is not running, Chilli says so and opens the page by itself when it is up.
-- Close it with the × on its viewer tab, "Preview: close" or the shortcut again: its process ends and its memory is freed. Closing the session does the same.
+- Close it with the × on its tabs or "Preview: close": its process ends, its memory is freed, and the next time starts with an empty tab. Closing the session does the same.
 - At most three previews stay loaded. One you have not looked at for longest gives its memory back and loads again when you return.
 Where: Viewer pane (right); covers the window when it is narrow
 Shortcut: not set
@@ -472,10 +473,10 @@ In the command palette: Preview: fill the window
 
 === preview-tabs | Preview tabs | Files & editor
 Several pages in the preview of one session, like in a browser.
-- Click + next to the tabs of the preview. A new tab shows running servers and the pages you opened before; × beside one or Clear forgets them.
+- Click + next to the tabs of the preview. A new tab shows the server of this session and the pages you opened before; × beside one or Clear forgets them.
 - A link that wants a new window opens in a new tab. A session can have 8 tabs.
-- Drag a tab left or right to move it, or press Ctrl+Shift+Left or Right on it. Preview tabs stay together, and open files move around them.
-- Close a tab with × or a middle click. Closing the whole preview remembers the page in front, and the globe button opens it again.
+- Drag a tab left or right to move it, or press Ctrl+Shift+Left or Right on it. Pages and files mix freely.
+- Close a tab with × or a middle click. After the last one, the globe button starts with an empty tab.
 - The tabs of one session share their sign-ins, websites and pages of this PC apart. A tab with imported sign-ins stays on its own.
 Where: Preview pane, tab row
 In the command palette: Preview: new tab
@@ -718,7 +719,7 @@ Setting: smoothScrollMs
 === renderer | Renderer and GPU | Terminal
 WebGL (default) draws box lines and powerline arrows exactly; DOM uses 40 to 90 MB less memory. GPU rendering is off by default.
 - Settings > Terminal > Renderer. New sessions use it; reopen the window for all of them.
-- "engine.gpu": true lets WebView2 use the graphics card (about 150 MB more); the memory panel offers to turn it off.
+- "engine.gpu": true, or Settings > Preview > Smooth pages, draws with the graphics card (about 190 MB more). Pages scroll smoothly then.
 Where: Settings > Terminal
 Setting: engine.renderer, engine.gpu
 
@@ -1085,6 +1086,7 @@ chilli-cli preview - the browser beside your session, for pages of this PC and w
   chilli-cli preview screenshot [--width N|phone|tablet|desktop] [--full-page]    a PNG, deleted after 10 minutes
   chilli-cli preview console [--since N] [--limit N]                              messages and errors of the page
   chilli-cli preview network [--since N] [--limit N]                              failed, blocked and slow requests
+  chilli-cli preview wait TEXT [--gone] [--timeout SECONDS]                       until the words are there, or gone
   chilli-cli preview reload | state
 
 With the switch for the whole browser (it includes clicking and typing):
@@ -1093,10 +1095,14 @@ With the switch for the whole browser (it includes clicking and typing):
   chilli-cli preview tab new [URL] | tab N | tab close [N]
 
 With the switch for clicking and typing:
-  chilli-cli preview click e12
+  chilli-cli preview click e12 [--double | --right]
+  chilli-cli preview hover e12
   chilli-cli preview type e12 TEXT [--enter] [--append]     replaces what is in the field, or adds to it
   chilli-cli preview key enter|tab|escape|space|backspace|delete|up|down|left|right|home|end|pageup|pagedown
   chilli-cli preview scroll up|down|PIXELS
+  chilli-cli preview select e12 ENTRY         an entry of a dropdown, by its words
+  chilli-cli preview drag e12 e15 | drag e12 X,Y                                  to an element, or by pixels
+  chilli-cli preview size phone|tablet|desktop|fit|WIDTHxHEIGHT                   the page itself, so clicks count there too
   chilli-cli preview back | forward
 
 You get the preview of your own session. Outside a session add --session ID; without it you get the one on the screen.
@@ -1116,10 +1122,11 @@ Version Unreleased
 - Preview, menus: the page stays visible behind a menu or dialog. It used to disappear.
 - Viewer, order of tabs: drag a tab to move it, or press Ctrl+Shift+Left or Right on it. It follows the mouse, and pages and files mix freely.
 - Preview, tabs: the + button opens a new tab, and links that want a new window open in one.
-- Preview, easy to reach: a button in the title bar. It opens the page you had open last, else the local site your session started. Addresses where nothing answers are not offered.
+- Preview, easy to reach: a button in the title bar. It hides the preview and brings back the tabs of the session as you left them. A session without tabs starts with an empty one.
+- Preview, smooth pages (Windows): Settings > Preview has a switch that draws with the graphics card. Heavy pages scroll about twice as smoothly; it uses about 190 MB more memory.
 - Preview, no browser error pages: Chilli says in plain words what is wrong, and opens the page by itself as soon as your server is up.
 - Preview, sizes and the whole window: a button for phone, tablet and desktop size, and Ctrl+Shift+M (Cmd+Shift+M) for the whole window.
-- Preview for agents (Windows): chilli-cli preview opens, reads and photographs a local page and shows its errors. With a second switch agents can also click and type, and with a third they use the whole browser of the session: websites, tabs, back and forward. All are off until you allow them, and Chilli asks in "Needs you".
+- Preview for agents (Windows): chilli-cli preview opens, reads and photographs a local page and shows its errors. With a second switch agents can also click and type, and with a third they use the whole browser of the session: websites, tabs, back and forward. They can also hover, drag, choose from dropdowns, wait for text and change the size of the page. Any agent in a session can use it, not only Claude. All are off until you allow them, and Chilli asks in "Needs you".
 - Links open once: Ctrl+click on a link while Claude Code runs in fullscreen opened it in the preview and in the browser. Right-click a web link to choose where it opens.
 - Lighter: at most three previews stay loaded; the others keep their address and load again when you show them.
 Version 1.6.0 - 2026-12-24

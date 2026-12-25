@@ -650,7 +650,7 @@
 
   // An agent that may use the whole browser asks for the tabs of its session, or changes them. The session may not be on the screen.
   function agentTab(o, sid) {
-    const answer = (g, why) =>
+    const answer = (g, why, d) =>
       J({
         t: "preview",
         op: "agentTab",
@@ -659,11 +659,22 @@
         why: why || "",
         front: g ? g.cur.n : 0,
         tabs: g ? g.list.map(s => s.n) : [],
+        w: d ? d.w : 0,
+        h: d ? d.h : 0,
       });
     if (!byId[sid]) return answer(null, "no such session");
     const g = groupOf(sid),
       bring = s => (active && active.id === sid ? front(s) : (g.cur = s)),
       s = o.n ? g.list.find(x => x.n === o.n) : g.cur;
+    if (o.what === "size") {
+      // only this tab; what the user chose for new ones stays
+      s.preset = o.size;
+      s.rot = false;
+      if (o.size === "custom") s.custom = { w: o.w, h: o.h };
+      if (s === S && root && !quiet) layout();
+      const d = o.size === "custom" ? s.custom : PRESETS[o.size];
+      return answer(g, "", d);
+    }
     if (o.what === "new") {
       if (g.list.length >= MAX_TABS) return answer(g, "there are " + MAX_TABS + " tabs already, close one first");
       const made = fresh(sid, g.next++);
@@ -1192,9 +1203,6 @@
         S.watch = o.watch;
         S.error = o.error || "";
         S.suspended = o.suspended;
-        // only a page that opened, so that a dead address does not come back
-        if (S.url && !S.fail && !S.loading && S.loadMs >= 0 && !/^about:/.test(S.url) && window.previewRemember)
-          previewRemember(S.url, S.sid, S.web);
         if (S.url && !S.fail && !S.loading && S.loadMs >= 0 && !S.imported)
           PvBar.visited(previewPlainUrl(S.url), S.title);
         if (S.fail === "down" && window.previewDead) previewDead(S.url);
@@ -1439,8 +1447,6 @@
   };
   P.close = function (id) {
     if (!groups.has(id)) return;
-    const c = groups.get(id).cur;
-    if (c.url && !c.fail && c.loadMs >= 0 && window.previewRemember) previewRemember(c.url, id, c.web);
     if (S.sid === id) {
       unmount();
       S = fresh(0);
@@ -1448,6 +1454,10 @@
     groups.delete(id);
     J({ t: "preview", op: "close", sid: id });
     window.drawPreviewChip && drawPreviewChip();
+  };
+  P.agentsIn = () => {
+    const g = active && groups.get(active.id);
+    return !!g && g.list.some(s => s.agent);
   };
   P.isOpen = () => {
     const s = cur();

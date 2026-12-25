@@ -17,11 +17,11 @@ It is not a full browser: it has no extensions, no downloads and no saved passwo
   - words that are no address, such as `how to bake bread`: they are sent to Google as a search when you press Enter, never while you type
 - While you type, pages you opened before are suggested. The list is only on this computer, without the end of addresses after `?`. Remove a page with × on the page of a new tab, or all with **Clear**.
 - When a terminal prints a local URL (for example Vite's `Local: http://localhost:5173/`), a small **Preview localhost:5173** chip appears in the status bar. Click it to open the preview. The chip appears only when something answers at that address, and goes when the server ends. It never opens anything by itself; × hides it until a new URL is printed.
-- The globe opens the page you had open last in this session, or in its folder after a restart. A page of this PC counts only while its server answers. For a website, the end of the address after `?` and very long parts are not kept after a restart, because they can hold a key.
+- The globe hides the preview and brings it back with the same tabs. Every session has its own tabs. A session without any gets an empty tab: nothing opens by itself. Closing all tabs starts from scratch, and tabs are not kept when Chilli is closed.
 
 ## Tabs
 
-Click **+** in the tab row for a new tab. A link that wants a new window opens in a new tab when you click it. Drag a tab to move it: preview tabs stay together, and open files move around them. Close a tab with × or a middle click. A session can have 8 tabs; at most three pages stay loaded over all sessions, the others load again when you show them.
+Click **+** in the tab row for a new tab. A link that wants a new window opens in a new tab when you click it. Drag a tab to move it; pages and files mix freely. Close a tab with × or a middle click. A session can have 8 tabs; at most three pages stay loaded over all sessions, the others load again when you show them.
 
 The tabs of one session share their sign-ins, but a website never shares with a page of this PC, and a tab with imported sign-ins stays on its own. Agents use the tab in front.
 

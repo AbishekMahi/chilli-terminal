@@ -4,7 +4,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.Web.WebView2.Core;
 
-// What an agent may do in the page of a preview when the user allowed it: click, type, press a key, scroll. It is real input
+// What an agent may do in the page of a preview when the user allowed it: click, type, press a key, scroll, hover, drag, choose. It is real input
 // through the web view, like that of a mouse; no script runs in the page. Elements are named by the numbers that preview.text
 // gave out, and those end with the page. The switch is in app/PreviewAgent.cs, the rules in app/PreviewInput.cs.
 partial class MainForm
@@ -80,9 +80,48 @@ partial class MainForm
                     {
                         var at = await PvPlaceOf(c, PvRefOf(S("ref")));
                         PvStillMay(c, nav);
-                        waits = !await PvMouse(c, nav, at);
+                        waits = !await PvMouse(c, nav, at, S("button") == "right" ? "right" : "left", B("double") ? 2 : 1);
                         break;
                     }
+                    case "preview.hover":
+                    {
+                        var at = await PvPlaceOf(c, PvRefOf(S("ref")));
+                        PvStillMay(c, nav);
+                        waits = !await PvMouseSend(c, "mouseMoved", at, "none", 0, 0);
+                        break;
+                    }
+                    case "preview.select":
+                    {
+                        int id = PvRefOf(S("ref"));
+                        var all = PreviewInput.Choices(
+                            await PvCall(
+                                c,
+                                "DOM.describeNode",
+                                new
+                                {
+                                    backendNodeId = id,
+                                    depth = -1,
+                                    pierce = false,
+                                }
+                            )
+                        );
+                        PvStillMay(c, nav);
+                        if (all == null)
+                            throw new ActFailed("this is not a plain dropdown: click it, read the page again and click the entry");
+                        int down = PreviewInput.Steps(all, S("text"));
+                        if (down < 0 || down > MaxSteps)
+                            throw new ActFailed("no such entry, or it is off. Read the page (preview.text) for the entries");
+                        PvStillMay(c, nav);
+                        await PvCall(c, "DOM.scrollIntoViewIfNeeded", new { backendNodeId = id });
+                        await PvCall(c, "DOM.focus", new { backendNodeId = id });
+                        waits = !await PvKeyPress(c, nav, PreviewInput.Find("home"));
+                        for (; down > 0 && !waits && pvNavSeq == nav; down--)
+                            waits = !await PvKeyPress(c, nav, PreviewInput.Find("down"));
+                        break;
+                    }
+                    case "preview.drag":
+                        waits = !await PvDrag(c, nav, r, S("to"));
+                        break;
                     case "preview.type":
                     {
                         string text = PreviewInput.Text(S("text"));
@@ -265,29 +304,137 @@ partial class MainForm
             }
         }
 
-        async Task<bool> PvMouse(CoreWebView2 c, long nav, double[] at)
+        const int MaxSteps = 500, // entries of a dropdown
+            DragMoves = 10;
+
+        static Task<bool> PvMouseSend(CoreWebView2 c, string type, double[] at, string button, int buttons, int clickCount)
         {
-            foreach (var (type, buttons) in new[] { ("mouseMoved", 0), ("mousePressed", 1), ("mouseReleased", 0) })
+            return PvInput(
+                c,
+                "Input.dispatchMouseEvent",
+                new
+                {
+                    type,
+                    x = at[0],
+                    y = at[1],
+                    button,
+                    buttons,
+                    clickCount,
+                }
+            );
+        }
+
+        long pvRightClick = -NoMenuMs; // a page can hold the click back until long after the call
+        const int NoMenuMs = 15000;
+
+        async Task<bool> PvMouse(CoreWebView2 c, long nav, double[] at, string button = "left", int times = 1)
+        {
+            PvStillMay(c, nav);
+            if (!await PvMouseSend(c, "mouseMoved", at, "none", 0, 0))
+                return false;
+            if (button == "right")
+                pvRightClick = Environment.TickCount64;
+            for (int n = 1; n <= times; n++)
             {
+                if (n > 1 && pvNavSeq != nav)
+                    return true; // the first click opened another page
                 PvStillMay(c, nav);
-                if (
-                    !await PvInput(
-                        c,
-                        "Input.dispatchMouseEvent",
-                        new
-                        {
-                            type,
-                            x = at[0],
-                            y = at[1],
-                            button = type == "mouseMoved" ? "none" : "left",
-                            buttons,
-                            clickCount = type == "mouseMoved" ? 0 : 1,
-                        }
-                    )
-                )
+                if (!await PvMouseSend(c, "mousePressed", at, button, button == "right" ? 2 : 1, n))
+                    return false;
+                PvStillMay(c, nav);
+                if (!await PvMouseSend(c, "mouseReleased", at, button, 0, n))
                     return false;
             }
             return true;
+        }
+
+        // From one element to another ("to"), or by a number of pixels ("dx", "dy"). What a page lets go of is kept away from
+        // Windows, which would take the real mouse of the user for it.
+        async Task<bool> PvDrag(CoreWebView2 c, long nav, JsonElement r, string to)
+        {
+            int from = PvRefOf(r.TryGetProperty("ref", out var f) && f.ValueKind == JsonValueKind.String ? f.GetString() : null);
+            double N(string k)
+            {
+                return r.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : 0;
+            }
+            int target = to == null ? 0 : PvRefOf(to);
+            if (target > 0)
+                await PvPlaceOf(c, target);
+            var a = await PvPlaceOf(c, from);
+            var b =
+                target > 0
+                    ? PreviewInput.Middle(await PvCall(c, "DOM.getContentQuads", new { backendNodeId = target }))
+                    : new[] { a[0] + N("dx"), a[1] + N("dy") };
+            var middle = await PvMiddleOfPage(c);
+            if (b == null || !(b[0] >= 0 && b[1] >= 0 && b[0] <= middle[0] * 2 && b[1] <= middle[1] * 2))
+                throw new ActFailed("both places must be visible at the same time: make the page larger (preview size) or scroll");
+            string held = null;
+            void Held(object s, CoreWebView2DevToolsProtocolEventReceivedEventArgs e)
+            {
+                using (var d = JsonDocument.Parse(e.ParameterObjectAsJson))
+                    held = d.RootElement.TryGetProperty("data", out var v) ? v.GetRawText() : null;
+            }
+            var on = c.GetDevToolsProtocolEventReceiver("Input.dragIntercepted");
+            on.DevToolsProtocolEventReceived += Held;
+            bool down = false;
+            try
+            {
+                await PvCall(c, "Input.setInterceptDrags", new { enabled = true });
+                PvStillMay(c, nav);
+                if (!await PvMouseSend(c, "mouseMoved", a, "none", 0, 0))
+                    return false;
+                PvStillMay(c, nav);
+                down = true;
+                if (!await PvMouseSend(c, "mousePressed", a, "left", 1, 1))
+                    return false;
+                for (int i = 1; i <= DragMoves && held == null; i++)
+                {
+                    PvStillMay(c, nav);
+                    var at = new[] { a[0] + (b[0] - a[0]) * i / DragMoves, a[1] + (b[1] - a[1]) * i / DragMoves };
+                    if (!await PvMouseSend(c, "mouseMoved", at, "left", 1, 0))
+                        return false;
+                    await Task.Delay(20);
+                }
+                if (held != null)
+                    using (var d = JsonDocument.Parse(held))
+                        foreach (string type in new[] { "dragEnter", "dragOver", "drop" })
+                        {
+                            PvStillMay(c, nav);
+                            if (
+                                !await PvInput(
+                                    c,
+                                    "Input.dispatchDragEvent",
+                                    new
+                                    {
+                                        type,
+                                        x = b[0],
+                                        y = b[1],
+                                        data = d.RootElement,
+                                    }
+                                )
+                            )
+                                return false;
+                        }
+                return true;
+            }
+            finally
+            {
+                on.DevToolsProtocolEventReceived -= Held;
+                bool may = pvNavSeq == nav && PvAgentMayAct && PvAgentMayRead() && !PvAgentLeaving && !pvPicking;
+                try
+                {
+                    // a drag that was cut short is let go outside the page, where it moves nothing
+                    if (down && pcore == c)
+                        await PvMouseSend(c, "mouseReleased", may ? b : new double[] { -1, -1 }, "left", 0, 1);
+                }
+                catch { } // the page is just ending
+                try
+                {
+                    if (pcore == c)
+                        await PvCall(c, "Input.setInterceptDrags", new { enabled = false });
+                }
+                catch { } // the page is just ending
+            }
         }
 
         async Task<bool> PvKeyPress(CoreWebView2 c, long nav, PreviewInput.Key k, string command = null)
