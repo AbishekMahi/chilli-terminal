@@ -339,6 +339,46 @@ const SCENES = [
     },
   },
   {
+    // a program that uses the mouse opens links itself, so a Ctrl+click on one must reach only Chilli
+    name: "link-one-place",
+    go: async p => {
+      await p.ev(
+        "window.__opened=[];window.open=u=>(__opened.push('browser '+u),null);window.openPreview=u=>(__opened.push('preview '+u),Promise.resolve());activate(byId[3])",
+      );
+      await p.host(
+        text(
+          3,
+          "\x1b[2J\x1b[H\x1b[?1000h\x1b[?1006hhttp://localhost:5173/a\r\nhttps://example.org/b\r\nplain words here\r\n",
+        ),
+      );
+      await p.wait(400);
+      const click = async (row, ctrl) => {
+        await p.ev("__opened.length=0;__sent.length=0");
+        await p.ev(`(async()=>{
+          const t=byId[3],s=t.el.querySelector(".xterm-screen"),r=s.getBoundingClientRect(),
+            o={clientX:r.left+60,clientY:r.top+r.height/t.term.rows*(${row}+0.5),button:0,ctrlKey:${ctrl},bubbles:true,cancelable:true,view:window};
+          s.dispatchEvent(new MouseEvent("mousemove",o));
+          await new Promise(f=>setTimeout(f,150));
+          s.dispatchEvent(new MouseEvent("mousedown",{...o,buttons:1}));
+          s.dispatchEvent(new MouseEvent("mouseup",o));
+          s.dispatchEvent(new MouseEvent("click",o));
+        })()`);
+        await p.wait(400);
+        return p.ev("__opened.join()+'|'+__sent.filter(m=>/\\x1b\\[</.test(m)).length");
+      };
+      const want = [
+        [0, true, "preview http://localhost:5173/a|0"],
+        [1, true, "browser https://example.org/b|0"],
+        [0, false, "|2"], // without Ctrl the click belongs to the program
+        [2, true, "|2"], // and so does Ctrl+click on something else
+      ];
+      for (const [row, ctrl, w] of want) {
+        const got = await click(row, ctrl);
+        if (got !== w) throw new Error("row " + row + " ctrl " + ctrl + ": " + got + ", not " + w);
+      }
+    },
+  },
+  {
     name: "preview-pick-wait",
     go: async p => {
       await p.ev("__reply.preview=()=>null;openPreview()");

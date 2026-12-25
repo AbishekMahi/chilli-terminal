@@ -181,7 +181,7 @@
       ],
     );
   }
-  // the menu of a localhost link
+  // the menu of a link to a site
   function linkMenu(e, r, mid) {
     const m = $("#menu");
     m.textContent = "";
@@ -196,7 +196,7 @@
     };
     if (mid) add(osT("Open on this PC…"), () => askHere(r, mid, () => openLink(r)));
     else {
-      add("Open in the preview", () => openPreview(r.url));
+      add("Open in the preview", () => openPreview(r.url, { typed: r.kind === "web" }));
       add("Open in your browser", () => window.open(r.url, "_blank"));
     }
     add("Copy address", () => {
@@ -262,7 +262,13 @@
             r = t.overLink;
             mid = t.machine.mid;
           }
-        } else if (t && !t.term.hasSelection() && t.overLink && t.overLink.kind === "local" && !t.overLink.says)
+        } else if (
+          t &&
+          !t.term.hasSelection() &&
+          t.overLink &&
+          /^(local|web)$/.test(t.overLink.kind) &&
+          !t.overLink.says
+        )
           r = t.overLink;
       }
       if (r) {
@@ -366,7 +372,22 @@
       x.overLink = null;
     }
   };
+  // A program that uses the mouse (Claude Code in fullscreen) opens links itself. A Ctrl+click that Chilli follows does not go to it
+  // too, else the link opens twice. xterm finds the link on this element and reports the mouse to the program on the one around it.
+  function watch(el, term) {
+    const s = term.element && term.element.querySelector(".xterm-screen");
+    if (!s) return;
+    s.addEventListener("mousedown", e => {
+      const t = tabOf(e);
+      if (!t || !t.overLink || e.button !== 0 || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || !mouseOn(t))
+        return;
+      e.preventDefault();
+      e.stopPropagation();
+      termFocus(t);
+    });
+  }
   root.termLinks = {
+    watch,
     // allowNonHttpProtocols: other kinds come to follow(), which says why it refuses them
     linkHandler: {
       allowNonHttpProtocols: true,

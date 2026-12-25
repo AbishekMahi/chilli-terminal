@@ -740,7 +740,7 @@
         "Click a folder path: the explorer opens at that folder (↩ on its top row goes back to the session folder). Shift+click any path: reveal it in Windows Explorer.",
         'A path that does not exist shows "Not found" with Copy path and, when its folder exists, Open parent folder.',
         "Click a web link; hover it first to see where it really goes. While a program in the session uses the mouse, use Ctrl+click.",
-        "Ctrl+click a localhost link to open it in your browser instead of the preview.",
+        "Ctrl+click a localhost link to open it in your browser instead of the preview. Right-click any web link to choose.",
         "Chilli asks first when a link's text names another site than the one it goes to.",
       ],
       where: "Terminal",

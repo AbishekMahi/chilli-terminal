@@ -424,7 +424,7 @@ File paths printed in the terminal open in the viewer, folder paths open in the 
 - Click a folder path: the explorer opens at that folder (↩ on its top row goes back to the session folder). Shift+click any path: reveal it in Windows Explorer.
 - A path that does not exist shows "Not found" with Copy path and, when its folder exists, Open parent folder.
 - Click a web link; hover it first to see where it really goes. While a program in the session uses the mouse, use Ctrl+click.
-- Ctrl+click a localhost link to open it in your browser instead of the preview.
+- Ctrl+click a localhost link to open it in your browser instead of the preview. Right-click any web link to choose.
 - Chilli asks first when a link's text names another site than the one it goes to.
 Where: Terminal
 Shortcut: Ctrl+click, Shift+click
@@ -1095,6 +1095,7 @@ Version Unreleased
 - Preview, no browser error pages: Chilli says in plain words what is wrong, and opens the page by itself as soon as your server is up.
 - Preview, sizes and the whole window: buttons for phone, tablet and desktop, and Ctrl+Shift+M (Cmd+Shift+M) for the whole window.
 - Preview for agents (Windows): chilli-cli preview opens, reads and photographs a local page and shows its errors. With a second switch agents can also click and type. Both are off until you allow them, and Chilli asks in "Needs you".
+- Links open once: Ctrl+click on a link while Claude Code runs in fullscreen opened it in the preview and in the browser. Right-click a web link to choose where it opens.
 - Lighter: at most three previews stay loaded; the others keep their address and load again when you show them.
 Version 1.6.0 - 2026-12-24
 

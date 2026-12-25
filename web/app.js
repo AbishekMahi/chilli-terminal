@@ -145,6 +145,7 @@ function newTab(kind, opts = {}) {
   saveTabs();
   if (kind === "claude") setTimeout(() => J({ t: "usage", id, cwd: t.cwd, ttl: t.title || "" }), 4000);
   term.open(el);
+  termLinks.watch(el, term);
   if (window.TouchWheel && TouchWheel.attach) TouchWheel.attach(term, el);
   fastWheel(term, el);
   // it takes a drawing surface when it is shown (activate), not before

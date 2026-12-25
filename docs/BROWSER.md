@@ -39,7 +39,7 @@ Press **Ctrl+Shift+M** or the button in the bar. The page fills the window; your
 
 ## Links to this PC
 
-Click a `localhost`, `127.x` or `[::1]` link in a session, a Markdown or text file, or the activity view: it opens in the preview. **Ctrl+click** opens it in your normal browser, and **right-click** shows both. **Settings > Preview > Open localhost links in** swaps the two. Every other web link opens in your normal browser.
+Click a `localhost`, `127.x` or `[::1]` link in a session, a Markdown or text file, or the activity view: it opens in the preview. **Ctrl+click** opens it in your normal browser, and **right-click** shows both. **Settings > Preview > Open localhost links in** swaps the two. Every other web link opens in your normal browser; right-click it in a session for **Open in the preview**.
 
 ## The bar
 
