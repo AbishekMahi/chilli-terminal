@@ -677,6 +677,7 @@
         "Click a path in the terminal, an explorer row or a Files row. Each opens in a viewer tab.",
         'Big files show the first or last 1 MB ("Show the start / end").',
         "The header shows only what fits: pencil (edit) for text Chilli can edit, open externally and ... (more) for real files; panels (Activity, Files, Preview) show just the title and x.",
+        "Drag a tab to another place, or press Ctrl+Shift+Left or Right while the tab has the keyboard. Escape puts a dragged tab back.",
         "The header x closes all viewer tabs and the viewer; a tab's own x (or middle click) closes only that tab. Unsaved edits are asked about first.",
         "Right-click a tab: Close tab, Close other tabs, Close all tabs. Ctrl+W closes the active tab while the focus is in the viewer (in the terminal Ctrl+W stays delete-word).",
         "Drag the viewer's left edge to resize.",
@@ -817,6 +818,7 @@
       how: [
         "Click + next to the tabs of the preview. The new tab waits for an address.",
         "A link that wants a new window opens in a new tab. A session can have 8 tabs.",
+        "Drag a tab left or right to move it, or press Ctrl+Shift+Left or Right on it. Preview tabs stay together, and open files move around them.",
         "Close a tab with × or a middle click. Closing the whole preview remembers the page in front, and the globe button opens it again.",
         "The tabs of one session share their sign-ins, websites and pages of this PC apart. A tab with imported sign-ins stays on its own.",
       ],

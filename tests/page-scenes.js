@@ -383,6 +383,72 @@ const SCENES = [
     },
   },
   {
+    // tabs change places: with the mouse, with the keys, not with Escape; and a drag is not a click
+    name: "viewer-tab-order",
+    go: async p => {
+      const order = () => p.ev('[...document.querySelectorAll("#vtabs .vtab span")].map(x=>x.textContent).join()'),
+        must = async (what, want) => {
+          const got = await order();
+          if (got !== want) throw new Error("order: " + what + ": " + got + ", not " + want);
+        },
+        drag = (from, to, end) =>
+          p.ev(`(async()=>{const t=[...document.querySelectorAll("#vtabs .vtab")],bar=document.querySelector("#vtabs");
+          const at=(i,part)=>{const r=t[i].getBoundingClientRect();return r.left+r.width*part};
+          const go=(type,x,el)=>el.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:1,button:0,clientX:x,clientY:100}));
+          bar.setPointerCapture=()=>{};
+          const a=at(${from},.4),b=at(${to},${to > from ? 0.9 : 0.1});go("pointerdown",a,t[${from}].querySelector("span"));
+          for(let i=1;i<=12;i++)go("pointermove",a+(b-a)*i/12,bar);
+          ${end === "Escape" ? 'dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));' : ""}go("pointerup",b,bar)})()`);
+      await p.ev("__reply.preview=()=>null;openPreview()");
+      await p.wait(400);
+      await p.ev("Preview.newTab();Preview.newTab()");
+      const names = ["One", "Two", "Three"];
+      for (let i = 0; i < 3; i++)
+        await p.host({
+          t: "preview",
+          ev: "state",
+          tab: i + 1,
+          open: true,
+          url: "http://localhost:517" + i + "/",
+          title: names[i],
+        });
+      await p.ev(
+        "V.tabs.push('C:\\\\work\\\\a.txt','C:\\\\work\\\\b.txt');drawVTabs();document.querySelector('#view').style.minWidth='min(700px,100vw)'",
+      );
+      await must("at first", "One,Two,Three,a.txt,b.txt");
+      await drag(0, 2);
+      await must("the first page to the end", "Two,Three,One,a.txt,b.txt");
+      await drag(0, 4);
+      await must("a page stays with the pages", "Three,One,Two,a.txt,b.txt");
+      await drag(4, 0);
+      await must("a file before all pages", "b.txt,Three,One,Two,a.txt");
+      await drag(4, 0, "Escape");
+      await must("Escape puts it back", "b.txt,Three,One,Two,a.txt");
+      await p.ev(
+        `(d=>{d.focus();d.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowLeft",ctrlKey:true,metaKey:Os.mac,shiftKey:true,bubbles:true}))})(document.querySelectorAll("#vtabs .vtab")[2])`,
+      );
+      await must("with the keys", "b.txt,One,Three,Two,a.txt");
+      await p.ev("drawVTabs()");
+      await must("drawn again", "b.txt,One,Three,Two,a.txt");
+      // real mouse: a drag does not pick the tab, a click does
+      const front = () => p.ev('document.querySelector("#vtabs .on span").textContent'),
+        was = await front();
+      if (was !== "Three") throw new Error("front: " + was);
+      await p.click("#vtabs .vtab:nth-child(2) span");
+      await p.wait(200);
+      if ((await front()) !== "One") throw new Error("click: " + (await front()));
+      await must("after a click", "b.txt,One,Three,Two,a.txt");
+      const [x, y, x2] = await p.ev(
+        '(t=>{const a=t[3].getBoundingClientRect(),b=t[1].getBoundingClientRect();return [a.left+40,a.top+a.height/2,b.left+12]})([...document.querySelectorAll("#vtabs .vtab")])',
+      );
+      await p.drag(x, y, x2, y + 160); // the pointer may leave the row
+      await p.wait(200);
+      await must("with the real mouse", "b.txt,Two,One,Three,a.txt");
+      if ((await front()) !== "One") throw new Error("a drag picked a tab: " + (await front()));
+      if (await p.ev('!!document.querySelector("#vtabs .drag")||!!tabDrag')) throw new Error("the drag did not end");
+    },
+  },
+  {
     // a menu over the page: the page stays to be seen as a picture, and is itself again when the menu closes
     name: "preview-behind-menu",
     go: async p => {

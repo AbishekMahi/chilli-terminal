@@ -19,7 +19,7 @@ It is not a full browser: it has no extensions, no downloads and no saved passwo
 
 ## Tabs
 
-Click **+** in the tab row for a new tab. A link that wants a new window opens in a new tab when you click it. Close a tab with × or a middle click. A session can have 8 tabs; at most three pages stay loaded over all sessions, the others load again when you show them.
+Click **+** in the tab row for a new tab. A link that wants a new window opens in a new tab when you click it. Drag a tab to move it: preview tabs stay together, and open files move around them. Close a tab with × or a middle click. A session can have 8 tabs; at most three pages stay loaded over all sessions, the others load again when you show them.
 
 The tabs of one session share their sign-ins, but a website never shares with a page of this PC, and a tab with imported sign-ins stays on its own. Agents use the tab in front.
 

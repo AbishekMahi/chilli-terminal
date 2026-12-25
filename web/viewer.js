@@ -10,6 +10,7 @@ function openFile(path, line) {
 }
 function drawVTabs() {
   const bar = $("#vtabs");
+  if (tabDrag && tabDrag.on) return; // drawn when the tab is dropped
   bar.textContent = "";
   if (V.tabs.length < 2 && !V.tabs.length) return;
   for (const p of V.tabs) {
@@ -18,6 +19,7 @@ function drawVTabs() {
       continue;
     }
     const d = document.createElement("div");
+    d.tabPath = p;
     d.className = "vtab" + (p === V.path ? " on" : "");
     const label = ViewHdr.tabLabel(p, leaf);
     d.title = ViewHdr.isFileTab(p) ? farShow(p) : label;
@@ -160,6 +162,88 @@ $("#view").addEventListener("keydown", e => {
     closeFile(V.path);
   }
 });
+// ---------------- another order of the tabs: drag one, or Ctrl+Shift+Left and Right on it ----------------
+let tabDrag = null; // {d, x, id, on}
+// What a tab can change places with, as [first, last] elements. The tabs of the preview stay together: they move among
+// themselves, and a file goes past all of them at once.
+function tabUnits(d) {
+  const all = [...$("#vtabs").children],
+    pages = all.filter(c => c.tabPath === window.PVP);
+  if (d.tabPath === window.PVP) return pages.filter(c => c.pvTab).map(c => [c, c]);
+  return all
+    .filter(c => c.tabPath && (c.tabPath !== window.PVP || c === pages[0]))
+    .map(c => (c === pages[0] ? [c, pages[pages.length - 1]] : [c, c]));
+}
+function shiftTab(d, dir) {
+  const u = tabUnits(d),
+    to = u[u.findIndex(x => x[0] === d) + dir];
+  if (!to) return false;
+  if (dir > 0) to[1].after(d);
+  else to[0].before(d);
+  d.scrollIntoView({ block: "nearest", inline: "nearest" });
+  return true;
+}
+function keepTabOrder() {
+  const all = [...$("#vtabs").children].filter(c => c.tabPath);
+  V.tabs = [...new Set(all.map(c => c.tabPath))];
+  if (window.Preview) Preview.orderTabs(all.filter(c => c.pvTab).map(c => c.pvTab));
+}
+function endTabDrag(keep) {
+  const g = tabDrag;
+  if (!g) return;
+  if (g.on && keep) keepTabOrder();
+  tabDrag = null;
+  if (g.on) drawVTabs();
+}
+$("#vtabs").addEventListener("pointerdown", e => {
+  const d = e.target.closest(".vtab");
+  if (e.button || !d || e.target.closest(".vtx")) return;
+  tabDrag = { d, x: e.clientX, id: e.pointerId, on: false };
+});
+// on the window: a fast pointer has left the row before the drag begins
+addEventListener("pointermove", e => {
+  const g = tabDrag;
+  if (!g || e.pointerId !== g.id) return;
+  if (!g.d.isConnected) return endTabDrag(false); // the tabs were drawn again before the drag began
+  if (!g.on) {
+    if (Math.abs(e.clientX - g.x) < 6) return;
+    g.on = true;
+    g.d.classList.add("drag");
+    $("#vtabs").setPointerCapture(g.id); // also over the page of the preview; and the click that follows is not one on a tab
+  }
+  for (const dir of [1, -1]) {
+    const u = tabUnits(g.d),
+      to = u[u.findIndex(x => x[0] === g.d) + dir];
+    if (!to) continue;
+    const mid = (to[0].getBoundingClientRect().left + to[1].getBoundingClientRect().right) / 2;
+    if (dir > 0 ? e.clientX > mid : e.clientX < mid) {
+      shiftTab(g.d, dir);
+      break;
+    }
+  }
+});
+addEventListener("pointerup", () => endTabDrag(true));
+addEventListener("pointercancel", () => endTabDrag(false));
+$("#vtabs").addEventListener("keydown", e => {
+  const d = e.target;
+  if (!d.tabPath || !Os.mod(e) || !e.shiftKey || e.altKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (!shiftTab(d, e.key === "ArrowRight" ? 1 : -1)) return;
+  keepTabOrder();
+  d.focus();
+});
+// Escape puts a dragged tab back
+addEventListener(
+  "keydown",
+  e => {
+    if (e.key !== "Escape" || !tabDrag || !tabDrag.on) return;
+    e.preventDefault();
+    e.stopPropagation();
+    endTabDrag(false);
+  },
+  true,
+);
 // the tab strip has no scrollbar: the wheel moves it sideways
 $("#vtabs").addEventListener(
   "wheel",

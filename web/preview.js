@@ -582,6 +582,11 @@
     if (url) P.go(url, o);
     else P.focusBar();
   };
+  // numbers: the tabs from left to right
+  P.orderTabs = function (numbers) {
+    const g = active && groups.get(active.id);
+    if (g) g.list.sort((a, b) => numbers.indexOf(a.n) - numbers.indexOf(b.n));
+  };
   P.pickTab = function (n) {
     const g = active && groups.get(active.id),
       s = g && g.list.find(x => x.n === n);

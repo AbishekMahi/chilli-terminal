@@ -171,6 +171,23 @@ async function main() {
                   });
                 await sleep(60);
               },
+              // the real mouse, from one point to another
+              drag: async (x, y, x2, y2) => {
+                const go = (type, a, b, held) =>
+                  send("Input.dispatchMouseEvent", {
+                    type,
+                    x: a,
+                    y: b,
+                    button: held,
+                    buttons: type === "mouseMoved" ? 1 : 0,
+                    clickCount: 1,
+                  });
+                await send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+                await go("mousePressed", x, y, "left");
+                for (let i = 1; i <= 10; i++)
+                  await go("mouseMoved", x + ((x2 - x) * i) / 10, y + ((y2 - y) * i) / 10, "left");
+                await go("mouseReleased", x2, y2, "left");
+              },
               type: t => send("Input.insertText", { text: t }),
               shot: async n => {
                 await sleep(120);

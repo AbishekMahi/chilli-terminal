@@ -411,6 +411,8 @@
         if (V.path !== PVP) selectFile(PVP);
       };
       const close = () => (list.length > 1 ? Preview.closeTab(o.n) : closeFile(PVP));
+      d.tabPath = PVP;
+      d.pvTab = o.n;
       d.className = "vtab pvt" + (on ? " on" : "");
       d.title = o.url ? o.title + "\n" + o.url : o.title;
       d.innerHTML = svg("globe");
@@ -441,6 +443,7 @@
       bar.appendChild(d);
     }
     const add = document.createElement("button");
+    add.tabPath = PVP; // stays with the tabs of the preview
     add.className = "vtadd";
     add.innerHTML = svg("plus");
     add.title = "New tab in the preview";
