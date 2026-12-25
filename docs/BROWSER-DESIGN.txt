@@ -1,16 +1,20 @@
 LOCALHOST PREVIEW: DESIGN AND SECURITY
 
 What it is for the user: BROWSER.md. What agents can call: BROWSER-AGENT-API.txt.
-This describes Windows. The Mac has the same rules with WKWebView in app-mac/MacPreview.cs.
+This describes Windows. The Mac has the same rules with WKWebView in app-mac/MacPreviewPane.cs.
+Code: app/PreviewList.cs (one preview for each session, both systems), app/PreviewPane.cs (one preview), app/PreviewCapture.cs
+(console, network, pictures), app/PreviewRules.cs (messages, retry, sleep), app/PreviewAgent.cs and app/PreviewActions.cs (agents).
 
 1. WHAT IT IS
-   One pane that shows one local web app beside the terminal, with a console and network panel. It is not a general browser.
+   One pane for each session that shows one local web app beside the terminal, with a console and network panel. It is not a general browser.
    Nothing of it exists until the first open, and closing it ends its process. There is no polling. While hidden, the page is
-   suspended.
+   suspended. At most three stay loaded, and none that was hidden for half an hour.
 
 2. ENGINE
    "shared" (default): the preview uses Chilli's own WebView2 with another profile in private mode. It gets its own renderer
    process and shares no cookies, cache or storage with Chilli's page.
+   Each session gets a profile of its own, so two sessions share no cookies either. Kept sign-ins are the exception: they
+   belong to all sessions.
    "separate": its own WebView2 with its own data folder. Uses more memory. Always used while "Stay signed in" is on, because
    sign-ins can only be deleted for certain once that engine has ended.
 
@@ -35,7 +39,9 @@ This describes Windows. The Mac has the same rules with WKWebView in app-mac/Mac
    Kept apart    no messages or objects between the page and Chilli, no downloads, permissions, password saving, sign-in
                  windows or extensions. DevTools only with preview.devtools.
    Certificates  never accepted silently. "Trust for this session" works for this PC only and belongs to that one certificate.
-   Agents        own pipe, off at the start, visible while on, one log line per call, no call that runs script.
+   Agents        own pipe, off at the start, visible while on, one log line per call, no call that runs script. Clicking and
+                 typing has a second switch. A program inside a session reaches only the preview of that session; Chilli
+                 finds out from the process which session it is in. Input is checked again right before it is sent.
    Debug port    there is none, on purpose. It would open Chilli's own page to every program on the PC.
 
 6. LINKS, KEPT SIGN-INS AND IMPORT
@@ -52,9 +58,11 @@ This describes Windows. The Mac has the same rules with WKWebView in app-mac/Mac
    - A name in allowHosts could change its address between the check and the use.
    - With "Allow external resources" on, a public name could point into your network.
    - Every program that runs as you can use the agent pipe while it is on, and can read the folder with kept sign-ins.
+   - An agent that may click can press every button of your local page, also one that deletes something there.
+   - A program that runs as you outside of a session can name any session.
    - It is not proven that the engine reports every file that a local .html page loads.
    - A page you opened can link to another localhost port, and the browser sends the cookies along.
    - Imported cookies cannot be wiped from memory, only released.
 
 NOT BUILT
-   Several previews at once, a pane at the bottom, touch and mobile browser emulation, ranges in preview.allowHosts.
+   Several previews in one session, a pane at the bottom, touch and mobile browser emulation, ranges in preview.allowHosts.

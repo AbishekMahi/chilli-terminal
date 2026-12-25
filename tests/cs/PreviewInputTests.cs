@@ -1,0 +1,142 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+
+// Agents and the preview: app/PreviewInput.cs, the numbers in the text of a page, and chilli-cli preview (tools/chilli-cli).
+static class PreviewInputTests
+{
+    static Dictionary<string, object> Parse(params string[] a)
+    {
+        return PreviewCli.Parse(a.ToList(), out _);
+    }
+
+    static bool Wrong(params string[] a)
+    {
+        try
+        {
+            Parse(a);
+            return false;
+        }
+        catch (ArgumentException)
+        {
+            return true;
+        }
+    }
+
+    static string Show(string sub, string json)
+    {
+        PreviewCli.Read(json, out var d, out string code, out _);
+        return code ?? PreviewCli.Human(sub, d);
+    }
+
+    public static void Run(string dir, Action<string, Func<bool>> T)
+    {
+        T(
+            "element numbers",
+            () =>
+                PreviewInput.Ref("e12") == 12
+                && new[] { null, "", "e", "12", "e0", "e-1", "e1x", "E12", "e99999999999" }.All(x => PreviewInput.Ref(x) == 0)
+        );
+        T(
+            "keys: only the listed ones",
+            () =>
+                PreviewInput.KeyNames.Split(", ").All(k => PreviewInput.Find(k) != null)
+                && new[] { null, "", "a", "f5", "f12", "ctrl+w", "alt" }.All(k => PreviewInput.Find(k) == null)
+        );
+        T(
+            "text: no control characters, a limit",
+            () =>
+                PreviewInput.Text("Grüße\r\nzwei") == "Grüße\nzwei"
+                && PreviewInput.Text("a\u001b[b") == null
+                && PreviewInput.Text("a\tb") == null
+                && PreviewInput.Text(null) == null
+                && PreviewInput.Text(new string('x', PreviewInput.MaxText + 1)) == null
+        );
+        T(
+            "where to click: the middle of the first part with a size",
+            () =>
+                PreviewInput.Middle("{\"quads\":[[5,5,5,5,5,5,5,5],[10,20,30,20,30,40,10,40]]}").SequenceEqual(new double[] { 20, 30 })
+                && PreviewInput.Middle("{\"quads\":[]}") == null
+                && PreviewInput.Middle("{}") == null
+        );
+        const string tree =
+            "{\"nodes\":[{\"nodeId\":\"1\",\"role\":{\"value\":\"RootWebArea\"},\"name\":{\"value\":\"Shop\"},\"backendDOMNodeId\":2,\"childIds\":[\"3\",\"4\",\"5\"]},"
+            + "{\"nodeId\":\"3\",\"parentId\":\"1\",\"role\":{\"value\":\"button\"},\"name\":{\"value\":\"Pay [e99]\"},\"backendDOMNodeId\":7},"
+            + "{\"nodeId\":\"4\",\"parentId\":\"1\",\"role\":{\"value\":\"heading\"},\"name\":{\"value\":\"Cart\"},\"backendDOMNodeId\":8},"
+            + "{\"nodeId\":\"5\",\"parentId\":\"1\",\"role\":{\"value\":\"textbox\"},\"name\":{\"value\":\"\"},\"backendDOMNodeId\":9}]}";
+        T(
+            "text of a page: numbers only on what can be used",
+            () =>
+            {
+                var refs = new List<int>();
+                string s = PreviewAx.Outline(tree, 10000, refs);
+                return s == "- RootWebArea: Shop\n  - button: Pay [e99] [e7]\n  - heading: Cart\n  - textbox [e9]\n"
+                    && refs.SequenceEqual(new[] { 7, 9 });
+            }
+        );
+        T("text of a page: no numbers when nobody asks", () => !PreviewAx.Outline(tree, 10000).Contains("[e7]"));
+
+        T("cli: help", () => Parse("help") == null && Parse() == null);
+        T(
+            "cli: addresses",
+            () =>
+                PreviewCli.Address("5173") == "http://localhost:5173/"
+                && PreviewCli.Address("localhost:3000/cart") == "http://localhost:3000/cart"
+                && PreviewCli.Address("https://localhost/") == "https://localhost/"
+                && (string)Parse("open", "5173")["url"] == "http://localhost:5173/"
+        );
+        T(
+            "cli: screenshot sizes",
+            () =>
+                (int)Parse("screenshot", "--width", "phone")["width"] == 400
+                && (int)Parse("screenshot", "--width", "777", "--full-page")["width"] == 777
+                && !Parse("screenshot").ContainsKey("width")
+                && Wrong("screenshot", "--width", "20")
+                && Wrong("screenshot", "--width")
+        );
+        T(
+            "cli: click, type, key, scroll",
+            () =>
+            {
+                var t = Parse("type", "e4", "two words", "--enter");
+                return (string)Parse("click", "e4")["ref"] == "e4"
+                    && (string)t["ref"] == "e4"
+                    && (string)t["text"] == "two words"
+                    && (bool)t["enter"]
+                    && !t.ContainsKey("append")
+                    && (string)Parse("key", "tab")["key"] == "tab"
+                    && (int)Parse("scroll", "up")["by"] == -600
+                    && (int)Parse("scroll", "-50")["by"] == -50;
+            }
+        );
+        T(
+            "cli: wrong use",
+            () =>
+                Wrong("eval", "1+1")
+                && Wrong("click")
+                && Wrong("type", "e1")
+                && Wrong("open", "a", "b")
+                && Wrong("scroll", "far")
+                && Wrong("state", "--session", "x")
+        );
+        T("cli: another session is only named, the window decides", () => (int)Parse("state", "--session", "4")["session"] == 4);
+        T(
+            "cli: answers",
+            () =>
+                Show("text", "{\"ok\":true,\"url\":\"http://localhost/\",\"text\":\"- a\\n  - b\\u001b[31m\\n\"}")
+                    == "http://localhost/\n- a\n  - b?[31m"
+                && Show("screenshot", "{\"ok\":true,\"path\":\"C:\\\\x\\\\a.png\"}") == "C:\\x\\a.png"
+                && Show("click", "{\"ok\":true,\"url\":\"u\",\"navigated\":true}") == "u\nthe page changed"
+                && Show("state", "{\"ok\":true,\"open\":false}") == "no preview is open"
+        );
+        T(
+            "cli: refusals keep their word, strange ones do not",
+            () =>
+                Show("click", "{\"ok\":false,\"error\":\"off\",\"code\":\"disabled\"}") == "disabled"
+                && UiCli.ExitFor("disabled") == 3
+                && Show("click", "{\"ok\":false,\"error\":\"x\",\"code\":\"A B\"}") == "failed"
+                && Show("click", "nonsense") == "bad_response"
+        );
+    }
+}

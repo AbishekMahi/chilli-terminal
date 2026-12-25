@@ -103,8 +103,7 @@ partial class MainForm
             PvCleanShots(true); // left over if the last window crashed
             PvEmptyTrash();
         });
-        if (CfgBool("preview.allowAgent", false))
-            PvStartPipe();
+        PvStartPipe();
         await ConnectSessions();
     }
 

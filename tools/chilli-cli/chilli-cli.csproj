@@ -23,7 +23,7 @@
     <Compile Include="Program.cs" />
     <Compile Include="..\..\app\PipeCall.cs" Link="PipeCall.cs" />
     <Compile Include="..\..\app\UiFence.cs" Link="UiFence.cs" />
-    <Compile Include="UiCli.cs;UiCliText.cs;Guide.cs" />
+    <Compile Include="UiCli.cs;UiCliText.cs;Guide.cs;PreviewCli.cs" />
     <Compile Include="..\..\app\Profile.cs" Link="Profile.cs" />
     <Compile Include="..\..\app\Safe.cs" Link="Safe.cs" />
     <Compile Include="..\..\app\PipeTrust.cs" Link="PipeTrust.cs" />

@@ -112,6 +112,11 @@
         DATA +
         "/logs/preview-agent.log. Details: docs/BROWSER-AGENT-API.txt.",
     ],
+    [
+      "Claude and other agents can open a local page in the preview",
+      "Not in the Mac version yet: agents cannot reach the preview on a Mac.",
+    ],
+    ["Preview: agents can open and check a local page", ""],
     ["Alt+Shift+Arrows, or Ctrl+Alt+Arrows", "⌥⌘ and an arrow key."],
     ["Ctrl+Alt+Shift+Right/Down", "⌃⌘→ and ⌃⌘↓ = bigger, ⌃⌘← and ⌃⌘↑ = smaller."],
     ["Inside the built-in editor Ctrl+Shift+Z", ""],

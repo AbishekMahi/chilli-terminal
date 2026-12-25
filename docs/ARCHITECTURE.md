@@ -44,7 +44,7 @@ Plain scripts without a bundler, loaded in the order of `index.html`. `app.js` m
 | Updates | `app/UpdateCore.cs` (list, download, checksum), `app/UpdateHost.cs`, `web/updates.js` |
 | Agent access | Switches in `app/AgentAccess.cs`, pipe in `app/UiAgentCore.cs`, typing and reading in `app/UiDriveCore.cs` ([UI-AGENT-API.txt](UI-AGENT-API.txt)) |
 | Watcher | `app/WatcherCore.cs`, `app/WatchPolicy.cs`, `app/WatcherRun.cs` |
-| Localhost preview | `app/PreviewHost.cs`, `app/PreviewUrl.cs`, `web/preview.js` ([BROWSER-DESIGN.txt](BROWSER-DESIGN.txt)) |
+| Localhost preview | `app/PreviewList.cs`, `app/PreviewPane.cs`, `app/PreviewRules.cs`, `app/PreviewUrl.cs`, `web/preview.js` ([BROWSER-DESIGN.txt](BROWSER-DESIGN.txt)) |
 | Phone access | `app/RemoteServer.cs`, `app/RemoteCrypto.cs`, `app/RemoteLink.cs`, `app/PhoneCloudflare.cs`, `app/PhoneTailscale.cs`, `web/remote-page.js`, `web/remote-phone/` ([REMOTE-SECURITY.txt](REMOTE-SECURITY.txt)) |
 | Local models | `app/LocalModels.cs` (rules and commands), `app/LocalProbe.cs` (asks the model programs), `app/LocalHost.cs`, `web/local.js` ([LOCAL-MODELS.md](LOCAL-MODELS.md)) |
 | Machines | `app/Machines.cs`, `app/MachineHub.cs`, `app/Sftp.cs` ([MACHINES-DESIGN.txt](MACHINES-DESIGN.txt)) |

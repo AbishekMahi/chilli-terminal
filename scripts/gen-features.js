@@ -93,6 +93,8 @@ What you can do yourself (only what the user asks for)
 - See: chilli-cli ui state (sessions, splits, panels), chilli-cli ui screenshot (picture), chilli-cli ui read ID (text of a session).
 - Arrange: chilli-cli ui split, focus, move, group, rename, close-pane, open-file, panel.
 - New session: chilli-cli ui new --kind claude --cwd FOLDER --name NAME --message TEXT, then chilli-cli ui group ID GROUPNAME.
+- Web page of this PC, beside your session: chilli-cli preview open URL, then text, screenshot --width phone, console, click. Use it to check
+  what you build before you say it works. Exact words: chilli-cli preview help.
 - Other sessions: chilli-cli ui manage-status, type, wait, read.
 - Settings: chilli-cli ui settings, chilli-cli ui set KEY VALUE. Buttons and menus: chilli-cli ui actions, chilli-cli ui action NAME.
 - Exact words and options: chilli-cli ui help.
@@ -130,7 +132,7 @@ function guide(H, mac) {
   // both come from their own source, so a new command or a new line in the changelog is in the manual by itself
   const src = f => fs.readFileSync(path.join(ROOT, f), "utf8").replace(/\r\n/g, "\n"),
     cs = s => s.replace(/""/g, '"').replace(/^===/gm, "= =");
-  const use = ["Program.cs", "UiCli.cs"].map(f =>
+  const use = ["Program.cs", "UiCli.cs", "PreviewCli.cs"].map(f =>
     [...src("tools/chilli-cli/" + f).matchAll(/const string \w*Usage\s*=\s*@"((?:[^"]|"")*)"/g)]
       .map(m => cs(m[1]))
       .join("\n"),

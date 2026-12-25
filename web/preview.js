@@ -24,6 +24,7 @@
     blockedHosts: [],
     external: false,
     agent: false,
+    act: false,
     engine: "",
     watch: false,
     error: "",
@@ -477,9 +478,15 @@
     els.eng.title = els.eng.textContent;
     els.ag.hidden = !S.agent && !S.paused;
     els.ag.classList.toggle("off", !S.agent);
-    els.ag.textContent = S.agent ? "Agents can see this preview" : "Agents blocked: signed in";
+    els.ag.textContent = S.act
+      ? "Agents can use this preview"
+      : S.agent
+        ? "Agents can see this preview"
+        : "Agents blocked: signed in";
     els.ag.title = S.agent
-      ? "Agents (Claude and others, through Chilli) can read this preview. Click to turn it off."
+      ? "Agents (Claude and others, through Chilli) can read this preview" +
+        (S.act ? ", click and type in it" : "") +
+        ". Click to turn it off."
       : "The preview is signed in, so agents cannot see it. Click to allow it until you close the preview.";
     $("#vt").textContent = S.title ? "Preview: " + S.title : "Preview";
     drawPh();
@@ -573,6 +580,11 @@
     if (!Os.mac) {
       // not in the Mac version yet
       add("Let agents see this preview", () => setAgent(!S.agent), S.agent);
+      add(
+        "Let agents click and type here",
+        () => (S.act ? send({ op: "agent", on: true, act: false, gen: S.signGen }) : setAgent(true, true)),
+        S.act,
+      );
       const sg = f => () =>
         withSignin()
           .then(f)
@@ -617,23 +629,39 @@
     send({ op: "watch", on, dir });
     if (on) toast("Auto-reload: watching " + dir);
   }
-  function setAgent(on) {
+  // act: also clicking and typing
+  function setAgent(on, act) {
     if (!on) return send({ op: "agent", on: false });
     if (S.signed) {
       const gen = S.signGen;
       return askSafe(
-        "Let agents see the signed-in preview?",
+        act ? "Let agents use the signed-in preview?" : "Let agents see the signed-in preview?",
         "Agents are blocked because this preview is signed in as you" +
           (S.keep ? " and keeps its sign-ins" : " with sign-ins you imported") +
           osT(
-            ". If you allow it, they can see everything these pages show you, and open other pages on this PC while signed in. Chilli never gives them cookies or passwords, but a page that an agent wrote itself could show it the sign-in. It ends when you close the preview.",
+            ". If you allow it, they can see everything these pages show you, " +
+              (act ? "do what you can do there by clicking and typing, " : "") +
+              "and open other pages on this PC while signed in. Chilli never gives them cookies or passwords, but a page that an agent wrote itself could show it the sign-in. It ends when you close the preview.",
           ),
         [
           ["Cancel", null],
-          ["Allow until I close it", "danger", () => send({ op: "agent", on: true, gen })],
+          [
+            act ? "Allow to use it" : "Allow until I close it",
+            "danger",
+            () => send({ op: "agent", on: true, act: !!act, gen }),
+          ],
         ],
       );
     }
+    if (act)
+      return askSafe(
+        "Let agents click and type in the preview?",
+        "Programs running as you (such as Claude, through Chilli) can then use the pages in the preview like you do: press buttons, fill in fields, send forms. What a button does, it really does. They can also read the preview. Only pages of this computer. A label shows while this is on; every call is logged (without content). It ends when you turn it off or close Chilli.",
+        [
+          ["Cancel", null],
+          ["Allow", "go", () => send({ op: "agent", on: true, act: true })],
+        ],
+      );
     askSafe(
       "Let agents see this preview?",
       "Programs running as you (such as Claude, through Chilli) can then read this preview's address, page text, console and failed requests, take screenshots, reload it and open other local addresses in it. They cannot run script in the page or reach other sites. A label shows while this is on; every call is logged (without content). Turn it off any time.",
@@ -832,6 +860,11 @@
         S.blockedHosts = o.blockedHosts || [];
         S.external = o.external;
         S.agent = o.agent;
+        S.act = !!o.act;
+        if (S.agent && window.NeedsYou) {
+          NeedsYou.drop("pv-see-" + S.sid);
+          if (S.act) NeedsYou.drop("pv-act-" + S.sid);
+        }
         S.engine = o.engine;
         S.watch = o.watch;
         S.error = o.error || "";
@@ -903,6 +936,32 @@
           S.net.filter(e => !e.blocked && (e.error || e.status >= 400)).length;
         drawBar();
         if (S.panel) drawList();
+        break;
+      }
+      case "agentAsk": {
+        // an agent of this session needs a switch that is off; only a click on the card changes it
+        const t = byId[S.sid],
+          key = (o.act ? "pv-act-" : "pv-see-") + S.sid,
+          sid = S.sid;
+        if (!t || !window.NeedsYou) break;
+        const open = () => {
+          NeedsYou.drop(key);
+          if (active !== t) activate(t);
+          openPreview().then(() => S.sid === sid && setAgent(true, !!o.act));
+        };
+        NeedsYou.put({
+          key,
+          open: sid,
+          title: o.act ? "An agent wants to use the preview" : "An agent wants to see the preview",
+          where: tabTitle(t),
+          text: o.act
+            ? "It wants to click and type in the page of this session."
+            : "It wants to open, read and take pictures of web pages of this computer.",
+          buttons: [
+            { label: "Allow…", main: true, fn: open },
+            { label: "Not now", fn: () => NeedsYou.drop(key) },
+          ],
+        });
         break;
       }
       case "agentCall":

@@ -36,6 +36,7 @@
     <Compile Include="..\..\app\PipeTrust.cs" Link="app\PipeTrust.cs" />
     <Compile Include="..\..\app\PreviewCookies.cs" Link="app\PreviewCookies.cs" />
     <Compile Include="..\..\app\PreviewHistory.cs" Link="app\PreviewHistory.cs" />
+    <Compile Include="..\..\app\PreviewInput.cs" Link="app\PreviewInput.cs" />
     <Compile Include="..\..\app\PreviewLog.cs" Link="app\PreviewLog.cs" />
     <Compile Include="..\..\app\PreviewRules.cs" Link="app\PreviewRules.cs" />
     <Compile Include="..\..\app\PreviewUrl.cs" Link="app\PreviewUrl.cs" />
@@ -65,6 +66,7 @@
     <Compile Include="..\..\app\WatchRecord.cs" Link="app\WatchRecord.cs" />
     <Compile Include="..\..\app\WorkTree.cs" Link="app\WorkTree.cs" />
     <Compile Include="..\..\tools\chilli-cli\Guide.cs" Link="chilli-cli\Guide.cs" />
+    <Compile Include="..\..\tools\chilli-cli\PreviewCli.cs" Link="chilli-cli\PreviewCli.cs" />
     <Compile Include="..\..\tools\chilli-cli\UiCli.cs" Link="chilli-cli\UiCli.cs" />
     <Compile Include="..\..\app\SessionHistory.cs" Link="app\SessionHistory.cs" />
     <Compile Include="..\..\app\Frames.cs" Link="app\Frames.cs" />

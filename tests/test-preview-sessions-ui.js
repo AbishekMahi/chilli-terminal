@@ -84,6 +84,12 @@ async function inPage(url, expression, method = "Runtime.evaluate") {
     );
     const server = http.createServer((q, r) => {
       if (q.url === "/cut") return q.socket.destroy();
+      if (q.url === "/form") {
+        r.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+        return r.end(
+          "<title>Form</title><body style='height:3000px'><p style='height:300px'>top</p><label>Name <input></label><button onclick=\"document.querySelector('output').textContent='saved '+document.querySelector('input').value\">Save</button><output></output><label>Picture <input type=file></label>",
+        );
+      }
       if (q.url === "/500") return (r.writeHead(500), r.end());
       r.writeHead(200, { "Content-Type": "text/html" });
       r.end("<title>Late</title><h1>Late page</h1><button>Press</button>");
@@ -132,6 +138,43 @@ async function inPage(url, expression, method = "Runtime.evaluate") {
     ok("agent: a picture of a hidden one", r.ok && r.bytes > 3000, r);
     r = await agent.call(profile, { t: "preview.text", session: 9999 });
     ok("agent: no such session", !r.ok && /no such session/.test(r.error), r);
+
+    // clicking and typing has a switch of its own
+    const form = `http://127.0.0.1:${LATE}/form`;
+    r = await agent.call(profile, { t: "preview.open", url: form });
+    r = await agent.call(profile, { t: "preview.text" });
+    const ref = name =>
+      (new RegExp("(?:button|textbox|link|checkbox): " + name + " \\[(e\\d+)\\]").exec(r.text || "") || [])[1];
+    const [name, save] = [ref("Name"), ref("Save")];
+    ok("agent: fields and buttons have numbers", !!name && !!save, r.text);
+    r = await agent.call(profile, { t: "preview.click", ref: save });
+    ok("agent: may look, not click", !r.ok && r.code === "disabled", r);
+    await ev("J({t:'preview',op:'agent',on:true,act:true,sid:active.id});true");
+    await sleep(300);
+    for (const size of ["fit", "phone", "desktop"]) {
+      await ev(`document.querySelector('.pvsz[data-size="${size}"]').click();true`);
+      await sleep(500);
+      r = await agent.call(profile, { t: "preview.type", ref: name, text: "Ünï " + size });
+      ok("agent: types into a field (" + size + ")", r.ok, r);
+      r = await agent.call(profile, { t: "preview.click", ref: save });
+      const said = await inPage(form, "document.querySelector('output').textContent");
+      ok("agent: clicks a button (" + size + ")", r.ok && said === "saved Ünï " + size, [r, said]);
+    }
+    r = await agent.call(profile, { t: "preview.key", key: "f12" });
+    ok("agent: no other keys", !r.ok, r);
+    r = await agent.call(profile, { t: "preview.scroll", by: 500 });
+    await sleep(500);
+    ok("agent: scrolls", r.ok && (await inPage(form, "scrollY")) > 100, r);
+    await ev("document.querySelector('.pvsz[data-size=\"fit\"]').click();true");
+    r = await agent.call(profile, { t: "preview.reload" });
+    r = await agent.call(profile, { t: "preview.click", ref: save });
+    ok("agent: old numbers do not count on a new page", !r.ok && /read it again/.test(r.error), r);
+    r = await agent.call(profile, { t: "preview.text" });
+    const file = ref("Picture[^\\[]*") || ref("Choose File[^\\[]*");
+    if (file) {
+      r = await agent.call(profile, { t: "preview.click", ref: file });
+      ok("agent: a file field opens no window", r.ok && !r.waiting, r);
+    }
 
     const more = [];
     for (let i = 0; i < 3; i++) {

@@ -570,7 +570,7 @@ partial class MainForm
         }
 
         // The text of the page from its accessibility tree, so no script runs in the page.
-        async Task<string> PvText()
+        async Task<string> PvText(ICollection<int> refs)
         {
             if (pcore == null)
                 throw new InvalidOperationException("no preview is open");
@@ -581,7 +581,7 @@ partial class MainForm
                 await c.CallDevToolsProtocolMethodAsync("Accessibility.enable", "{}");
                 string j = await c.CallDevToolsProtocolMethodAsync("Accessibility.getFullAXTree", "{}");
                 await c.CallDevToolsProtocolMethodAsync("Accessibility.disable", "{}");
-                return PreviewAx.Outline(j, MaxTextBytes);
+                return PreviewAx.Outline(j, MaxTextBytes, refs);
             }
             finally
             {

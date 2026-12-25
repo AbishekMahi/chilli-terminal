@@ -186,6 +186,11 @@
         return;
       }
       if (o.ev === "agentOpen") return agentOpened(byId[o.sid]);
+      if (o.ev === "agentAsk" && !window.Preview)
+        return void withPreview().then(
+          P => P.onHost(o),
+          () => {},
+        );
       if (o.ev === "key") {
         if (o.combo === "escape") return void (window.Preview && Preview.max(false));
         const a = KEYMAP[o.combo];

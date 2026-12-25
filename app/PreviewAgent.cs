@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Pipes;
 using System.Security.AccessControl;
@@ -10,8 +11,8 @@ using System.Threading.Tasks;
 
 // The pipe through which an agent looks at the preview (docs/BROWSER-AGENT-API.txt): one JSON line in, one out. Only
 // this user can open it.
-// Every call checks the switch, which is off by default and which no call can change, and leaves one line in the log
-// preview-agent.log without content or URLs. No call runs script in the page.
+// Every call checks the switch, which is off by default and which no call can change; clicking and typing has its own. A call
+// leaves one line in the log preview-agent.log without content or URLs. No call runs script in the page.
 partial class MainForm
 {
     static string PreviewPipeName => Os.Pipe(Profile.Name.Length == 0 ? "Chilli.preview" : "Chilli.preview." + Profile.Name);
@@ -120,9 +121,17 @@ partial class MainForm
         return Encoding.UTF8.GetString(buf.ToArray());
     }
 
-    static string Err(string why)
+    // code: a word for programs (chilli-cli turns it into an exit code)
+    static string Err(string why, string code = "failed")
     {
-        return JsonSerializer.Serialize(new { ok = false, error = why });
+        return JsonSerializer.Serialize(
+            new
+            {
+                ok = false,
+                error = why,
+                code,
+            }
+        );
     }
 
     // Runs on the thread of the pipe; the work itself runs on the window thread.
@@ -150,6 +159,10 @@ partial class MainForm
             "preview.console",
             "preview.network",
             "preview.text",
+            "preview.click",
+            "preview.type",
+            "preview.key",
+            "preview.scroll",
         };
         if (Array.IndexOf(known, t) < 0)
         {
@@ -176,32 +189,33 @@ partial class MainForm
         }
         catch
         {
-            return Err("window not ready");
+            return Err("window not ready", "window_busy");
         }
-        return tcs.Task.Wait(PvCallMs) ? tcs.Task.Result : Err("timed out");
+        return tcs.Task.Wait(PvCallMs) ? tcs.Task.Result : Err("timed out", "timeout");
     }
 
     const string AgentOff =
-        "Agent access to the preview is off. The owner can turn it on in the preview pane (or \"preview\": {\"allowAgent\": true} in config.json).";
+            "Agent access to the preview is off. The owner can turn it on in the preview pane (or \"preview\": {\"allowAgent\": true} in config.json).",
+        ActOff = "Agents may look at the preview but not click or type in it.";
 
     // Picks the preview of the call: a program in a session gets that session's, never another one's.
     async Task<string> PvAgentRoute(string t, JsonElement r, int caller)
     {
+        int asked = r.TryGetProperty("session", out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out int x) ? x : 0;
+        int id = PreviewTarget.Pick(caller, asked, pvOnScreen, s => sessPid.ContainsKey(s) || pvPanes.ContainsKey(s), out string why);
         if (!PvAgentSwitch)
         {
             PvAudit(t, "refused (switch off)");
-            return Err(AgentOff);
+            return Err(AgentOff + PvAskOwner(caller, false), "disabled");
         }
-        int asked = r.TryGetProperty("session", out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out int x) ? x : 0;
-        int id = PreviewTarget.Pick(caller, asked, pvOnScreen, s => sessPid.ContainsKey(s) || pvPanes.ContainsKey(s), out string why);
         if (id == 0)
         {
             PvAudit(t, "refused (session)");
-            return Err(why);
+            return Err(why, "refused");
         }
         var pane = t == "preview.open" ? PvPaneOrNew(id) : PvPane(id);
         if (pane != null)
-            return await pane.AgentCall(t, r);
+            return await pane.AgentCall(t, r, caller);
         PvAudit(t, "no preview");
         return t == "preview.state"
             ? JsonSerializer.Serialize(
@@ -212,7 +226,26 @@ partial class MainForm
                     open = false,
                 }
             )
-            : Err("no preview is open in session " + id + " (open one first)");
+            : Err("no preview is open in session " + id + " (open one first)", "not_open");
+    }
+
+    readonly Dictionary<string, long> pvAsked = new Dictionary<string, long>();
+    const int AskAgainMs = 10 * 60 * 1000;
+
+    // An agent in a session needs the switch: the user finds a card in "Needs you", at most every ten minutes for each session.
+    // Only the user's click on it changes anything.
+    string PvAskOwner(int caller, bool act)
+    {
+        if (caller <= 0)
+            return "";
+        string key = caller + (act ? "a" : "l");
+        long now = Environment.TickCount64;
+        if (!pvAsked.TryGetValue(key, out long last) || now - last >= AskAgainMs)
+        {
+            pvAsked[key] = now;
+            PvPost(new { ev = "agentAsk", act }, caller);
+        }
+        return " Chilli asks the owner now (\"Needs you\" in the title bar). Tell them, and try again when they allowed it.";
     }
 
     static readonly object auditLock = new object();
@@ -248,18 +281,29 @@ partial class MainForm
         const string SignedInOff =
             "Agent access is off while the preview is signed in. The owner can allow it in the preview pane for as long as this preview stays open.";
 
-        public async Task<string> AgentCall(string t, JsonElement r)
+        void PvAudit(string call, string result)
+        {
+            MainForm.PvAudit(call, result + " session " + Session);
+        }
+
+        public async Task<string> AgentCall(string t, JsonElement r, int caller)
         {
             int sign0 = pvSignGen;
             if (f.PvAgentSwitch && !PvAgentAllowed)
             {
                 PvAudit(t, "refused (signed in)");
-                return Err(SignedInOff);
+                return Err(SignedInOff, "disabled");
             }
             if (!PvAgentAllowed)
             {
                 PvAudit(t, "refused (switch off)");
-                return Err(AgentOff);
+                return Err(AgentOff, "disabled");
+            }
+            bool acts = Array.IndexOf(ActCalls, t) >= 0;
+            if (acts && !PvAgentMayAct)
+            {
+                PvAudit(t, "refused (may only look)");
+                return Err(ActOff + f.PvAskOwner(caller, true), "disabled");
             }
             long L(string k, long def)
             {
@@ -285,12 +329,18 @@ partial class MainForm
             bool mayRead = PvAgentMayRead() && !PvAgentLeaving;
             const string NotReadable =
                 "refused: the preview shows a page Claude may not read (Claude may read localhost pages and files from folders you opened yourself)";
-            if (!mayRead && (t == "preview.text" || t == "preview.screenshot" || t == "preview.console" || t == "preview.network"))
+            if (!mayRead && (acts || t == "preview.text" || t == "preview.screenshot" || t == "preview.console" || t == "preview.network"))
                 t = "refused";
             switch (t)
             {
+                case "preview.click":
+                case "preview.type":
+                case "preview.key":
+                case "preview.scroll":
+                    res = await PvAct(t, r);
+                    break;
                 case "refused":
-                    res = Err(NotReadable);
+                    res = Err(NotReadable, "refused");
                     break;
                 case "preview.state":
                     res = JsonSerializer.Serialize(
@@ -327,7 +377,7 @@ partial class MainForm
                     var chk = PreviewUrl.AgentCheck(S("url"), f.PvAllowHosts(), f.pvOwnerDirs);
                     if (!chk.Ok)
                     {
-                        res = Err("refused: " + chk.Why);
+                        res = Err("refused: " + chk.Why, "refused");
                         break;
                     }
                     var wait = PvWaitNav(PvNavigateMs);
@@ -360,7 +410,7 @@ partial class MainForm
                 {
                     if (pcore == null)
                     {
-                        res = Err("no preview is open");
+                        res = Err("no preview is open", "not_open");
                         break;
                     }
                     var wait = PvWaitNav(PvNavigateMs);
@@ -444,17 +494,20 @@ partial class MainForm
                 {
                     string src0 = pcore?.Source;
                     long nav0 = pvNavSeq;
-                    string text = await PvText();
+                    var refs = new List<int>();
+                    string text = await PvText(refs);
                     if (!PvAgentMayRead() || PvAgentLeaving || pcore?.Source != src0 || pvNavSeq != nav0)
                     {
                         res = Err(NotReadable);
                         break;
                     }
+                    PvRefsFrom(refs);
                     res = JsonSerializer.Serialize(
                         new
                         {
                             ok = true,
                             url = pcore?.Source ?? "",
+                            mayAct = PvAgentMayAct,
                             chars = text.Length,
                             text,
                         }

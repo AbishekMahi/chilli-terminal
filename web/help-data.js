@@ -987,13 +987,16 @@
     {
       id: "preview-agent",
       cat: "claude",
-      name: "Let agents see the preview",
-      what: "Claude (through Chilli's agent API) can read the preview's address, page text, console and failed requests, take screenshots at a width, reload it and open other local addresses. It cannot run script in the page or reach other sites.",
+      name: "Let agents see and use the preview",
+      what: "Claude and other agents can open a local page in the preview of their session, read its text and errors, and take pictures at a width. With a second switch they can also click and type. No scripts, no other sites. Only on Windows for now.",
       how: [
-        'Off by default. Turn it on with … > Let agents see this preview (Chilli asks first), or "preview": {"allowAgent": true} in config.json.',
-        'While it is on the pane shows "Agents can see this preview"; click it to turn access off.',
+        'Both switches are off by default. When an agent needs one, Chilli asks in "Needs you"; click Allow. Or use … > Let agents see this preview, and … > Let agents click and type here.',
+        "Then just ask, for example: open my site in the preview, check it at phone width and fix the errors in the console. Commands for agents: chilli-cli preview help.",
+        'To let agents look from the start: put "preview": {"allowAgent": true} in config.json. Clicking and typing always needs your click first.',
+        'While it is on the pane shows "Agents can see this preview" or "Agents can use this preview"; click it to turn access off.',
         'While the preview is signed in, agents are blocked until you click "Agents blocked: signed in" and allow it; that ends when the preview closes. No call returns cookies.',
-        "Claude may open and read only localhost pages, and local files from a folder you opened in the preview yourself in this run; LAN and allowHosts pages stay yours.",
+        "What a button on your page does, it really does, also when an agent clicks it.",
+        "Agents may open and read only localhost pages, and local files from a folder you opened in the preview yourself in this run; LAN and allowHosts pages stay yours.",
         "Every call is logged without content in %LOCALAPPDATA%\\Chilli\\logs\\preview-agent.log. Details: docs/BROWSER-AGENT-API.txt.",
       ],
       where: "Preview pane, … menu and footer",
@@ -1769,6 +1772,17 @@
 
   // "What's new", from CHANGELOG.md
   const WHATS_NEW = [
+    {
+      v: "Unreleased",
+      date: "next version",
+      items: [
+        "Preview: every session has its own. Closing the session ends it.",
+        "Preview: a button in the title bar, sizes for phone, tablet and desktop, and Ctrl+Shift+M for the whole window.",
+        "Preview: plain messages instead of the error pages of the browser. The page opens by itself when your server is up.",
+        "Preview: agents can open and check a local page, and click and type in it when you allow that (Windows).",
+        "Lighter: at most three previews stay loaded.",
+      ],
+    },
     {
       v: "1.6.0",
       date: "2026-12-24",

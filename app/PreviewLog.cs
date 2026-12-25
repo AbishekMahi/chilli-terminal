@@ -91,7 +91,8 @@ static class PreviewAx
         MaxIndent = 40,
         MaxName = 500;
 
-    public static string Outline(string json, int max)
+    // refs gets the numbers of the elements that can be used (app/PreviewInput.cs); they stand as [e12] behind the name.
+    public static string Outline(string json, int max, ICollection<int> refs = null)
     {
         var sb = new StringBuilder();
         using (var d = JsonDocument.Parse(json))
@@ -133,6 +134,18 @@ static class PreviewAx
                     sb.Append(' ', Math.Min(depth, MaxIndent) * 2).Append("- ").Append(role.Length > 0 ? role : "node");
                     if (name.Length > 0)
                         sb.Append(": ").Append(PreviewRedact.Cap(name, MaxName));
+                    if (
+                        refs != null
+                        && PreviewInput.Usable(role)
+                        && n.TryGetProperty("backendDOMNodeId", out var bv)
+                        && bv.ValueKind == JsonValueKind.Number
+                        && bv.TryGetInt32(out int el)
+                        && el > 0
+                    )
+                    {
+                        refs.Add(el);
+                        sb.Append(" [e").Append(el).Append(']');
+                    }
                     sb.Append('\n');
                     depth++;
                 }

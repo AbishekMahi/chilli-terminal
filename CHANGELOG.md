@@ -2,6 +2,15 @@
 
 What changed for you in each version, newest first. Versions before 1.6.0 were not published.
 
+## Unreleased
+
+- **Preview, one for each session:** the page of one session no longer shows in another. Closing a session ends its preview.
+- **Preview, easy to reach:** a button in the title bar. It opens the local site your session just started.
+- **Preview, no browser error pages:** Chilli says in plain words what is wrong, and opens the page by itself as soon as your server is up.
+- **Preview, sizes and the whole window:** buttons for phone, tablet and desktop, and Ctrl+Shift+M (Cmd+Shift+M) for the whole window.
+- **Preview for agents (Windows):** `chilli-cli preview` opens, reads and photographs a local page and shows its errors. With a second switch agents can also click and type. Both are off until you allow them, and Chilli asks in "Needs you".
+- **Lighter:** at most three previews stay loaded; the others keep their address and load again when you show them.
+
 ## 1.6.0 - 2026-12-24
 
 - **Updates in the app:** "Update" appears in the status bar when a new version is out. Settings > Updates lists all versions with their notes and download counts. On Windows one click installs a version, newer or older, and your sessions keep running. On a Mac the button opens the download page. Chilli asks GitHub once a day; you can switch that off.

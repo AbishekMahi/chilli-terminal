@@ -1,7 +1,8 @@
 LOCALHOST PREVIEW: CALLS FOR AGENTS
 
-Lets a program on this PC look at the page in the preview: address, text, console, failed requests, screenshots. Code:
-app/PreviewAgent.cs. Example client: tests/preview-agent.js. Windows only; on a Mac these calls are not available yet.
+Lets a program on this PC look at the page in the preview: address, text, console, failed requests, screenshots. With a second
+switch it can click and type. The easy way is chilli-cli preview (chilli-cli preview help); it uses the calls below. Code:
+app/PreviewAgent.cs, app/PreviewActions.cs. Example client: tests/preview-agent.js. Windows only; on a Mac these calls are not available yet.
 
 1. Transport
 ------------
@@ -10,31 +11,37 @@ Named pipe   one local pipe for the preview, with the profile name at its end wh
 Access       current user only. Other users cannot connect.
 Framing      the client writes ONE line of JSON (UTF-8, at most 64 KB, within 3 s), Chilli answers ONE line of JSON
              and closes the pipe. One call per connection. Calls are served one at a time.
-Lifetime     the pipe exists once a preview was opened in this window, once agent access was turned on, or
-             from start-up when config.json has "preview": { "allowAgent": true }. Before that a connect fails
-             (treat as "preview not available").
+Lifetime     the pipe exists while the window is open.
 Timeout      45 s per call (open/reload wait up to 20 s for the page to load).
 
-2. The switch (checked on EVERY call, host side)
+Session      every session has its own preview. A program inside a session gets the preview of that session, and a call for
+             another one is refused. Chilli finds the session from the process that connects. Other programs give
+             "session": <number>; without it they get the one on the screen.
+
+2. The switches (checked on EVERY call, host side)
 ------------------------------------------------
 Agent access is OFF by default. It is ON when:
  - config.json  "preview": { "allowAgent": true }  (read at the first call), or
  - the user turns it on in the pane (… menu > "Let agents see this preview", which asks first).
 The pane toggle wins for the rest of this window session. Nothing sent on the pipe can turn it on.
 While on, the pane shows the label "Agents can see this preview" (it flashes on each call); clicking it turns access off.
-Refused calls answer:  {"ok":false,"error":"Agent access to the preview is off. ..."}
+Clicking, typing, keys and scrolling need the second switch: … menu > "Let agents click and type here". It is off by default
+and has no setting in config.json.
+Refused calls answer:  {"ok":false,"code":"disabled","error":"Agent access to the preview is off. ..."}
+When a program in a session is refused this way, the user finds the question in "Needs you", at most every ten minutes for each
+session and switch. Only the user's click changes a switch.
 Signed-in preview: with "stay signed in" on, or after sign-ins were imported from a file, the switch is not enough.
 Every call (also preview.open) is refused with "Agent access is off while the preview is signed in. ..." until the user
 allows it in the pane. That yes ends when the preview closes and on every import, delete or switch. What the console and
 network lists recorded before it stays hidden. There is no call for cookies, storage, imports or these settings.
 Every call writes one audit line to %LOCALAPPDATA%\Chilli\logs\preview-agent.log:
-   2026-12-21T21:04:05 preview.screenshot ok
+   2026-12-21T21:04:05 preview.screenshot ok session 3
    2026-12-21T21:04:09 preview.state refused (switch off)
 No URLs, page text or other content are written. The file is rotated at 256 KB (one .1 copy).
 
 3. Calls
 --------
-All answers have "ok". On failure: {"ok":false,"error":"..."}.
+All answers have "ok". On failure: {"ok":false,"error":"...","code":"disabled|refused|not_open|timeout|window_busy|failed"}.
 
 What an agent may open and read (AgentCheck in app/PreviewUrl.cs). Narrower than the address bar:
   - http/https: loopback only (localhost, *.localhost, 127.x, [::1]). LAN addresses and preview.allowHosts names are
@@ -84,15 +91,29 @@ preview.network {since?, limit?}
   secret (token, key, code, sig, session, auth, password, cookie, jwt ...) become "redacted".
 
 preview.text
-  -> {ok, url, chars, text}
+  -> {ok, url, mayAct, chars, text}
   Read-only outline of the page from the accessibility tree (CDP Accessibility.getFullAXTree), one "- role: name" line
   per node, indented. Capped at 200 KB. No script is run in the page.
+  A button, link or field ends with its number: "- button: Save [e12]". The numbers end when the page loads again.
+
+preview.click {ref}                    ref: "e12" from preview.text of the page as it is now
+preview.type {ref, text, append?, enter?}
+  Replaces what is in the field (append: adds to it); enter presses Enter afterwards. At most 4000 characters.
+preview.key {key}
+  enter, tab, escape, space, backspace, delete, up, down, left, right, home, end, pageup, pagedown. No shortcuts.
+preview.scroll {by}                    pixels, negative for up
+  -> {ok, url, navigated, waiting, error}
+  Real input through the browser engine. Before each input Chilli checks again that the switch is on and that the page is the
+  one that was read. waiting: the page did not take the input within 5 s. A click on a file field opens no window.
 
 Anything else (e.g. "preview.eval") -> {"ok":false,"error":"unknown call (no script execution API exists)"}.
-There is deliberately no call that evaluates script, types, clicks, reads cookies/storage or changes settings.
+There is deliberately no call that evaluates script, reads cookies/storage or changes settings.
 
 4. Examples
 -----------
+  chilli-cli preview open 5173
+  chilli-cli preview text
+  chilli-cli preview screenshot --width phone
   node tests\preview-agent.js - "{\"t\":\"preview.state\"}"
   node tests\preview-agent.js - "{\"t\":\"preview.screenshot\",\"width\":400}"
   node tests\preview-agent.js - "{\"t\":\"preview.console\",\"since\":0,\"limit\":50}"

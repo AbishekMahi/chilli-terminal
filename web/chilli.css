@@ -1986,6 +1986,6 @@ body.tabs-top .ghead.sec {
 @media (max-width: 420px) {
   #title .l,
   #title .r {
-    gap: 2px;
+    gap: 0;
   }
 }

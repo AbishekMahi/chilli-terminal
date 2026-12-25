@@ -25,6 +25,7 @@ static class Cli
   chilli-cli resize   ID COLS ROWS [--json]
   chilli-cli kill     ID [--json]
   chilli-cli ui ...                                see and control the Chilli window (chilli-cli ui help, docs\CLI-UI.md)
+  chilli-cli preview ...                           open, read and use a web page of this PC (chilli-cli preview help)
 
 Exit codes: 0 ok, 1 error (no_daemon, host_too_old, no_such_session, session_exited, bad_cwd ...), 2 timeout,
 3 refused (send is fenced: session_asking, fence_unavailable; ui: disabled, refused, rate_limited, window_busy).
@@ -60,6 +61,8 @@ The profile comes from CHILLI_PROFILE (same as the app). The CLI never starts Ch
             return ShowGuide(string.Join(" ", a));
         if (cmd == "ui")
             return Ui(a);
+        if (cmd == "preview")
+            return Preview(a);
         try
         {
             var request = Request(cmd, a);
@@ -333,14 +336,19 @@ The profile comes from CHILLI_PROFILE (same as the app). The CLI never starts Ch
     // one request to the window, one line at most MaxReply long
     static string WindowCall(object request, out string err, out string errMsg, int replyMs = UiCli.ReplyMs)
     {
+        return PipeAsk(UiCli.PipeName(Profile.Name), request, out err, out errMsg, replyMs, UiCli.MaxReply);
+    }
+
+    static string PipeAsk(string pipe, object request, out string err, out string errMsg, int replyMs, int maxReply)
+    {
         err = null;
         errMsg = null;
         string s = PipeCall.Exchange(
-            UiCli.PipeName(Profile.Name),
+            pipe,
             JsonSerializer.Serialize(request),
             WindowConnectMs,
             replyMs,
-            UiCli.MaxReply,
+            maxReply,
             true,
             out var why,
             out string detail
@@ -370,7 +378,7 @@ The profile comes from CHILLI_PROFILE (same as the app). The CLI never starts Ch
                 break;
             case PipeCall.Fail.TooLarge:
                 err = "bad_response";
-                errMsg = "the window's answer is larger than " + UiCli.MaxReply / 1024 + " KB: refused";
+                errMsg = "the window's answer is larger than " + maxReply / 1024 + " KB: refused";
                 break;
             default:
                 err = "bad_response";
@@ -432,6 +440,47 @@ The profile comes from CHILLI_PROFILE (same as the app). The CLI never starts Ch
             && to.ValueKind == JsonValueKind.True
         )
             return 2;
+        return 0;
+    }
+
+    static int Preview(List<string> a)
+    {
+        Dictionary<string, object> request;
+        string sub;
+        try
+        {
+            request = PreviewCli.Parse(a, out sub);
+        }
+        catch (ArgumentException ex)
+        {
+            return Fail("bad_request", ex.Message);
+        }
+        if (request == null)
+        {
+            Console.WriteLine(PreviewCli.Usage);
+            return a.Count == 0 ? 1 : 0;
+        }
+        if (Os.Mac)
+            return Fail("not_available", "the preview cannot be used by programs in the Mac version yet");
+        string pipe = Os.Pipe("Chilli.preview" + Suffix),
+            answer = PipeAsk(pipe, request, out string code, out string message, PreviewCli.ReplyMs, PreviewCli.MaxReply);
+        if (answer == null)
+            return Fail(code, message);
+        PreviewCli.Read(answer, out var data, out code, out message);
+        if (code != null)
+            return Fail(code, message);
+        Console.WriteLine(
+            json
+                ? JsonSerializer.Serialize(
+                    new
+                    {
+                        ok = true,
+                        error = (string)null,
+                        data,
+                    }
+                )
+                : PreviewCli.Human(sub, data)
+        );
         return 0;
     }
 

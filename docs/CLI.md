@@ -19,6 +19,7 @@ chilli-cli capture  ID [--lines N] [--screen] [--json]
 chilli-cli resize   ID COLS ROWS [--json]
 chilli-cli kill     ID [--json]
 chilli-cli ui ...                                see and arrange the window: CLI-UI.md
+chilli-cli preview ...                           open, read and use a web page of this PC: BROWSER-AGENT-API.txt
 chilli-cli help
 ```
 

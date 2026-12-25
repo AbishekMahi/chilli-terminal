@@ -1,12 +1,12 @@
 # Localhost preview
 
-The preview is a pane next to your terminal that shows **one local web app**: your dev server on `localhost`, `127.0.0.1` or `[::1]`, or a local `.html` file. It comes with a small console / network panel. You can also let an agent look at it.
+The preview is a pane next to your terminal that shows **one local web app**: your dev server on `localhost`, `127.0.0.1` or `[::1]`, or a local `.html` file. It comes with a small console / network panel. You can also let an agent look at it and use it. **Every session has its own preview**: a page you open in one session never shows in another.
 
-It is **not a general browser**. It has no tabs, no other websites, no extensions and no downloads. Any other address is offered to your normal browser, and only after you confirm.
+It is **not a general browser**. It has no other websites, no extensions and no downloads. Any other address is offered to your normal browser, and only after you confirm.
 
 ## Open it
 
-- Press **Ctrl+Shift+U**, or run **Preview: open localhost…** from the palette (Ctrl+Shift+P).
+- Click the globe in the title bar, press **Ctrl+Shift+U**, or run **Preview: open localhost…** from the palette (Ctrl+Shift+P).
 - Type an address in the URL bar and press Enter. All of these work:
   - `5173` or `:5173` (becomes `http://localhost:5173/`)
   - `localhost:3000/app`
@@ -16,7 +16,15 @@ It is **not a general browser**. It has no tabs, no other websites, no extension
 - When a terminal prints a local URL (for example Vite's `Local: http://localhost:5173/`), a small **Preview localhost:5173** chip appears in the status bar. Click it to open the preview. The chip never opens anything by itself; × hides it until a new URL is printed.
 - The last URL you used is remembered for each session folder.
 
-The preview sits in the viewer pane on the right. You can resize that pane by dragging its left edge. In a narrow window (about 400 px) the pane covers the window like the file viewer does. When you switch to another session while the preview is showing, it comes with you.
+The preview sits in the viewer pane on the right. You can resize that pane by dragging its left edge. In a narrow window (about 400 px) the pane covers the window like the file viewer does. When you switch to another session you see the preview of that session, or none. Closing a session ends its preview.
+
+## When a page does not open
+
+Chilli shows its own short message instead of the error page of the browser engine: the server is not running, it is slow, it closed the connection, the certificate is not trusted, the file is gone, or the page crashed. While the server is not up, the preview keeps looking for it and opens the page by itself as soon as it answers. An answer with an error (404, 500) shows as a line above the page.
+
+## The whole window
+
+Press **Ctrl+Shift+M** or the button in the bar. The page fills the window; your sessions keep running. **Esc** or the same button goes back.
 
 ## Links to this PC
 
@@ -28,10 +36,10 @@ Click a `localhost`, `127.x` or `[::1]` link in a session, a Markdown or text fi
 |---|---|
 | ‹ › ⟳ | Back, forward, reload (stop while loading) |
 | URL bar | Only local addresses (see "What is blocked"). A refused address shows the reason. |
-| Device | **Fit pane**, **400 phone** (400×860), **820 tablet** (820×1180), **1440 desktop** (1440×900), **Custom…** (W×H) |
+| Fit, Phone, Tablet, Desktop | The width of the preview, 400×860, 820×1180 or 1440×900. Other sizes: … > **Custom size…** |
 | Rotate | Swaps width and height (device sizes only) |
 | `>_` | Console and network panel; the red number counts errors |
-| … | Open in your browser, Screenshot, Copy console log, Auto-reload, Allow external resources, Let agents see this preview, Stay signed in, Import sign-ins from a file…, Delete saved sign-ins…, Close |
+| … | Open in your browser, Screenshot, Copy console log, Auto-reload, Allow external resources, Let agents see this preview, Let agents click and type here, Stay signed in, Import sign-ins from a file…, Delete saved sign-ins…, Close |
 
 With a device size, the page really lays out at that width. If the pane is narrower than the device, the page is scaled down to fit and the scale is shown under the frame (for example `1440 × 900 · 31%`). Nothing is injected into your page to do this.
 
@@ -57,7 +65,7 @@ The capture only runs while the panel is open (or while Agent access is on), so 
 
 ## What is blocked (privacy and safety)
 
-- **Its own browsing profile.** The preview uses a separate, private (InPrivate) profile named `preview`. It cannot see the cookies, logins, cache or storage of Chilli's own page or of your real browsers (Edge, Chrome …), and they cannot see its data. Nothing is kept after you close the preview, unless you turn on **Stay signed in** (see below).
+- **Its own browsing profile.** The preview uses a separate, private (InPrivate) profile for each session. It cannot see the cookies, logins, cache or storage of Chilli's own page or of your real browsers (Edge, Chrome …), and they cannot see its data. Nothing is kept after you close the preview, unless you turn on **Stay signed in** (see below).
 - **Only local addresses.** Allowed:
   - `http(s)://localhost`, `*.localhost`, `127.x.x.x` and `[::1]` on any port
   - local `.html`, `.htm` and `.svg` files on a local drive
@@ -108,17 +116,19 @@ After the import the open page loads again, if you opened it yourself. A page th
 ## Letting agents use it
 
 An agent can read the preview through a local pipe ([BROWSER-AGENT-API.txt](BROWSER-AGENT-API.txt)). On a Mac this does not work yet. It can:
-- see the address and title
+- open a **local** address, reload, and see the address and title
 - read the page text (from the accessibility tree)
 - read the console and failed requests
 - take screenshots at a chosen width
-- reload the page
-- open other **local** addresses
+- with a second switch: click, type, press a few keys and scroll
 
-It **cannot** run script in your page, click, type, read cookies or reach other sites.
+It **cannot** run script in your page, read cookies or reach other sites.
+
+Agents use the command `chilli-cli preview` ([BROWSER-AGENT-API.txt](BROWSER-AGENT-API.txt)); Claude Code sessions started in Chilli know about it. An agent gets the preview of its own session, not those of others. When the switch it needs is off, Chilli puts the question into **Needs you**, at most every ten minutes for each session.
 
 - **Off by default.** Turn it on with … > **Let agents see this preview** (Chilli asks first), or set `"preview": { "allowAgent": true }` in config.json.
-- While it is on, the pane shows **Agents can see this preview**. It flashes on every call; click it to turn access off.
+- **Let agents click and type here** is a switch of its own, also off by default. What a button on your page does, it really does.
+- While it is on, the pane shows **Agents can see this preview** or **Agents can use this preview**. It flashes on every call; click it to turn access off.
 - **While the preview is signed in** (kept or imported sign-ins) agents are blocked, even with the switch on. Click **Agents blocked: signed in** to allow them until you close the preview. They then see what the signed-in pages show. No call returns cookies or storage, but a page that an agent wrote itself on this PC could show it the sign-in.
 - Every call is logged without content in `%LOCALAPPDATA%\Chilli\logs\preview-agent.log`.
 - Any program running as you can use it while it is on.
@@ -143,4 +153,5 @@ The shortcut can be changed with `"keys": { "preview": "ctrl+shift+u" }`.
 
 - Opening the preview on a small page adds about one renderer process (shared engine). How much it uses depends on your page.
 - Closing it ends that process.
+- At most three previews stay loaded. The one you used longest ago goes to sleep, and so does one that was hidden for half an hour. It keeps its address and loads again when you show it. What you typed into its page is lost then.
 - Nothing is loaded before the first use: the extra script and styles load on first open.

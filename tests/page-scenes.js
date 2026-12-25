@@ -311,6 +311,27 @@ const SCENES = [
       );
     },
   },
+  ...["see", "act"].map(what => ({
+    name: "preview-ask-" + what,
+    go: async p => {
+      await p.host({ t: "preview", ev: "agentAsk", sid: 3, act: what === "act" });
+      await p.wait(500);
+      await p.ev("NeedsYou.toggle()");
+      await p.wait(300);
+      if (!(await p.ev("NeedsYou.list().some(e=>/preview/.test(e.title))"))) throw new Error("no card");
+    },
+  })),
+  {
+    name: "preview-allow-act",
+    go: async p => {
+      await p.ev("openPreview()");
+      await p.wait(400);
+      await p.host({ t: "preview", ev: "state", sid: 3, open: true, url: "http://localhost:5173/", agent: true });
+      await p.click('.pvbar [title="More"]');
+      await p.ev("[...document.querySelectorAll('#menu div')].find(d=>/click and type/.test(d.textContent)).click()");
+      await p.wait(200);
+    },
+  },
   {
     name: "preview-max",
     go: async p => {

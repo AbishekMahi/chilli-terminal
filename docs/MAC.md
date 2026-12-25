@@ -38,7 +38,7 @@ node tests/test-help.js         # one page test; the others are tests/test-*.js
 |---|---|---|
 | Window | WinForms and WebView2 (`app/Ui*.cs`) | AppKit and WKWebView (`app-mac/UiMac.cs`) |
 | Terminal | ConPTY (`app/Pty.cs`) | Unix pty (`app-mac/MacPty.cs`, `app-mac/native/`) |
-| Localhost preview | WebView2 (`app/PreviewHost.cs`) | WKWebView (`app-mac/MacPreview.cs`). Agents cannot read it yet. |
+| Localhost preview | WebView2 (`app/PreviewPane.cs`) | WKWebView (`app-mac/MacPreviewPane.cs`). The list of previews is shared (`app/PreviewList.cs`). Agents cannot read it yet. |
 | Data | `%APPDATA%\Chilli`, `%LOCALAPPDATA%\Chilli` | `~/Library/Application Support/Chilli` |
 | Updates | installed from inside the app | the app opens the download page |
 
