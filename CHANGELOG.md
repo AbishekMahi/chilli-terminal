@@ -18,6 +18,12 @@ What changed for you in each version, newest first. Versions before 1.6.0 were n
 - **Preview, no browser error pages:** Chilli says in plain words what is wrong, and opens the page by itself as soon as your server is up.
 - **Preview, sizes and the whole window:** a button for phone, tablet and desktop size, and Ctrl+Shift+M (Cmd+Shift+M) for the whole window.
 - **Preview for agents (Windows):** `chilli-cli preview` opens, reads and photographs a local page and shows its errors. One switch in the … menu gives agents the browser of the session: websites, tabs, clicking and typing. They can also hover, drag, choose from dropdowns, wait for text and change the size of the page. Any agent in a session can use it, not only Claude. All are off until you allow them, for one session or always, and Chilli asks in "Needs you".
+- **Preview, stay signed in on websites (Windows):** Settings > Preview > Stay signed in now keeps your sign-ins on websites too, for all sessions. Saving passwords is a separate switch and off.
+- **Preview, incognito tabs (Windows):** … > New incognito tab starts without any sign-in and forgets everything when you close it.
+- **Preview, tabs come back:** close Chilli and open it again, and every session has its preview tabs back.
+- **Preview for agents, everything Playwright does (Windows):** fill whole forms, tick boxes, upload and drop files, answer dialogs, key combinations, the mouse at any place, highlight, check a page, PDF, video, a record of all steps, dark mode, whole window. In incognito tabs that an agent opens itself also scripts, cookies, storage, made-up answers, request contents, another place, language or phone, and recording what is done as commands. See `chilli-cli preview help`.
+- **Agents know Chilli by themselves:** Codex and OpenCode sessions get the same short note about Chilli that Claude Code sessions have. Nothing to set up. A note of your own in the settings of Codex stays.
+- **`chilli-cli` keeps working after an update (Windows):** also in sessions that were started before it.
 - **Links open once:** Ctrl+click on a link while Claude Code runs in fullscreen opened it in the preview and in the browser. Right-click a web link to choose where it opens.
 - **Lighter:** at most three previews stay loaded; the others keep their address and load again when you show them.
 

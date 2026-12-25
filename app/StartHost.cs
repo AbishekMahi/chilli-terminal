@@ -203,8 +203,6 @@ partial class MainForm
         if (program == null && typed.Length == 0)
             return null;
         string note = uiOn && id > 0 && local == null ? AgentHint.WithPowerShell(CliPath(), NoteFile()) : "";
-        if (note.Contains(AgentHint.CodexNote) && program == "codex")
-            program += " (" + AgentHint.CodexNote + ")";
         string script =
             (id > 0 ? SessionEnv.PowerShell(id) : "")
             + StartPrefix("claude", agent != null ? agent.Exe : typed)

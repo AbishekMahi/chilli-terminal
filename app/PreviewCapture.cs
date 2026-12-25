@@ -722,6 +722,23 @@ partial class MainForm
         }
 
         // Waits until the current navigation ends, at most ms.
+        void PvTellWaiters(bool ok)
+        {
+            foreach (var a in pvNavWaiters.ToArray())
+                a(ok);
+            pvNavWaiters.Clear();
+        }
+
+        // A stopped page, or one that asked for a password, is mostly followed by the next one at once.
+        async void PvTellSoon(ulong nav, bool ok)
+        {
+            await Task.Delay(NextNavMs);
+            if (pvNavId == nav && !pvLoadWatch.IsRunning)
+                PvTellWaiters(ok);
+        }
+
+        const int NextNavMs = 700;
+
         Task<bool> PvWaitNav(int ms)
         {
             var tcs = new TaskCompletionSource<bool>();

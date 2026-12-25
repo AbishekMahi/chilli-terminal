@@ -14,8 +14,8 @@
   const n = (c, one, many) => c + " " + (c === 1 ? one : many);
   const S = {};
 
-  S.askKeep = function (on) {
-    if (!!st().keep === on) return;
+  S.askKeep = function (on, sites) {
+    if (!!st().keep === on && !sites) return;
     if (on)
       choose(
         "Stay signed in?",
@@ -271,6 +271,12 @@
       ),
       sw,
     );
+    if (s.keep && s.keepWeb === false)
+      row(
+        "On websites too",
+        "You turned this on for pages of this PC. Websites are still forgotten when you close them.",
+        btn("Turn on…", () => S.askKeep(true, true), s.busy),
+      );
     if (s.keep) {
       const pw = mk("button", "tg" + (s.passwords ? " on" : ""));
       pw.appendChild(mk("i"));

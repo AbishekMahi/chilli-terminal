@@ -41,12 +41,21 @@ partial class MainForm
     const int MaxSealBytes = 4096;
     static string PvKeepText => "preview-signins|" + Path.GetFullPath(PvKeepDir).ToLowerInvariant();
 
+    // A yes from before websites could stay signed in covers only the pages of this PC.
+    static string PvKeepWebText => PvKeepText + "|websites";
+    bool? pvKeepWeb;
+    bool PvKeepWeb => PvKeep && (pvKeepWeb ??= PvSealed(PvKeepWebText));
+
     static bool PvMarked()
+    {
+        return PvSealed(PvKeepText) || PvSealed(PvKeepWebText);
+    }
+
+    static bool PvSealed(string text)
     {
         try
         {
-            return new FileInfo(PvKeepOn).Length <= MaxSealBytes
-                && LauncherSeal.CheckWith(File.ReadAllText(PvKeepOn), PvKeepText, PvKeepEntropy);
+            return new FileInfo(PvKeepOn).Length <= MaxSealBytes && LauncherSeal.CheckWith(File.ReadAllText(PvKeepOn), text, PvKeepEntropy);
         }
         catch
         {
@@ -97,7 +106,7 @@ partial class MainForm
     Process pvKeepProc; // the engine that uses the folder
 
     // The user said yes. Makes an empty folder and then the sealed file. What was there before is deleted and never used.
-    static bool PvTurnOn()
+    static bool PvTurnOn(bool web = true)
     {
         if (Directory.Exists(PvKeepDir))
             File.WriteAllText(PvKeepDel, "");
@@ -107,10 +116,7 @@ partial class MainForm
         try
         {
             OnlyThisUser(Directory.CreateDirectory(PvKeepDir));
-            string seal = LauncherSeal.MakeWith(PvKeepText, PvKeepEntropy);
-            if (seal == null)
-                throw new IOException();
-            SafeFile.WriteAtomic(PvKeepOn, seal);
+            PvSeal(web);
         }
         catch
         {
@@ -264,9 +270,17 @@ partial class MainForm
         catch { } // a preview that could not start has nothing to save
     }
 
+    static void PvSeal(bool web)
+    {
+        string seal = LauncherSeal.MakeWith(web ? PvKeepWebText : PvKeepText, PvKeepEntropy);
+        if (seal == null)
+            throw new IOException();
+        SafeFile.WriteAtomic(PvKeepOn, seal);
+    }
+
     async void PvKeepSet(bool on)
     {
-        if (pvKeepBusy || on == PvKeep)
+        if (pvKeepBusy || on == PvKeep && on == PvKeepWeb)
         {
             PvStateAll();
             return;
@@ -275,7 +289,13 @@ partial class MainForm
         pvKeepBusy = true;
         try
         {
-            if (on)
+            if (on && PvKeep)
+            {
+                // what is kept stays; the websites that are open start again in the kept profile
+                await PvEndAll(pvPanes.Values.Where(p => p.ShowsWebsite).ToList());
+                PvSeal(true);
+            }
+            else if (on)
             {
                 await PvEndAll(pvPanes.Values.ToList());
                 if (!await Task.Run(() => PvTurnOn()))
@@ -304,8 +324,9 @@ partial class MainForm
         {
             if (PvKeep)
             {
+                bool web = PvKeepWeb;
                 why = await PvDeleteSignins();
-                if (!Directory.Exists(PvKeepDir) && !await Task.Run(() => PvTurnOn()) && why.Length == 0)
+                if (!Directory.Exists(PvKeepDir) && !await Task.Run(() => PvTurnOn(web)) && why.Length == 0)
                     why = "The sign-ins are deleted, but staying signed in is off now. Turn it on again.";
             }
             else
@@ -321,6 +342,7 @@ partial class MainForm
     void PvKeepDone(string done, string why)
     {
         pvKeepOn = null;
+        pvKeepWeb = null;
         pvKeepBusy = false;
         foreach (var p in pvPanes.Values)
             p.PvSignChanged();
@@ -585,6 +607,12 @@ partial class MainForm
         {
             var im = f.pvImport;
             f.pvImport = null; // used once, also when it fails
+            if (pvSecret)
+            {
+                // the scripts of an agent could be in it
+                f.PvImportFail("Sign-ins do not go into an incognito tab. Open a normal tab and choose the file again.");
+                return;
+            }
             if (im == null || im.Id != id || hosts.Count == 0 || (DateTime.UtcNow - im.At).TotalMinutes > ImportMinutes)
             {
                 f.PvImportFail("Choose the file again.");

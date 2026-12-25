@@ -90,7 +90,8 @@
     for (const s of list) J({ t: "preview", op: "later", sid: id, tab: s.n, url: s.url, web: s.web });
   }
   // Never an incognito tab, one with imported sign-ins, or a key in an address.
-  const KEYS_IN = /[?&#;][^=&#]*(?:token|code|key|secret|sess|auth|sig|pass|state|ticket|nonce|otp)[^=&#]*=/i;
+  const KEYS_IN =
+    /[?&#;](?:[^=&#]*(?:token|code|key|secret|sess|sid|jwt|bearer|auth|sig|pass|state|ticket|nonce|otp|reset|invite)[^=&#]*=|[^=&#]*=[^&#]{24})/i;
   let keepT = 0;
   function keepTabs() {
     if (!keepT) keepT = setTimeout(keepNow, 400);
@@ -108,7 +109,7 @@
           tabs: list.map(s => ({
             u: KEYS_IN.test(s.url) ? previewPlainUrl(s.url) : s.url,
             w: s.web ? 1 : 0,
-            t: String(s.title || "").slice(0, 120),
+            t: s.url.includes(s.title) ? "" : String(s.title || "").slice(0, 120), // no title yet: the address, which may hold a key
           })),
         };
       else delete all[id];
@@ -718,7 +719,8 @@
     const g = groups.get(sid),
       s = g && g.list.find(x => x.n === n);
     if (!s || g.list.length < 2) return;
-    dropTab(g, s, x => (active && active.id === sid ? front(x) : (g.cur = x)), true);
+    const from = g.list.find(x => x.n === s.from);
+    dropTab(g, s, x => ((x = from || x), active && active.id === sid ? front(x) : (g.cur = x)), true);
     if (active && active.id === sid) drawTabs();
   }
 
@@ -781,6 +783,7 @@
       const made = fresh(sid, g.next++);
       made.secret = !!o.secret;
       made.lab = !!(o.secret && o.lab);
+      made.from = o.from;
       g.list.splice(g.list.indexOf(g.cur) + 1, 0, made);
       bring(made);
     } else if (o.what !== "list") {
@@ -832,7 +835,7 @@
     els.blk.title = "Files from other sites were blocked: " + S.blockedHosts.join(", ") + ". Allow them in the … menu.";
     els.eng.textContent = S.open
       ? (S.lab
-          ? "Incognito, opened by an agent: it can read everything in it"
+          ? "Incognito of an agent, it sees everything here"
           : S.secret
             ? "Incognito: nothing is kept"
             : S.web
@@ -1277,11 +1280,12 @@
         S.cert = o.cert || null;
         S.blank = !!o.blank;
         S.keep = !!o.keep;
+        S.keepWeb = o.keepWeb;
         S.imported = !!o.imported;
         S.signed = !!o.signed;
         S.signGen = o.signGen;
-        S.secret = !!o.secret;
-        S.lab = !!o.lab;
+        S.secret = S.secret || !!o.secret; // for as long as the tab is there
+        S.lab = S.lab || !!o.lab;
         S.paused = !!o.agentPaused;
         S.url = o.blank ? "" : o.url || "";
         S.title = o.title || "";
@@ -1467,6 +1471,7 @@
   };
   // o: {typed} the user wrote the address or said yes to its port, {link} a page asked for a new tab, {agent} an agent asked for it
   P.go = function (raw, o) {
+    const o0 = o;
     const u = previewFromInput(raw);
     if (!u) return;
     let r = previewCheck(u, allowHosts());
@@ -1492,6 +1497,13 @@
         /^https?:\/\//i.test(u) && !/@/.test(u) ? [["Open in your browser", () => openExternal(u)]] : [],
       );
       return;
+    }
+    // the agent sees everything in its own tab, so what the user opens never lands there
+    if (S.lab) {
+      if (groups.get(S.sid).list.length >= MAX_TABS)
+        return toast("There are " + MAX_TABS + " tabs already. Close one first");
+      toast("Opened in a normal tab, the other one belongs to an agent");
+      return P.newTab(raw, o0);
     }
     S.banner = null;
     const t = typeof byId !== "undefined" && byId[S.sid];

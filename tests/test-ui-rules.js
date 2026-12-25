@@ -77,6 +77,9 @@ for (const f of files) {
 const app = source.core(),
   names = new Set(Object.keys(source.value(source.coreRaw(), "P")));
 for (const f of files) for (const m of read(f).matchAll(/\bP\.(\w+)=["'`]<(?:path|circle|rect)/g)) names.add(m[1]); // icons a feature adds to the set itself
+for (const f of files)
+  for (const block of read(f).matchAll(/Object\.assign\(P,\s*\{([\s\S]*?)\}\)/g))
+    for (const m of block[1].matchAll(/(?:^|,)\s*(\w+):\s*['"`]</g)) names.add(m[1]);
 t("icon set found", names.size > 15, names.size);
 for (const f of ["index.html", ...files]) {
   const s = read(f),

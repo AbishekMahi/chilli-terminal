@@ -32,8 +32,12 @@ static class CliStart
 
     static string Find(string dir)
     {
-        for (var d = new DirectoryInfo(dir); d != null; d = d.Parent)
+        // the program folder is one up from cli, or three up from versions\<name>\bin; nowhere else
+        var d = new DirectoryInfo(dir);
+        for (int up = 0; d != null && up <= 3; up++, d = d.Parent)
         {
+            if (up != 1 && up != 3)
+                continue;
             string file = Path.Combine(d.FullName, "current.txt");
             if (!File.Exists(file))
                 continue;

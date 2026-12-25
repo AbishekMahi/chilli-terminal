@@ -149,7 +149,8 @@ partial class MainForm
         }
 
         // Do its sign-ins stay? Never in an incognito tab.
-        bool PvKeeps => f.PvKeep && !pvSecret;
+        bool PvKeeps => !pvSecret && PvKeepsHere;
+        bool PvKeepsHere => pvWeb ? f.PvKeepWeb : f.PvKeep;
 
         PreviewUrlResult PvAgentCheck(string url)
         {
@@ -247,7 +248,8 @@ partial class MainForm
                     engine = pvEngine,
                     watch = pvWatcher != null,
                     error = pvLastError,
-                    keep = f.PvKeep,
+                    keep = PvKeepsHere,
+                    keepWeb = f.PvKeepWeb,
                     imported = pvImported,
                     signed = PvSignedIn,
                     secret = pvSecret,
@@ -293,6 +295,12 @@ partial class MainForm
             switch (op)
             {
                 case "open":
+                    if (pvLab)
+                    {
+                        PvNotice("This incognito tab belongs to an agent. Open the page in a new tab.");
+                        break;
+                    }
+                    pvOpened = false; // from here on it is a tab of the user, and a page cannot close it
                     // typed: the user wrote the address, or said yes to the question about its port
                     PvOpen(
                         S("url"),
@@ -1247,14 +1255,20 @@ partial class MainForm
             };
             c.NavigationCompleted += (s, e) =>
             {
+                if (e.NavigationId != pvNavId && e.NavigationId != pvRefusedNav)
+                    return; // the end of a page that another one already replaces
                 pvLoadWatch.Stop();
                 pvLoadMs = pvLoadWatch.ElapsedMilliseconds;
                 pvNavSeq++;
                 PvAgentNav(true);
                 PvLoaded(e);
-                foreach (var a in pvNavWaiters.ToArray())
-                    a(e.IsSuccess);
-                pvNavWaiters.Clear();
+                bool again =
+                    e.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled && e.NavigationId != pvRefusedNav
+                    || e.HttpStatusCode == 401 && pvLab && pvAuthUser != null;
+                if (again)
+                    PvTellSoon(e.NavigationId, e.HttpStatusCode >= 400);
+                else
+                    PvTellWaiters(e.IsSuccess || e.HttpStatusCode >= 400);
                 PvState();
                 PvKeepSoon();
             };

@@ -39,7 +39,7 @@ const FORM = `<!doctype html><meta charset=utf-8><title>Form page</title><h1>For
 <div id=drop aria-label="Drop here" role=region style="width:200px;height:60px;background:#dfd" ondragover="event.preventDefault()" ondrop="event.preventDefault();out.textContent='dropped '+(event.dataTransfer.files.length?event.dataTransfer.files[0].name:event.dataTransfer.getData('text/plain'))">Drop here</div>
 <div id=pad style="width:200px;height:60px;background:#ddf" onmousedown="out.textContent='down '+event.button+' '+event.shiftKey">Pad</div>
 <p id=out>nothing</p><ul aria-label=Fruit><li>Apple<li>Pear</ul>
-<script>addEventListener('keydown',e=>{if(e.key==='k')out.textContent='key '+e.ctrlKey+e.shiftKey})</script>`;
+<script>addEventListener('keydown',e=>{if(e.key==='K')out.textContent='key '+e.ctrlKey+e.shiftKey})</script>`;
 const API = `<!doctype html><meta charset=utf-8><title>Api page</title><p id=out>loading</p><p id=loc></p><a href=/file.txt download>Get file</a>
 <script>fetch('/api/data',{headers:{'x-mine':'1'}}).then(r=>r.text()).then(t=>out.textContent='api '+t,()=>out.textContent='api failed');
 loc.textContent=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'</script>`;
@@ -54,7 +54,7 @@ function serve() {
       if (q.url === "/api/data") return r.end("real");
       if (q.url === "/child")
         return html(
-          "<title>Child</title><button onclick=\"opener.out.textContent='child spoke';close()\">Finish</button>",
+          "<title>Child</title><button onclick=\"opener.out.textContent='child spoke';window.close()\">Finish</button>",
         );
       if (q.url === "/file.txt") {
         r.setHeader("content-disposition", "attachment; filename=hello.txt");
@@ -84,7 +84,7 @@ const run = (...a) =>
     execFile(
       cli,
       ["preview", ...a, "--session", String(session)],
-      { cwd: work, timeout: 60000, maxBuffer: 1 << 24 },
+      { cwd: work, windowsHide: true, timeout: 60000, maxBuffer: 1 << 24 },
       (e, out, err) => res({ code: e ? (e.code ?? 99) : 0, out: String(out).trim(), err: String(err).trim() }),
     ),
   );
@@ -112,7 +112,7 @@ async function commands(c) {
   await good("text --find", ["text", "--find", "/fru.t/i"], "Fruit");
   await good("text of one element", ["text", "#out"], "nothing");
   await good("text --boxes", ["text", "--boxes"], "[box=");
-  await good("locator", ["locator", "testid=ask"], "testid=ask");
+  await good("locator", ["locator", "testid=ask"], "getByTestId('ask')");
   await good("fill a whole form", ["fill", "textbox=Name=Anna", "#color=Green", "#news=on", "#b=on"]);
   await good("click by words", ["click", "button=Send"]);
   await outIs("the form got everything", "sent Anna|Green|true|true");
@@ -140,7 +140,7 @@ async function commands(c) {
   await good("click opens the file window", ["click", "#pickfile"], "upload");
   await good("upload into the file window", ["upload", "one.txt"]);
   await bad("no secrets into a page", ["upload", "#f", ".env"], "secrets");
-  await bad("no file from elsewhere", ["upload", "#f", process.execPath], "only files");
+  await bad("no file from elsewhere", ["upload", "#f", path.join(__dirname, "test-help.js")], "only files");
   await good("drop words", ["drop", "#drop", "--data", "text/plain=hey"]);
   await outIs("the page has the words", "dropped hey");
   await good("drop a file", ["drop", "#drop", "one.txt"]);
@@ -329,7 +329,7 @@ async function commands(c) {
     } else {
       const t = await good("the tabs are back after a restart", ["tabs"], "/form");
       ok("two of them, none incognito", !/incognito/.test(t.out) && t.out.split("\n").length === 2, t.out);
-      await good("one opens when it is used", ["reload"]);
+      await good("one opens when it is used", ["reload"], "/form");
       await good("it can be read", ["text"], "Form");
       await good("the preview can be closed", ["close"]);
       await sleep(600);

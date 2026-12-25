@@ -9,7 +9,7 @@ app/PreviewAgent.cs, app/PreviewActions.cs. Example client: tests/preview-agent.
 Named pipe   one local pipe for the preview, with the profile name at its end when CHILLI_PROFILE is set. The name is
              PreviewPipeName in app/PreviewAgent.cs.
 Access       current user only. Other users cannot connect.
-Framing      the client writes ONE line of JSON (UTF-8, at most 64 KB, within 3 s), Chilli answers ONE line of JSON
+Framing      the client writes ONE line of JSON (UTF-8, at most 2 MB, within 3 s), Chilli answers ONE line of JSON
              and closes the pipe. One call per connection. Calls are served one at a time.
 Lifetime     the pipe exists while the window is open.
 Timeout      45 s per call (open/reload wait up to 20 s for the page to load).
@@ -38,7 +38,10 @@ session and switch. Only the user's click changes a switch.
 Signed-in preview: with "stay signed in" on, or after sign-ins were imported from a file, the switch is not enough.
 Every call (also preview.open) is refused with "Agent access is off while the preview is signed in. ..." until the user
 allows it in the pane. That yes ends when the preview closes and on every import, delete or switch. What the console and
-network lists recorded before it stays hidden. There is no call for cookies, storage, imports or these settings.
+network lists recorded before it stays hidden. Websites count as signed in only when sign-ins were imported: with "stay signed in" an
+agent with the switch for the whole browser uses them as the user. There is no call for imports or these settings.
+Lab tabs: scripts, cookies, storage, headers and bodies exist only in an incognito tab that an agent opened itself (preview.tab
+with incognito). Its profile is its own and in memory, so no sign-in of the user can be there. Elsewhere these calls are refused.
 Every call writes one audit line to %LOCALAPPDATA%\Chilli\logs\preview-agent.log:
    2026-12-21T21:04:05 preview.screenshot ok session 3
    2026-12-21T21:04:09 preview.state refused (switch off)
@@ -46,7 +49,8 @@ No URLs, page text or other content are written. The file is rotated at 256 KB (
 
 3. Calls
 --------
-All answers have "ok". On failure: {"ok":false,"error":"...","code":"disabled|refused|not_open|timeout|window_busy|failed"}.
+All answers have "ok". On failure: {"ok":false,"error":"...","code":"disabled|refused|not_open|timeout|window_busy|dialog|failed"}.
+dialog: the page asks something (alert, confirm, prompt) and everything waits until preview.dialog answers it.
 
 What an agent may open and read (AgentCheck in app/PreviewUrl.cs). Narrower than the address bar:
   - http/https: loopback only (localhost, *.localhost, 127.x, [::1]). LAN addresses and preview.allowHosts names are
@@ -117,11 +121,16 @@ preview.wait {text, gone?, ms?}
 preview.size {size:"fit"|"phone"|"tablet"|"desktop"|"custom", w?, h?}      needs the switch for clicking and typing
   -> {ok, size, width, height, shown}   the page of this tab is laid out at that size until it gets another; what the user set for new tabs stays
 
-preview.click {ref, button?:"right", double?}      ref: "e12" from preview.text of the page as it is now
+ref is "e12" from preview.text of the page as it is now, or a name that stays right after a reload: button=Save, text=Save,
+testid=save, #id, .class, [name=q], css=nav a. The name must fit exactly one element.
+
+preview.click {ref, button?:"right"|"middle", double?, mods?:"shift,ctrl"}
+  -> also chooser:true (it opened a file window: preview.upload), dialog, newTab (the number of a tab that it opened)
 preview.type {ref, text, append?, enter?}
   Replaces what is in the field (append: adds to it); enter presses Enter afterwards. At most 4000 characters.
 preview.key {key}
-  enter, tab, escape, space, backspace, delete, up, down, left, right, home, end, pageup, pagedown. No shortcuts.
+  enter, tab, escape, space, backspace, delete, arrows, home, end, pageup, pagedown, f1-f12, letters, and combinations like ctrl+a.
+  Copy, cut and paste are refused: the clipboard is the user's.
 preview.scroll {by}                    pixels, negative for up
 preview.hover {ref}
 preview.select {ref, text}             an entry of a plain dropdown by its words. Done with the keyboard, so the page can see the entries on the way
@@ -130,8 +139,33 @@ preview.drag {ref, to} or {ref, dx, dy}      to another element, or by pixels. B
   Real input through the browser engine. Before each input Chilli checks again that the switch is on and that the page is the
   one that was read, and that nothing else lies over the element. waiting: the page did not take the input within 5 s. A click on a file field opens no window.
 
-Anything else (e.g. "preview.eval") -> {"ok":false,"error":"unknown call (no script execution API exists)"}.
-There is deliberately no call that evaluates script, reads cookies/storage or changes settings.
+More for every tab (reading: the first switch; using: the switch for clicking and typing):
+  preview.text {ref?, depth?, boxes?, find?, max?}      one part, places as [box=x,y,w,h], only lines around words or /pattern/i
+  preview.screenshot {ref?, type?:"jpeg"|"webp", scale?, clear?}
+  preview.pdf {landscape?}
+  preview.console {level?, clear?}   preview.network {all?, parts?, filter?}      all: the last 500 requests, without contents
+  preview.wait {url? | request? | idle? | just?, ms?}
+  preview.verify {what:"text"|"visible"|"value"|"list"|"url"|"title", ref?, text?, items?}      ok:false when it does not hold
+  preview.locate {ref}      names that stay right after a reload
+  preview.fill {fields:[{ref,text}]}   preview.check {ref, off?}
+  preview.upload {files, ref?}   preview.drop {ref, files? | data?}
+      only plain files in the folder of the session or pictures that Chilli made for agents; no links, no .env, keys or .git
+  preview.mouse {do:"move"|"click"|"down"|"up"|"wheel"|"drag", x, y, x2?, y2?, dx?, dy?}   preview.hold {key, up?}
+  preview.dialog {accept, text?}   preview.highlight {ref | off}
+  preview.emulate {colour?, motion?, contrast?, forced?, media?, touch?, reset?}
+  preview.full {off?}   preview.pick   preview.close      for the window; only while the user looks at this session (close: always)
+  preview.video {do:"start"|"chapter"|"actions"|"stop"}      an AVI file, 10 pictures a second, at most 5 minutes
+  preview.trace {do:"start"|"stop"}      one HTML file: up to 200 steps with pictures, console, requests; typed words only as their length
+
+Only in lab tabs:
+  preview.eval {code, ref?, start?, clear?}   preview.cookies {do, ...}   preview.storage {do, kind?, key?, value?}
+  preview.saved {do:"save"|"load", state?}      the storage state of Playwright
+  preview.route {do:"add"|"list"|"remove", pattern, status?, body?, type?, headers?, without?, stop?}
+  preview.request {n, part?}   preview.headers {headers}   preview.auth {user, password}   preview.online {how:"on"|"off"|"slow"}
+  preview.permission {name:"geolocation"|"notifications", off?}      never the camera, the microphone or the clipboard
+  preview.emulate also {device?, place?, locale?, timezone?, agent?}   preview.downloads   preview.record {do:"start"|"stop"}
+
+Not here from Playwright: the debugger of its test runner. For "annotate" the user has Pick and ask. Anything else answers "unknown call".
 
 4. Examples
 -----------
