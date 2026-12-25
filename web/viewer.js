@@ -1,6 +1,6 @@
 // The viewer on the right: its tabs, opening and showing a file, the header buttons, and the menu every file has.
 "use strict";
-const V = { path: "", rid: 0, libs: null, tabs: [], edit: new Set(), media: false };
+const V = { path: "", rid: 0, libs: null, tabs: [], row: null, edit: new Set(), media: false };
 // "Server: /path" for a file on a machine
 const farShow = p => (window.Machines ? Machines.show(p) : p);
 function openFile(path, line) {
@@ -62,6 +62,7 @@ function drawVTabs() {
     };
     bar.appendChild(d);
   }
+  applyTabRow();
   const on = bar.querySelector(".on");
   on && on.scrollIntoView({ inline: "nearest" });
 }
@@ -163,34 +164,51 @@ $("#view").addEventListener("keydown", e => {
   }
 });
 // ---------------- another order of the tabs: drag one, or Ctrl+Shift+Left and Right on it ----------------
-let tabDrag = null; // {d, x, id, on}
-// What a tab can change places with, as [first, last] elements. The tabs of the preview stay together: they move among
-// themselves, and a file goes past all of them at once.
-function tabUnits(d) {
-  const all = [...$("#vtabs").children],
-    pages = all.filter(c => c.tabPath === window.PVP);
-  if (d.tabPath === window.PVP) return pages.filter(c => c.pvTab).map(c => [c, c]);
-  return all
-    .filter(c => c.tabPath && (c.tabPath !== window.PVP || c === pages[0]))
-    .map(c => (c === pages[0] ? [c, pages[pages.length - 1]] : [c, c]));
+// Pages of the preview and files mix freely. V.row is the order after a move: the paths, and "p" + number for a page.
+let tabDrag = null; // {d, x, grab, id, on}
+const tabKey = c => (c.pvTab ? "p" + c.pvTab : c.tabPath);
+const tabsInRow = () => [...$("#vtabs").children].filter(c => c.classList.contains("vtab"));
+// the + of the preview follows its last page
+function placeTabAdd() {
+  const add = $("#vtabs .vtadd"),
+    pages = tabsInRow().filter(c => c.tabPath === window.PVP);
+  if (add && pages.length) pages[pages.length - 1].after(add);
+}
+// Puts the tabs into the order the user made. A new one comes after the tab it was opened from.
+function applyTabRow() {
+  if (!V.row) return;
+  const all = tabsInRow(),
+    by = new Map(all.map(c => [tabKey(c), c])),
+    row = V.row.filter(k => by.has(k));
+  let before = null;
+  for (const c of all) {
+    const k = tabKey(c);
+    if (!row.includes(k)) row.splice(before === null ? 0 : row.indexOf(before) + 1, 0, k);
+    before = k;
+  }
+  V.row = row;
+  $("#vtabs").append(...row.map(k => by.get(k)));
+  placeTabAdd();
 }
 function shiftTab(d, dir) {
-  const u = tabUnits(d),
-    to = u[u.findIndex(x => x[0] === d) + dir];
+  const row = tabsInRow(),
+    to = row[row.indexOf(d) + dir];
   if (!to) return false;
-  if (dir > 0) to[1].after(d);
-  else to[0].before(d);
-  d.scrollIntoView({ block: "nearest", inline: "nearest" });
+  if (dir > 0) to.after(d);
+  else to.before(d);
+  placeTabAdd();
   return true;
 }
 function keepTabOrder() {
-  const all = [...$("#vtabs").children].filter(c => c.tabPath);
+  const all = tabsInRow();
+  V.row = all.map(tabKey);
   V.tabs = [...new Set(all.map(c => c.tabPath))];
   if (window.Preview) Preview.orderTabs(all.filter(c => c.pvTab).map(c => c.pvTab));
 }
 function endTabDrag(keep) {
   const g = tabDrag;
   if (!g) return;
+  g.d.style.transform = "";
   if (g.on && keep) keepTabOrder();
   tabDrag = null;
   if (g.on) drawVTabs();
@@ -199,8 +217,10 @@ function endTabDrag(keep) {
 $("#vtabs").addEventListener("pointerdown", e => {
   const d = e.target.closest(".vtab");
   if (e.button || !d || e.target.closest(".vtx")) return;
-  tabDrag = { d, x: e.clientX, id: e.pointerId, on: false };
+  tabDrag = { d, x: e.clientX, grab: e.clientX - d.getBoundingClientRect().left, id: e.pointerId, on: false };
 });
+// the browser's own drag of a picture or a text would end ours
+$("#vtabs").addEventListener("dragstart", e => e.preventDefault());
 // on the window: a fast pointer has left the row before the drag begins
 addEventListener("pointermove", e => {
   const g = tabDrag;
@@ -212,16 +232,29 @@ addEventListener("pointermove", e => {
     g.d.classList.add("drag");
     $("#vtabs").setPointerCapture(g.id); // also over the page of the preview; and the click that follows is not one on a tab
   }
-  for (const dir of [1, -1]) {
-    const u = tabUnits(g.d),
-      to = u[u.findIndex(x => x[0] === g.d) + dir];
-    if (!to) continue;
-    const mid = (to[0].getBoundingClientRect().left + to[1].getBoundingClientRect().right) / 2;
-    if (dir > 0 ? e.clientX > mid : e.clientX < mid) {
-      shiftTab(g.d, dir);
-      break;
-    }
+  const bar = $("#vtabs"),
+    edge = bar.getBoundingClientRect(),
+    left = e.clientX - g.grab;
+  g.d.style.transform = "";
+  const wide = g.d.getBoundingClientRect().width;
+  // a row that is longer than its place moves along
+  if (e.clientX < edge.left + 24) bar.scrollLeft -= 12;
+  else if (e.clientX > edge.right - 24) bar.scrollLeft += 12;
+  for (let n = tabsInRow().length; n > 0; n--) {
+    const row = tabsInRow(),
+      i = row.indexOf(g.d),
+      mid = c => {
+        const r = c.getBoundingClientRect();
+        return r.left + r.width / 2;
+      };
+    if (row[i + 1] && left + wide > mid(row[i + 1])) shiftTab(g.d, 1);
+    else if (row[i - 1] && left < mid(row[i - 1])) shiftTab(g.d, -1);
+    else break;
   }
+  // the tab stays under the pointer, inside the row
+  const now = g.d.getBoundingClientRect().left,
+    want = Math.max(edge.left, Math.min(left, edge.right - wide));
+  g.d.style.transform = "translateX(" + (want - now) / (g.d.currentCSSZoom || 1) + "px)";
 });
 addEventListener("pointerup", () => endTabDrag(true));
 addEventListener("pointercancel", () => endTabDrag(false));
@@ -232,6 +265,7 @@ $("#vtabs").addEventListener("keydown", e => {
   e.stopPropagation();
   if (!shiftTab(d, e.key === "ArrowRight" ? 1 : -1)) return;
   keepTabOrder();
+  d.scrollIntoView({ block: "nearest", inline: "nearest" });
   d.focus();
 });
 // Escape puts a dragged tab back
@@ -335,6 +369,7 @@ function restoreView(t) {
     return;
   }
   V.tabs = vs.tabs.slice();
+  V.row = vs.row || null;
   if (vs.edit) V.edit.add(vs.path); // an agent opened it for editing meanwhile
   MPath.quiet(() => selectFile(vs.path && vs.tabs.includes(vs.path) ? vs.path : V.tabs[V.tabs.length - 1], vs.line));
 }
@@ -346,6 +381,7 @@ function closeView(ok, hide) {
   $("#view").classList.remove("on");
   V.path = "";
   V.tabs = [];
+  V.row = null;
   $("#vtabs").textContent = "";
   requestAnimationFrame(() => {
     fitAll();

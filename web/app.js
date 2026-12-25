@@ -375,7 +375,8 @@ function setShown(t, on) {
 function activate(t) {
   if (!t) return;
   if (active && active !== t) active.leftAt = Date.now();
-  if (active && active !== t && typeof V !== "undefined") active.vs = { path: V.path, tabs: V.tabs.slice() };
+  if (active && active !== t && typeof V !== "undefined")
+    active.vs = { path: V.path, tabs: V.tabs.slice(), row: V.row };
   const vsw = active !== t;
   if (vsw) exLeave(active);
   active = t;

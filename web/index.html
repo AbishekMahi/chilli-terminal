@@ -680,8 +680,11 @@
         user-select: none;
       }
       .vtab.drag {
+        position: relative;
+        z-index: 1;
         background: var(--hover);
-        opacity: 0.75;
+        box-shadow: 0 4px 14px var(--shade);
+        cursor: grabbing;
       }
       .vtab span {
         overflow: hidden;

@@ -136,7 +136,7 @@
     if (!t) return;
     if (t !== active) {
       const old = (t.vs && t.vs.tabs) || [];
-      t.vs = { path: PVP, tabs: old.includes(PVP) ? old : [...old, PVP] };
+      t.vs = { ...t.vs, path: PVP, line: 0, edit: false, tabs: old.includes(PVP) ? old : [...old, PVP] };
       return;
     }
     if (V.path !== PVP) openFile(PVP);

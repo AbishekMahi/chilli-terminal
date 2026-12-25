@@ -499,6 +499,61 @@ const SCENES = [
     },
   },
   {
+    // one page and two files with the real mouse: the page moves too, stays under the pointer, and the order stays
+    name: "viewer-tab-mix",
+    go: async p => {
+      const order = () => p.ev('[...document.querySelectorAll("#vtabs .vtab span")].map(x=>x.textContent).join()'),
+        must = async (what, want) => {
+          const got = await order();
+          if (got !== want) throw new Error("order: " + what + ": " + got + ", not " + want);
+        },
+        spot = (i, part) =>
+          p.ev(
+            "(r=>[r.left+r.width*" +
+              part +
+              ",r.top+r.height/2])(document.querySelectorAll('#vtabs .vtab')[" +
+              i +
+              "].getBoundingClientRect())",
+          ),
+        drag = async (from, to, part) => {
+          const a = await spot(from, 0.4),
+            b = await spot(to, part);
+          await p.drag(a[0], a[1], b[0], b[1]);
+          await p.wait(150);
+        };
+      await p.ev("__reply.preview=()=>null;openPreview()");
+      await p.wait(400);
+      await p.host({ t: "preview", ev: "state", open: true, web: true, url: "https://example.org/", title: "Page" });
+      await p.ev("V.tabs.push('C:\\\\work\\\\a.txt','C:\\\\work\\\\b.txt');drawVTabs()");
+      await p.wait(500);
+      await must("at first", "Page,a.txt,b.txt");
+      await drag(0, 2, 0.9);
+      await must("the only page to the end", "a.txt,b.txt,Page");
+      await drag(2, 1, 0.1);
+      await must("between the files", "a.txt,Page,b.txt");
+      const here = await p.ev("active.id");
+      await p.ev("activate(tabs.find(t=>t!==active))");
+      await p.ev("activate(byId[" + here + "])");
+      await p.wait(200);
+      await must("after another session", "a.txt,Page,b.txt");
+      await p.ev("Preview.newTab()");
+      await p.wait(200);
+      await must("a new page beside the page", "a.txt,Page,New tab,b.txt");
+      await p.ev("closeFile('C:\\\\work\\\\a.txt')");
+      await must("one closed", "Page,New tab,b.txt");
+      // while it is held
+      const a = await spot(0, 0.4);
+      const off = await p.ev(
+        "(()=>{const bar=document.querySelector('#vtabs'),d=bar.querySelector('.vtab');bar.setPointerCapture=()=>{};const go=(n,x)=>d.dispatchEvent(new PointerEvent(n,{bubbles:true,pointerId:1,button:0,buttons:1,clientX:x,clientY:" +
+          a[1] +
+          "}));const x=" +
+          a[0] +
+          ",l=d.getBoundingClientRect().left;go('pointerdown',x);go('pointermove',x+20);go('pointermove',x+40);return d.getBoundingClientRect().left-l})()",
+      );
+      if (Math.abs(off - 40) > 1.5) throw new Error("the tab is not under the pointer: " + off);
+    },
+  },
+  {
     // tabs change places: with the mouse, with the keys, not with Escape; and a drag is not a click
     name: "viewer-tab-order",
     go: async p => {
@@ -536,7 +591,9 @@ const SCENES = [
       await drag(0, 2);
       await must("the first page to the end", "Two,Three,One,a.txt,b.txt");
       await drag(0, 4);
-      await must("a page stays with the pages", "Three,One,Two,a.txt,b.txt");
+      await must("a page behind the files", "Three,One,a.txt,b.txt,Two");
+      await drag(4, 2);
+      await must("and between them", "Three,One,Two,a.txt,b.txt");
       await drag(4, 0);
       await must("a file before all pages", "b.txt,Three,One,Two,a.txt");
       await drag(4, 0, "Escape");

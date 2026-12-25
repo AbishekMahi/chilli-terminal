@@ -695,6 +695,8 @@ partial class MainForm
                 return;
             }
             // a website that was opened before the yes is loaded again, so that its names are checked
+            if (!PvAgentAllowed)
+                pvWebChecked = false;
             bool again = pvWeb ? !pvWebChecked : !pvCdpOn && f.PvAllowHosts().Count > 0;
             if (PvAgentAllowed && pcore != null && again)
             {
