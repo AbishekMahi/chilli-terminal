@@ -266,7 +266,8 @@ partial class MainForm
         }
 
         // Do its sign-ins stay? Never in an incognito tab.
-        bool PvKeeps => f.PvKeep && !pvSecret;
+        bool PvKeeps => !pvSecret && PvKeepsHere;
+        bool PvKeepsHere => pvWeb ? f.PvKeepWeb : f.PvKeep;
 
         PreviewUrlResult PvAgentCheck(string url)
         {
@@ -596,6 +597,13 @@ partial class MainForm
         }
 
         // Waits until the current navigation ends, at most ms.
+        void PvTellWaiters(bool ok)
+        {
+            foreach (var a in pvNavWaiters.ToArray())
+                a(ok);
+            pvNavWaiters.Clear();
+        }
+
         Task<bool> PvWaitNav(int ms)
         {
             var tcs = new TaskCompletionSource<bool>();

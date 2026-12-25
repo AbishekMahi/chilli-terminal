@@ -4,13 +4,13 @@ Every feature of Chilli 1.6.0 (Chilli Terminal): what it is, how to use it, its 
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
-115 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
+116 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
 
 ## Contents
 
 - [Sessions](#sessions) (25)
 - [Claude](#claude) (11)
-- [Files & editor](#files--editor) (22)
+- [Files & editor](#files--editor) (23)
 - [Splits](#splits) (8)
 - [Tab strip & layout](#tab-strip--layout) (7)
 - [Search & palette](#search--palette) (4)
@@ -540,22 +540,23 @@ How to use:
 
 ### Let agents see and use the preview
 
-Claude and other agents can open websites and local pages in the preview of their session, read them, click and type. One switch gives them the browser of the session. Scripts and cookies only in incognito tabs that they open themselves.
+Claude and other agents can open websites and local pages in the preview of their session and use them like a person: read, click, fill forms, take pictures and videos, all that Playwright can do. One switch allows it.
 
 How to use:
 
 1. Off by default. When an agent needs it, Chilli asks in "Needs you"; click Allow for this session, or Always allow for every session, also after a restart. Or use … > Let agents use the browser. The start page and the first empty preview offer it too.
 2. An option in the … menu that can be on or off shows On or Off at the end of its row.
 3. Then just ask, for example: open my site in the preview, check it at phone width and fix the errors in the console. Commands for agents: chilli-cli preview help.
-4. Claude knows about it by itself. Tell Codex or another agent once: "For web pages use chilli-cli preview, see chilli-cli preview help".
-5. Take back Always allow in Settings > Preview > Agents may use the browser in every session.
-6. To let agents look from the start: put "preview": {"allowAgent": true} in config.json. Websites, clicking and typing need your click first.
-7. While it is on the pane shows "Agents can see this preview", "Agents can use this preview" or "Agents can use this browser"; click it to turn access off.
-8. While the preview is signed in, agents are blocked until you click "Agents blocked: signed in" and allow it; that ends when the preview closes. No call returns cookies.
-9. What a button on your page does, it really does, also when an agent clicks it.
-10. When you allowed it, agents act as you on websites where you signed in yourself in this preview, and text on a website can try to trick them. Turn it off when the work is done.
-11. Agents may open and read only localhost pages, and local files from a folder you opened in the preview yourself in this run; LAN and allowHosts pages stay yours. Websites only when you allowed the browser.
-12. Every call is logged without content in %LOCALAPPDATA%\Chilli\logs\preview-agent.log. Details: docs/BROWSER-AGENT-API.txt.
+4. Claude Code, Codex and OpenCode know about it by themselves when they start in a Chilli session. Tell another agent once: "You run in Chilli, read chilli-cli guide and chilli-cli preview help".
+5. Your own sign-ins stay yours: scripts, cookies, saved storage, made-up answers and the content of requests work only in incognito tabs that an agent opened itself. The clipboard, the camera and the microphone are never for agents.
+6. Take back Always allow in Settings > Preview > Agents may use the browser in every session.
+7. To let agents look from the start: put "preview": {"allowAgent": true} in config.json. Websites, clicking and typing need your click first.
+8. While it is on the pane shows "Agents can see this preview", "Agents can use this preview" or "Agents can use this browser"; click it to turn access off.
+9. While the preview is signed in, agents are blocked until you click "Agents blocked: signed in" and allow it; that ends when the preview closes. No call returns cookies.
+10. What a button on your page does, it really does, also when an agent clicks it.
+11. When you allowed it, agents act as you on websites where you signed in yourself in this preview, and text on a website can try to trick them. Turn it off when the work is done.
+12. Agents may open and read only localhost pages, and local files from a folder you opened in the preview yourself in this run; LAN and allowHosts pages stay yours. Websites only when you allowed the browser.
+13. Every call is logged without content in %LOCALAPPDATA%\Chilli\logs\preview-agent.log. Details: docs/BROWSER-AGENT-API.txt.
 
 **Where:** Preview pane, … menu and footer  
 **Setting:** `preview.allowAgent`  
@@ -785,11 +786,27 @@ How to use:
 2. A link that wants a new window opens in a new tab. A session can have 8 tabs.
 3. Drag a tab left or right to move it, or press Ctrl+Shift+Left or Right on it. Pages and files mix freely.
 4. Close a tab with × or a middle click. After the last one, the globe button starts with an empty tab.
-5. The tabs of one session share their sign-ins, websites and pages of this PC apart. A tab with imported sign-ins stays on its own.
+5. When you close Chilli and open it again, each session has its tabs back. They load when you look at them. Incognito tabs do not come back.
+6. The tabs of one session share their sign-ins, websites and pages of this PC apart. A tab with imported sign-ins stays on its own.
 
 **Where:** Preview pane, tab row  
 **Palette:** *Preview: new tab*  
 **Help link:** `help:preview-tabs`
+
+### Incognito tab
+
+A tab of the preview that starts without any sign-in and forgets everything when you close it. Good for testing a site as a new visitor.
+
+How to use:
+
+1. … > New incognito tab in the preview, the button on an empty tab, or the command list.
+2. The tab has a hat and glasses, and the bar below says Incognito. Each one is on its own: two incognito tabs do not share a sign-in. A window that its page opens belongs to it.
+3. Pages you open there are not in the list of recent pages, and the tab does not come back after a restart.
+4. An agent can open one for its own tests. There, and only there, it can also run scripts and read cookies. The bar below then says so; do not sign in to your own accounts in it.
+
+**Where:** Preview pane, … menu  
+**Palette:** *Preview: new incognito tab*  
+**Help link:** `help:preview-incognito`
 
 ### Pick and ask
 
@@ -860,15 +877,20 @@ How to use:
 
 ### Stay signed in (preview)
 
-The preview can keep its own sign-ins and site data between uses, apart from Chilli and your browsers. Off by default.
+The preview can stay signed in on websites and on pages of this PC, like a browser of its own, apart from Chilli and your browsers. Off by default.
 
 How to use:
 
-1. … > Stay signed in in the preview bar, or Settings > Preview.
-2. Delete saved sign-ins… closes the preview and removes everything it saved from this PC; turning the option off does the same.
-3. While the preview is signed in, a link to a port you have not opened since Chilli started asks first: a sign-in for this PC goes to every port on it.
-4. It uses more memory while it is open, because it runs its own browser engine.
-5. While the preview is signed in, agents are blocked until you allow them for that opening.
+1. … > Stay signed in in the preview bar, or Settings > Preview. Then sign in on the site once.
+2. If you turned it on before websites were part of it, On websites too in Settings > Preview adds them.
+3. The sign-ins count for all sessions. Incognito tabs never use or keep them.
+4. Agents that you allowed to use the browser use these websites as you. They never get your cookies or passwords.
+5. Google can refuse a sign-in in a browser that is built into a program. Then open that site in your normal browser.
+6. Offer to save passwords in Settings > Preview is a separate switch, off by default: a password that is filled in can be used by an agent, and a page could show it.
+7. Delete saved sign-ins… closes the preview and removes everything it saved from this PC; turning the option off does the same.
+8. While the preview is signed in, a link to a port you have not opened since Chilli started asks first: a sign-in for this PC goes to every port on it.
+9. It uses more memory while it is open, because it runs its own browser engine.
+10. While a page of this PC is signed in, agents are blocked until you allow them for that opening.
 
 **Where:** Preview pane, … menu; Settings > Preview  
 **Setting:** `preview.openLinks`  

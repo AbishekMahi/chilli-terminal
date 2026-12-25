@@ -689,6 +689,11 @@ All take --json and --out FILE. Exit codes: 0 ok, 1 error, 2 timeout, 3 refused.
         return Option(a, "--out");
     }
 
+    public static string TakeSession(List<string> a)
+    {
+        return Option(a, "--session");
+    }
+
     // The lines of "run FILE", each as words. "..." and '...' hold words with spaces; # starts a comment line.
     public static List<List<string>> Steps(string text)
     {
@@ -867,6 +872,7 @@ All take --json and --out FILE. Exit codes: 0 ok, 1 error, 2 timeout, 3 refused.
             case "eval":
             case "storage":
                 b.Append(Value(r, "value"));
+                Asks(b, r);
                 break;
             case "cookies":
                 if (r.TryGetProperty("cookies", out var cookies) && cookies.ValueKind == JsonValueKind.Array)

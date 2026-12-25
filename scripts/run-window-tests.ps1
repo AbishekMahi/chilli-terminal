@@ -42,6 +42,7 @@ $all = @(
   New-TestEntry "links"
   New-TestEntry "signin"
   New-TestEntry "preview" 25
+  New-TestEntry "preview-full" 240
   New-TestEntry "interface"
   New-TestEntry "activity"
   New-TestEntry "help"

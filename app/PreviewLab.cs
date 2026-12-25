@@ -430,8 +430,12 @@ partial class MainForm
                 {
                     using (var d = JsonDocument.Parse(await PvCall(c, "Network.getResponseBody", new { requestId = x.id })))
                     {
-                        body = PreviewRedact.Cap(Js(d.RootElement, "body"), MaxResult);
+                        body = Js(d.RootElement, "body");
                         coded = Tb(d.RootElement, "base64Encoded");
+                        // words without a type come coded too
+                        string words = coded ? PreviewWords.TextIn(body) : null;
+                        coded = coded && words == null;
+                        body = PreviewRedact.Cap(words ?? body, MaxResult);
                     }
                 }
                 catch (Exception) { } // there was none, or it is gone
@@ -595,7 +599,7 @@ partial class MainForm
                 pvPermits.Add("geolocation");
             }
             if (language != null)
-                await PvCall(c, "Emulation.setLocaleOverride", new { locale = language });
+                await PvLanguage(c, language);
             if (zone != null)
                 await PvCall(c, "Emulation.setTimezoneOverride", new { timezoneId = zone });
             if (device != null)
@@ -627,12 +631,39 @@ partial class MainForm
                 await PvCall(c, "Emulation.setUserAgentOverride", new { userAgent = agent, acceptLanguage = language ?? "" });
         }
 
+        string pvLanguageScript;
+
+        // The engine changes only what it tells websites (checked with version 159), so the dates and numbers of the page
+        // are switched in the page. Only for a lab tab.
+        async Task PvLanguage(CoreWebView2 c, string language)
+        {
+            if (pvLanguageScript != null)
+                await PvCall(c, "Page.removeScriptToEvaluateOnNewDocument", new { identifier = pvLanguageScript });
+            pvLanguageScript = null;
+            if (language == null)
+                return;
+            if (!Regex.IsMatch(language, "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$"))
+                throw new ActFailed("locale: a language like de-DE");
+            string code = LanguageScript + "(\"" + language + "\")";
+            using (var d = JsonDocument.Parse(await PvCall(c, "Page.addScriptToEvaluateOnNewDocument", new { source = code })))
+                pvLanguageScript = Js(d.RootElement, "identifier");
+            await PvCall(c, "Runtime.evaluate", new { expression = code });
+        }
+
+        const string LanguageScript =
+            @"(l=>{const or=a=>[a[0]===undefined?l:a[0],...a.slice(1)];
+for(const k of ['DateTimeFormat','NumberFormat','Collator','PluralRules','RelativeTimeFormat','ListFormat','Segmenter']){const C=Intl[k];
+if(C)Intl[k]=new Proxy(C,{construct:(t,a,n)=>Reflect.construct(t,or(a),n),apply:(t,s,a)=>new t(...or(a))})}
+for(const [T,ms] of [[Number,['toLocaleString']],[BigInt,['toLocaleString']],[Date,['toLocaleString','toLocaleDateString','toLocaleTimeString']]])
+for(const m of ms){const f=T.prototype[m];T.prototype[m]=function(...a){return f.apply(this,or(a))}}
+for(const [k,v] of [['language',l],['languages',Object.freeze([l])]])Object.defineProperty(Navigator.prototype,k,{get:()=>v,configurable:true})})";
+
         async Task PvLabReset(CoreWebView2 c)
         {
             pvPlaced = false;
             pvPermits.Clear();
             await c.CallDevToolsProtocolMethodAsync("Emulation.clearGeolocationOverride", "{}");
-            await c.CallDevToolsProtocolMethodAsync("Emulation.setLocaleOverride", "{}");
+            await PvLanguage(c, null);
             await c.CallDevToolsProtocolMethodAsync("Emulation.setTimezoneOverride", "{\"timezoneId\":\"\"}");
             await c.CallDevToolsProtocolMethodAsync("Emulation.setUserAgentOverride", "{\"userAgent\":\"\"}");
         }

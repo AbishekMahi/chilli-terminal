@@ -151,7 +151,8 @@ partial class MainForm
                     engine = "shared",
                     watch = pvWatcher != null,
                     error = pvLastError,
-                    keep = f.PvKeep,
+                    keep = PvKeepsHere,
+                    keepWeb = f.PvKeepWeb,
                     imported = false,
                     signed = PvSignedIn,
                     secret = pvSecret,
@@ -189,6 +190,12 @@ partial class MainForm
             switch (op)
             {
                 case "open":
+                    if (pvLab)
+                    {
+                        PvNotice("This incognito tab belongs to an agent. Open the page in a new tab.");
+                        break;
+                    }
+                    pvOpened = false; // from here on it is a tab of the user, and a page cannot close it
                     // typed: the user wrote the address, or said yes to the question about its port
                     PvOpen(
                         S("url"),

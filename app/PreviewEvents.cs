@@ -32,6 +32,16 @@ partial class MainForm
             return true;
         }
 
+        // A stopped page, or one that asked for a password, is mostly followed by the next one at once.
+        async void PvTellSoon(ulong nav, bool ok)
+        {
+            await Task.Delay(NextNavMs);
+            if (pvNavId == nav && !pvLoadWatch.IsRunning)
+                PvTellWaiters(ok);
+        }
+
+        const int NextNavMs = 700;
+
         async void PvPopupOpen(CoreWebView2NewWindowRequestedEventArgs e, CoreWebView2Deferral wait, bool byAgent)
         {
             try
@@ -46,6 +56,7 @@ partial class MainForm
                         secret = pvSecret,
                         lab = pvLab,
                         child = true,
+                        from = Tab,
                     }
                 );
                 if (a == null || Js(a.Value, "why").Length > 0 || pcore == null)

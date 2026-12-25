@@ -400,6 +400,7 @@ partial class MainForm
                         secret = pvSecret,
                         lab = pvLab,
                         child = true,
+                        from = Tab,
                     }
                 );
                 if (a == null || Js(a.Value, "why").Length > 0 || pcore != c || c == null)

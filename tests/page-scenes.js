@@ -1004,7 +1004,9 @@ const SCENES = [
       const rows = await p.ev(
         "[...document.querySelectorAll('#menu .pvsw')].map(x=>x.parentNode.textContent.trim()).join('|')",
       );
-      if (rows !== "Console and networkOff|Auto-reload on file changesOff|Let agents use the browserOff")
+      if (
+        rows !== "Console and networkOff|Auto-reload on file changesOff|Let agents use the browserOff|Stay signed inOff"
+      )
         throw new Error("menu: " + rows);
       await p.ev("[...document.querySelectorAll('#menu div')].find(d=>/Let agents/.test(d.textContent)).click()");
       await p.wait(200);
@@ -1058,6 +1060,69 @@ const SCENES = [
       await p.click(".pvdev");
       await p.ev("[...document.querySelectorAll('#menu div')].find(d=>/Tablet/.test(d.textContent)).click()");
       await p.ev("Preview.max(true)");
+      await p.wait(200);
+    },
+  },
+  {
+    // an incognito tab: marked, nothing of it is kept; the other tabs come back after a restart
+    name: "preview-incognito",
+    go: async p => {
+      await p.ev("openPreview()");
+      await p.wait(400);
+      const sid = await p.ev("active.id");
+      const state = (tab, url, more) =>
+        p.host({ t: "preview", ev: "state", sid, tab, open: true, url, title: "Page " + tab, loadMs: 5, ...more });
+      await state(1, "https://example.com/a?token=abc&x=1", { web: true });
+      await p.ev("__sent.length=0;Preview.newTab('',{secret:true})");
+      await p.wait(700);
+      if (!(await p.ev('__sent.some(m=>/"op":"secret"/.test(m)&&/"tab":2/.test(m))')))
+        throw new Error("not made secret");
+      if (
+        !/forgets everything/.test(
+          await p.ev("(document.querySelector('.pvsecret')||document.querySelector('.pv')).textContent"),
+        )
+      )
+        throw new Error(
+          "the empty tab does not say what it is: " +
+            (await p.ev("document.querySelector('.pv').innerText+JSON.stringify(Preview.tabs())")),
+        );
+      if (process.env.STOP_AT === "empty") return;
+      await state(2, "https://secret.example/", { web: true, secret: true });
+      await p.wait(900);
+      const kept = await p.ev('JSON.stringify(store.get("preview.tabs",{}))');
+      if (/secret\.example|abc/.test(kept) || !/example\.com\/a/.test(kept)) throw new Error("kept: " + kept);
+      if (await p.ev("PvBar.list().some(x=>/secret/.test(x.u))")) throw new Error("it is in the recent pages");
+      if (!/Incognito/.test(await p.ev("document.querySelector('.pvfoot,.pv').textContent")))
+        throw new Error("not marked");
+      // the session closes its preview: nothing is left
+      await p.ev("closeFile(PVP)");
+      if (await p.ev('!!store.get("preview.tabs",{})[' + sid + "]")) throw new Error("closed tabs are kept");
+      // what a restart finds: it sleeps, and the program hears of it
+      await p.ev(
+        '__sent.length=0;store.set("preview.tabs",{' +
+          sid +
+          ':{cur:1,tabs:[{u:"http://localhost:3000/",w:0,t:"Shop"},{u:"https://example.com/",w:1,t:"Example"},{u:"javascript:alert(1)",w:1,t:"bad"}]}});openPreview()',
+      );
+      await p.wait(500);
+      const names = await p.ev("Preview.tabs().map(x=>x.title+(x.on?'*':'')).join()");
+      // this stand-in for the program knows no page for the one in front
+      if (!/^Shop,[^,]+\*$/.test(names)) throw new Error("back: " + names);
+      if ((await p.ev('__sent.filter(m=>/"op":"later"/.test(m)).length')) !== 2)
+        throw new Error("the program was not told");
+      await p.ev("Preview.newTab('',{secret:true})");
+      await p.wait(300);
+      const lab = { web: true, secret: true, lab: true, agent: true, agentWeb: true };
+      await state(3, "https://secret.example/", lab);
+      await p.wait(200);
+      // what the user opens never lands in the tab that an agent sees through
+      await p.ev("__sent.length=0;Preview.go('localhost:3000')");
+      await p.wait(200);
+      if (!(await p.ev('__sent.some(m=>/"op":"open"/.test(m)&&/"tab":4/.test(m))')))
+        throw new Error("no tab of its own");
+      if (await p.ev('__sent.some(m=>/"op":"open"/.test(m)&&/"tab":3/.test(m))'))
+        throw new Error("opened for the agent");
+      await p.ev("Preview.pickTab(3)");
+      await state(3, "https://secret.example/", lab);
       await p.wait(200);
     },
   },

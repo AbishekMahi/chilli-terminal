@@ -528,6 +528,11 @@ partial class MainForm
     sealed partial class PreviewPane
     {
         // What the page of Chilli shows in place of a page that did not open, in words for a program.
+        string PvHttpError()
+        {
+            return pvHttp > 0 ? "the server answered with error " + pvHttp : "";
+        }
+
         string PvAgentError(string none = "")
         {
             return pvFail.Length > 0 ? PreviewFail.ForAgent(pvFail)
@@ -682,11 +687,11 @@ partial class MainForm
                 return r.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : "";
             }
             // A preview that sleeps opens again for the agent.
+            bool? woke = null;
             if (pcore == null && pvSleepUrl != null && t != "preview.state" && t != "preview.open")
             {
-                var awake = PvWaitNav(PvNavigateMs);
                 PvWakeUp();
-                await awake;
+                woke = await PvWaitNav(PvNavigateMs); // asked after it, because waking ends every wait before it
             }
             string res;
             // an allowed page can move the preview elsewhere, so every read asks again
@@ -830,7 +835,7 @@ partial class MainForm
                         {
                             ok,
                             url = PvAgentMayRead() ? pcore?.Source ?? "" : "(hidden: not readable by Claude)",
-                            error = ok ? "" : PvAgentError("not loaded within 20 s"),
+                            error = ok ? PvHttpError() : PvAgentError("not loaded within 20 s"),
                         }
                     );
                     break;
@@ -910,7 +915,7 @@ partial class MainForm
                             ok,
                             url = pcore?.Source ?? "",
                             title = pcore != null ? TextClean.Clean(pcore.DocumentTitle, 300) : "",
-                            error = ok ? "" : PvAgentError("not loaded within 20 s"),
+                            error = ok ? PvHttpError() : PvAgentError("not loaded within 20 s"),
                         }
                     );
                     break;
@@ -922,21 +927,25 @@ partial class MainForm
                         res = Err("no preview is open", "not_open");
                         break;
                     }
-                    var wait = PvWaitNav(PvNavigateMs);
-                    try
+                    bool ok = woke == true; // it was loaded a moment ago
+                    if (!ok)
                     {
-                        if (pcore.IsSuspended)
-                            pcore.Resume();
+                        var wait = PvWaitNav(PvNavigateMs);
+                        try
+                        {
+                            if (pcore.IsSuspended)
+                                pcore.Resume();
+                        }
+                        catch { }
+                        pcore.Reload();
+                        ok = await wait;
                     }
-                    catch { }
-                    pcore.Reload();
-                    bool ok = await wait;
                     res = JsonSerializer.Serialize(
                         new
                         {
                             ok,
                             url = PvAgentMayRead() ? pcore?.Source ?? "" : "(hidden: not readable by Claude)",
-                            error = ok ? "" : PvAgentError("not loaded within 20 s"),
+                            error = ok ? PvHttpError() : PvAgentError("not loaded within 20 s"),
                         }
                     );
                     break;

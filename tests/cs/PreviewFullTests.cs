@@ -123,6 +123,7 @@ static class PreviewFullTests
                 string F(string folder, string name)
                 {
                     string p = Path.Combine(folder, name);
+                    Directory.CreateDirectory(folder);
                     File.WriteAllText(p, "x");
                     return p;
                 }
@@ -133,7 +134,14 @@ static class PreviewFullTests
                     && PreviewWords.FileRefused(Path.Combine(root, "..", "files-elsewhere", "a.txt"), mine) != null
                     && PreviewWords.FileRefused("a.txt", mine) != null
                     && PreviewWords.FileRefused(Path.Combine(root, "none.txt"), mine) != null
-                    && PreviewWords.FileRefused(F(root, "b.txt"), new string[0]) != null;
+                    && PreviewWords.FileRefused(F(root, "b.txt"), new string[0]) != null
+                    && PreviewWords.TextIn("cmVhbA==") == "real"
+                    && PreviewWords.TextIn("AAEC") == null
+                    && PreviewWords.TextIn("no base64") == null
+                    && PreviewWords.Matcher("/(?<=a)b/") == null
+                    && PreviewWords.Matcher("/(a+)+$/")(new string('a', 5000) + "b") == false
+                    && PreviewWords.FileRefused(F(Path.Combine(root, ".codex"), "auth.json"), mine) != null
+                    && PreviewWords.FileRefused(F(Path.Combine(root, "AppData"), "a.txt"), mine) != null;
             }
         );
         T(

@@ -63,7 +63,7 @@ static class PreviewWords
         int end = s.LastIndexOf('/');
         if (s[0] != '/' || end < 2 || s.Substring(end + 1).Trim('i', 'm', 's', 'g', 'u').Length > 0)
             return line => line.Contains(s, StringComparison.OrdinalIgnoreCase);
-        var how = RegexOptions.CultureInvariant;
+        var how = RegexOptions.CultureInvariant | RegexOptions.NonBacktracking; // no pattern can hold up the window
         if (s.IndexOf('i', end) > 0)
             how |= RegexOptions.IgnoreCase;
         try
@@ -81,7 +81,24 @@ static class PreviewWords
                 }
             };
         }
-        catch (ArgumentException)
+        catch (Exception e) when (e is ArgumentException || e is NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    // The words in base64, or null when they are not plain text.
+    public static string TextIn(string base64)
+    {
+        try
+        {
+            string s = new UTF8Encoding(false, true).GetString(Convert.FromBase64String(base64));
+            foreach (char c in s)
+                if (c < ' ' && c != '\n' && c != '\r' && c != '\t')
+                    return null;
+            return s;
+        }
+        catch (Exception e) when (e is FormatException || e is ArgumentException)
         {
             return null;
         }
@@ -130,7 +147,11 @@ static class PreviewWords
                 b.Append("[^/]*");
             else
                 b.Append(s[i] == '?' ? "." : Regex.Escape(s[i].ToString()));
-        return new Regex(b.Append('$').ToString(), RegexOptions.CultureInvariant | RegexOptions.Singleline, RegexTime);
+        return new Regex(
+            b.Append('$').ToString(),
+            RegexOptions.CultureInvariant | RegexOptions.Singleline | RegexOptions.NonBacktracking,
+            RegexTime
+        );
     }
 
     // ---- Keys ----
@@ -313,7 +334,13 @@ static class PreviewWords
                 continue;
             string root = Path.GetFullPath(d).TrimEnd('\\', '/');
             if (root.Length > 2 && full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            {
+                // a session in the home folder: programs keep their sign-ins in hidden folders and AppData
+                foreach (string part in full.Substring(root.Length + 1).Split('\\', '/'))
+                    if (part[0] == '.' || part.Equals("AppData", StringComparison.OrdinalIgnoreCase) || part == "Library")
+                        return "this file may hold secrets, so agents cannot put it into a page";
                 return null;
+            }
         }
         return "only files in the folder of the session can be put into a page";
     }

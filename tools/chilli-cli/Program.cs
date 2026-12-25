@@ -520,6 +520,7 @@ The profile comes from CHILLI_PROFILE (same as the app). The CLI never starts Ch
 
     static int PreviewSteps(List<string> a)
     {
+        string session = PreviewCli.TakeSession(a);
         if (a.Count != 2)
             throw new ArgumentException("run FILE");
         List<List<string>> steps;
@@ -534,6 +535,8 @@ The profile comes from CHILLI_PROFILE (same as the app). The CLI never starts Ch
         for (int i = 0; i < steps.Count; i++)
         {
             string said = steps[i][0];
+            if (session != null && !steps[i].Contains("--session"))
+                steps[i].AddRange(new[] { "--session", session });
             int code = Preview(steps[i]);
             if (code != 0)
             {

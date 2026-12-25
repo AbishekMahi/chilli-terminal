@@ -27,6 +27,12 @@ The tabs of one session share their sign-ins, but a website never shares with a 
 
 The preview sits in the viewer pane on the right. You can resize that pane by dragging its left edge. In a narrow window (about 400 px) the pane covers the window like the file viewer does. When you switch to another session you see the preview of that session, or none. Open files, Activity and the file explorer belong to their session in the same way. Closing a session ends its preview.
 
+When you close Chilli and open it again, each session gets its tabs back; they load when you look at them. Addresses are kept without values that can be keys. Incognito tabs and tabs with imported sign-ins are not kept.
+
+## Incognito tabs
+
+… > **New incognito tab** starts without any sign-in, uses a profile of its own in memory, and forgets everything when you close it. Two incognito tabs share nothing; a window that a page opens belongs to the tab of that page. An agent can open one for its tests, and only there can it run scripts and read cookies ([BROWSER-AGENT-API.txt](BROWSER-AGENT-API.txt)). The bar below the page says so.
+
 ## Pick a part of the page and ask about it
 
 1. Press the pick button in the bar, or **Ctrl+Shift+K** (Cmd+Shift+K on a Mac).
@@ -115,6 +121,10 @@ Open risks (the full list is in [BROWSER-DESIGN.txt](BROWSER-DESIGN.txt)):
 
 … > **Stay signed in**, or **Settings > Preview**. The preview then keeps its own cookies and site data when you close it, in `%LOCALAPPDATA%\Chilli\preview-signins`. Only your Windows account can open that folder. It is still separate from Chilli's own page and from your browsers.
 
+- It counts for websites and for pages of this PC, for all sessions. The two are kept in separate profiles and never meet. Incognito tabs use neither.
+- Agents that you allowed to use the browser use the websites as you. They never get cookies or passwords.
+- Google may refuse a sign-in in a built-in browser. Chilli does not pretend to be another browser to get around that.
+- **Offer to save passwords** is a switch of its own, off by default: a page can show a password that was filled in, and an agent could use it. Saved passwords go with **Delete saved sign-ins…**.
 - Sign-ins that a site ends with the browser are kept for 30 days.
 - It runs its own browser engine, so it uses more memory while it is open.
 - **Delete saved sign-ins…** closes the preview, waits until its engine has ended and removes the whole folder. If a file is still in use Chilli says so and deletes it at the next start. Turning **Stay signed in** off deletes it too.

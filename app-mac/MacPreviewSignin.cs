@@ -23,6 +23,7 @@ partial class MainForm
 
     Task pvKeepClosing = Task.CompletedTask;
     bool? pvKeepOn;
+    bool PvKeepWeb => PvKeep; // here the yes has always covered websites
     string[] pvStores; // for websites, for pages of this Mac
 
     bool PvKeep
