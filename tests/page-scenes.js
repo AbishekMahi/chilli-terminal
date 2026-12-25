@@ -1046,6 +1046,18 @@ const SCENES = [
       await p.ev("CFG=prefMerge({...CFG,engine:{...CFG.engine,gpu:true}});applyConfig();settingsRefresh()");
       await p.wait(300);
       if ((await p.ev(sw + ".getAttribute('aria-checked')")) !== "true") throw new Error("the switch does not follow");
+      // agents in every session: asks first, only the yes sends it, and the switch follows the program
+      const ag = "document.querySelector('[aria-label=\"Agents may use the browser in every session\"]')";
+      const sent = '__sent.some(m=>/agentAlways/.test(m)&&/"on":true/.test(m))';
+      await p.ev("__sent.length=0;" + ag + ".click()");
+      await p.wait(200);
+      if (await p.ev(sent)) throw new Error("allowed without a question");
+      await p.ev("[...document.querySelectorAll('button')].find(b=>b.textContent==='Always allow').click()");
+      if (!(await p.ev(sent))) throw new Error("the yes was not sent");
+      await p.host({ t: "preview", ev: "state", sid: await p.ev("active.id"), open: false, agentAlways: true });
+      await p.wait(300);
+      if ((await p.ev(ag + ".getAttribute('aria-checked')")) !== "true")
+        throw new Error("the agent switch does not follow");
     },
   },
   {

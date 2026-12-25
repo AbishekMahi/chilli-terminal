@@ -1022,9 +1022,10 @@
       name: "Let agents see and use the preview",
       what: "Claude and other agents can open a local page in the preview of their session, read it and take pictures. A second switch lets them click and type, a third gives them the whole browser with websites and tabs. No scripts, no cookies. Windows only for now.",
       how: [
-        'All switches are off by default and count for one session. When an agent needs one, Chilli asks in "Needs you"; click Allow. Or use … > Let agents see this preview, … > Let agents click and type here, or … > Let agents use the whole browser.',
+        'All switches are off by default and count for one session unless you choose Always allow. When an agent needs one, Chilli asks in "Needs you"; click Allow. Or use … > Let agents see this preview, … > Let agents click and type here, or … > Let agents use the whole browser.',
         "Then just ask, for example: open my site in the preview, check it at phone width and fix the errors in the console. Commands for agents: chilli-cli preview help.",
         'Claude knows about it by itself. Tell Codex or another agent once: "For web pages use chilli-cli preview, see chilli-cli preview help".',
+        'To allow it once for every session, also after a restart: "Always allow" in that question, or Settings > Preview > Agents may use the browser in every session.',
         'To let agents look from the start: put "preview": {"allowAgent": true} in config.json. Clicking and typing always needs your click first.',
         'While it is on the pane shows "Agents can see this preview", "Agents can use this preview" or "Agents can use this browser"; click it to turn access off.',
         'While the preview is signed in, agents are blocked until you click "Agents blocked: signed in" and allow it; that ends when the preview closes. No call returns cookies.',
@@ -1034,6 +1035,7 @@
         "Every call is logged without content in %LOCALAPPDATA%\\Chilli\\logs\\preview-agent.log. Details: docs/BROWSER-AGENT-API.txt.",
       ],
       where: "Preview pane, … menu and footer",
+      settings: [["preview", "Agents may use the browser in every session"]],
       config: ["preview.allowAgent"],
     },
 

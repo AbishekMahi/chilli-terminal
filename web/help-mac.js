@@ -252,7 +252,10 @@
       if (e.keys) e.keys = e.keys.filter(k => !Os.KEYS[k] || Os.KEYS[k][1]);
       if (e.config) e.config = e.config.filter(k => k !== "engine.gpu" && k !== "engine.extraFlags");
       if (e.actions) e.actions = e.actions.filter(k => k !== "memFree");
-      if (e.settings) e.settings = e.settings.filter(s => s[1] !== "Smooth pages");
+      if (e.settings)
+        e.settings = e.settings.filter(
+          s => !["Smooth pages", "Agents may use the browser in every session"].includes(s[1]),
+        );
     }
     for (const r of H.FIXED_KEYS) {
       if (r[0] === "Ctrl+C with a selection") r[1] = "Select all / clear the terminal";

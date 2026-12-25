@@ -28,7 +28,9 @@ While on, the pane shows the label "Agents can see this preview" (it flashes on 
 Clicking, typing, keys and scrolling need the second switch: … menu > "Let agents click and type here". It is off by default
 and has no setting in config.json.
 The whole browser is a third switch: … menu > "Let agents use the whole browser". It includes looking, clicking and typing, and adds
-websites and the tabs of the session. Off by default, no setting in config.json, ends with the session. Without it a preview that
+websites and the tabs of the session. Off by default, no setting in config.json, ends with the session. "Always allow" in its question, or
+Settings > Preview, makes it count for every session and after a restart (%APPDATA%\Chilli\preview-agent.json, read when the window
+starts). An answer given in a session itself comes first: turning it off there keeps that session closed until it or the window ends. Without it a preview that
 shows a website is closed to agents. It does not open a preview of this PC that is signed in: that one keeps its own switch.
 Refused calls answer:  {"ok":false,"code":"disabled","error":"Agent access to the preview is off. ..."}
 When a program in a session is refused this way, the user finds the question in "Needs you", at most every ten minutes for each

@@ -944,9 +944,10 @@
       return askSafe(
         "Let agents use the whole browser?",
         name +
-          "programs running as you (such as Claude, through Chilli) can then open any website in the preview of this session, read it, take pictures, click, type, send forms and use the tabs. That includes websites where you signed in yourself in this preview: what they do there, they do as you. Text on a website can try to trick an agent, so sign in only where that is fine. They never get cookies or saved passwords. A label shows while this is on; every call is logged (without content). It ends when you turn it off or close the session.",
+          "programs running as you (such as Claude, through Chilli) can then open any website in the preview of this session, read it, take pictures, click, type, send forms and use the tabs. That includes websites where you signed in yourself in this preview: what they do there, they do as you. Text on a website can try to trick an agent, so sign in only where that is fine. They never get cookies or saved passwords. A label shows while this is on; every call is logged (without content). For this session it ends when you turn it off or close the session. Always allow counts for every session, also after a restart, until you turn it off in Settings > Preview.",
         [
           ["Cancel", null],
+          ["Always allow", "", () => send({ op: "agentAlways", on: true, sid })],
           ["Allow", "go", () => send({ op: "agent", on: true, act: true, web: true, sid })],
         ],
       );

@@ -180,27 +180,29 @@ static class PreviewSleep
     }
 }
 
-// What the user allowed agents to do in the previews that are not signed in. A yes is for one session and ends with it.
+// What the user allowed agents to do in the previews that are not signed in. A yes is for one session and ends with it, or for
+// every session until the user takes it back (Always). What was chosen in a session itself comes first.
 sealed class PreviewYes
 {
     readonly Dictionary<int, bool> act = new Dictionary<int, bool>(); // by session, true = also click and type
     readonly HashSet<int> no = new HashSet<int>();
     readonly HashSet<int> web = new HashSet<int>(); // the whole browser: websites too, and the tabs
     public bool Start; // config.json lets agents look from the start
+    public bool Always; // the whole browser in every session
 
     public bool Sees(int session)
     {
-        return act.ContainsKey(session) || Start && !no.Contains(session);
+        return act.ContainsKey(session) || (Start || Always) && !no.Contains(session);
     }
 
     public bool Acts(int session)
     {
-        return act.TryGetValue(session, out bool a) && a;
+        return act.TryGetValue(session, out bool a) ? a : Always && !no.Contains(session);
     }
 
     public bool Web(int session)
     {
-        return web.Contains(session);
+        return act.ContainsKey(session) ? web.Contains(session) : Always && !no.Contains(session);
     }
 
     // websites: only together with looking and acting
@@ -222,6 +224,37 @@ sealed class PreviewYes
         web.Remove(session);
         act.Remove(session);
         no.Remove(session);
+    }
+}
+
+// The one choice that outlives the window: agents may use the whole browser in every session. Anything unreadable is a no.
+static class PreviewAlways
+{
+    public static bool Read(string file)
+    {
+        try
+        {
+            using (var d = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(file)))
+                return d.RootElement.TryGetProperty("always", out var v) && v.ValueKind == System.Text.Json.JsonValueKind.True;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public static bool Write(string file, bool on)
+    {
+        try
+        {
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(file));
+            SafeFile.WriteAtomic(file, on ? "{\"always\":true}" : "{\"always\":false}");
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 }
 

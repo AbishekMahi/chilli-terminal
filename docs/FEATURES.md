@@ -544,16 +544,17 @@ Claude and other agents can open a local page in the preview of their session, r
 
 How to use:
 
-1. All switches are off by default and count for one session. When an agent needs one, Chilli asks in "Needs you"; click Allow. Or use … > Let agents see this preview, … > Let agents click and type here, or … > Let agents use the whole browser.
+1. All switches are off by default and count for one session unless you choose Always allow. When an agent needs one, Chilli asks in "Needs you"; click Allow. Or use … > Let agents see this preview, … > Let agents click and type here, or … > Let agents use the whole browser.
 2. Then just ask, for example: open my site in the preview, check it at phone width and fix the errors in the console. Commands for agents: chilli-cli preview help.
 3. Claude knows about it by itself. Tell Codex or another agent once: "For web pages use chilli-cli preview, see chilli-cli preview help".
-4. To let agents look from the start: put "preview": {"allowAgent": true} in config.json. Clicking and typing always needs your click first.
-5. While it is on the pane shows "Agents can see this preview", "Agents can use this preview" or "Agents can use this browser"; click it to turn access off.
-6. While the preview is signed in, agents are blocked until you click "Agents blocked: signed in" and allow it; that ends when the preview closes. No call returns cookies.
-7. What a button on your page does, it really does, also when an agent clicks it.
-8. With the whole browser allowed, agents act as you on websites where you signed in yourself in this preview, and text on a website can try to trick them. Turn it off when the work is done.
-9. Agents may open and read only localhost pages, and local files from a folder you opened in the preview yourself in this run; LAN and allowHosts pages stay yours. Websites only with the whole browser allowed.
-10. Every call is logged without content in %LOCALAPPDATA%\Chilli\logs\preview-agent.log. Details: docs/BROWSER-AGENT-API.txt.
+4. To allow it once for every session, also after a restart: "Always allow" in that question, or Settings > Preview > Agents may use the browser in every session.
+5. To let agents look from the start: put "preview": {"allowAgent": true} in config.json. Clicking and typing always needs your click first.
+6. While it is on the pane shows "Agents can see this preview", "Agents can use this preview" or "Agents can use this browser"; click it to turn access off.
+7. While the preview is signed in, agents are blocked until you click "Agents blocked: signed in" and allow it; that ends when the preview closes. No call returns cookies.
+8. What a button on your page does, it really does, also when an agent clicks it.
+9. With the whole browser allowed, agents act as you on websites where you signed in yourself in this preview, and text on a website can try to trick them. Turn it off when the work is done.
+10. Agents may open and read only localhost pages, and local files from a folder you opened in the preview yourself in this run; LAN and allowHosts pages stay yours. Websites only with the whole browser allowed.
+11. Every call is logged without content in %LOCALAPPDATA%\Chilli\logs\preview-agent.log. Details: docs/BROWSER-AGENT-API.txt.
 
 **Where:** Preview pane, … menu and footer  
 **Setting:** `preview.allowAgent`  

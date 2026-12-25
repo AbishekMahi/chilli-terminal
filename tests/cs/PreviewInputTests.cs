@@ -106,6 +106,27 @@ static class PreviewInputTests
             }
         );
         T(
+            "always: every session, but what was chosen in a session comes first; a broken file is a no",
+            () =>
+            {
+                var y = new PreviewYes { Always = true };
+                bool ok = y.Web(1) && y.Acts(1) && y.Sees(1);
+                y.Set(1, true, false);
+                ok &= y.Sees(1) && !y.Acts(1) && !y.Web(1) && y.Web(2);
+                y.Set(1, false, false);
+                ok &= !y.Sees(1) && !y.Acts(1) && !y.Web(1);
+                y.Forget(1);
+                ok &= y.Web(1);
+                y.Always = false;
+                ok &= !y.Web(1) && !y.Sees(1);
+                string f = System.IO.Path.Combine(dir, "always", "a.json");
+                ok &= !PreviewAlways.Read(f) && PreviewAlways.Write(f, true) && PreviewAlways.Read(f);
+                ok &= PreviewAlways.Write(f, false) && !PreviewAlways.Read(f);
+                System.IO.File.WriteAllText(f, "{\"always\":\"true\"");
+                return ok && !PreviewAlways.Read(f);
+            }
+        );
+        T(
             "what counts as a website: nothing of this PC, its network or the allowed hosts",
             () =>
             {

@@ -236,6 +236,7 @@ partial class MainForm
                     agent = PvAgentAllowed,
                     act = PvAgentMayAct,
                     agentWeb = f.pvYes.Web(Session),
+                    agentAlways = f.pvYes.Always,
                     panel = pvPanel,
                     engine = pvEngine,
                     watch = pvWatcher != null,

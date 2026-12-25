@@ -171,7 +171,10 @@
       if (o.ev === "state" && (!o.sid || (active && o.sid === active.id))) {
         const w = window.pvHost;
         window.pvHost = o;
-        if (window.settingsRefresh && (!w || w.keep !== o.keep || w.imported !== o.imported || w.busy !== o.busy))
+        if (
+          window.settingsRefresh &&
+          (!w || w.keep !== o.keep || w.agentAlways !== o.agentAlways || w.imported !== o.imported || w.busy !== o.busy)
+        )
           settingsRefresh();
       }
       if (/^(import|importFailed|imported|signins)$/.test(o.ev)) {

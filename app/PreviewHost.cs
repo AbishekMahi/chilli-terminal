@@ -30,7 +30,30 @@ partial class MainForm
     void PvAgentStart()
     {
         pvYes.Start = CfgBool("preview.allowAgent", false);
+        pvYes.Always = PreviewAlways.Read(PvAlwaysPath);
         PvStartPipe();
+    }
+
+    static string PvAlwaysPath => Path.Combine(Profile.RoamingDir, "preview-agent.json");
+
+    // The user clicked "Always allow", or took it back. session: where that was, its own choice ends with it.
+    void PvAgentAlways(int session, bool on)
+    {
+        if (!PreviewAlways.Write(PvAlwaysPath, on) && on)
+        {
+            PostToast("This could not be saved, so nothing was allowed");
+            return;
+        }
+        pvYes.Always = on;
+        if (session > 0)
+            pvYes.Forget(session);
+        PvAudit("switch", (on ? "on" : "off") + ", the whole browser in every session (owner)");
+        var all = new HashSet<int> { session };
+        foreach (var x in pvPanes.Keys)
+            all.Add(x.Session);
+        foreach (int s in all)
+            if (s > 0)
+                PvAgentAllTabs(s);
     }
 
     List<string> PvOwnerDirs(int session)
@@ -61,6 +84,7 @@ partial class MainForm
                 busy = pvKeepBusy,
                 agent = pvYes.Sees(session) && !PvKeep,
                 agentWeb = pvYes.Web(session),
+                agentAlways = pvYes.Always,
                 agentPaused = pvYes.Sees(session) && PvKeep,
                 url = "",
             },
@@ -92,6 +116,9 @@ partial class MainForm
                 return true;
             case "agent":
                 PvAgentSet(sid, on, r.TryGetProperty("act", out var a) && a.ValueKind == JsonValueKind.True, r);
+                return true;
+            case "agentAlways":
+                PvAgentAlways(sid, on);
                 return true;
             case "agentTab":
                 PvTabsAnswer(sid, r);
