@@ -208,6 +208,7 @@ partial class MainForm
         foreach (var p in pvPanes.Values)
             p.PvWatch(null);
         PvCleanShots(true);
+        PvCleanPicks();
     }
 
     static string PvShotsPath => Path.Combine(Profile.LocalDir, "preview-shots");

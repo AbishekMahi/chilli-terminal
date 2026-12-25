@@ -186,8 +186,35 @@ static class PreviewUrl
         return new PreviewUrlResult { Ok = false, Why = why };
     }
 
-    // allow: the result of CleanAllow.
-    public static PreviewUrlResult Check(string raw, List<string> allow)
+    // Ends of names that home and office networks use for their own computers.
+    static readonly string[] OwnNames =
+    {
+        ".local",
+        ".lan",
+        ".home",
+        ".internal",
+        ".intranet",
+        ".corp",
+        ".home.arpa",
+        ".test",
+        ".localhost",
+    };
+
+    // A site of the internet. A name without a dot is a computer of the own network.
+    static bool IsSite(string host)
+    {
+        string cls = HostClass(host);
+        if (host.Contains(':') || cls != "public" && cls != "name" || !host.Contains('.'))
+            return false;
+        foreach (var e in OwnNames)
+            if (host.EndsWith(e, StringComparison.Ordinal))
+                return false;
+        return true;
+    }
+
+    // allow: the result of CleanAllow. web: the preview shows a website, which the user opened. Then only sites are allowed and
+    // nothing of this computer or its network.
+    public static PreviewUrlResult Check(string raw, List<string> allow, bool web = false)
     {
         if (string.IsNullOrEmpty(raw))
             return Bad("empty");
@@ -201,7 +228,7 @@ static class PreviewUrl
         if (!m.Success)
             return Bad("no scheme");
         string scheme = m.Groups[1].Value.ToLowerInvariant();
-        if (scheme == "file")
+        if (scheme == "file" && !web)
             return CheckFile(raw.Substring(m.Length));
         if (scheme != "http" && scheme != "https")
             return Bad("scheme " + scheme + ": not allowed");
@@ -266,8 +293,14 @@ static class PreviewUrl
         if (port.Length > 0 && (!PortRx.IsMatch(port) || int.Parse(port) > MaxPort))
             return Bad("bad port");
         string cls = HostClass(host);
-        bool listed = Listed(host, allow);
-        if (cls != "loopback" && !listed)
+        bool listed = !web && Listed(host, allow);
+        if (web)
+        {
+            if (!IsSite(host))
+                return Bad("a website cannot open addresses of this computer or its network");
+            cls = "web";
+        }
+        else if (cls != "loopback" && !listed)
         {
             if (cls == "private")
                 return Bad("LAN address (add it to preview.allowHosts to allow it)");
@@ -364,7 +397,7 @@ static class PreviewUrl
         Dns,
     }
 
-    public static Verdict Request(string url, List<string> allow, bool allowExternal, string fileRoot, out string host)
+    public static Verdict Request(string url, List<string> allow, bool allowExternal, string fileRoot, out string host, bool web = false)
     {
         host = "";
         if (string.IsNullOrEmpty(url))
@@ -376,10 +409,12 @@ static class PreviewUrl
         )
             return Verdict.Allow;
         if (url.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
-            return FileRequest(url, fileRoot);
+            return web ? Verdict.Block : FileRequest(url, fileRoot);
         string u = AsHttp(url);
         if (u == null)
             return Verdict.Block;
+        if (web)
+            return Check(u, null, true).Ok ? Verdict.Allow : Verdict.Block;
         var r = Check(u, allow);
         if (r.Ok)
         {

@@ -1,0 +1,102 @@
+[
+ {
+  "u": "https://example.org/",
+  "ok": true
+ },
+ {
+  "u": "https://example.org",
+  "ok": true
+ },
+ {
+  "u": "http://example.com:8080/a?b=1",
+  "ok": true
+ },
+ {
+  "u": "https://8.8.8.8/",
+  "ok": true
+ },
+ {
+  "u": "http://localhost:3000/",
+  "ok": false
+ },
+ {
+  "u": "http://127.0.0.1/",
+  "ok": false
+ },
+ {
+  "u": "http://[::1]/",
+  "ok": false
+ },
+ {
+  "u": "http://a.localhost/",
+  "ok": false
+ },
+ {
+  "u": "http://192.168.1.1/",
+  "ok": false
+ },
+ {
+  "u": "http://10.0.0.5/",
+  "ok": false
+ },
+ {
+  "u": "http://169.254.169.254/latest",
+  "ok": false
+ },
+ {
+  "u": "http://0.0.0.0/",
+  "ok": false
+ },
+ {
+  "u": "http://router/",
+  "ok": false
+ },
+ {
+  "u": "http://nas.local/",
+  "ok": false
+ },
+ {
+  "u": "http://git.corp/",
+  "ok": false
+ },
+ {
+  "u": "http://x.home.arpa/",
+  "ok": false
+ },
+ {
+  "u": "http://dev.test/",
+  "ok": false
+ },
+ {
+  "u": "https://[2001:db8::1]/",
+  "ok": false
+ },
+ {
+  "u": "https://a@b.com/",
+  "ok": false
+ },
+ {
+  "u": "http://2130706433/",
+  "ok": false
+ },
+ {
+  "u": "http://127.1/",
+  "ok": false
+ },
+ {
+  "u": "https://example.org./",
+  "ok": false
+ },
+ {
+  "u": "file:///C:/a.html",
+  "ok": false
+ },
+ {
+  "u": "javascript:alert(1)",
+  "ok": false
+ },
+ {
+  "u": "ftp://example.com/",
+  "ok": false
+ }
+]

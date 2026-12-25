@@ -23,6 +23,9 @@
     blocked: 0,
     blockedHosts: [],
     external: false,
+    web: false, // it shows a website
+    before: "", // the page of this PC that led to it
+    pick: null, // {info: what was picked, q: the question, pic: with the picture}
     agent: false,
     act: false,
     engine: "",
@@ -108,13 +111,13 @@
     root = mk("div", "pv");
     els = {};
     const bar = mk("div", "pvbar");
-    els.back = ib("left", "Back", () => P.nav("back"));
+    els.back = ib("left", "Back", () => (S.back ? P.nav("back") : P.go(S.before, { typed: true })));
     els.fwd = ib("right", "Forward", () => P.nav("forward"));
     els.rel = ib("refresh", "Reload (F5 in the page)", () => P.nav(S.loading ? "stop" : "reload"));
     els.url = mk("input", "pvurl");
     els.url.spellcheck = false;
     els.url.placeholder = "localhost:5173";
-    els.url.title = "Address of a page on this computer";
+    els.url.title = "Address of a page on this computer, or of a website";
     els.url.setAttribute("aria-label", "Address");
     typed = false;
     els.url.oninput = () => {
@@ -149,6 +152,7 @@
       b.onclick = () => setPreset(k);
       els.dev.appendChild(b);
     }
+    els.pick = ib("pick", "", () => P.pick(!(S.pick && !S.pick.info)));
     els.rot = ib("rotate", "Turn the page sideways", () => {
       S.rot = !S.rot;
       store.set("preview.rot", S.rot);
@@ -159,8 +163,10 @@
     els.dbgN = mk("i", "pvn");
     els.dbg.appendChild(els.dbgN);
     els.more = ib("more", "More", e => moreMenu(e));
-    bar.append(els.back, els.fwd, els.rel, els.url, els.dev, els.rot, els.max, els.dbg, els.more);
+    bar.append(els.back, els.fwd, els.rel, els.url, els.pick, els.dev, els.rot, els.max, els.dbg, els.more);
     els.msg = mk("div", "pvmsg");
+    els.ask = mk("div", "pvask");
+    els.ask.hidden = true;
     els.stage = mk("div", "pvstage");
     els.frame = mk("div", "pvframe");
     els.ph = mk("div", "pvph");
@@ -183,7 +189,7 @@
     els.ag.onclick = () => setAgent(!S.agent);
     els.eng = mk("span", "pveng");
     foot.append(els.blk, els.eng, mk("span", "sp"), els.ag);
-    root.append(bar, els.msg, els.stage, els.dbgBox, foot);
+    root.append(bar, els.msg, els.ask, els.stage, els.dbgBox, foot);
     b.appendChild(root);
     ro = new ResizeObserver(() => P.measure());
     ro.observe(els.stage);
@@ -193,6 +199,7 @@
     drawPanel();
     layout();
     drawMax();
+    drawPick();
   }
   function unmount() {
     if (maxed) P.max(false);
@@ -263,6 +270,30 @@
     layout();
   };
   P.isMax = () => maxed;
+
+  // ---------------- pick a part of the page and ask about it ----------------
+  const withAsk = () =>
+    window.PvAsk ? Promise.resolve() : loadScript("preview-ask.js").catch(() => toast("This part could not load"));
+  function drawPick() {
+    if (!els.pick || quiet) return;
+    const on = !!S.pick,
+      l = "Pick a part of the page and ask about it (" + keyName(CFG.keys.previewPick || "") + ")";
+    els.pick.classList.toggle("on", on);
+    els.pick.title = l;
+    els.pick.setAttribute("aria-label", l);
+    els.pick.setAttribute("aria-pressed", String(on));
+    if (window.PvAsk)
+      PvAsk.draw(els.ask, S, { send, close: () => P.pick(false), again: () => P.pick(true), draw: drawPick });
+    P.measure();
+  }
+  P.pick = function (on) {
+    if (on && (!S.open || S.blank || S.fail)) return toast("Open a page first, then pick a part of it");
+    const s = S,
+      q = s.pick ? s.pick.q : "";
+    s.pick = on ? { info: null, q, pic: true, why: "", busy: false } : null;
+    send({ op: "pick", on: !!on });
+    withAsk().then(() => s === S && drawPick());
+  };
 
   // ---------------- device presets (host viewport size + zoom; nothing is injected into the page) ----------------
   function dims() {
@@ -456,7 +487,7 @@
   // ---------------- bar / banners / footer ----------------
   function drawBar() {
     if (!root || quiet) return;
-    els.back.disabled = !S.back;
+    els.back.disabled = !S.back && !(S.web && S.before);
     els.fwd.disabled = !S.fwd;
     els.rel.innerHTML = svg(S.loading ? "close" : "refresh");
     els.rel.title = S.loading ? "Stop" : "Reload";
@@ -470,14 +501,20 @@
     els.blk.textContent = S.blocked + " request" + (S.blocked > 1 ? "s" : "") + " blocked";
     els.blk.title = "Files from other sites were blocked: " + S.blockedHosts.join(", ") + ". Allow them in the … menu.";
     els.eng.textContent = S.open
-      ? (S.keep ? "Stays signed in" : S.imported ? "Signed in until you close it" : "Not signed in") +
-        (S.external ? " · other sites allowed" : "") +
+      ? (S.web
+          ? "Website, agents cannot see it"
+          : S.keep
+            ? "Stays signed in"
+            : S.imported
+              ? "Signed in until you close it"
+              : "Not signed in") +
+        (S.external && !S.web ? " · other sites allowed" : "") +
         (S.watch ? " · auto-reload" : "") +
         (S.suspended ? " · paused" : "") +
         (S.loadMs >= 0 ? " · loaded in " + S.loadMs + " ms" : "")
       : "";
     els.eng.title = els.eng.textContent;
-    els.ag.hidden = !S.agent && !S.paused;
+    els.ag.hidden = S.web || (!S.agent && !S.paused);
     els.ag.classList.toggle("off", !S.agent);
     els.ag.textContent = S.act
       ? "Agents can use this preview"
@@ -549,14 +586,10 @@
     P.measure();
   }
   function openExternal(url) {
-    choose(
-      "Open in your browser?",
-      "This address is not a local one, so it is not opened in the preview. Open it in your default browser?\n\n" + url,
-      [
-        ["Cancel", null],
-        ["Open in browser", "go", () => send({ op: "external", url })],
-      ],
-    );
+    choose("Open in your browser?", "Open this address in your default browser?\n\n" + url, [
+      ["Cancel", null],
+      ["Open in browser", "go", () => send({ op: "external", url })],
+    ]);
   }
   function moreMenu(e) {
     const m = $("#menu");
@@ -577,8 +610,10 @@
     add("Screenshot (copy PNG)", () => P.shot());
     add("Copy console log", () => P.copyLog());
     add("Auto-reload on file changes", () => setWatch(!S.watch), S.watch);
-    add("Allow files from other sites for now", () => send({ op: "allowExternal", on: !S.external }), S.external);
-    if (!Os.mac) {
+    if (!S.web)
+      add("Allow files from other sites for now", () => send({ op: "allowExternal", on: !S.external }), S.external);
+    // a website is always private and never shown to agents
+    if (!Os.mac && !S.web) {
       // not in the Mac version yet
       add("Let agents see this preview", () => setAgent(!S.agent), S.agent);
       add(
@@ -866,6 +901,8 @@
         S.blocked = o.blocked;
         S.blockedHosts = o.blockedHosts || [];
         S.external = o.external;
+        if (o.web && !S.web) S.before = was;
+        S.web = !!o.web;
         S.agent = o.agent;
         S.act = !!o.act;
         if (S.agent && window.NeedsYou) {
@@ -893,6 +930,19 @@
           /^https?:/i.test(o.url) ? [["Open in your browser", () => openExternal(o.url)]] : [],
         );
         break;
+      case "picked":
+        if (!S.pick) break;
+        S.pick.info = { ...o, size: S.preset === "fit" ? "" : S.preset };
+        S.pick.pic = !o.signed; // a page that is signed in shows more than its owner may think of
+        drawPick();
+        break;
+      case "pickEnd":
+        if (S.pick && !S.pick.info) S.pick = null;
+        drawPick();
+        break;
+      case "pickSaved":
+        if (S.pick && S.pick.saved) S.pick.saved(o.path || "");
+        break;
       case "blockedNav":
         banner(
           "warn",
@@ -901,7 +951,13 @@
             " (" +
             o.why +
             ")",
-          o.external ? [["Open in your browser", () => openExternal(o.url)]] : [],
+          o.external
+            ? [
+                // a website does not get a one-click way to a page of this PC
+                ...(S.web ? [] : [["Open here", () => P.go(o.url, { typed: true })]]),
+                ["Open in your browser", () => openExternal(o.url)],
+              ]
+            : [],
         );
         break;
       case "askPort":
@@ -1007,7 +1063,15 @@
   P.go = function (raw, o) {
     const u = previewFromInput(raw);
     if (!u) return;
-    const r = previewCheck(u, allowHosts());
+    let r = previewCheck(u, allowHosts());
+    if (!r.ok) {
+      // a website: "example.org" means https, like in every browser
+      const w = previewCheck(/^\s*http:/i.test(raw) ? u : u.replace(/^http:/, "https:"), [], true);
+      if (w.ok) {
+        r = w;
+        o = { typed: true, web: true };
+      }
+    }
     if (!r.ok) {
       banner(
         "err",

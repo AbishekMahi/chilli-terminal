@@ -4,13 +4,13 @@ Every feature of Chilli 1.6.0 (Chilli Terminal): what it is, how to use it, its 
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
-113 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
+114 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
 
 ## Contents
 
 - [Sessions](#sessions) (25)
 - [Claude](#claude) (11)
-- [Files & editor](#files--editor) (20)
+- [Files & editor](#files--editor) (21)
 - [Splits](#splits) (8)
 - [Tab strip & layout](#tab-strip--layout) (7)
 - [Search & palette](#search--palette) (4)
@@ -752,7 +752,7 @@ How to use:
 **Where:** Viewer pane (right); covers the window when it is narrow  
 **Shortcut:** `not set`  
 **Setting:** `preview`, `preview.engine`, `preview.devtools`  
-**Palette:** *Preview: open localhost…*, *Preview: reload*, *Preview: close*  
+**Palette:** *Preview: open a page…*, *Preview: reload*, *Preview: close*  
 **Help link:** `help:preview`
 
 ### Preview fills the window
@@ -768,6 +768,21 @@ How to use:
 **Shortcut:** `not set`  
 **Palette:** *Preview: fill the window*  
 **Help link:** `help:preview-max`
+
+### Pick and ask
+
+Click a part of a page in the preview, write a question, and send both to the session beside it. The agent gets the element, its styles and a picture.
+
+How to use:
+
+1. Press the pick button in the preview bar or the shortcut, then click a part of the page. Arrow up takes the part around it, Esc stops.
+2. Write what you want to know or change and press Enter. Shift+Enter makes a new line. Copy puts the question on the clipboard instead.
+3. The text leaves out what you typed into fields, but the picture shows the page as you see it. Untick it if you do not want that. The picture is deleted after a day.
+
+**Where:** Preview pane, bar  
+**Shortcut:** `not set`  
+**Palette:** *Preview: pick a part of the page and ask*  
+**Help link:** `help:preview-pick`
 
 ### Open preview chip
 
@@ -1699,6 +1714,8 @@ Pane focus, resize and zoom keys only act inside a split; elsewhere they reach y
 ### Unreleased (next version)
 
 - Preview: every session has its own. Closing the session ends it.
+- Preview: opens websites too, not only your own local pages.
+- Preview: pick a part of a page, write a question and send it to Claude, with a picture.
 - Preview: a button in the title bar, sizes for phone, tablet and desktop, and Ctrl+Shift+M for the whole window.
 - Preview: plain messages instead of the error pages of the browser. The page opens by itself when your server is up.
 - Preview: agents can open and check a local page, and click and type in it when you allow that (Windows).

@@ -552,3 +552,76 @@ body.pvside #htour {
   opacity: 0.45;
   cursor: default;
 }
+
+/* the question about a picked part */
+.pvask {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  flex: none;
+}
+.pvaskt,
+.pvaskb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.pvaskt img {
+  width: 56px;
+  height: 40px;
+  object-fit: contain;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.pvaskt .t {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+.pvaskt div.t > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pvaskt .t span {
+  color: var(--muted);
+}
+.pvask textarea {
+  resize: vertical;
+  min-height: 44px;
+  max-height: 200px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--fg);
+  font:
+    13px "Inter",
+    sans-serif;
+  outline: 0;
+}
+.pvask textarea:focus {
+  border-color: var(--accent);
+}
+.pvask .go {
+  background: var(--accent);
+  color: var(--bg);
+}
+.pvask .go:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.pvaskb label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+}
+.pvaskw {
+  color: var(--bad);
+}

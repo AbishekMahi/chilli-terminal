@@ -311,6 +311,84 @@ const SCENES = [
       );
     },
   },
+  {
+    // a typed website opens here, and a page it came from is one step back
+    name: "preview-website",
+    go: async p => {
+      const sent = () =>
+        p.ev(
+          '__sent.filter(m=>m[0]==="J").map(m=>JSON.parse(m.slice(1))).filter(o=>o.t==="preview"&&o.op==="open").map(o=>o.url+" "+!!o.web).join()',
+        );
+      await p.ev("__reply.preview=()=>null;openPreview()");
+      await p.wait(400);
+      await p.host({ t: "preview", ev: "state", open: true, url: "http://localhost:5173/" });
+      await p.ev("window.__sent.length=0;Preview.go('example.org',{typed:true})");
+      if ((await sent()) !== "https://example.org/ true") throw new Error("website: " + (await sent()));
+      await p.host({
+        t: "preview",
+        ev: "state",
+        open: true,
+        web: true,
+        url: "https://example.org/",
+        title: "Example",
+        loadMs: 300,
+      });
+      await p.ev("window.__sent.length=0");
+      await p.click('.pvbar [title="Back"]');
+      if ((await sent()) !== "http://localhost:5173/ false") throw new Error("back: " + (await sent()));
+    },
+  },
+  {
+    name: "preview-pick-wait",
+    go: async p => {
+      await p.ev("__reply.preview=()=>null;openPreview()");
+      await p.wait(400);
+      await p.host({ t: "preview", ev: "state", open: true, url: "http://localhost:5173/" });
+      await p.ev("Preview.pick(true)");
+      await p.wait(300);
+    },
+  },
+  {
+    name: "preview-pick",
+    go: async p => {
+      await p.ev("__reply.preview=()=>null;openPreview()");
+      await p.wait(400);
+      await p.host({ t: "preview", ev: "state", open: true, web: true, url: "https://example.org/", title: "Example" });
+      await p.ev("Preview.pick(true)");
+      await p.wait(300);
+      const picture = await p.ev(
+        "(()=>{const c=document.createElement('canvas');c.width=190;c.height=90;const x=c.getContext('2d');x.fillStyle='#271d6b';x.fillRect(0,0,190,90);x.fillStyle='#fff';x.fillRect(22,20,146,50);return c.toDataURL()})()",
+      );
+      await p.host({
+        t: "preview",
+        ev: "picked",
+        web: true,
+        url: "https://example.org/",
+        title: "Example",
+        picture,
+        pick: {
+          element: "a.btn.btn-primary",
+          selector: "main > a",
+          inside: "body > main",
+          text: "Start free",
+          name: "",
+          styles: "",
+          html: "",
+          x: 60,
+          y: 437,
+          w: 145,
+          h: 56,
+          vw: 1280,
+          vh: 800,
+        },
+      });
+      await p.ev(
+        "(q=>{q.value='Make this button bigger on a phone';q.dispatchEvent(new Event('input'))})(document.querySelector('.pvask textarea'))",
+      );
+      await p.wait(200);
+      if (await p.ev("document.querySelector('.pvask .go').disabled")) throw new Error("cannot send");
+    },
+  },
   ...["see", "act"].map(what => ({
     name: "preview-ask-" + what,
     go: async p => {

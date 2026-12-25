@@ -452,7 +452,7 @@ partial class MainForm
         System.Windows.Forms.Timer pvKeepT;
 
         // Also true before a kept preview is opened, so an agent cannot be the one who opens it.
-        public bool PvSignedIn => pvKept || pvImported || f.PvKeep;
+        public bool PvSignedIn => pvKept || pvImported || f.PvKeep && !pvWeb;
 
         public void PvSignChanged()
         {

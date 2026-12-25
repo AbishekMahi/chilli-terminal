@@ -224,6 +224,14 @@ partial class MainForm
         }
         var pane = PvPane(id);
         bool signed = pane?.PvSignedIn ?? PvKeep;
+        if (pane != null && pane.ShowsWebsite)
+        {
+            PvAudit(t, "refused (website) session " + id);
+            return Err(
+                "The preview shows a website now, and agents cannot see websites. The owner can pick a part of it and send it to you.",
+                "disabled"
+            );
+        }
         if (!(pane?.PvAgentAllowed ?? (pvYes.Sees(id) && !signed)))
         {
             PvAudit(t, (signed ? "refused (signed in)" : "refused (switch off)") + " session " + id);

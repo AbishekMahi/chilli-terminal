@@ -34,6 +34,7 @@ partial class MainForm
             pvAway = true,
             pvMax, // the preview fills the window, so Esc belongs to Chilli
             pvWaiting, // nothing of the page has come yet
+            pvWeb, // it shows a website: a preview of its own, and nothing of this Mac opens in it
             pvLoading;
         int pvGen,
             pvHttp; // the answer of the server when it was an error
@@ -69,6 +70,11 @@ partial class MainForm
                         : null,
                 PvReload
             );
+        }
+
+        PreviewUrlResult PvCheck(string url)
+        {
+            return PreviewUrl.Check(url, f.PvAllowHosts(), pvWeb);
         }
 
         bool PvSeen => !pvAway && !f.pvMinHidden;
@@ -125,6 +131,7 @@ partial class MainForm
                     blocked = 0,
                     blockedHosts = new string[0],
                     external = pvAllowExternal,
+                    web = pvWeb,
                     agent = false,
                     panel = pvPanel,
                     engine = "shared",
@@ -165,7 +172,7 @@ partial class MainForm
             switch (op)
             {
                 case "open":
-                    PvOpen(S("url"));
+                    PvOpen(S("url"), B("typed") && B("web"));
                     break;
                 case "rect":
                     // a hidden page keeps its last size, so that nothing in it moves
@@ -239,6 +246,15 @@ partial class MainForm
                     }
                     break;
                 }
+                case "pick":
+                    if (B("on"))
+                        PvPick();
+                    else
+                        PvPickStop();
+                    break;
+                case "pickSave":
+                    PvPickSave();
+                    break;
                 case "shot":
                     PvShot();
                     break;
@@ -274,9 +290,13 @@ partial class MainForm
 
         // ---- Open and close ----
 
-        async void PvOpen(string raw)
+        // web: the user opens a website. It gets a preview of its own, so that it never meets the pages of this Mac.
+        async void PvOpen(string raw, bool web = false)
         {
             var c = PreviewUrl.Check(raw, f.PvAllowHosts());
+            web = web && !c.Ok;
+            if (web)
+                c = PreviewUrl.Check(raw, null, true);
             if (!c.Ok)
             {
                 PvPost(
@@ -288,6 +308,11 @@ partial class MainForm
                     }
                 );
                 return;
+            }
+            if (web != pvWeb)
+            {
+                PvEnd();
+                pvWeb = web;
             }
             int gen = ++pvGen;
             pvPending = c.Url;
@@ -301,7 +326,7 @@ partial class MainForm
             try
             {
                 // "localhost" and the names of the allow list must lead to this Mac or a private network.
-                if (c.Kind == "http" && PreviewUrl.Ipv4(c.Host) == null && !c.Host.Contains(':'))
+                if (!web && c.Kind == "http" && PreviewUrl.Ipv4(c.Host) == null && !c.Host.Contains(':'))
                 {
                     bool local = c.Cls == "loopback",
                         ok;
@@ -387,7 +412,7 @@ partial class MainForm
             if (pv.Url == null || pvFail.Length > 0)
             {
                 if (pvNav.Last != null)
-                    PvOpen(pvNav.Last);
+                    PvOpen(pvNav.Last, pvWeb);
             }
             else
                 pv.Reload();
@@ -449,6 +474,7 @@ partial class MainForm
 
         void PvEnd()
         {
+            PvPickDone();
             pvRetry.Stop();
             pvGen++;
             PvWatch(null);
@@ -489,6 +515,7 @@ partial class MainForm
         public void PvClose()
         {
             PvEnd();
+            pvWeb = false;
             pvSleepUrl = null;
             pvPanel = false;
             PvState();
@@ -531,7 +558,7 @@ partial class MainForm
             if (url == null || pvCreating || pv != null)
                 return;
             pvFail = "";
-            PvOpen(url);
+            PvOpen(url, pvWeb);
         }
 
         public void PvPlace()
@@ -566,7 +593,7 @@ partial class MainForm
 
         // The block list for WebKit. First everything is blocked, then the allowed addresses are let through. The port and the slash
         // are part of the pattern, so "http://localhost:80@elsewhere/" does not match.
-        internal static string PvRuleText(IEnumerable<string> hosts, bool external, string fileRoot)
+        internal static string PvRuleText(IEnumerable<string> hosts, bool external, string fileRoot, bool web = false)
         {
             const string port = "(:[0-9]+)?/";
             var rules = new List<object>();
@@ -583,7 +610,7 @@ partial class MainForm
             const string ok = "ignore-previous-rules",
                 no = "block";
             R(".*", no);
-            if (external)
+            if (external || web)
             {
                 // Only public addresses. Other computers of the network stay blocked.
                 R("^https?://", ok);
@@ -612,15 +639,37 @@ partial class MainForm
                     R("^wss?://" + p, no);
                 }
             }
-            foreach (
-                var h in new[] { "localhost", "[a-z0-9.-]+\\.localhost", "127\\.[0-9]+\\.[0-9]+\\.[0-9]+", "\\[::1\\]" }.Concat(
-                    hosts.Select(h => h.Contains(':') ? "\\[" + h + "\\]" : h.Replace(".", "\\."))
+            if (web)
+                foreach (
+                    var p in new[]
+                    {
+                        "127\\.",
+                        "[^/:]*\\." + port, // "localhost." is localhost too
+                        "[^./:]+" + port,
+                        "[^/]*\\.localhost" + port,
+                        "[^/]*\\.lan" + port,
+                        "[^/]*\\.home" + port,
+                        "[^/]*\\.internal" + port,
+                        "[^/]*\\.intranet" + port,
+                        "[^/]*\\.corp" + port,
+                        "[^/]*\\.home\\.arpa" + port,
+                        "[^/]*\\.test" + port,
+                    }
                 )
-            )
-            {
-                R("^https?://" + h + port, ok);
-                R("^wss?://" + h + port, ok);
-            }
+                {
+                    R("^https?://" + p, no);
+                    R("^wss?://" + p, no);
+                }
+            else
+                foreach (
+                    var h in new[] { "localhost", "[a-z0-9.-]+\\.localhost", "127\\.[0-9]+\\.[0-9]+\\.[0-9]+", "\\[::1\\]" }.Concat(
+                        hosts.Select(h => h.Contains(':') ? "\\[" + h + "\\]" : h.Replace(".", "\\."))
+                    )
+                )
+                {
+                    R("^https?://" + h + port, ok);
+                    R("^wss?://" + h + port, ok);
+                }
             R("^data:", ok);
             R("^blob:", ok);
             R("^about:blank", ok);
@@ -654,7 +703,7 @@ partial class MainForm
             var w = pv;
             var allow = f.PvAllowHosts();
             var hosts = allow.Where(h => !h.StartsWith("*") && PreviewUrl.HostClass(h) != "name").Concat(pvNames);
-            string text = PvRuleText(hosts, pvAllowExternal, pvFileRoot);
+            string text = PvRuleText(hosts, pvAllowExternal, pvFileRoot, pvWeb);
             if (text == w.Rules)
             {
                 then();
@@ -811,7 +860,7 @@ partial class MainForm
                 }
                 if (a.TargetFrame != null && !a.TargetFrame.MainFrame)
                 {
-                    var v = PreviewUrl.Request(u, p.f.PvAllowHosts(), p.pvAllowExternal, p.pvFileRoot, out string h);
+                    var v = PreviewUrl.Request(u, p.f.PvAllowHosts(), p.pvAllowExternal, p.pvFileRoot, out string h, p.pvWeb);
                     decide(
                         u == "about:srcdoc" || v == PreviewUrl.Verdict.Allow || v == PreviewUrl.Verdict.Dns && p.pvNames.Contains(h)
                             ? WKNavigationActionPolicy.Allow
@@ -819,7 +868,7 @@ partial class MainForm
                     );
                     return;
                 }
-                var c = PreviewUrl.Check(u, p.f.PvAllowHosts());
+                var c = p.PvCheck(u);
                 if (a.ShouldPerformDownload)
                 {
                     decide(WKNavigationActionPolicy.Cancel);
@@ -829,6 +878,7 @@ partial class MainForm
                 if (!c.Ok && u != "about:blank")
                 {
                     decide(WKNavigationActionPolicy.Cancel);
+                    // WebKit does not say whether the user or a script clicked, so the bar asks ("Open here").
                     if (IsWeb(u) || u.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
                         p.PvPost(
                             new
@@ -857,7 +907,7 @@ partial class MainForm
                 {
                     decide(WKNavigationActionPolicy.Cancel);
                     if (c.Ok)
-                        p.f.BeginInvoke(new Action(() => p.PvOpen(u)));
+                        p.f.BeginInvoke(new Action(() => p.PvOpen(u, p.pvWeb)));
                     return;
                 }
                 Last = c.Ok ? u : Last;
@@ -917,6 +967,7 @@ partial class MainForm
             {
                 if (!Mine(w))
                     return;
+                p.PvPickDone();
                 p.pvWaiting = false;
                 p.pvRetry.Worked();
                 p.PvState();
@@ -967,6 +1018,7 @@ partial class MainForm
             {
                 if (!Mine(w))
                     return;
+                p.PvPickDone();
                 p.PvFailed(PreviewFail.Crashed);
             }
 
@@ -1225,6 +1277,142 @@ try{new PerformanceObserver(l=>{for(const e of l.getEntries()){const s=e.respons
             {
                 PvNote("Screenshot failed: " + e.Message);
             }
+        }
+
+        // ---- "Pick": the same script as on Windows (app/PreviewPicker.cs), in a world of its own ----
+
+        static string PvPicksPath => Path.Combine(Profile.LocalDir, "preview-picks");
+        int pvPickGen; // goes up when a pick starts or ends, so that a late answer does not count
+        bool pvPicking;
+        byte[] pvPickPng;
+
+        Task<string> PvRun(string body)
+        {
+            var done = new TaskCompletionSource<string>();
+            pv.CallAsyncJavaScript(
+                body,
+                null,
+                null,
+                WKContentWorld.Create("chilli-pick"),
+                (v, e) =>
+                {
+                    if (e != null)
+                        done.TrySetException(new InvalidOperationException(e.LocalizedDescription));
+                    else
+                        done.TrySetResult((v as NSString)?.ToString() ?? "");
+                }
+            );
+            return done.Task;
+        }
+
+        async void PvPick()
+        {
+            var w = pv;
+            if (w == null || !pvNavigated || pvWaiting || pvFail.Length > 0)
+            {
+                PvPickDone();
+                PvNote("Open a page first, then pick a part of it");
+                return;
+            }
+            int gen = ++pvPickGen;
+            pvPicking = true;
+            pvPickPng = null;
+            try
+            {
+                string script = await File.ReadAllTextAsync(Path.Combine(f.webDir, "preview-pick.js"));
+                if (gen != pvPickGen || pv != w)
+                    return;
+                f.win.MakeFirstResponder(w); // Esc and the arrow keys go to the page
+                var p = PreviewPick.Read(await PvRun(script + "\nreturn await chilliPick.start();"));
+                if (gen != pvPickGen || pv != w)
+                    return;
+                if (p == null)
+                {
+                    PvPickDone();
+                    return;
+                }
+                byte[] png = null;
+                try
+                {
+                    var a = p.Area(w.Bounds.Width, w.Bounds.Height);
+                    if (a != null)
+                    {
+                        var (x, y, aw, ah) = a.Value;
+                        var img = await w.TakeSnapshotAsync(new WKSnapshotConfiguration { Rect = new CGRect(x, y, aw, ah) });
+                        using (var rep = new NSBitmapImageRep(img.AsTiff()))
+                        using (var d = rep.RepresentationUsingTypeProperties(NSBitmapImageFileType.Png, new NSDictionary()))
+                            png = d.ToArray();
+                    }
+                }
+                catch { } // the words are enough
+                if (gen != pvPickGen || pv != w)
+                    return;
+                pvPickPng = png;
+                pvPicking = false;
+                pvPickGen++;
+                PvPost(
+                    new
+                    {
+                        ev = "picked",
+                        pick = p,
+                        url = PreviewRedact.Url(PvUrl),
+                        title = TextClean.Clean(w.Title ?? "", 200),
+                        web = pvWeb,
+                        signed = false,
+                        picture = png == null ? "" : "data:image/png;base64," + Convert.ToBase64String(png),
+                    }
+                );
+                f.win.MakeFirstResponder(f.web); // the question is typed in Chilli, where the page cannot read it
+            }
+            catch
+            {
+                // the page went away while the user was picking
+                if (gen == pvPickGen)
+                    PvPickDone();
+            }
+        }
+
+        async void PvPickStop()
+        {
+            bool was = pvPicking;
+            PvPickDone();
+            if (!was || pv == null)
+                return;
+            try
+            {
+                await PvRun("chilliPick.stop();");
+            }
+            catch { } // the page is gone, and the outline with it
+        }
+
+        // Picking is over without a result.
+        void PvPickDone()
+        {
+            pvPickGen++;
+            pvPickPng = null;
+            if (!pvPicking)
+                return;
+            pvPicking = false;
+            PvPost(new { ev = "pickEnd" });
+        }
+
+        void PvPickSave()
+        {
+            string path = "";
+            try
+            {
+                CleanShots(PvPicksPath, PreviewPick.KeepPictures - 1, PreviewPick.KeepMinutes);
+                if (pvPickPng != null)
+                {
+                    path = Path.Combine(PrivateFolder(PvPicksPath), "pick-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + ".png");
+                    File.WriteAllBytes(path, pvPickPng);
+                }
+            }
+            catch
+            {
+                path = ""; // the question goes without the picture
+            }
+            PvPost(new { ev = "pickSaved", path });
         }
 
         public void PvWatch(string dir)

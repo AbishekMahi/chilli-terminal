@@ -38,6 +38,8 @@ partial class MainForm
                 throw new ActFailed("the page changed, read it again (preview.text)");
             if (!PvAgentMayAct)
                 throw new ActFailed("clicking and typing was turned off");
+            if (pvPicking)
+                throw new ActFailed("the user is picking a part of the page, try again in a moment");
         }
 
         int PvRefOf(string text)

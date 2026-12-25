@@ -793,7 +793,7 @@
       where: "Viewer pane (right); covers the window when it is narrow",
       keys: ["preview"],
       config: ["preview", "preview.engine", "preview.devtools"],
-      palette: ["Preview: open localhost…", "Preview: reload", "Preview: close"],
+      palette: ["Preview: open a page…", "Preview: reload", "Preview: close"],
       tryIt: { k: "open", target: "preview" },
     },
     {
@@ -808,6 +808,20 @@
       where: "Preview pane, bar",
       keys: ["previewMax"],
       palette: ["Preview: fill the window"],
+    },
+    {
+      id: "preview-pick",
+      cat: "files",
+      name: "Pick and ask",
+      what: "Click a part of a page in the preview, write a question, and send both to the session beside it. The agent gets the element, its styles and a picture.",
+      how: [
+        "Press the pick button in the preview bar or the shortcut, then click a part of the page. Arrow up takes the part around it, Esc stops.",
+        "Write what you want to know or change and press Enter. Shift+Enter makes a new line. Copy puts the question on the clipboard instead.",
+        "The text leaves out what you typed into fields, but the picture shows the page as you see it. Untick it if you do not want that. The picture is deleted after a day.",
+      ],
+      where: "Preview pane, bar",
+      keys: ["previewPick"],
+      palette: ["Preview: pick a part of the page and ask"],
     },
     {
       id: "preview-chip",
@@ -1749,6 +1763,7 @@
     help: "Help: features",
     preview: "Localhost preview",
     previewMax: "Preview fills the window",
+    previewPick: "Pick a part of the page and ask about it",
   };
   const FIXED_KEYS = [
     ["Shift+Enter", "New line in Claude's prompt"],
@@ -1777,6 +1792,8 @@
       date: "next version",
       items: [
         "Preview: every session has its own. Closing the session ends it.",
+        "Preview: opens websites too, not only your own local pages.",
+        "Preview: pick a part of a page, write a question and send it to Claude, with a picture.",
         "Preview: a button in the title bar, sizes for phone, tablet and desktop, and Ctrl+Shift+M for the whole window.",
         "Preview: plain messages instead of the error pages of the browser. The page opens by itself when your server is up.",
         "Preview: agents can open and check a local page, and click and type in it when you allow that (Windows).",

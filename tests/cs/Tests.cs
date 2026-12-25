@@ -153,6 +153,7 @@ static class Tests
         G("ExternalUrlTests", () => ExternalUrlTests.Run(T));
         G("PreviewAgentTests", () => PreviewAgentTests.Run(T));
         G("PreviewHistoryTests", () => PreviewHistoryTests.Run(dir, T));
+        G("PreviewPickTests", () => PreviewPickTests.Run(dir, T));
         G("PreviewInputTests", () => PreviewInputTests.Run(dir, T));
         G("PreviewRulesTests", () => PreviewRulesTests.Run(dir, T));
         G("UiAgentTests", () => UiAgentTests.Run(T));

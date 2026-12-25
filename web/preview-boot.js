@@ -6,7 +6,7 @@
   "use strict";
   const REMEMBERED_FOLDERS = 50;
   const SCAN_CHARS = 8192;
-  const PK = { preview: "ctrl+shift+u", previewMax: "ctrl+shift+m" }; // the tests read this map
+  const PK = { preview: "ctrl+shift+u", previewMax: "ctrl+shift+m", previewPick: "ctrl+shift+k" }; // the tests read this map
   for (const k in PK) {
     if (!(k in DEFAULTS.keys)) DEFAULTS.keys[k] = PK[k];
     if (CFG.keys && !(k in CFG.keys)) CFG.keys[k] = PK[k];
@@ -19,6 +19,7 @@
     left: '<path d="M15 6l-6 6 6 6"/>',
     rotate: '<rect x="7" y="3" width="10" height="16" rx="2"/><path d="M3 15a9 9 0 0 0 9 6M3 15l2 3M3 15l3-1"/>',
     fit: '<path d="M4 5v14M20 5v14M7.500 12h9M10 9l-3 3 3 3M14 9l3 3-3 3"/>',
+    pick: '<path d="M4 9V5.500A1.500 1.500 0 0 1 5.500 4H9M15 4h3.500A1.500 1.500 0 0 1 20 5.500V9M9 20H5.500A1.500 1.500 0 0 1 4 18.500V15"/><path d="M11.500 11.500l8.500 3-3.700 1.800L14.500 20z"/>',
     tablet: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M11 18h2"/>',
     desktop: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8.500 20h7M12 16v4"/>',
     grow: '<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/>',
@@ -134,6 +135,10 @@
   const run0 = window.run;
   window.run = function (a) {
     if (a === "preview") return togglePreview();
+    if (a === "previewPick") {
+      if (window.Preview && V.path === PVP) return Preview.pick(true);
+      return void openPreview().then(() => V.path === PVP && window.Preview && Preview.isOpen() && Preview.pick(true));
+    }
     if (a === "previewMax") {
       if (window.Preview && V.path === PVP) return Preview.max(!Preview.isMax());
       return void openPreview().then(() => V.path === PVP && window.Preview && Preview.max(true));
@@ -149,9 +154,9 @@
         .then(S => S.askImport())
         .catch(() => {}),
     );
-    A("Preview: open localhost…", CFG.keys.preview || "", () =>
+    A("Preview: open a page…", CFG.keys.preview || "", () =>
       ask(
-        "URL to preview (localhost, 127.0.0.1, [::1], or a port like 5173)",
+        "Address to open: a site on this PC (5173, localhost:3000) or a website",
         (askDef = detected() || lastUrl() || "http://localhost:5173/"),
         u => {
           if (u && u.trim()) openPreview(u.trim(), { typed: u.trim() !== askDef });
@@ -160,6 +165,7 @@
     );
     if (window.Preview && Preview.isOpen()) {
       A("Preview: fill the window", CFG.keys.previewMax || "", () => run("previewMax"));
+      A("Preview: pick a part of the page and ask", CFG.keys.previewPick || "", () => run("previewPick"));
       A("Preview: reload", "preview", () => Preview.nav("reload"));
       A("Preview: close", "preview", () => closeFile(PVP));
       A("Preview: screenshot", "copies a PNG", () => Preview.shot());

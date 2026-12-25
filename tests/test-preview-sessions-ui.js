@@ -27,7 +27,7 @@ const pages = async () =>
   (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).filter(
     p => p.type === "page" && !/^https:\/\/app\.term\//.test(p.url),
   );
-async function inPage(url, expression, method = "Runtime.evaluate") {
+async function inPage(url, expression, method = "Runtime.evaluate", more) {
   const p = (await pages()).find(x => x.url.startsWith(url));
   if (!p) throw new Error("no preview page at " + url);
   const ws = new WebSocket(p.webSocketDebuggerUrl);
@@ -38,7 +38,9 @@ async function inPage(url, expression, method = "Runtime.evaluate") {
   const answer = new Promise(res => {
     ws.onmessage = e => res(JSON.parse(e.data));
   });
-  ws.send(JSON.stringify({ id: 1, method, params: expression ? { expression, returnByValue: true } : {} }));
+  ws.send(
+    JSON.stringify({ id: 1, method, params: expression ? { expression, returnByValue: true, ...more } : more || {} }),
+  );
   const r = await Promise.race([answer, sleep(3000)]);
   ws.close();
   return r && r.result && r.result.result && r.result.result.value;
@@ -202,6 +204,75 @@ async function inPage(url, expression, method = "Runtime.evaluate") {
       await until(async () => (await shown()) && (await ev("Preview.url()")) === site + "/"),
       await ev("Preview.url()"),
     );
+
+    // pick a part of the page and ask about it
+    const box = q => ev("(document.querySelector('.pvask " + q + "')||{}).textContent||''");
+    const clickPage = async (url, sel) => {
+      const at = await inPage(
+        url,
+        "(()=>{const r=document.querySelector('" +
+          sel +
+          "').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()",
+      );
+      for (const type of ["mouseMoved", "mousePressed", "mouseReleased"])
+        await inPage(url, null, "Input.dispatchMouseEvent", {
+          type,
+          x: at[0],
+          y: at[1],
+          button: type === "mouseMoved" ? "none" : "left",
+          clickCount: 1,
+        });
+    };
+    await ev("Preview.go('" + form + "');true");
+    await until(async () => (await pages()).some(p => p.url.startsWith(form)));
+    await sleep(800);
+    await ev("run('previewPick');true");
+    await until(async () => /Click a part/.test(await box(".t")));
+    await sleep(700);
+    await clickPage(form, "button");
+    ok("pick: the button is named", await until(async () => /^button/.test(await box("b"))), await box("b"));
+    ok("pick: with a picture", await ev("(i=>!!i&&i.naturalWidth>20)(document.querySelector('.pvask img'))"));
+    await ev(
+      "(q=>{q.value='Why?';q.dispatchEvent(new Event('input'))})(document.querySelector('.pvask textarea'));document.querySelector('.pvask .go').click();true",
+    );
+    ok("pick: a plain shell gets nothing typed", await until(async () => /No Claude/.test(await box(".pvaskw")), 9000));
+    await ev("Preview.pick(false);true");
+
+    // a website, when this computer is online
+    const online = await fetch("https://example.com/").then(
+      r => r.ok,
+      () => false,
+    );
+    if (!online) console.log("NOT RUN: websites (offline)");
+    else {
+      await ev("Preview.go('example.com',{typed:true});true");
+      ok(
+        "website: opens",
+        await until(async () => (await shown()) && (await ev("Preview.url()")) === "https://example.com/"),
+      );
+      ok("website: the local page is gone", !(await pages()).some(p => p.url.startsWith(form)));
+      const r = await agent.call(profile, { t: "preview.text", session: b });
+      ok("website: agents cannot read it", r.ok === false && /website/.test(r.error || ""), r);
+      await inPage("https://example.com/", "location.href='" + site + "/';1");
+      await sleep(700);
+      ok("website: cannot open a page of this PC", (await ev("Preview.url()")) === "https://example.com/");
+      ok(
+        "website: cannot load from this PC",
+        (await inPage(
+          "https://example.com/",
+          "fetch('" + site + "/').then(()=>'loaded',()=>'blocked')",
+          "Runtime.evaluate",
+          {
+            awaitPromise: true,
+          },
+        )) !== "loaded",
+      );
+      await ev("Preview.go('" + site + "/');true");
+      ok(
+        "back to a local page",
+        await until(async () => (await shown()) && (await ev("Preview.url()")) === site + "/"),
+      );
+    }
 
     await ev("window.confirmClose=0;closeTab(active);true");
     await sleep(800);

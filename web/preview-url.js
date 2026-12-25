@@ -11,7 +11,9 @@
      file: file:///C:/... only, a plain local-drive path (isPlainFilePath: no UNC, no device names) ending in .html, .htm
        or .svg.
    Private LAN addresses (10/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10, fc00::/7, fe80::/10) and 0.0.0.0/8 are
-   refused unless preview.allowHosts lists them. Public addresses are never on the allow-list. */
+   refused unless preview.allowHosts lists them. Public addresses are never on the allow-list.
+   Websites: check(raw, allow, true) allows only sites of the internet and nothing of this computer or its network. The user
+   opens one by typing its address or saying yes to it; the preview is then a separate one. */
 (function (root) {
   "use strict";
   const MAX = 2048;
@@ -99,7 +101,12 @@
 
   const bad = why => ({ ok: false, why });
   // check(raw, allowHosts) -> {ok:true, kind:"http"|"file", url, host, port, cls, listed, path?} | {ok:false, why}
-  function check(raw, allowHosts) {
+  const OWN_NAMES = /\.(local|lan|home|internal|intranet|corp|home\.arpa|test|localhost)$/;
+  function isSite(host) {
+    const c = hostClass(host);
+    return !host.includes(":") && (c === "public" || c === "name") && host.includes(".") && !OWN_NAMES.test(host);
+  }
+  function check(raw, allowHosts, web) {
     if (typeof raw !== "string" || !raw.length) return bad("empty");
     if (raw.length > MAX) return bad("too long");
     if (/[^\x21-\x7e]/.test(raw)) return bad("spaces, control or non-ASCII characters");
@@ -107,7 +114,7 @@
     const m = /^([A-Za-z][A-Za-z0-9+.-]*):/.exec(raw);
     if (!m) return bad("no scheme");
     const scheme = m[1].toLowerCase();
-    if (scheme === "file") return checkFile(raw.slice(m[0].length));
+    if (scheme === "file" && !web) return checkFile(raw.slice(m[0].length));
     if (scheme !== "http" && scheme !== "https") return bad("scheme " + scheme + ": not allowed");
     let rest = raw.slice(m[0].length);
     if (rest.includes("\\")) return bad("backslash");
@@ -150,8 +157,10 @@
       if (!/^[1-9][0-9]{0,4}$/.test(port) || +port > 65535) return bad("bad port");
     }
     const cls = hostClass(host);
-    const isListed = listed(host, allow);
-    if (cls !== "loopback" && !isListed) {
+    const isListed = !web && listed(host, allow);
+    if (web) {
+      if (!isSite(host)) return bad("a website cannot open addresses of this computer or its network");
+    } else if (cls !== "loopback" && !isListed) {
       if (cls === "private") return bad("LAN address (add it to preview.allowHosts to allow it)");
       if (cls === "unspecified") return bad("0.0.0.0 is not a real address");
       return bad("not a local address: open it in your browser");
@@ -163,7 +172,7 @@
       url: scheme + "://" + hb + (port ? ":" + port : "") + tail,
       host,
       port: port ? +port : scheme === "https" ? 443 : 80,
-      cls: isListed && cls !== "loopback" ? "listed" : cls,
+      cls: web ? "web" : isListed && cls !== "loopback" ? "listed" : cls,
       listed: isListed,
     };
   }

@@ -1,22 +1,33 @@
 # Localhost preview
 
-The preview is a pane next to your terminal that shows **one local web app**: your dev server on `localhost`, `127.0.0.1` or `[::1]`, or a local `.html` file. It comes with a small console / network panel. You can also let an agent look at it and use it. **Every session has its own preview**: a page you open in one session never shows in another.
+The preview is a pane next to your terminal that shows a web page: a website, or your own dev server on `localhost`, `127.0.0.1` or `[::1]`, or a local `.html` file. It comes with a small console / network panel. You can also let an agent look at it and use it. **Every session has its own preview**: a page you open in one session never shows in another.
 
-It is **not a general browser**. It has no other websites, no extensions and no downloads. Any other address is offered to your normal browser, and only after you confirm.
+It is not a full browser: it has no extensions, no downloads and no saved passwords.
 
 ## Open it
 
-- Click the globe in the title bar, press **Ctrl+Shift+U**, or run **Preview: open localhost…** from the palette (Ctrl+Shift+P).
+- Click the globe in the title bar, press **Ctrl+Shift+U**, or run **Preview: open a page…** from the palette (Ctrl+Shift+P).
 - Type an address in the URL bar and press Enter. All of these work:
   - `5173` or `:5173` (becomes `http://localhost:5173/`)
   - `localhost:3000/app`
   - `http://127.0.0.1:8080/`
   - `https://localhost:8443/`
   - `C:\site\index.html`
+  - `example.org` or any other website (becomes `https://`)
 - When a terminal prints a local URL (for example Vite's `Local: http://localhost:5173/`), a small **Preview localhost:5173** chip appears in the status bar. Click it to open the preview. The chip never opens anything by itself; × hides it until a new URL is printed.
 - The last URL you used is remembered for each session folder.
 
 The preview sits in the viewer pane on the right. You can resize that pane by dragging its left edge. In a narrow window (about 400 px) the pane covers the window like the file viewer does. When you switch to another session you see the preview of that session, or none. Closing a session ends its preview.
+
+## Pick a part of the page and ask about it
+
+1. Press the pick button in the bar, or **Ctrl+Shift+K** (Cmd+Shift+K on a Mac).
+2. Point at the page and click. **Arrow up** takes the part around it, **arrow down** goes back, **Enter** picks, **Esc** stops. The page does not get your click.
+3. Write your question and press **Enter** (**Shift+Enter** makes a new line).
+
+The session beside the preview gets your question, the address and size of the page, the element with its CSS selector, text, styles and the start of its HTML, and the path of a picture. If the session holds text you have not sent, or asks you something, Chilli says so and types nothing. **Copy** puts the same text on the clipboard.
+
+What you typed into fields is not in the text, and neither is the end of addresses after `?`. The picture shows the page as you see it, so look at it before you send. An `@` in text of the page becomes `(at)`, so that a page cannot make the agent open a file. The picture is made when you pick and written to a private folder (`preview-picks`) only when you send; pictures older than a day are deleted. On a signed-in page of this computer the picture is off until you tick it. The picker runs in a world of its own inside the page, only while you pick, and leaves nothing behind.
 
 ## When a page does not open
 
@@ -35,8 +46,9 @@ Click a `localhost`, `127.x` or `[::1]` link in a session, a Markdown or text fi
 | Control | What it does |
 |---|---|
 | ‹ › ⟳ | Back, forward, reload (stop while loading) |
-| URL bar | Only local addresses (see "What is blocked"). A refused address shows the reason. |
+| URL bar | A local address or a website. A refused address shows the reason. |
 | Fit, Phone, Tablet, Desktop | The width of the preview, 400×860, 820×1180 or 1440×900. Other sizes: … > **Custom size…** |
+| Pick | Click a part of the page and ask about it |
 | Rotate | Swaps width and height (device sizes only) |
 | `>_` | Console and network panel; the red number counts errors |
 | … | Open in your browser, Screenshot, Copy console log, Auto-reload, Allow external resources, Let agents see this preview, Let agents click and type here, Stay signed in, Import sign-ins from a file…, Delete saved sign-ins…, Close |
@@ -66,12 +78,13 @@ The capture only runs while the panel is open (or while Agent access is on), so 
 ## What is blocked (privacy and safety)
 
 - **Its own browsing profile.** The preview uses a separate, private (InPrivate) profile for each session. It cannot see the cookies, logins, cache or storage of Chilli's own page or of your real browsers (Edge, Chrome …), and they cannot see its data. Nothing is kept after you close the preview, unless you turn on **Stay signed in** (see below).
-- **Only local addresses.** Allowed:
+- **Websites** open only when you type the address or click a link to it (on a Mac a bar asks first when a local page leads there). A website gets a new private preview, also when you stay signed in for local pages. It cannot open or load anything of this computer or its network, and agents cannot see it: they get only what you pick and send. A page that sends you to a website by itself is stopped, and a bar offers **Open here**. A website never gets such a button for an address of this PC: type it yourself.
+- **Local addresses.** Allowed:
   - `http(s)://localhost`, `*.localhost`, `127.x.x.x` and `[::1]` on any port
   - local `.html`, `.htm` and `.svg` files on a local drive
   - hosts you add to `preview.allowHosts`
-- **Refused:** every other website, LAN addresses (`192.168.x.x`, `10.x`, …), `0.0.0.0`, network shares, and odd address forms that hide another host (`http://localhost@evil.com`, `http://2130706433`, …).
-- **Links, redirects and new windows** to other addresses are blocked. A bar offers **Open in your browser** and shows the real address before anything opens.
+- **Refused:** LAN addresses (`192.168.x.x`, `10.x`, …), `0.0.0.0`, network shares, and odd address forms that hide another host (`http://localhost@evil.com`, `http://2130706433`, …).
+- **Redirects and new windows** that you did not click are blocked when they lead somewhere else. A bar shows the real address and offers **Open here** and **Open in your browser**.
 - **Requests to other hosts** (CDN scripts, fonts, analytics) are blocked by default and counted in the **N requests blocked** badge. … > **Allow external resources (CDNs) this session** lets them load until the preview closes. Page navigation stays local, and LAN addresses stay blocked.
 - **Always off:**
   - downloads
@@ -87,7 +100,8 @@ The capture only runs while the panel is open (or while Agent access is on), so 
 
 Open risks (the full list is in [BROWSER-DESIGN.txt](BROWSER-DESIGN.txt)):
 - WebSocket connections from your page to other hosts cannot be blocked.
-- With **Allow external resources** on, outside host names are not checked for pointing at your LAN.
+- A website can try a WebSocket to a server on this PC, as in every browser. Most dev servers refuse that.
+- For websites, and with **Allow external resources** on, outside host names are not checked for pointing at your LAN.
 
 ## Staying signed in (off by default)
 

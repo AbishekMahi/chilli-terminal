@@ -296,7 +296,7 @@ async function until(c, expr, ms = 8000) {
         for (const [u, why] of [
           ["http://localhost@evil.com/", /user name or password/],
           ["http://2130706433/", /non-canonical/],
-          ["https://example.com/", /not a local address/],
+          ["http://192.168.1.1/", /LAN address/],
           ["javascript:alert(1)", /not allowed/],
         ]) {
           await c.evaluate("Preview.go(" + JSON.stringify(u) + ");true");

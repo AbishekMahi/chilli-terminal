@@ -43,7 +43,8 @@ partial class MainForm
             pvCdpOn,
             pvClosing,
             pvNavigated, // false while the open preview is still empty
-            pvWaiting; // nothing of the page has come yet
+            pvWaiting, // nothing of the page has come yet
+            pvWeb; // it shows a website: always private, nothing of this PC opens in it, and agents cannot see it
         string pvEngine = "",
             pvFileRoot,
             pvLastError = "",
@@ -78,6 +79,12 @@ partial class MainForm
             );
         }
 
+        PreviewUrlResult PvCheck(string url)
+        {
+            return PreviewUrl.Check(url, f.PvAllowHosts(), pvWeb);
+        }
+
+        public bool ShowsWebsite => pvWeb;
         public string ProfileName { get; private set; }
         public bool Awake => pcore != null || pvCreating;
 
@@ -104,8 +111,8 @@ partial class MainForm
         }
 
         // A signed-in preview needs a yes of its own (app/PreviewSignin.cs).
-        public bool PvAgentAllowed => PvSignedIn ? pvSignOk : f.pvYes.Sees(Session);
-        bool PvAgentMayAct => PvSignedIn ? pvSignOk && pvSignAct : f.pvYes.Acts(Session);
+        public bool PvAgentAllowed => !pvWeb && (PvSignedIn ? pvSignOk : f.pvYes.Sees(Session));
+        bool PvAgentMayAct => !pvWeb && (PvSignedIn ? pvSignOk && pvSignAct : f.pvYes.Acts(Session));
         bool pvFreshFirst; // frames of the page may be older than the yes, so agents wait until it was loaded again
 
         void PvPost(object o)
@@ -152,6 +159,7 @@ partial class MainForm
                     blocked = pvBlocked,
                     blockedHosts = pvBlockedHosts.ToArray(),
                     external = pvAllowExternal,
+                    web = pvWeb,
                     agent = PvAgentAllowed,
                     act = PvAgentMayAct,
                     panel = pvPanel,
@@ -202,7 +210,7 @@ partial class MainForm
             {
                 case "open":
                     // typed: the user wrote the address, or said yes to the question about its port
-                    PvOpen(S("url"), B("typed") ? PvBy.UserYes : PvBy.User);
+                    PvOpen(S("url"), B("typed") ? PvBy.UserYes : PvBy.User, B("web"));
                     break;
                 case "wake":
                     PvWakeUp();
@@ -255,6 +263,15 @@ partial class MainForm
                     }
                     break;
                 }
+                case "pick":
+                    if (B("on"))
+                        PvPick();
+                    else
+                        PvPickStop();
+                    break;
+                case "pickSave":
+                    PvPickSave();
+                    break;
                 case "shot":
                     PvUserShot();
                     break;
@@ -341,9 +358,13 @@ partial class MainForm
 
         string pvGoing;
 
-        async void PvOpen(string raw, PvBy by)
+        // web: the user opens a website. It gets a preview of its own, so that it never meets the pages of this PC.
+        async void PvOpen(string raw, PvBy by, bool web = false)
         {
             var chk = PreviewUrl.Check(raw, f.PvAllowHosts());
+            web = web && !chk.Ok && (by == PvBy.UserYes || by == PvBy.Reopen);
+            if (web)
+                chk = PreviewUrl.Check(raw, null, true);
             if (!chk.Ok)
             {
                 PvRefuse(TextClean.Clean(raw, 300), chk.Why);
@@ -361,10 +382,10 @@ partial class MainForm
                 PvRefuse(chk.Url, "the saved sign-ins are being changed, try again in a moment");
                 return;
             }
-            if (!byAgent && by != PvBy.Reopen)
+            if (!byAgent && by != PvBy.Reopen && !web)
             {
                 // Cookies are shared by all ports of a host. In a signed-in preview a link to a port that is new in this run asks first.
-                if (f.pvOrigins.MustAsk(chk, PvSignedIn, by == PvBy.UserYes))
+                if (f.pvOrigins.MustAsk(chk, pvWeb ? f.PvKeep : PvSignedIn, by == PvBy.UserYes))
                 {
                     PvState();
                     PvPost(
@@ -380,6 +401,15 @@ partial class MainForm
                 }
                 PvNoteOwnerFile(chk);
                 f.pvOrigins.Note(chk);
+            }
+            if (web != pvWeb)
+            {
+                PvEnd();
+                pvWeb = web;
+                if (pvCreating)
+                    await pvCreateTask;
+                if (pvWeb != web)
+                    return; // another address was opened meanwhile
             }
             // Looked up while the web view starts, so the window never waits for it.
             var local = chk.Kind == "http" && chk.Cls == "loopback" ? LocalhostIsLoopback() : Task.FromResult(true);
@@ -405,7 +435,7 @@ partial class MainForm
             string go = pvPendingUrl;
             pvPendingUrl = null; // after two quick opens only the last address counts
             if (go != null)
-                PvNavigate(PreviewUrl.Check(go, f.PvAllowHosts()));
+                PvNavigate(PvCheck(go));
         }
 
         Task<bool> pvCreateTask;
@@ -429,7 +459,7 @@ partial class MainForm
             pvFail = "";
             PvState();
             f.PvStartPipe();
-            bool keep = f.PvKeep;
+            bool keep = f.PvKeep && !pvWeb;
             try
             {
                 pvEngine = keep || f.CfgStr("preview.engine", "shared") == "separate" ? "separate" : "shared";
@@ -459,7 +489,7 @@ partial class MainForm
                 var opts = env.CreateCoreWebView2ControllerOptions();
                 opts.ProfileName = ProfileName; // not the profile of Chilli's own page
                 opts.IsInPrivateModeEnabled = !keep; // private: nothing stays on the disk
-                if (pvClosing || keep != f.PvKeep)
+                if (pvClosing || keep != (f.PvKeep && !pvWeb))
                     return false;
                 var w = new WebView2 { Visible = false, DefaultBackgroundColor = Color.White };
                 f.Controls.Add(w);
@@ -588,7 +618,7 @@ partial class MainForm
             pvSleepUrl = null;
             pvFail = "";
             if (!PvSignedIn || f.pvOrigins.Has(PreviewUrl.Check(url, f.PvAllowHosts())))
-                PvOpen(url, PvBy.Reopen);
+                PvOpen(url, PvBy.Reopen, pvWeb);
             else
                 PvState();
         }
@@ -643,6 +673,17 @@ partial class MainForm
                 && PreviewUrl.AgentSubBlocked(url, f.PvAllowHosts());
         }
 
+        // The user clicked a link to a website in a page of this PC: it opens here too. What a page does by itself, and what an agent
+        // clicks, does not. The other way round the user is asked, because a website must not lead into this PC.
+        bool PvFollow(string url, bool userClicked)
+        {
+            if (pvWeb || pvActing || !userClicked || !PreviewUrl.Check(url, null, true).Ok)
+                return false;
+            // not from inside an event of the web view that ends now
+            f.BeginInvoke(new Action(() => PvOpen(url, PvBy.UserYes, true)));
+            return true;
+        }
+
         void PvNavigate(PreviewUrlResult chk)
         {
             if (pcore == null || chk == null || !chk.Ok)
@@ -666,6 +707,7 @@ partial class MainForm
         // Ends the page and its web view. The address may stay for later (PvSleep).
         void PvEnd()
         {
+            PvPickDone();
             pvClosing = true;
             pvPendingUrl = null;
             PvWatch(null);
@@ -718,6 +760,7 @@ partial class MainForm
         public void PvClose()
         {
             PvEnd();
+            pvWeb = false;
             pvSleepUrl = null;
             pvPanel = false;
             PvState();
@@ -880,11 +923,13 @@ partial class MainForm
                 var chk =
                     pvActing && e.Uri != "about:blank"
                         ? PreviewUrl.AgentCheck(e.Uri, f.PvAllowHosts(), f.PvOwnerDirs(Session))
-                        : PreviewUrl.Check(e.Uri, f.PvAllowHosts());
+                        : PvCheck(e.Uri);
                 if (!chk.Ok && e.Uri != "about:blank")
                 {
                     e.Cancel = true;
                     pvRefusedNav = e.NavigationId;
+                    if (PvFollow(e.Uri, e.IsUserInitiated && !e.IsRedirected))
+                        return;
                     PvPost(
                         new
                         {
@@ -920,13 +965,14 @@ partial class MainForm
                 pvFirst = false;
                 pvFreshFirst = false;
                 pvRefs.Clear();
+                PvPickDone();
                 PvState();
             };
             c.FrameNavigationStarting += (s, e) =>
             {
                 if (e.Uri == "about:blank" || e.Uri == "about:srcdoc")
                     return;
-                if (!PreviewUrl.Check(e.Uri, f.PvAllowHosts()).Ok || PvAgentSubBlocked(e.Uri, false))
+                if (!PvCheck(e.Uri).Ok || PvAgentSubBlocked(e.Uri, false))
                 {
                     e.Cancel = true;
                     PvNoteBlocked(e.Uri);
@@ -936,10 +982,10 @@ partial class MainForm
             {
                 // Never a second window: what is allowed opens here, the rest is offered to the browser of the system.
                 e.Handled = true;
-                var chk = PreviewUrl.Check(e.Uri, f.PvAllowHosts());
+                var chk = PvCheck(e.Uri);
                 if (chk.Ok)
                     PvNavigate(chk);
-                else
+                else if (!PvFollow(e.Uri, e.IsUserInitiated))
                     PvPost(
                         new
                         {
@@ -1181,7 +1227,7 @@ partial class MainForm
                 PvBlockRequest(e, env, BlockedText + " (Claude can read this page)");
                 return;
             }
-            var v = PreviewUrl.Request(url, f.PvAllowHosts(), pvAllowExternal, pvFileRoot, out string host);
+            var v = PreviewUrl.Request(url, f.PvAllowHosts(), pvAllowExternal, pvFileRoot, out string host, pvWeb);
             if (v == PreviewUrl.Verdict.Allow || env == null)
                 return;
             if (v == PreviewUrl.Verdict.Block)
