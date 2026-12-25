@@ -15,6 +15,11 @@ partial class MainForm
     const int MaxOwnerDirs = 50;
     CoreWebView2Environment pvSepEnv; // only when config.json has "preview.engine": "separate"
     readonly PreviewYes pvYes = new PreviewYes(); // only a click of the user in Chilli's page changes it
+
+    // websites that agents use: does the name stand for the internet?
+    readonly Dictionary<string, KeyValuePair<bool, DateTime>> pvPublic = new Dictionary<string, KeyValuePair<bool, DateTime>>(
+        StringComparer.OrdinalIgnoreCase
+    );
     readonly Dictionary<string, KeyValuePair<bool, DateTime>> pvDns = new Dictionary<string, KeyValuePair<bool, DateTime>>(
         StringComparer.OrdinalIgnoreCase
     );
@@ -55,6 +60,7 @@ partial class MainForm
                 signed = PvKeep,
                 busy = pvKeepBusy,
                 agent = pvYes.Sees(session) && !PvKeep,
+                agentWeb = pvYes.Web(session),
                 agentPaused = pvYes.Sees(session) && PvKeep,
                 url = "",
             },
@@ -87,6 +93,9 @@ partial class MainForm
             case "agent":
                 PvAgentSet(sid, on, r.TryGetProperty("act", out var a) && a.ValueKind == JsonValueKind.True, r);
                 return true;
+            case "agentTab":
+                PvTabsAnswer(sid, r);
+                return true;
             case "gone":
                 pvYes.Forget(sid);
                 pvOwnerDirs.Remove(sid);
@@ -108,7 +117,16 @@ partial class MainForm
         if (session <= 0)
             return;
         int gen = r.TryGetProperty("gen", out var g) && g.ValueKind == JsonValueKind.Number && g.TryGetInt32(out int x) ? x : -1;
+        bool web = on && act && r.TryGetProperty("web", out var w) && w.ValueKind == JsonValueKind.True;
         var p = PvPane(session);
+        // the whole browser does not include a preview of this PC that is signed in: that one keeps its own switch
+        if (web)
+        {
+            pvYes.Set(session, true, true, true);
+            PvAudit("switch", "on, the whole browser session " + session + " (owner)");
+            PvAgentAllTabs(session);
+            return;
+        }
         if (!on || !(p?.PvSignedIn ?? PvKeep))
             pvYes.Set(session, on, on && act);
         PvAudit("switch", (on ? (act ? "on, may act" : "on") : "off") + " session " + session + " (owner)");
@@ -116,6 +134,17 @@ partial class MainForm
             PvIdleState(session);
         else
             p.PvAgentChanged(on, on && act, gen);
+        PvAgentAllTabs(session, p);
+    }
+
+    // The other tabs of the session show and follow the switch too.
+    void PvAgentAllTabs(int session, PreviewPane but = null)
+    {
+        if (PvPane(session) == null)
+            PvIdleState(session, PvTab(session));
+        foreach (var x in pvPanes)
+            if (x.Key.Session == session && x.Value != but)
+                x.Value.PvAgentYesChanged(pvYes.Sees(session));
     }
 
     string PvEngineFlags()

@@ -79,8 +79,8 @@ partial class MainForm
             }
         }
 
-        // What a signed-in preview does before the user allowed agents stays hidden from them for good.
-        bool PvAgentMayTag => !PvSignedIn || PvAgentAllowed;
+        // What a website or a signed-in preview does before the user allowed agents stays hidden from them for good.
+        bool PvAgentMayTag => !PvSignedIn && !pvWeb || PvAgentAllowed;
 
         static string Now()
         {
@@ -214,6 +214,19 @@ partial class MainForm
         }
 
         // Follows every request until it ends. Only failed, blocked and slow ones go into the log, without headers or content.
+        bool pvLocalAnswer; // a part of the website came from this PC or its network after all, so agents do not see the page
+
+        // A name can point somewhere else between the look-up and the request, so the address that answered is checked too.
+        // A proxy on this PC looks the same: agents then cannot use websites, the user can.
+        void PvWhoAnswered(JsonElement response)
+        {
+            if (!pvWeb || Js(response, "statusText") == BlockedText || !IsHttp(Js(response, "url")))
+                return;
+            string ip = Js(response, "remoteIPAddress").Trim('[', ']');
+            if (IPAddress.TryParse(ip, out var a) && !PreviewUrl.AddressesPublic(new[] { a }))
+                pvLocalAnswer = true;
+        }
+
         void PvOnNet(string kind, string json)
         {
             try
@@ -251,6 +264,8 @@ partial class MainForm
                             PvHist.HideRequests(new[] { id });
                         return;
                     }
+                    if (kind == "resp")
+                        PvWhoAnswered(Jo(r, "response"));
                     if (!pvPending.TryGetValue(id, out var ne))
                         return;
                     if (kind == "resp")

@@ -977,6 +977,9 @@ sealed partial class UiAgentServer
                     return p;
                 return h.Screenshot(a);
             }
+            // the file belongs to the session that opens it, not to the one on the screen
+            if (op == "open-file")
+                a["by"] = callerPid > 0 ? h.CallerSession(callerPid) : 0;
             string reply = h.Page(op, a);
             if (reply == null)
                 return Busy();

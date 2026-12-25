@@ -883,7 +883,18 @@
       J({ t: "meta", id: t.id, name: t.name });
       refreshTab(t);
     },
-    openFile: (p, line, mode, dir) => {
+    // by: the session of the agent. When another one is on the screen, the file waits there and nothing here changes.
+    openFile: (p, line, mode, dir, by) => {
+      const t = by && byId[by];
+      if (t && t !== active) {
+        if (dir) t.exs = exFresh({ on: true, pin: { path: p, tab: t.id, cwd: t.cwd } });
+        else {
+          const old = (t.vs && t.vs.tabs) || [];
+          if (mode === "editor") V.edit.add(p);
+          t.vs = { path: p, line, tabs: old.includes(p) ? old : [...old, p] };
+        }
+        return;
+      }
       if (dir) {
         openFolder(p);
         return;

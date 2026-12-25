@@ -77,16 +77,6 @@
     }
     return route0.apply(this, arguments);
   };
-  // switching sessions (tabs, top strip, split panes) keeps Activity or Files open and shows those of the new session
-  const act0 = window.activate;
-  window.activate = function (t) {
-    if (t && active && t !== active && (V.path === ACTP || V.path === CHATP)) {
-      const viewTabs = t.vs ? t.vs.tabs.slice() : [];
-      for (const path of [CHATP, ACTP]) if (V.tabs.includes(path) && !viewTabs.includes(path)) viewTabs.push(path);
-      t.vs = { path: V.path, tabs: viewTabs };
-    }
-    return act0.apply(this, arguments);
-  };
   const leave0 = window.leaveView;
   window.leaveView = function () {
     const r = leave0.apply(this, arguments);

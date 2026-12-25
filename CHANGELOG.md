@@ -5,7 +5,8 @@ What changed for you in each version, newest first. Versions before 1.6.0 were n
 ## Unreleased
 
 - **Preview, one for each session:** the page of one session no longer shows in another. Closing a session ends its preview.
-- **Preview, any website:** type or click any link and it opens in the preview, not only local pages. A website gets a private preview of its own, cannot reach this computer or your network, and agents cannot see it.
+- **Every session has its own panels:** files, pictures, Activity and the file explorer stay with their session when you switch. A file that an agent opens waits in the session of that agent and no longer appears in the one you look at.
+- **Preview, any website:** type or click any link and it opens in the preview, not only local pages. A website gets a private preview of its own, cannot reach this computer or your network, and agents cannot see it unless you allow it.
 - **Preview, pick and ask:** press the pick button (Ctrl+Shift+K, Cmd+Shift+K), click a part of the page and write your question. The part stays marked while you write. The session beside it gets the question, what the element is and a picture.
 - **Preview, like a browser:** the tabs are the top row, with the picture of each site and a sign while it loads. The address box suggests pages you opened before and searches with Google when you type words. A new tab lists running servers and recent pages. Ctrl+L, Ctrl+T, Ctrl+R and Ctrl+W work.
 - **Preview, menus:** the page stays visible behind a menu or dialog. It used to disappear.
@@ -14,7 +15,7 @@ What changed for you in each version, newest first. Versions before 1.6.0 were n
 - **Preview, easy to reach:** a button in the title bar. It opens the page you had open last, else the local site your session started. Addresses where nothing answers are not offered.
 - **Preview, no browser error pages:** Chilli says in plain words what is wrong, and opens the page by itself as soon as your server is up.
 - **Preview, sizes and the whole window:** a button for phone, tablet and desktop size, and Ctrl+Shift+M (Cmd+Shift+M) for the whole window.
-- **Preview for agents (Windows):** `chilli-cli preview` opens, reads and photographs a local page and shows its errors. With a second switch agents can also click and type. Both are off until you allow them, and Chilli asks in "Needs you".
+- **Preview for agents (Windows):** `chilli-cli preview` opens, reads and photographs a local page and shows its errors. With a second switch agents can also click and type, and with a third they use the whole browser of the session: websites, tabs, back and forward. All are off until you allow them, and Chilli asks in "Needs you".
 - **Links open once:** Ctrl+click on a link while Claude Code runs in fullscreen opened it in the preview and in the browser. Right-click a web link to choose where it opens.
 - **Lighter:** at most three previews stay loaded; the others keep their address and load again when you show them.
 

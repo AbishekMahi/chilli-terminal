@@ -88,6 +88,53 @@ static class PreviewInputTests
             }
         );
         T(
+            "the whole browser: only with looking and acting, for one session, and it ends",
+            () =>
+            {
+                var y = new PreviewYes { Start = true };
+                bool off = !y.Web(1);
+                y.Set(1, true, true, true);
+                bool on = y.Web(1) && y.Sees(1) && y.Acts(1) && !y.Web(2);
+                y.Set(1, true, false, true);
+                bool less = !y.Web(1) && y.Sees(1);
+                y.Set(1, true, true, true);
+                y.Set(1, false, false);
+                less &= !y.Web(1) && !y.Sees(1);
+                y.Set(1, true, true, true);
+                y.Forget(1);
+                return off && on && less && !y.Web(1) && !y.Acts(1);
+            }
+        );
+        T(
+            "what counts as a website: nothing of this PC, its network or the allowed hosts",
+            () =>
+            {
+                var allow = PreviewUrl.CleanAllow(new List<object> { "dev.test" });
+                return PreviewUrl.IsWebsite("https://example.com/", allow)
+                    && !PreviewUrl.IsWebsite("http://localhost:3000/", allow)
+                    && !PreviewUrl.IsWebsite("http://dev.test/", allow)
+                    && !PreviewUrl.IsWebsite("http://192.168.1.5/", allow)
+                    && !PreviewUrl.IsWebsite("http://169.254.169.254/", allow)
+                    && !PreviewUrl.IsWebsite("http://[::1]:3000/", allow)
+                    && !PreviewUrl.IsWebsite("file:///C:/x.html", allow)
+                    && !PreviewUrl.IsWebsite("javascript:alert(1)", allow)
+                    && !PreviewUrl.IsWebsite("chrome://settings", allow);
+            }
+        );
+        T(
+            "chilli-cli: websites and tabs",
+            () =>
+                PreviewCli.Address("example.org") == "https://example.org"
+                && PreviewCli.Address("example.com/a?b=http") == "https://example.com/a?b=http"
+                && PreviewCli.Address("[::1]:3000") == "http://[::1]:3000"
+                && PreviewCli.Address("localhost.example.com") == "https://localhost.example.com"
+                && (string)Parse("tab", "new", "example.com")["url"] == "https://example.com"
+                && (string)Parse("tab", "2")["do"] == "pick"
+                && (int)Parse("tab", "close", "3")["tab"] == 3
+                && !Parse("tab", "close").ContainsKey("tab")
+                && (string)Parse("tabs")["t"] == "preview.tabs"
+        );
+        T(
             "config.json: agents look from the start, never act, and a no counts",
             () =>
             {

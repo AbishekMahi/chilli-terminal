@@ -25,7 +25,7 @@ Click **+** in the tab row for a new tab. A link that wants a new window opens i
 
 The tabs of one session share their sign-ins, but a website never shares with a page of this PC, and a tab with imported sign-ins stays on its own. Agents use the tab in front.
 
-The preview sits in the viewer pane on the right. You can resize that pane by dragging its left edge. In a narrow window (about 400 px) the pane covers the window like the file viewer does. When you switch to another session you see the preview of that session, or none. Closing a session ends its preview.
+The preview sits in the viewer pane on the right. You can resize that pane by dragging its left edge. In a narrow window (about 400 px) the pane covers the window like the file viewer does. When you switch to another session you see the preview of that session, or none. Open files, Activity and the file explorer belong to their session in the same way. Closing a session ends its preview.
 
 ## Pick a part of the page and ask about it
 
@@ -59,7 +59,7 @@ Click a `localhost`, `127.x` or `[::1]` link in a session, a Markdown or text fi
 | Pick | Click a part of the page and ask about it |
 | Rotate | Swaps width and height (device sizes only) |
 | `>_` | Console and network panel; the red number counts errors. It shows when a local page has errors; else use … > **Console and network** |
-| … | Open in your browser, Screenshot, Copy console log, Auto-reload, Allow external resources, Let agents see this preview, Let agents click and type here, Stay signed in, Import sign-ins from a file…, Delete saved sign-ins…, Close |
+| … | Open in your browser, Screenshot, Copy console log, Auto-reload, Allow external resources, Let agents use the whole browser, Let agents see this preview, Let agents click and type here, Stay signed in, Import sign-ins from a file…, Delete saved sign-ins…, Close |
 
 With a device size, the page really lays out at that width. If the pane is narrower than the device, the page is scaled down to fit and the scale is shown under the frame (for example `1440 × 900 · 31%`). Nothing is injected into your page to do this.
 
@@ -86,7 +86,7 @@ The capture only runs while the panel is open (or while Agent access is on), so 
 ## What is blocked (privacy and safety)
 
 - **Its own browsing profile.** The preview uses a separate, private (InPrivate) profile for each session. It cannot see the cookies, logins, cache or storage of Chilli's own page or of your real browsers (Edge, Chrome …), and they cannot see its data. Nothing is kept after you close the preview, unless you turn on **Stay signed in** (see below).
-- **Websites** open only when you type the address or click a link to it (on a Mac a bar asks first when a local page leads there). A website gets a new private preview, also when you stay signed in for local pages. It cannot open or load anything of this computer or its network, and agents cannot see it: they get only what you pick and send. A page that sends you to a website by itself is stopped, and a bar offers **Open here**. A website never gets such a button for an address of this PC: type it yourself.
+- **Websites** open only when you type the address or click a link to it (on a Mac a bar asks first when a local page leads there). A website gets a new private preview, also when you stay signed in for local pages. It cannot open or load anything of this computer or its network, and agents cannot see it unless you allowed them the whole browser. Without that they get only what you pick and send. A page that sends you to a website by itself is stopped, and a bar offers **Open here**. A website never gets such a button for an address of this PC: type it yourself.
 - **Local addresses.** Allowed:
   - `http(s)://localhost`, `*.localhost`, `127.x.x.x` and `[::1]` on any port
   - local `.html`, `.htm` and `.svg` files on a local drive
@@ -142,13 +142,15 @@ An agent can read the preview through a local pipe ([BROWSER-AGENT-API.txt](BROW
 - read the page text (from the accessibility tree)
 - read the console and failed requests
 - take screenshots at a chosen width
-- with a second switch: click, type, press a few keys and scroll
+- with a second switch: click, type, press a few keys, scroll, go back and forward
+- with the switch for the whole browser: open websites and use the tabs
 
-It **cannot** run script in your page, read cookies or reach other sites.
+It **cannot** run script in your page or read cookies, and it reaches websites only with that last switch.
 
 Agents use the command `chilli-cli preview` ([BROWSER-AGENT-API.txt](BROWSER-AGENT-API.txt)); Claude Code sessions started in Chilli know about it. An agent gets the preview of its own session, not those of others. When the switch it needs is off, Chilli puts the question into **Needs you**, at most every ten minutes for each session.
 
 - **Off by default, and for one session at a time.** Turn it on with … > **Let agents see this preview** (Chilli asks first). It ends when you turn it off or close the session. `"preview": { "allowAgent": true }` in config.json lets agents look in every session from the next start of the window.
+- **Let agents use the whole browser** is the widest switch, for one session: agents can then open any website there, read it, take pictures, click, type, send forms, go back and forward and use the tabs. On websites where you signed in yourself in this preview they act as you. Text on a website can try to trick an agent. Never by default, and there is no setting for it in config.json. Pages of your network stay closed to them, a signed-in preview of this PC keeps its own switch, and no call returns cookies.
 - **Let agents click and type here** is a switch of its own, also off by default. What a button on your page does, it really does.
 - While it is on, the pane shows **Agents can see this preview** or **Agents can use this preview**. It flashes on every call; click it to turn access off.
 - **While the preview is signed in** (kept or imported sign-ins) agents are blocked, even with the switch on. Click **Agents blocked: signed in** to allow them until you close the preview. They then see what the signed-in pages show. No call returns cookies or storage, but a page that an agent wrote itself on this PC could show it the sign-in.

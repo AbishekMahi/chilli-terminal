@@ -335,7 +335,7 @@ function restoreView(t) {
     return;
   }
   V.tabs = vs.tabs.slice();
-  MPath.quiet(() => selectFile(vs.path && vs.tabs.includes(vs.path) ? vs.path : V.tabs[V.tabs.length - 1]));
+  MPath.quiet(() => selectFile(vs.path && vs.tabs.includes(vs.path) ? vs.path : V.tabs[V.tabs.length - 1], vs.line));
 }
 // ok = already asked. hide = another session comes to the front: each has its own tabs, and unsaved text stays.
 function closeView(ok, hide) {

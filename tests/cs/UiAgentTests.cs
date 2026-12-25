@@ -318,6 +318,16 @@ static class UiAgentTests
             }
         );
 
+        T(
+            "ui: open-file goes to the session of the caller, whatever the request says",
+            () =>
+            {
+                f.calls.Clear();
+                return IsOk(s.Handle("{\"op\":\"open-file\",\"by\":9,\"path\":" + JsonSerializer.Serialize(tmp) + "}"))
+                    && f.calls[0].Contains("\"by\":0");
+            }
+        );
+
         // screenshot: its own opt-in + the modal rule
         var sf = new Fake { on = true };
         bool shotOn = false;

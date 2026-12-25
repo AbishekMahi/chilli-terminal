@@ -31,6 +31,7 @@
     pick: null, // {info: what was picked, q: the question, pic: with the picture}
     agent: false,
     act: false,
+    agentWeb: false, // they may use the whole browser of this session: websites and tabs too
     engine: "",
     watch: false,
     error: "",
@@ -647,6 +648,42 @@
     drawTabs();
   };
 
+  // An agent that may use the whole browser asks for the tabs of its session, or changes them. The session may not be on the screen.
+  function agentTab(o, sid) {
+    const answer = (g, why) =>
+      J({
+        t: "preview",
+        op: "agentTab",
+        sid,
+        id: o.id,
+        why: why || "",
+        front: g ? g.cur.n : 0,
+        tabs: g ? g.list.map(s => s.n) : [],
+      });
+    if (!byId[sid]) return answer(null, "no such session");
+    const g = groupOf(sid),
+      bring = s => (active && active.id === sid ? front(s) : (g.cur = s)),
+      s = o.n ? g.list.find(x => x.n === o.n) : g.cur;
+    if (o.what === "new") {
+      if (g.list.length >= MAX_TABS) return answer(g, "there are " + MAX_TABS + " tabs already, close one first");
+      const made = fresh(sid, g.next++);
+      g.list.splice(g.list.indexOf(g.cur) + 1, 0, made);
+      bring(made);
+    } else if (o.what !== "list") {
+      if (!s) return answer(g, "there is no tab " + o.n);
+      if (o.what === "pick") bring(s);
+      else {
+        if (g.list.length < 2) return answer(g, "the last tab stays open");
+        const i = g.list.indexOf(s);
+        if (g.cur === s) bring(g.list[i + 1] || g.list[i - 1]);
+        g.list.splice(i, 1);
+        J({ t: "preview", op: "close", sid, tab: s.n, front: g.cur.n });
+      }
+    }
+    answer(g);
+    if (active && active.id === sid) drawTabs();
+  }
+
   // ---------------- bar / banners / footer ----------------
   function drawBar() {
     if (!root || quiet) return;
@@ -684,7 +721,9 @@
     els.blk.title = "Files from other sites were blocked: " + S.blockedHosts.join(", ") + ". Allow them in the … menu.";
     els.eng.textContent = S.open
       ? (S.web
-          ? "Website, agents cannot see it"
+          ? S.agent
+            ? "Website"
+            : "Website, agents cannot see it"
           : S.keep
             ? "Stays signed in"
             : S.imported
@@ -696,16 +735,20 @@
         (S.loadMs >= 0 ? " · loaded in " + S.loadMs + " ms" : "")
       : "";
     els.eng.title = els.eng.textContent;
-    els.ag.hidden = S.web || (!S.agent && !S.paused);
+    els.ag.hidden = !S.agent && (S.web || !S.paused);
     els.ag.classList.toggle("off", !S.agent);
-    els.ag.textContent = S.act
-      ? "Agents can use this preview"
-      : S.agent
-        ? "Agents can see this preview"
-        : "Agents blocked: signed in";
+    els.ag.textContent =
+      S.agentWeb && S.act
+        ? "Agents can use this browser"
+        : S.act
+          ? "Agents can use this preview"
+          : S.agent
+            ? "Agents can see this preview"
+            : "Agents blocked: signed in";
     els.ag.title = S.agent
       ? "Agents (Claude and others, through Chilli) can read this preview" +
         (S.act ? ", click and type in it" : "") +
+        (S.agentWeb ? ", open websites and use its tabs" : "") +
         ". Click to turn it off."
       : "The preview is signed in, so agents cannot see it. Click to allow it until you close the preview.";
     els.foot.classList.toggle("none", els.ag.hidden && els.blk.hidden && !(S.keep || S.imported) && !S.watch);
@@ -836,9 +879,10 @@
     add("Auto-reload on file changes", () => setWatch(!S.watch), S.watch);
     if (!S.web)
       add("Allow files from other sites for now", () => send({ op: "allowExternal", on: !S.external }), S.external);
-    // a website is always private and never shown to agents
+    // not in the Mac version yet
+    if (!Os.mac) add("Let agents use the whole browser", () => setAgent(!S.agentWeb, true, true), S.agentWeb);
+    // a website is always private, and agents see it only with the whole browser
     if (!Os.mac && !S.web) {
-      // not in the Mac version yet
       add("Let agents see this preview", () => setAgent(!S.agent), S.agent);
       add(
         "Let agents click and type here",
@@ -879,11 +923,22 @@
     if (on) toast("Auto-reload: watching " + dir);
   }
   // act: also clicking and typing
-  function setAgent(on, act) {
+  // web: the whole browser of the session, with websites and tabs
+  function setAgent(on, act, web) {
     // the answer is for the session of the question, also when another one is on the screen by then
     const sid = S.sid,
       name = "Session " + sid + " (" + (byId[sid] ? tabTitle(byId[sid]) : "") + "): ";
     if (!on) return send({ op: "agent", on: false });
+    if (web)
+      return askSafe(
+        "Let agents use the whole browser?",
+        name +
+          "programs running as you (such as Claude, through Chilli) can then open any website in the preview of this session, read it, take pictures, click, type, send forms and use the tabs. That includes websites where you signed in yourself in this preview: what they do there, they do as you. Text on a website can try to trick an agent, so sign in only where that is fine. They never get cookies or saved passwords. A label shows while this is on; every call is logged (without content). It ends when you turn it off or close the session.",
+        [
+          ["Cancel", null],
+          ["Allow", "go", () => send({ op: "agent", on: true, act: true, web: true, sid })],
+        ],
+      );
     if (S.signed) {
       const gen = S.signGen;
       return askSafe(
@@ -1074,6 +1129,7 @@
   // ---------------- host events ----------------
   P.onHost = function (o) {
     const sid = o.sid || S.sid;
+    if (o.ev === "agentTab") return agentTab(o, sid);
     if (sid === S.sid && (!o.tab || o.tab === S.n)) return onHost(o);
     if (typeof byId !== "undefined" && !byId[sid]) return;
     const g = groupOf(sid);
@@ -1126,6 +1182,8 @@
         S.web = !!o.web;
         S.agent = o.agent;
         S.act = !!o.act;
+        S.agentWeb = !!o.agentWeb;
+        if (S.agentWeb && window.NeedsYou) NeedsYou.drop("pv-web-" + S.sid);
         if (S.agent && window.NeedsYou) {
           NeedsYou.drop("pv-see-" + S.sid);
           if (S.act) NeedsYou.drop("pv-act-" + S.sid);
@@ -1244,22 +1302,28 @@
       case "agentAsk": {
         // an agent of this session needs a switch that is off; only a click on the card changes it
         const t = byId[S.sid],
-          key = (o.act ? "pv-act-" : "pv-see-") + S.sid,
+          key = (o.web ? "pv-web-" : o.act ? "pv-act-" : "pv-see-") + S.sid,
           sid = S.sid;
         if (!t || !window.NeedsYou) break;
         const open = () => {
           NeedsYou.drop(key);
           if (active !== t) activate(t);
-          openPreview("", { still: true }).then(() => S.sid === sid && setAgent(true, !!o.act));
+          openPreview("", { still: true }).then(() => S.sid === sid && setAgent(true, !!o.act, !!o.web));
         };
         NeedsYou.put({
           key,
           open: sid,
-          title: o.act ? "An agent wants to use the preview" : "An agent wants to see the preview",
+          title: o.web
+            ? "An agent wants to use the browser"
+            : o.act
+              ? "An agent wants to use the preview"
+              : "An agent wants to see the preview",
           where: "Session " + sid + " · " + tabTitle(t),
-          text: o.act
-            ? "It wants to click and type in the page of this session."
-            : "It wants to open, read and take pictures of web pages of this computer.",
+          text: o.web
+            ? "It wants to open websites in the preview of this session, read them, click and type there."
+            : o.act
+              ? "It wants to click and type in the page of this session."
+              : "It wants to open, read and take pictures of web pages of this computer.",
           buttons: [
             { label: "Allow…", main: true, fn: open },
             { label: "Not now", fn: () => NeedsYou.drop(key) },

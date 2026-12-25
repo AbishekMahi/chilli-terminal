@@ -27,6 +27,9 @@ The toggle counts for one session until it is closed, and wins over config.json.
 While on, the pane shows the label "Agents can see this preview" (it flashes on each call); clicking it turns access off.
 Clicking, typing, keys and scrolling need the second switch: … menu > "Let agents click and type here". It is off by default
 and has no setting in config.json.
+The whole browser is a third switch: … menu > "Let agents use the whole browser". It includes looking, clicking and typing, and adds
+websites and the tabs of the session. Off by default, no setting in config.json, ends with the session. Without it a preview that
+shows a website is closed to agents. It does not open a preview of this PC that is signed in: that one keeps its own switch.
 Refused calls answer:  {"ok":false,"code":"disabled","error":"Agent access to the preview is off. ..."}
 When a program in a session is refused this way, the user finds the question in "Needs you", at most every ten minutes for each
 session and switch. Only the user's click changes a switch.
@@ -46,6 +49,8 @@ All answers have "ok". On failure: {"ok":false,"error":"...","code":"disabled|re
 What an agent may open and read (AgentCheck in app/PreviewUrl.cs). Narrower than the address bar:
   - http/https: loopback only (localhost, *.localhost, 127.x, [::1]). LAN addresses and preview.allowHosts names are
     refused for agents (the user can still open them).
+  - websites (public http/https addresses): only with the switch for the whole browser. A website gets a private web view of its own,
+    so opening one in a tab with a local page ends that page. It never leads to this PC or its network.
   - file:///C:/...html|htm|svg: only inside a folder from which the user opened a page in the preview in this run (that
     folder and below; for a page at a drive root only the files next to it). Kept in memory only, never on disk. The
     agent's own open does not add a folder.
@@ -64,6 +69,14 @@ preview.open {url}
   Anything else: {"ok":false,"error":"refused: <why>"}.
   If no preview is open, Chilli opens the pane first (the user sees it appear). Waits for the load (20 s).
   -> {ok, url, title, error}
+
+preview.back / preview.forward   (they need the switch for clicking and typing)
+  -> {ok, url, error}
+
+preview.tabs
+preview.tab {do:"new"|"pick"|"close", tab?, url?}      both need the switch for the whole browser
+  -> {ok, session, tabs:[{tab, front, url, title}]}   (new with a url answers like preview.open)
+  All other calls use the tab in front. At most 8 tabs; the last one stays open. A signed-in tab hides its address and is not closed.
 
 preview.reload
   -> {ok, url, error}   (waits for the load; a suspended page is resumed for the reload)

@@ -221,7 +221,7 @@
       }
       if (o.ev === "alive") return alive(byId[o.sid], o);
       if (o.ev === "agentOpen") return agentOpened(byId[o.sid]);
-      if (o.ev === "agentAsk" && !window.Preview)
+      if ((o.ev === "agentAsk" || o.ev === "agentTab") && !window.Preview)
         return void withPreview().then(
           P => P.onHost(o),
           () => {},

@@ -197,7 +197,7 @@
        tab(id) -> tab | null, tabs() -> array, busy() -> reason | "" (a dialog / prompt / inline editor is open),
        activate(t), split(t, side, kind, cwd) -> Promise<newTab | {error}>, move(t, target, edge) -> Promise<{error}|void>,
        moveIndex(t, index), setGroup(t, name|""), renameGroup(old, name) -> bool, groupNames() -> [names],
-       wouldAskClose(t) -> bool, closeTab(t), rename(t, name), openFile(path, line, mode, dir),
+       wouldAskClose(t) -> bool, closeTab(t), rename(t, name), openFile(path, line, mode, dir, by),
        panel(name, open) -> {error}|void, viewOf(t) -> view number | null, snapshot() -> snap */
   const CONTROL = ["split", "focus", "move", "close-pane", "rename", "rename-group", "group", "open-file", "panel"];
   async function exec(op, a, ctx) {
@@ -277,7 +277,7 @@
         return ok({ closed: t.id });
       }
       case "open-file": {
-        const r = ctx.openFile(a.path, a.line || 0, a.mode || "viewer", !!a.dir);
+        const r = ctx.openFile(a.path, a.line || 0, a.mode || "viewer", !!a.dir, a.by || 0);
         if (r && r.error) return fail("refused", r.error);
         return ok({ opened: a.dir ? "folder" : a.mode || "viewer" });
       }

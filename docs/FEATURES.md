@@ -444,7 +444,7 @@ The commands Claude runs in this session, like the terminal panel of a code edit
 
 How to use:
 
-1. Press the shortcut, click the Activity chip, or pick "Activity" in the palette. It follows the session you are in.
+1. Press the shortcut, click the Activity chip, or pick "Activity" in the palette. Each session has its own: it is open only where you opened it.
 2. "Terminals": running commands on top, finished ones below. Click one to see its output; colours and progress bars look as in a terminal. Scroll up to read, scroll down to follow again.
 3. The buttons next to the command copy its output, or copy the command and open a shell in its folder (nothing is run).
 4. "All steps": everything Claude did, one line each: commands, file changes, searches, web, sub-agents. Click a line for details; filter by text or kind.
@@ -540,18 +540,19 @@ How to use:
 
 ### Let agents see and use the preview
 
-Claude and other agents can open a local page in the preview of their session, read its text and errors, and take pictures at a width. With a second switch they can also click and type. No scripts, no other sites. Only on Windows for now.
+Claude and other agents can open a local page in the preview of their session, read it and take pictures. A second switch lets them click and type, a third gives them the whole browser with websites and tabs. No scripts, no cookies. Windows only for now.
 
 How to use:
 
-1. Both switches are off by default and count for one session. When an agent needs one, Chilli asks in "Needs you"; click Allow. Or use … > Let agents see this preview, and … > Let agents click and type here.
+1. All switches are off by default and count for one session. When an agent needs one, Chilli asks in "Needs you"; click Allow. Or use … > Let agents see this preview, … > Let agents click and type here, or … > Let agents use the whole browser.
 2. Then just ask, for example: open my site in the preview, check it at phone width and fix the errors in the console. Commands for agents: chilli-cli preview help.
 3. To let agents look from the start: put "preview": {"allowAgent": true} in config.json. Clicking and typing always needs your click first.
-4. While it is on the pane shows "Agents can see this preview" or "Agents can use this preview"; click it to turn access off.
+4. While it is on the pane shows "Agents can see this preview", "Agents can use this preview" or "Agents can use this browser"; click it to turn access off.
 5. While the preview is signed in, agents are blocked until you click "Agents blocked: signed in" and allow it; that ends when the preview closes. No call returns cookies.
 6. What a button on your page does, it really does, also when an agent clicks it.
-7. Agents may open and read only localhost pages, and local files from a folder you opened in the preview yourself in this run; LAN and allowHosts pages stay yours.
-8. Every call is logged without content in %LOCALAPPDATA%\Chilli\logs\preview-agent.log. Details: docs/BROWSER-AGENT-API.txt.
+7. With the whole browser allowed, agents act as you on websites where you signed in yourself in this preview, and text on a website can try to trick them. Turn it off when the work is done.
+8. Agents may open and read only localhost pages, and local files from a folder you opened in the preview yourself in this run; LAN and allowHosts pages stay yours. Websites only with the whole browser allowed.
+9. Every call is logged without content in %LOCALAPPDATA%\Chilli\logs\preview-agent.log. Details: docs/BROWSER-AGENT-API.txt.
 
 **Where:** Preview pane, … menu and footer  
 **Setting:** `preview.allowAgent`  
@@ -1737,7 +1738,7 @@ Pane focus, resize and zoom keys only act inside a split; elsewhere they reach y
 - Preview: pick a part of a page, write a question and send it to Claude, with a picture.
 - Preview: a button in the title bar, sizes for phone, tablet and desktop, and Ctrl+Shift+M for the whole window.
 - Preview: plain messages instead of the error pages of the browser. The page opens by itself when your server is up.
-- Preview: agents can open and check a local page, and click and type in it when you allow that (Windows).
+- Preview: agents can open and check a local page, click and type in it, and use websites and tabs, each when you allow it (Windows).
 - Lighter: at most three previews stay loaded.
 
 ### 1.6.0 (2026-12-24)

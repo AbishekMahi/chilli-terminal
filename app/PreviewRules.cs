@@ -185,6 +185,7 @@ sealed class PreviewYes
 {
     readonly Dictionary<int, bool> act = new Dictionary<int, bool>(); // by session, true = also click and type
     readonly HashSet<int> no = new HashSet<int>();
+    readonly HashSet<int> web = new HashSet<int>(); // the whole browser: websites too, and the tabs
     public bool Start; // config.json lets agents look from the start
 
     public bool Sees(int session)
@@ -197,10 +198,19 @@ sealed class PreviewYes
         return act.TryGetValue(session, out bool a) && a;
     }
 
-    public void Set(int session, bool see, bool mayAct)
+    public bool Web(int session)
+    {
+        return web.Contains(session);
+    }
+
+    // websites: only together with looking and acting
+    public void Set(int session, bool see, bool mayAct, bool websites = false)
     {
         act.Remove(session);
         no.Remove(session);
+        web.Remove(session);
+        if (see && mayAct && websites)
+            web.Add(session);
         if (see)
             act[session] = mayAct;
         else
@@ -209,6 +219,7 @@ sealed class PreviewYes
 
     public void Forget(int session)
     {
+        web.Remove(session);
         act.Remove(session);
         no.Remove(session);
     }

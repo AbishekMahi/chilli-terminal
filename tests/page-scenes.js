@@ -456,6 +456,49 @@ const SCENES = [
     },
   },
   {
+    // what is open in one session never shows in another, and comes back with its own
+    name: "session-own-panels",
+    go: async p => {
+      const see = () =>
+          p.ev(
+            '[active.id,V.path,V.tabs.length,!!showExp,[...EX.open].join("+"),document.querySelector("#view").classList.contains("on")].join("|")',
+          ),
+        to = async id => (await p.ev("activate(byId[" + id + "])"), await p.wait(150), see()),
+        must = (what, got, want) => {
+          if (got !== want) throw new Error(what + ": " + got + ", not " + want);
+        };
+      await p.host({ t: "uiAgentSwitch", on: true, shot: true, type: false, answer: false, read: false });
+      await to(1);
+      await p.ev("if(showExp)toggleExp()");
+      await p.ev("exStart=false;for(const t of tabs)t.exs=null");
+      await p.ev(
+        "openFile('C:\\\\work\\\\one.png');toggleExp();EX.open.add('C:\\\\x');toggleActivity();if(!showExp)toggleExp()",
+      );
+      must("first", await see(), "1|activity:view|2|true|C:\\x|true");
+      must("another session", await to(3), "3||0|false||false");
+      // an agent of the first session opens a picture while the third is on the screen
+      await p.host({
+        t: "uiAgent",
+        rid: 1,
+        op: "open-file",
+        args: { path: "C:\\work\\two.png", mode: "viewer", by: 1 },
+      });
+      await p.wait(400);
+      must("not in this one", await see(), "3||0|false||false");
+      must("back", await to(1), "1|C:\\work\\two.png|3|true|C:\\x|true");
+      must("second time", await to(3), "3||0|false||false");
+      await p.host({
+        t: "uiAgent",
+        rid: 1,
+        op: "open-file",
+        args: { path: "C:\\work\\three.png", mode: "viewer", by: 3 },
+      });
+      await p.wait(400);
+      must("its own", await see(), "3|C:\\work\\three.png|1|false||true");
+      must("first again", await to(1), "1|C:\\work\\two.png|3|true|C:\\x|true");
+    },
+  },
+  {
     // tabs change places: with the mouse, with the keys, not with Escape; and a drag is not a click
     name: "viewer-tab-order",
     go: async p => {
@@ -742,6 +785,53 @@ const SCENES = [
       await p.click('.pvbar [title="More"]');
       await p.ev("[...document.querySelectorAll('#menu div')].find(d=>/click and type/.test(d.textContent)).click()");
       await p.wait(200);
+    },
+  },
+  {
+    // the card of an agent leads to the question, and the yes goes to the session with everything it covers
+    name: "preview-allow-browser",
+    go: async p => {
+      const sent = op =>
+        p.ev(
+          '__sent.filter(m=>m[0]==="J").map(m=>JSON.parse(m.slice(1))).filter(o=>o.t==="preview"&&o.op==="' +
+            op +
+            '").map(o=>JSON.stringify(o)).join()',
+        );
+      await p.ev("__reply.preview=()=>null;openPreview()");
+      await p.wait(400);
+      const sid = await p.ev("active.id"),
+        site = {
+          t: "preview",
+          ev: "state",
+          open: true,
+          web: true,
+          url: "https://example.org/",
+          title: "Example",
+          loadMs: 300,
+        };
+      await p.host(site);
+      if (await p.ev("!document.querySelector('.pvag').hidden")) throw new Error("a sign without a yes");
+      await p.host({ t: "preview", ev: "agentTab", sid, id: 7, what: "new" });
+      await p.host({ t: "preview", ev: "agentTab", sid, id: 8, what: "close", n: 9 });
+      await p.host({ t: "preview", ev: "agentTab", sid, id: 9, what: "pick", n: 1 });
+      await p.host({ t: "preview", ev: "agentTab", sid, id: 10, what: "close", n: 2 });
+      await p.host({ t: "preview", ev: "agentTab", sid, id: 11, what: "close" });
+      const got = JSON.parse("[" + (await sent("agentTab")) + "]").map(o =>
+        [o.id, o.front, o.tabs.join(""), o.why].join("|"),
+      );
+      const want = ["7|2|12|", "8|2|12|there is no tab 9", "9|1|12|", "10|1|1|", "11|1|1|the last tab stays open"];
+      if (got.join() !== want.join()) throw new Error("tabs: " + got.join());
+      await p.click('.pvbar [title="More"]');
+      await p.ev("[...document.querySelectorAll('#menu div')].find(d=>/whole browser/.test(d.textContent)).click()");
+      await p.wait(200);
+      if (await sent("agent")) throw new Error("allowed without the question");
+      if (process.env.STOP_AT !== "question") {
+        await p.ev("[...document.querySelectorAll('button')].find(b=>b.textContent==='Allow').click()");
+        const yes = JSON.parse(await sent("agent"));
+        if (!yes.web || !yes.act || !yes.on || yes.sid !== sid) throw new Error("yes: " + JSON.stringify(yes));
+        await p.host({ ...site, agent: true, act: true, agentWeb: true });
+        await p.wait(200);
+      }
     },
   },
   {

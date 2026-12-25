@@ -686,6 +686,23 @@ partial class MainForm
                 await starting;
         }
 
+        // The switch of the session changed. The yes for a signed-in preview is another one: it stays, unless agents were turned off.
+        public void PvAgentYesChanged(bool on)
+        {
+            if (!on)
+            {
+                PvAgentChanged(false, false, -1);
+                return;
+            }
+            if (PvAgentAllowed && pcore != null && !pvCdpOn && f.PvAllowHosts().Count > 0)
+            {
+                pvFreshFirst = true;
+                PvReload();
+            }
+            PvCdp();
+            PvState();
+        }
+
         public void PvAgentChanged(bool on, bool act, int gen)
         {
             bool was = PvAgentAllowed;

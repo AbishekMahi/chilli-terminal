@@ -128,8 +128,28 @@ partial class MainForm
         }
 
         // A signed-in preview needs a yes of its own (app/PreviewSignin.cs).
-        public bool PvAgentAllowed => !pvWeb && (PvSignedIn ? pvSignOk : f.pvYes.Sees(Session));
-        bool PvAgentMayAct => !pvWeb && (PvSignedIn ? pvSignOk && pvSignAct : f.pvYes.Acts(Session));
+        public bool PvAgentAllowed =>
+            pvWeb ? f.pvYes.Web(Session)
+            : PvSignedIn ? pvSignOk
+            : f.pvYes.Sees(Session);
+        bool PvAgentMayAct =>
+            pvWeb ? f.pvYes.Web(Session)
+            : PvSignedIn ? pvSignOk && pvSignAct
+            : f.pvYes.Acts(Session);
+
+        // May an agent open a website (web) or a page of this PC here? The other kind gets a new web view, without the sign-ins of this one.
+        bool PvAgentMayOpen(bool web)
+        {
+            return web == pvWeb ? PvAgentAllowed
+                : web ? f.pvYes.Web(Session)
+                : f.pvYes.Sees(Session) && !f.PvKeep;
+        }
+
+        PreviewUrlResult PvAgentCheck(string url)
+        {
+            return pvWeb ? PreviewUrl.Check(url, null, true) : PreviewUrl.AgentCheck(url, f.PvAllowHosts(), f.PvOwnerDirs(Session));
+        }
+
         bool pvFreshFirst; // frames of the page may be older than the yes, so agents wait until it was loaded again
 
         void PvPost(object o)
@@ -215,6 +235,7 @@ partial class MainForm
                     web = pvWeb,
                     agent = PvAgentAllowed,
                     act = PvAgentMayAct,
+                    agentWeb = f.pvYes.Web(Session),
                     panel = pvPanel,
                     engine = pvEngine,
                     watch = pvWatcher != null,
@@ -423,7 +444,7 @@ partial class MainForm
         async void PvOpen(string raw, PvBy by, bool web = false)
         {
             var chk = PreviewUrl.Check(raw, f.PvAllowHosts());
-            web = web && !chk.Ok && (by == PvBy.UserYes || by == PvBy.Reopen);
+            web = web && !chk.Ok && (by == PvBy.UserYes || by == PvBy.Reopen || by == PvBy.Agent && f.pvYes.Web(Session));
             if (web)
                 chk = PreviewUrl.Check(raw, null, true);
             if (!chk.Ok)
@@ -433,7 +454,7 @@ partial class MainForm
             }
             // The address of an agent never goes into a signed-in preview without a yes.
             bool byAgent = by == PvBy.Agent;
-            if (byAgent && !PvAgentAllowed)
+            if (byAgent && !PvAgentMayOpen(web))
             {
                 PvState();
                 return;
@@ -697,13 +718,12 @@ partial class MainForm
 
         bool PvAgentMayRead()
         {
-            return pcore == null || !pvFreshFirst && PreviewUrl.AgentCheck(pcore.Source ?? "", f.PvAllowHosts(), f.PvOwnerDirs(Session)).Ok;
+            return pcore == null || !pvFreshFirst && !pvLocalAnswer && PvAgentCheck(pcore.Source ?? "").Ok;
         }
 
         // Every console and network entry is marked, when it is made, with whether agents may read the page that made it.
         PreviewHistory pvHistory;
-        PreviewHistory PvHist =>
-            pvHistory ??= new PreviewHistory(u => PreviewUrl.AgentCheck(u, f.PvAllowHosts(), f.PvOwnerDirs(Session)).Ok);
+        PreviewHistory PvHist => pvHistory ??= new PreviewHistory(u => PvAgentCheck(u).Ok);
 
         // Called when a navigation starts and ends. When a page that agents may not read is left, its open requests stay hidden
         // for good, and agents read nothing until the navigation ends.
@@ -739,14 +759,18 @@ partial class MainForm
                 && PreviewUrl.AgentSubBlocked(url, f.PvAllowHosts());
         }
 
-        // The user clicked a link to a website in a page of this PC: it opens here too. What a page does by itself, and what an agent
-        // clicks, does not. The other way round the user is asked, because a website must not lead into this PC.
+        // The user clicked a link to a website in a page of this PC: it opens here too. What a page does by itself does not, and what an
+        // agent clicks only when it may use the whole browser. The other way round the user is asked, because a website must not lead into this PC.
         bool PvFollow(string url, bool userClicked)
         {
-            if (pvWeb || pvActing || !userClicked || !PreviewUrl.Check(url, null, true).Ok)
+            bool agent = pvActing;
+            if (pvWeb || agent && !f.pvYes.Web(Session) || !userClicked || !PreviewUrl.Check(url, null, true).Ok)
+                return false;
+            // an agent neither ends a signed-in page this way nor reaches a name of the allow list
+            if (agent && (PvSignedIn || !PreviewUrl.IsWebsite(url, f.PvAllowHosts())))
                 return false;
             // not from inside an event of the web view that ends now
-            f.BeginInvoke(new Action(() => PvOpen(url, PvBy.UserYes, true)));
+            f.BeginInvoke(new Action(() => PvOpen(url, agent ? PvBy.Agent : PvBy.UserYes, true)));
             return true;
         }
 
@@ -1006,10 +1030,7 @@ partial class MainForm
             c.NavigationStarting += (s, e) =>
             {
                 // What an agent clicks leads only where the agent may go itself.
-                var chk =
-                    pvActing && e.Uri != "about:blank"
-                        ? PreviewUrl.AgentCheck(e.Uri, f.PvAllowHosts(), f.PvOwnerDirs(Session))
-                        : PvCheck(e.Uri);
+                var chk = pvActing && e.Uri != "about:blank" ? PvAgentCheck(e.Uri) : PvCheck(e.Uri);
                 if (!chk.Ok && e.Uri != "about:blank")
                 {
                     e.Cancel = true;
@@ -1037,6 +1058,7 @@ partial class MainForm
                 pvFail = "";
                 pvHttp = 0;
                 pvRetry.Stop();
+                pvLocalAnswer = false;
                 PvAgentNav(false); // here pcore.Source is still the page being left
                 pvLoadWatch.Restart();
                 pvLoadMs = -1;
@@ -1317,6 +1339,11 @@ partial class MainForm
                 return;
             }
             var v = PreviewUrl.Request(url, f.PvAllowHosts(), pvAllowExternal, pvFileRoot, out string host, pvWeb);
+            if (v == PreviewUrl.Verdict.Allow && env != null && pvWeb && PvAgentAllowed && IsHttp(url))
+            {
+                PvMustResolve(e, new Uri(url).IdnHost, f.pvPublic, PreviewUrl.AddressesPublic);
+                return;
+            }
             if (v == PreviewUrl.Verdict.Allow || env == null)
                 return;
             if (v == PreviewUrl.Verdict.Block)
@@ -1325,7 +1352,21 @@ partial class MainForm
                 return;
             }
             // A name of the allow list may load only while it stands for a local address, whatever it stood for before.
-            if (f.pvDns.TryGetValue(host, out var cached) && (DateTime.UtcNow - cached.Value).TotalSeconds < DnsCacheSeconds)
+            PvMustResolve(e, host, f.pvDns, PreviewUrl.AddressesOk);
+        }
+
+        const int MaxNames = 2000; // in a cache of names
+
+        // Holds a request back until its name is looked up, and blocks it unless its addresses are fine.
+        void PvMustResolve(
+            CoreWebView2WebResourceRequestedEventArgs e,
+            string host,
+            Dictionary<string, KeyValuePair<bool, DateTime>> cache,
+            Func<IPAddress[], bool> fine
+        )
+        {
+            var env = pcore.Environment;
+            if (cache.TryGetValue(host, out var cached) && (DateTime.UtcNow - cached.Value).TotalSeconds < DnsCacheSeconds)
             {
                 if (!cached.Key)
                     PvBlockRequest(e, env, BlockedText);
@@ -1338,7 +1379,7 @@ partial class MainForm
                 try
                 {
                     var t = Dns.GetHostAddressesAsync(host);
-                    ok = t.Wait(3000) && PreviewUrl.AddressesOk(t.Result);
+                    ok = t.Wait(3000) && fine(t.Result);
                 }
                 catch
                 {
@@ -1349,7 +1390,9 @@ partial class MainForm
                     f.BeginInvoke(
                         new Action(() =>
                         {
-                            f.pvDns[host] = new KeyValuePair<bool, DateTime>(ok, DateTime.UtcNow);
+                            if (cache.Count >= MaxNames)
+                                cache.Clear();
+                            cache[host] = new KeyValuePair<bool, DateTime>(ok, DateTime.UtcNow);
                             try
                             {
                                 if (!ok && pcore != null)

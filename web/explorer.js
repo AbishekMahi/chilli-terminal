@@ -37,6 +37,47 @@ function unpinFolder() {
   exReload();
 }
 window.openFolder = openFolder;
+// Every session has its own explorer: open or closed, its page, the open folders and the search.
+let exStart = null; // how it was when the window opened, for a session that is new here
+const exFresh = o => ({ on: !!exStart, panel: "files", root: "", open: new Set(), pin: null, q: "", res: null, ...o });
+function exLeave(t) {
+  if (exStart === null) exStart = !!showExp;
+  if (t)
+    t.exs = {
+      on: !!showExp,
+      panel: EX.panel === "search" ? "files" : EX.panel,
+      root: EX.root,
+      open: EX.open,
+      pin: EX.pin,
+      q: EX.q,
+      res: EX.res,
+    };
+}
+function exEnter(t) {
+  const s = t.exs || exFresh({ pin: EX.pin && EX.pin.tab == null ? EX.pin : null });
+  t.exs = null;
+  EX.pin = s.pin;
+  EX.panel = s.panel;
+  EX.q = s.q;
+  EX.res = s.res;
+  EX.sRid = 0; // an answer that is still on its way belongs to the other session
+  $$("#eh [data-p]").forEach(x => x.classList.toggle("on", x.dataset.p === s.panel));
+  const other = s.on !== !!showExp;
+  showExp = s.on;
+  EX.open = s.open;
+  EX.want = s.root; // the open folders belong to this root
+  if (EX.root && EX.root === s.root && s.root === exRoot()) {
+    if (showExp && !other) {
+      EX.open.forEach(p => EX.cache[p] || exLoad(p));
+      exRender();
+    }
+  } else {
+    EX.root = "";
+    EX.git = null;
+    exSync();
+  }
+  if (other) applyLayout();
+}
 function exSync() {
   if (!showExp) return;
   const r = exRoot();
@@ -54,13 +95,15 @@ function exSync() {
   if (r && r !== EX.root) {
     EX.go = "";
     EX.root = r;
-    EX.open = new Set();
+    if (EX.want !== r) EX.open = new Set();
+    EX.want = "";
     EX.cache = {};
     EX.sig = {};
     EX.err = {};
     EX.more = {};
     EX.git = null;
     exLoad(r);
+    EX.open.forEach(p => exLoad(p));
     if (EX.panel !== "search") exGit();
   }
 }
@@ -112,7 +155,9 @@ function exLoad(p) {
 }
 function exReload() {
   if (!showExp) return;
-  EX.root = exRoot();
+  const r = exRoot();
+  if (!EX.root && EX.want !== r) EX.open = new Set();
+  EX.root = r;
   if (!EX.root) return exRender();
   exLoad(EX.root);
   EX.open.forEach(p => exLoad(p));

@@ -518,6 +518,12 @@ static class PreviewUrl
             : Bad("Claude may open a local file only from a folder you opened in the preview yourself in this Chilli run");
     }
 
+    // A website and nothing of this PC or its network: for agents that may use the whole browser.
+    public static bool IsWebsite(string raw, List<string> allow)
+    {
+        return !Check(raw, allow).Ok && Check(raw, null, true).Ok;
+    }
+
     // While Claude may read the page on top, that page must not pull in a host that only the user may open: it would
     // show up in the screenshot or the text. True = block this request. Everything Check refuses is blocked anyway.
     public static bool AgentSubBlocked(string url, List<string> allow)
@@ -556,6 +562,40 @@ static class PreviewUrl
             return true;
         }
         return false;
+    }
+
+    // While agents use a website, its name must stand for the internet: a name of the internet can point at this PC or its network.
+    public static bool AddressesPublic(IPAddress[] addrs)
+    {
+        if (addrs == null || addrs.Length == 0)
+            return false;
+        foreach (var a in addrs)
+            if (!IsPublic(a))
+                return false;
+        return true;
+    }
+
+    static readonly byte[] Nat64 = { 0, 0x64, 0xff, 0x9b, 0, 0, 0, 0, 0, 0, 0, 0 };
+
+    static bool IsPublic(IPAddress a)
+    {
+        var b = a.GetAddressBytes();
+        if (b.Length == 16)
+        {
+            bool nat = true,
+                old = true; // ::a.b.c.d, which also covers :: and ::1
+            for (int i = 0; i < 12; i++)
+            {
+                nat &= b[i] == Nat64[i];
+                old &= b[i] == 0;
+            }
+            if (a.IsIPv4MappedToIPv6 || nat || old)
+                return IsPublic(new IPAddress(new[] { b[12], b[13], b[14], b[15] }));
+            if (b[0] == 0x20 && b[1] == 2) // 6to4
+                return IsPublic(new IPAddress(new[] { b[2], b[3], b[4], b[5] }));
+            return (b[0] & 0xe0) == 0x20; // 2000::/3 is all of the internet
+        }
+        return HostClass(a.ToString()) == "public" && b[0] < 224 && !(b[0] == 198 && (b[1] & 0xfe) == 18);
     }
 
     // A name from allowHosts may resolve to loopback and private addresses only, so it cannot be turned to the

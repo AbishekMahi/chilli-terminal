@@ -377,8 +377,10 @@ function activate(t) {
   if (active && active !== t) active.leftAt = Date.now();
   if (active && active !== t && typeof V !== "undefined") active.vs = { path: V.path, tabs: V.tabs.slice() };
   const vsw = active !== t;
+  if (vsw) exLeave(active);
   active = t;
   if (vsw && typeof V !== "undefined") restoreView(t);
+  if (vsw) exEnter(t);
   if (typeof V !== "undefined" && V.path === CHATP) startChat();
   store.set("active", t.id);
   drawShots();

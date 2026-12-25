@@ -170,6 +170,10 @@ partial class MainForm
             "preview.type",
             "preview.key",
             "preview.scroll",
+            "preview.back",
+            "preview.forward",
+            "preview.tabs",
+            "preview.tab",
         };
         if (Array.IndexOf(known, t) < 0)
         {
@@ -203,7 +207,8 @@ partial class MainForm
 
     const string AgentOff =
             "Agent access to the preview is off. The owner can turn it on in the preview pane (or \"preview\": {\"allowAgent\": true} in config.json).",
-        ActOff = "Agents may look at the preview but not click or type in it.";
+        ActOff = "Agents may look at the preview but not click or type in it.",
+        WebOff = "Agents may not use websites in the preview yet. The owner can allow the whole browser for this session.";
 
     // Picks the preview of the call: a program in a session gets that session's, never another one's.
     async Task<string> PvAgentRoute(string t, JsonElement r, int caller)
@@ -213,7 +218,7 @@ partial class MainForm
             caller,
             asked,
             pvOnScreen,
-            Array.IndexOf(ActCalls, t) >= 0,
+            t == "preview.tab" || Array.IndexOf(ActCalls, t) >= 0,
             s => sessPid.ContainsKey(s) || PvPane(s) != null,
             out string why
         );
@@ -224,20 +229,37 @@ partial class MainForm
         }
         var pane = PvPane(id);
         bool signed = pane?.PvSignedIn ?? PvKeep;
-        if (pane != null && pane.ShowsWebsite)
+        bool opens = t == "preview.open",
+            website = pane != null && pane.ShowsWebsite,
+            toWeb =
+                opens
+                && r.TryGetProperty("url", out var uv)
+                && uv.ValueKind == JsonValueKind.String
+                && PreviewUrl.IsWebsite(uv.GetString(), PvAllowHosts());
+        if (t == "preview.tabs" || t == "preview.tab")
+            return await PvAgentTabs(t, r, id, caller);
+        // also an open that would end the website which the user has there
+        if ((toWeb || website) && !pvYes.Web(id))
         {
             PvAudit(t, "refused (website) session " + id);
-            return Err(
-                "The preview shows a website now, and agents cannot see websites. The owner can pick a part of it and send it to you.",
-                "disabled"
-            );
+            return Err(WebOff + PvAskOwner(caller, "web"), "disabled");
         }
-        if (!(pane?.PvAgentAllowed ?? (pvYes.Sees(id) && !signed)))
+        // Another kind of page ends the one that is shown. Sign-ins of the user are not lost that way.
+        if (opens && toWeb && pane != null && !website && signed)
+        {
+            PvAudit(t, "refused (signed in) session " + id);
+            return Err("The tab in front is signed in. Open the website in a new one: chilli-cli preview tab new URL", "refused");
+        }
+        bool may =
+            toWeb ? true
+            : opens && website ? pvYes.Sees(id) && !PvKeep
+            : pane?.PvAgentAllowed ?? (pvYes.Sees(id) && !signed);
+        if (!may)
         {
             PvAudit(t, (signed ? "refused (signed in)" : "refused (switch off)") + " session " + id);
-            return Err((signed ? SignedInOff : AgentOff) + PvAskOwner(caller, false), "disabled");
+            return Err((signed ? SignedInOff : AgentOff) + PvAskOwner(caller, "see"), "disabled");
         }
-        if (t == "preview.open")
+        if (opens)
             pane = PvPaneOrNew(id);
         if (pane != null)
             return await pane.AgentCall(t, r, caller);
@@ -259,16 +281,25 @@ partial class MainForm
 
     // An agent in a session needs the switch: the user finds a card in "Needs you", at most every ten minutes for each session.
     // Only the user's click on it changes anything.
-    string PvAskOwner(int caller, bool act)
+    // what: see, act or web, each more than the one before
+    string PvAskOwner(int caller, string what)
     {
         if (caller <= 0)
             return "";
-        string key = caller + (act ? "a" : "l");
+        string key = caller + what;
         long now = Environment.TickCount64;
         if (!pvAsked.TryGetValue(key, out long last) || now - last >= AskAgainMs)
         {
             pvAsked[key] = now;
-            PvPost(new { ev = "agentAsk", act }, caller);
+            PvPost(
+                new
+                {
+                    ev = "agentAsk",
+                    act = what != "see",
+                    web = what == "web",
+                },
+                caller
+            );
         }
         return " Chilli asks the owner now (\"Needs you\" in the title bar). Tell them, and try again when they allowed it.";
     }
@@ -276,7 +307,120 @@ partial class MainForm
     const string SignedInOff =
         "Agent access is off while the preview is signed in. The owner can allow it in the preview pane for as long as this preview stays open.";
 
-    static readonly string[] ActCalls = { "preview.click", "preview.type", "preview.key", "preview.scroll" };
+    static readonly string[] ActCalls =
+    {
+        "preview.click",
+        "preview.type",
+        "preview.key",
+        "preview.scroll",
+        "preview.back",
+        "preview.forward",
+    };
+
+    // ---- Tabs: the page of Chilli has them, so it is asked and answers with the op "agentTab" ----
+
+    readonly Dictionary<int, TaskCompletionSource<JsonElement>> pvTabAsks = new Dictionary<int, TaskCompletionSource<JsonElement>>();
+    int pvTabAsk;
+    const int TabAskMs = 5000;
+
+    void PvTabsAnswer(int session, JsonElement r)
+    {
+        int id = r.TryGetProperty("id", out var v) && v.TryGetInt32(out int n) ? n : 0;
+        if (pvTabAsks.Remove(id, out var tcs))
+            tcs.TrySetResult(r.Clone());
+    }
+
+    async Task<string> PvAgentTabs(string t, JsonElement r, int id, int caller)
+    {
+        string Do = r.TryGetProperty("do", out var dv) && dv.ValueKind == JsonValueKind.String ? dv.GetString() : "";
+        int tab = r.TryGetProperty("tab", out var tv) && tv.ValueKind == JsonValueKind.Number && tv.TryGetInt32(out int n) ? n : 0;
+        string url = r.TryGetProperty("url", out var uv) && uv.ValueKind == JsonValueKind.String ? uv.GetString() : "";
+        if (t == "preview.tabs")
+            Do = "list";
+        else if (Do != "new" && Do != "pick" && Do != "close")
+            return Err("do: new, pick or close");
+        // the tabs belong to the whole browser
+        if (!pvYes.Web(id))
+        {
+            PvAudit(t, "refused (switch off) session " + id);
+            return Err(WebOff + PvAskOwner(caller, "web"), "disabled");
+        }
+        // a tab that agents may not see is not closed by them either: its sign-ins would be lost
+        if (Do == "close" && PvPane(id, tab) is PreviewPane p && !p.PvAgentAllowed)
+        {
+            PvAudit(t, "refused (signed in) session " + id);
+            return Err("This tab is signed in, so only the owner closes it.", "refused");
+        }
+        var tcs = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int ask = ++pvTabAsk;
+        pvTabAsks[ask] = tcs;
+        PvPost(
+            new
+            {
+                ev = "agentTab",
+                id = ask,
+                what = Do,
+                n = tab,
+            },
+            id
+        );
+        if (await Task.WhenAny(tcs.Task, Task.Delay(TabAskMs)) != tcs.Task)
+        {
+            pvTabAsks.Remove(ask);
+            return Err("the window did not answer", "window_busy");
+        }
+        var a = tcs.Task.Result;
+        string why = a.TryGetProperty("why", out var wv) && wv.ValueKind == JsonValueKind.String ? wv.GetString() : "";
+        if (why.Length > 0)
+        {
+            PvAudit(t, "failed session " + id);
+            return Err(why);
+        }
+        if (!pvYes.Web(id))
+            return Err("Access to the preview was turned off.", "disabled");
+        int front = a.TryGetProperty("front", out var fv) && fv.TryGetInt32(out int fn) && fn > 0 ? fn : 1;
+        pvFront[id] = front;
+        PvAudit(t, "ok session " + id);
+        if (Do == "new" && url.Length > 0)
+            using (
+                var d = JsonDocument.Parse(
+                    JsonSerializer.Serialize(
+                        new
+                        {
+                            t = "preview.open",
+                            url,
+                            session = id,
+                        }
+                    )
+                )
+            )
+                return await PvAgentRoute("preview.open", d.RootElement.Clone(), caller);
+        var list = new List<object>();
+        if (a.TryGetProperty("tabs", out var ts) && ts.ValueKind == JsonValueKind.Array)
+            foreach (var x in ts.EnumerateArray())
+                if (x.TryGetInt32(out int k))
+                {
+                    var pane = PvPane(id, k);
+                    var (u, title) = pane?.AgentTab() ?? ("", "");
+                    list.Add(
+                        new
+                        {
+                            tab = k,
+                            front = k == front,
+                            url = u,
+                            title,
+                        }
+                    );
+                }
+        return JsonSerializer.Serialize(
+            new
+            {
+                ok = true,
+                session = id,
+                tabs = list,
+            }
+        );
+    }
 
     static readonly object auditLock = new object();
     const int MaxRefusedLines = 30; // in a minute, so that refused calls cannot push the rest out of the log
@@ -325,10 +469,21 @@ partial class MainForm
             MainForm.PvAudit(call, result + " session " + Session);
         }
 
+        // Address and title for the list of the tabs; nothing of a page that agents may not see.
+        public (string Url, string Title) AgentTab()
+        {
+            if (!PvAgentAllowed || PvAgentLeaving || !PvAgentMayRead())
+                return ("(hidden: not readable by Claude)", "");
+            if (pcore != null)
+                return (pcore.Source ?? "", TextClean.Clean(pcore.DocumentTitle, 300));
+            return (pvSleepUrl == null || PvAgentCheck(pvSleepUrl).Ok ? pvSleepUrl ?? "" : "(hidden: not readable by Claude)", "");
+        }
+
         public async Task<string> AgentCall(string t, JsonElement r, int caller)
         {
             int sign0 = pvSignGen;
-            if (!PvAgentAllowed)
+            // where an address may be opened is judged with the address itself
+            if (t != "preview.open" && !PvAgentAllowed)
             {
                 PvAudit(t, "refused (switch off)");
                 return Err(AgentOff, "disabled");
@@ -337,7 +492,7 @@ partial class MainForm
             if (acts && !PvAgentMayAct)
             {
                 PvAudit(t, "refused (may only look)");
-                return Err(ActOff + f.PvAskOwner(caller, true), "disabled");
+                return Err(ActOff + f.PvAskOwner(caller, "act"), "disabled");
             }
             long L(string k, long def)
             {
@@ -362,7 +517,7 @@ partial class MainForm
             // an allowed page can move the preview elsewhere, so every read asks again
             bool mayRead = PvAgentMayRead() && !PvAgentLeaving;
             const string NotReadable =
-                "refused: the preview shows a page Claude may not read (Claude may read localhost pages and files from folders you opened yourself)";
+                "refused: the preview shows a page Claude may not read (Claude may read localhost pages, files from folders you opened yourself, and websites when you allowed the whole browser)";
             if (!mayRead && (acts || t == "preview.text" || t == "preview.screenshot" || t == "preview.console" || t == "preview.network"))
                 t = "refused";
             switch (t)
@@ -373,6 +528,40 @@ partial class MainForm
                 case "preview.scroll":
                     res = await PvAct(t, r);
                     break;
+                case "preview.back":
+                case "preview.forward":
+                {
+                    bool back = t == "preview.back";
+                    if (pcore == null || !(back ? pcore.CanGoBack : pcore.CanGoForward))
+                    {
+                        res = Err(back ? "there is no page before this one" : "there is no page after this one");
+                        break;
+                    }
+                    var wait = PvWaitNav(PvNavigateMs);
+                    bool ok;
+                    pvActing = true; // it leads only where an agent may go
+                    try
+                    {
+                        if (back)
+                            pcore.GoBack();
+                        else
+                            pcore.GoForward();
+                        ok = await wait;
+                    }
+                    finally
+                    {
+                        pvActing = false;
+                    }
+                    res = JsonSerializer.Serialize(
+                        new
+                        {
+                            ok,
+                            url = PvAgentMayRead() ? pcore?.Source ?? "" : "(hidden: not readable by Claude)",
+                            error = ok ? "" : PvAgentError("not loaded within 20 s"),
+                        }
+                    );
+                    break;
+                }
                 case "refused":
                     res = Err(NotReadable, "refused");
                     break;
@@ -408,22 +597,30 @@ partial class MainForm
                     break;
                 case "preview.open":
                 {
-                    var chk = PreviewUrl.AgentCheck(S("url"), f.PvAllowHosts(), f.PvOwnerDirs(Session));
+                    bool web = PreviewUrl.IsWebsite(S("url"), f.PvAllowHosts());
+                    var chk = web
+                        ? PreviewUrl.Check(S("url"), null, true)
+                        : PreviewUrl.AgentCheck(S("url"), f.PvAllowHosts(), f.PvOwnerDirs(Session));
                     if (!chk.Ok)
                     {
                         res = Err("refused: " + chk.Why, "refused");
                         break;
                     }
-                    var wait = PvWaitNav(PvNavigateMs);
-                    // It does not count as opened by the user. The page shows the preview in the viewer of its session.
-                    if (pcore == null)
+                    if (!PvAgentMayOpen(web))
                     {
-                        PvOpen(chk.Url, PvBy.Agent);
+                        PvAudit(t, "refused (turned off meanwhile)");
+                        return Err(web ? WebOff : AgentOff, "disabled");
+                    }
+                    // It does not count as opened by the user. The page shows the preview in the viewer of its session.
+                    if (pcore == null || web != pvWeb)
+                    {
+                        PvOpen(chk.Url, PvBy.Agent, web);
+                        sign0 = pvSignGen; // the page before it ended here
                         PvPost(new { ev = "agentOpen", url = chk.Url });
                     }
                     else
                         PvNavigate(chk);
-                    bool ok = await wait;
+                    bool ok = await PvWaitNav(PvNavigateMs); // asked after the page before it ended, which ends every wait
                     if (!PvAgentMayRead())
                     {
                         res = Err(NotReadable);
@@ -542,6 +739,7 @@ partial class MainForm
                             ok = true,
                             url = pcore?.Source ?? "",
                             mayAct = PvAgentMayAct,
+                            website = pvWeb,
                             chars = text.Length,
                             text,
                         }
