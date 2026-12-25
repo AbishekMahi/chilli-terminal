@@ -60,63 +60,14 @@ partial class MainForm
             pvOpened = true;
         }
 
-        // A page opens a window of its own and stays connected with it, as sign-in windows need.
-        bool PvPopup(CoreWebView2NewWindowRequestedEventArgs e)
-        {
-            var shape = e.WindowFeatures;
-            if (!(e.IsUserInitiated || pvActing) || !(pvSecret || pvWeb && (shape.HasSize || shape.HasPosition)))
-                return false;
-            if (e.Uri != Empty && e.Uri.Length > 0 && !(pvActing || pvLab ? PvAgentCheck(e.Uri) : PvCheck(e.Uri)).Ok)
-                return false;
-            PvPopupOpen(e, e.GetDeferral(), pvActing);
-            return true;
-        }
-
-        async void PvPopupOpen(CoreWebView2NewWindowRequestedEventArgs e, CoreWebView2Deferral wait, bool byAgent)
-        {
-            try
-            {
-                var a = await f.PvAskPage(
-                    Session,
-                    ask => new
-                    {
-                        ev = "agentTab",
-                        id = ask,
-                        what = "new",
-                        secret = pvSecret,
-                        lab = pvLab,
-                        child = true,
-                    }
-                );
-                if (a == null || Js(a.Value, "why").Length > 0 || pcore == null)
-                    return;
-                int n = Ji(a.Value, "front");
-                var p = f.PvPaneOrNew(Session, n);
-                if (p == this || p.Awake)
-                    return;
-                p.PvBecomeChildOf(this);
-                if (!await p.PvCreate() || p.pcore == null || pcore == null)
-                    return;
-                p.pvNavigated = true;
-                e.NewWindow = p.pcore;
-                f.pvFront[Session] = n;
-                if (byAgent)
-                    pvPopup = n;
-                p.PvState();
-            }
-            catch (Exception) { } // the page gets no window
-            finally
-            {
-                wait.Complete();
-            }
-        }
-
         // ---- The calls ----
 
         async Task<string> PvLabCall(string t, JsonElement r)
         {
             if (!pvLab)
                 return Err(LabOnly, "refused");
+            if (PvNotHere(t) is string no)
+                return Err(no, "not_available");
             var c = pcore;
             if (c == null)
                 return Err("no preview is open", "not_open");
@@ -228,114 +179,6 @@ partial class MainForm
                 return Err("the script did not end within " + EvalMs / 1000 + " s", "timeout");
             }
             return await run;
-        }
-
-        static async Task<string> PvRun(CoreWebView2 c, string code, string node)
-        {
-            Task<string> Evaluate(string expression, bool repl)
-            {
-                return PvCall(
-                    c,
-                    "Runtime.evaluate",
-                    new
-                    {
-                        expression,
-                        replMode = repl,
-                        awaitPromise = true,
-                        userGesture = true,
-                    }
-                );
-            }
-            // an expression first, so that a function or an object in braces is one; else as statements
-            string res = await Evaluate("(" + code + "\n)", false);
-            if (PvThrown(res) is string bad && bad.StartsWith("SyntaxError", StringComparison.Ordinal))
-                res = await Evaluate(code, true);
-            string type,
-                id;
-            for (int round = 0; ; round++)
-            {
-                if (PvThrown(res) is string why)
-                    return Err(TextClean.Clean(why, 2000));
-                using (var d = JsonDocument.Parse(res))
-                {
-                    var x = Jo(d.RootElement, "result");
-                    type = Js(x, "type");
-                    id = Js(x, "objectId");
-                    if (id.Length == 0)
-                    {
-                        var v = Jo(x, "value");
-                        if (v.ValueKind != JsonValueKind.Undefined && v.GetRawText().Length > MaxResult)
-                            return Err("the result is longer than " + MaxResult + " characters: return less");
-                        return Ok(
-                            new
-                            {
-                                ok = true,
-                                type,
-                                value = v.ValueKind == JsonValueKind.Undefined ? Js(x, "unserializableValue") : (object)v.Clone(),
-                            }
-                        );
-                    }
-                }
-                bool call = type == "function" && round == 0;
-                res = await PvCall(
-                    c,
-                    "Runtime.callFunctionOn",
-                    new
-                    {
-                        objectId = id,
-                        functionDeclaration = call
-                            ? "function(x){return this(x)}"
-                            : "function(){try{const s=JSON.stringify(this);return s===undefined?String(this):s}catch(e){return String(this)}}",
-                        arguments = call && node != null ? new object[] { new { objectId = node } } : new object[0],
-                        awaitPromise = true,
-                        userGesture = true,
-                        returnByValue = !call,
-                    }
-                );
-                if (!call)
-                    return PvJsonResult(res, type);
-            }
-        }
-
-        // The object was turned into JSON in the page; what is no JSON stays text.
-        static string PvJsonResult(string res, string type)
-        {
-            if (PvThrown(res) is string why)
-                return Err(TextClean.Clean(why, 2000));
-            using (var d = JsonDocument.Parse(res))
-            {
-                string s = Js(Jo(d.RootElement, "result"), "value");
-                if (s.Length > MaxResult)
-                    return Err("the result is longer than " + MaxResult + " characters: return less");
-                object value = s;
-                try
-                {
-                    using (var v = JsonDocument.Parse(s))
-                        value = v.RootElement.Clone();
-                }
-                catch (JsonException) { }
-                return Ok(
-                    new
-                    {
-                        ok = true,
-                        type,
-                        value,
-                    }
-                );
-            }
-        }
-
-        static string PvThrown(string res)
-        {
-            using (var d = JsonDocument.Parse(res))
-            {
-                var x = Jo(d.RootElement, "exceptionDetails");
-                if (x.ValueKind != JsonValueKind.Object)
-                    return null;
-                var e = Jo(x, "exception");
-                string s = Js(e, "description");
-                return s.Length > 0 ? s : Js(x, "text") + " " + Jo(e, "value");
-            }
         }
 
         // A fixed function of Chilli with values of the call: they go in as JSON, never as code.
@@ -567,39 +410,6 @@ partial class MainForm
             return Ok(new { ok = true, routes = pvRoutes.Count });
         }
 
-        // True when the request got its answer here. Otherwise it goes on to the rules for every page.
-        bool PvLabRequest(CoreWebView2WebResourceRequestedEventArgs e, CoreWebView2Environment env)
-        {
-            // the newest rule wins
-            for (int i = pvRoutes.Count - 1; i >= 0; i--)
-            {
-                var x = pvRoutes[i];
-                bool fits;
-                try
-                {
-                    fits = !x.Stop && x.Glob.IsMatch(e.Request.Uri);
-                }
-                catch (RegexMatchTimeoutException)
-                {
-                    fits = false;
-                }
-                if (!fits)
-                    continue;
-                if (x.Status > 0)
-                {
-                    e.Response = env.CreateWebResourceResponse(new MemoryStream(x.Body), x.Status, "Answered by Chilli", x.Headers);
-                    return true;
-                }
-                foreach (string h in x.Without)
-                    if (e.Request.Headers.Contains(h))
-                        e.Request.Headers.RemoveHeader(h);
-                foreach (var kv in x.Set)
-                    e.Request.Headers.SetHeader(kv.Key, kv.Value);
-                return false;
-            }
-            return false;
-        }
-
         async Task<string> PvHeaders(CoreWebView2 c, JsonElement r)
         {
             await PvCall(c, "Network.setExtraHTTPHeaders", new { headers = PvPairs(r, "headers").ToDictionary(x => x.Key, x => x.Value) });
@@ -690,24 +500,9 @@ partial class MainForm
             return Ok();
         }
 
-        bool PvPermitted(CoreWebView2PermissionKind kind)
-        {
-            return kind == CoreWebView2PermissionKind.Geolocation && pvPermits.Contains("geolocation") && pvPlaced
-                || kind == CoreWebView2PermissionKind.Notifications && pvPermits.Contains("notifications");
-        }
-
         string pvAuthUser,
             pvAuthWord;
         int pvAuthTries;
-
-        bool PvAuthGiven(CoreWebView2BasicAuthenticationRequestedEventArgs e)
-        {
-            if (!pvLab || pvAuthUser == null || pvAuthTries++ >= MaxAuthTries)
-                return false;
-            e.Response.UserName = pvAuthUser;
-            e.Response.Password = pvAuthWord;
-            return true;
-        }
 
         // ---- Downloads: into the folder of the pictures, never opened, deleted like them ----
 
@@ -721,46 +516,6 @@ partial class MainForm
         }
 
         readonly List<LabFile> pvDowns = new List<LabFile>();
-
-        bool PvDownload(CoreWebView2DownloadStartingEventArgs e)
-        {
-            var o = e.DownloadOperation;
-            if (
-                !pvLab
-                || !PvAgentAllowed
-                || o == null
-                || pvDowns.Count >= MaxDownloads
-                || (o.TotalBytesToReceive ?? 0) > (ulong)MaxDownloadBytes
-            )
-                return false;
-            string name = TextClean.Clean(Path.GetFileName(e.ResultFilePath), 200),
-                type = Regex.Match(Path.GetExtension(name), "^\\.([A-Za-z0-9]{1,10})$").Groups[1].Value;
-            var x = new LabFile
-            {
-                name = name,
-                url = PreviewRedact.Url(o.Uri),
-                path = PvNewFile("download-" + (pvDowns.Count + 1), type.Length > 0 ? type : "bin"),
-                state = "running",
-            };
-            e.ResultFilePath = x.path;
-            e.Handled = true; // no window of the browser for it
-            pvDowns.Add(x);
-            o.BytesReceivedChanged += (s, a) =>
-            {
-                x.bytes = o.BytesReceived;
-                if (x.bytes > MaxDownloadBytes)
-                    o.Cancel();
-            };
-            o.StateChanged += (s, a) =>
-            {
-                x.bytes = o.BytesReceived;
-                x.state =
-                    o.State == CoreWebView2DownloadState.Completed ? "done"
-                    : o.State == CoreWebView2DownloadState.Interrupted ? "failed"
-                    : "running";
-            };
-            return true;
-        }
 
         // ---- Another place, language or device ----
 

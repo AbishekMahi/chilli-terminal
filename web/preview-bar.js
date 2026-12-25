@@ -253,7 +253,7 @@
             : "Type an address or a search above. 5173 opens localhost:5173. Pages you open, and servers that your sessions start, appear here.",
       ),
     );
-    if (!secret && incognito && !Os.mac) {
+    if (!secret && incognito) {
       const b = mk("button", "pvinc");
       b.innerHTML = svg("incognito");
       b.append(mk("span", null, "New incognito tab"));

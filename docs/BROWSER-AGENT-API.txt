@@ -2,7 +2,18 @@ LOCALHOST PREVIEW: CALLS FOR AGENTS
 
 Lets a program on this PC look at the page in the preview: address, text, console, failed requests, screenshots. With a second
 switch it can click and type. The easy way is chilli-cli preview (chilli-cli preview help); it uses the calls below. Code:
-app/PreviewAgent.cs, app/PreviewActions.cs. Example client: tests/preview-agent.js. Windows only; on a Mac these calls are not available yet.
+app/PreviewAgent.cs, app/PreviewActions.cs. Example client: tests/preview-agent.js.
+
+On a Mac the calls, the switches, the log and the refusals are the same. WebKit has no debugging protocol for programs, so
+app-mac/MacPreviewAgent.cs answers the shared code itself: a script of Chilli in a world of its own inside the page
+(app-mac/preview-page.js) reads the elements and makes the clicks and keys. What follows from that:
+- Not possible, with an error that says so: preview.route, .request, .online, .permission; emulate motion, contrast, forced,
+  locale, timezone; touch outside an incognito tab; a PDF in landscape; pictures of the type webp.
+- preview.headers counts for pages opened with preview.open, not for what the page loads.
+- Events are not trusted (isTrusted is false). preview.record writes down what the user does, not what an agent does.
+- Frames of another site and closed shadow trees are not read. A script that takes too long goes on without its answer.
+- The list of requests comes from the page's own timing, so a page could leave something out. It has no method and no headers.
+- Names are looked up for pages and frames, not for each picture or script; those pass only the block list of WebKit.
 
 1. Transport
 ------------

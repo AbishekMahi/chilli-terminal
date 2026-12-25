@@ -29,7 +29,6 @@ partial class MainForm
         System.Windows.Forms.Timer pvPushTimer;
         FileSystemWatcher pvWatcher;
         System.Windows.Forms.Timer pvWatchDebounce;
-        readonly List<Action<bool>> pvNavWaiters = new List<Action<bool>>();
 
         // ---- Console and network log, through the web view itself: no debugging port is open ----
 
@@ -81,37 +80,6 @@ partial class MainForm
                 pvLastError = "Console capture: " + ex.Message;
                 PvState();
             }
-        }
-
-        // What a website or a signed-in preview does before the user allowed agents stays hidden from them for good.
-        bool PvAgentMayTag => !pvLocalAnswer && (!PvSignedIn && !pvWeb || PvAgentAllowed);
-
-        static string Now()
-        {
-            return DateTime.Now.ToString("HH:mm:ss.fff");
-        }
-
-        static string Js(JsonElement e, string k)
-        {
-            return e.ValueKind == JsonValueKind.Object && e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String
-                ? v.GetString()
-                : "";
-        }
-
-        static int Ji(JsonElement e, string k)
-        {
-            return
-                e.ValueKind == JsonValueKind.Object
-                && e.TryGetProperty(k, out var v)
-                && v.ValueKind == JsonValueKind.Number
-                && v.TryGetInt32(out int i)
-                ? i
-                : 0;
-        }
-
-        static JsonElement Jo(JsonElement e, string k)
-        {
-            return e.ValueKind == JsonValueKind.Object && e.TryGetProperty(k, out var v) ? v : default;
         }
 
         void PvAddConsole(string level, string text, string url, int line, bool agentOk)
@@ -457,45 +425,6 @@ partial class MainForm
             return PvSaveShot(await PvShotPng(width, full), width, full);
         }
 
-        // 0 stands for the width it is shown with.
-        static int PvShotWidth(int width)
-        {
-            return width > 0 ? Math.Clamp(width, 200, 3840) : 0;
-        }
-
-        static string PvSaveShot(byte[] png, int width, bool full, string type = "png")
-        {
-            PvCleanShots(false);
-            int w = PvShotWidth(width);
-            string file = Path.Combine(
-                PrivateFolder(PvShotsPath),
-                "preview-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + (w > 0 ? "-w" + w : "") + (full ? "-full" : "") + "." + type
-            );
-            File.WriteAllBytes(file, png);
-            PvCleanLater();
-            return file;
-        }
-
-        static void PvCleanLater()
-        {
-            var cleanUp = new System.Windows.Forms.Timer { Interval = ShotMinutes * 60 * 1000 + 2000 };
-            cleanUp.Tick += (s, e) =>
-            {
-                cleanUp.Dispose();
-                PvCleanShots(false);
-            };
-            cleanUp.Start();
-        }
-
-        // What an agent may want of a picture besides its width.
-        sealed class ShotHow
-        {
-            public string Type = "png"; // or jpeg, webp
-            public int Element; // only this one
-            public double Scale = 1;
-            public bool Clear; // without the white behind the page
-        }
-
         static bool PvWake(CoreWebView2 c)
         {
             try
@@ -699,35 +628,6 @@ partial class MainForm
             {
                 PvNotice("Screenshot failed: " + ex.Message);
             }
-        }
-
-        // The text of the page from its accessibility tree, so no script runs in the page.
-        async Task<string> PvText(ICollection<int> refs)
-        {
-            if (pcore == null)
-                throw new InvalidOperationException("no preview is open");
-            var c = pcore;
-            PvUseBegin();
-            try
-            {
-                await c.CallDevToolsProtocolMethodAsync("Accessibility.enable", "{}");
-                string j = await c.CallDevToolsProtocolMethodAsync("Accessibility.getFullAXTree", "{}");
-                await c.CallDevToolsProtocolMethodAsync("Accessibility.disable", "{}");
-                return PreviewAx.Outline(j, MaxTextBytes, refs);
-            }
-            finally
-            {
-                PvUseEnd();
-            }
-        }
-
-        // Waits until the current navigation ends, at most ms.
-        Task<bool> PvWaitNav(int ms)
-        {
-            var tcs = new TaskCompletionSource<bool>();
-            pvNavWaiters.Add(ok => tcs.TrySetResult(ok));
-            Task.Delay(ms).ContinueWith(_ => tcs.TrySetResult(false));
-            return tcs.Task;
         }
     }
 }

@@ -362,6 +362,9 @@ Object.defineProperty(window,'__chilliIn',{value:d=>{for(const f of list.slice()
         ready = true;
         PostConfig();
         WatchConfig();
+        PvCleanShots(true); // left over if the last window crashed
+        _ = PvEmptyTrash();
+        PvAgentStart();
         if ((win.StyleMask & NSWindowStyle.FullScreenWindow) != 0)
             FullScreen(true);
         await ConnectSessions();

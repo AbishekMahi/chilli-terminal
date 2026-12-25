@@ -4,6 +4,7 @@ What changed for you in each version, newest first. Versions before 1.6.0 were n
 
 ## Unreleased
 
+- **Preview on the Mac:** incognito tabs, tabs that come back, and agents that use the browser with the same switches and the same `chilli-cli preview` commands as on Windows. From macOS 14 on the preview can stay signed in. A few commands are not possible with WebKit; `chilli-cli preview help` lists them.
 - **Preview, one for each session:** the page of one session no longer shows in another. Closing a session ends its preview.
 - **Every session has its own panels:** files, pictures, Activity and the file explorer stay with their session when you switch. A file that an agent opens waits in the session of that agent and no longer appears in the one you look at.
 - **Preview, any website:** type or click any link and it opens in the preview, not only local pages. A website gets a private preview of its own, cannot reach this computer or your network, and agents cannot see it unless you allow it.

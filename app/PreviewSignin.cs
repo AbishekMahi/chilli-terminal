@@ -16,9 +16,7 @@ using Microsoft.Web.WebView2.WinForms;
 //   user allows them, each time it is opened. No cookie and no folder goes to the page, a log or the pipe for agents.
 partial class MainForm
 {
-    const int SessionCookieDays = 30,
-        KeepDelayMs = 700,
-        ReleaseMs = 1500,
+    const int ReleaseMs = 1500,
         EngineEndMs = 8000,
         EngineKillMs = 3000,
         TrashTryMs = 200,
@@ -92,7 +90,6 @@ partial class MainForm
         PvStateAll();
     }
 
-    bool pvKeepBusy;
     Task pvKeepClosing = Task.CompletedTask;
     Process pvKeepProc; // the engine that uses the folder
 
@@ -126,22 +123,6 @@ partial class MainForm
     }
 
     // ---- Kept sign-ins ----
-
-    // Many sites use cookies that end with the browser. These get a date, so that the user stays signed in.
-    static async Task PvKeepSessions(CoreWebView2 c)
-    {
-        try
-        {
-            var m = c.CookieManager;
-            foreach (var k in await m.GetCookiesAsync(null))
-                if (k.IsSession)
-                {
-                    k.Expires = DateTime.UtcNow.AddDays(SessionCookieDays);
-                    m.AddOrUpdateCookie(k);
-                }
-        }
-        catch { }
-    }
 
     static async Task<bool> PvExited(Process p, int ms)
     {
@@ -252,18 +233,6 @@ partial class MainForm
             : "Some saved files are still in use. The preview cannot use them any more, and Chilli deletes them when it starts next time.";
     }
 
-    // Closes these previews and remembers their addresses. Returns when their engine has let go of the sign-ins.
-    async Task PvEndAll(List<PreviewPane> panes)
-    {
-        var starting = panes.Select(p => p.PvEndKeepingAddress()).ToArray();
-        try
-        {
-            await Task.WhenAll(starting);
-            await pvKeepClosing;
-        }
-        catch { } // a preview that could not start has nothing to save
-    }
-
     async void PvKeepSet(bool on)
     {
         if (pvKeepBusy || on == PvKeep)
@@ -318,24 +287,26 @@ partial class MainForm
         PvKeepDone("deleted", why);
     }
 
-    void PvKeepDone(string done, string why)
+    // Messages of the page that only Windows knows. True when it was one.
+    bool PvOwnOp(string op, bool on)
     {
-        pvKeepOn = null;
-        pvKeepBusy = false;
-        foreach (var p in pvPanes.Values)
-            p.PvSignChanged();
-        PvStateAll();
-        PvPost(
-            new
-            {
-                ev = "signins",
-                done,
-                ok = why.Length == 0,
-                why,
-            }
-        );
-        // The others open again when they are shown.
-        PvPane(pvOnScreen)?.PvWakeUp();
+        switch (op)
+        {
+            case "importPick":
+                PvImportPick();
+                return true;
+            case "importCancel":
+                pvImport = null;
+                return true;
+            case "importReveal":
+                PvImportReveal();
+                return true;
+            case "passwords":
+                PvPasswordsSet(on);
+                return true;
+            default:
+                return false;
+        }
     }
 
     // ---- Import from a file that the user picks ----
@@ -473,48 +444,10 @@ partial class MainForm
 
     sealed partial class PreviewPane
     {
-        bool pvKept, // the open page uses the folder
-            pvImported,
-            pvSignOk, // the user allowed agents to look at this signed-in preview
-            pvSignAct; // and to click and type in it
-        int pvSignGen; // goes up when the sign-ins change, so an old yes does not count
-        System.Windows.Forms.Timer pvKeepT;
-
-        // Also true before a kept preview is opened, so an agent cannot be the one who opens it.
-        // Websites have the switch for the whole browser instead, and an incognito tab has no sign-ins of the user.
-        public bool PvSignedIn => pvImported || (pvKept || PvKeeps) && !pvWeb;
-
-        public void PvSignChanged()
-        {
-            pvSignOk = false;
-            pvSignAct = false;
-            pvSignGen++;
-            pvNavSeq++; // a read that is running now is refused
-            PvCdp();
-        }
-
         public void PvPasswordsNow()
         {
             if (pvKept && pcore != null)
                 pcore.Settings.IsPasswordAutosaveEnabled = f.PvPasswords; // counts from the next page on
-        }
-
-        void PvKeepSoon()
-        {
-            if (!pvKept || pcore == null)
-                return;
-            if (pvKeepT == null)
-            {
-                pvKeepT = new System.Windows.Forms.Timer { Interval = KeepDelayMs };
-                pvKeepT.Tick += (s, e) =>
-                {
-                    pvKeepT.Stop();
-                    if (pvKept && pcore != null)
-                        _ = PvKeepSessions(pcore);
-                };
-            }
-            pvKeepT.Stop();
-            pvKeepT.Start();
         }
 
         // Saves the last sign-ins of a preview that is closing, then ends it.
@@ -720,43 +653,6 @@ partial class MainForm
             pvSleepUrl = url;
             if (starting != null)
                 await starting;
-        }
-
-        // The switch of the session changed. The yes for a signed-in preview is another one: it stays, unless agents were turned off.
-        public void PvAgentYesChanged(bool on)
-        {
-            if (!on)
-            {
-                PvAgentChanged(false, false, -1);
-                return;
-            }
-            // a website that was opened before the yes is loaded again, so that its names are checked
-            if (!PvAgentAllowed)
-                pvWebChecked = false;
-            bool again = pvWeb ? !pvWebChecked : !pvCdpOn && f.PvAllowHosts().Count > 0;
-            if (PvAgentAllowed && pcore != null && again)
-            {
-                pvFreshFirst = true;
-                PvReload();
-            }
-            PvCdp();
-            PvState();
-        }
-
-        public void PvAgentChanged(bool on, bool act, int gen)
-        {
-            bool was = PvAgentAllowed;
-            if (!was)
-                pvWebChecked = false;
-            pvSignOk = on && PvSignedIn && pcore != null && gen == pvSignGen;
-            pvSignAct = pvSignOk && act;
-            if (!was && PvAgentAllowed && pcore != null && f.PvAllowHosts().Count > 0)
-            {
-                pvFreshFirst = true;
-                PvReload();
-            }
-            PvCdp();
-            PvState();
         }
     }
 }

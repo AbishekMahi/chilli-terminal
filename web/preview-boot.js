@@ -108,7 +108,7 @@
   };
   // Shown until the user says it is done. Null when there is nothing to choose.
   window.browserSetup = function () {
-    if (Os.mac || store.get("preview.setup", 0)) return null;
+    if (store.get("preview.setup", 0)) return null;
     if (!window.pvHost) J({ t: "preview", op: "status", sid: active ? active.id : 0 });
     const w = document.createElement("div"),
       put = (to, tag, cls, text) => {
@@ -124,12 +124,15 @@
       w,
       "small",
       "",
-      "The globe at the top opens a browser beside your session. Two things are off until you choose:",
+      Os.mac
+        ? "The globe at the top opens a browser beside your session. This is off until you choose:"
+        : "The globe at the top opens a browser beside your session. Two things are off until you choose:",
     );
     for (const [kind, label, text] of [
       ["always", "Let agents use the browser", "Claude and other agents open websites, read, click and type in it"],
       ["gpu", "Smooth pages", "Pages scroll smoothly. About 190 MB more memory, from the next start of the window"],
     ]) {
+      if (kind === "gpu" && Os.mac) continue; // a Mac always draws with it
       const r = put(w, "div", "bswr"),
         t = put(r, "span", "");
       put(t, "b", "", label);
@@ -211,11 +214,12 @@
   window.items = function () {
     const L = items0();
     const A = (label, hint, fn) => L.push({ label, hint, fn });
-    A("Preview: import sign-ins from a file…", "cookies.txt or JSON", () =>
-      withSignin()
-        .then(S => S.askImport())
-        .catch(() => {}),
-    );
+    if (!Os.mac)
+      A("Preview: import sign-ins from a file…", "cookies.txt or JSON", () =>
+        withSignin()
+          .then(S => S.askImport())
+          .catch(() => {}),
+      );
     A("Preview: open a page…", CFG.keys.preview || "", () =>
       ask(
         "Address to open: a site on this PC (5173, localhost:3000) or a website",
@@ -228,10 +232,9 @@
     A("Preview: new tab", "preview", () =>
       openPreview("", { still: true }).then(() => window.Preview && Preview.newTab()),
     );
-    if (!Os.mac)
-      A("Preview: new incognito tab", "starts fresh, keeps nothing", () =>
-        openPreview("", { still: true }).then(() => window.Preview && Preview.newTab("", { secret: true })),
-      );
+    A("Preview: new incognito tab", "starts fresh, keeps nothing", () =>
+      openPreview("", { still: true }).then(() => window.Preview && Preview.newTab("", { secret: true })),
+    );
     if (window.Preview && Preview.isOpen()) {
       A("Preview: fill the window", CFG.keys.previewMax || "", () => run("previewMax"));
       A("Preview: pick a part of the page and ask", CFG.keys.previewPick || "", () => run("previewPick"));

@@ -540,7 +540,7 @@ How to use:
 
 ### Let agents see and use the preview
 
-Claude and other agents can open websites and local pages in the preview of their session, read them, click and type. One switch gives them the browser of the session. No scripts, no cookies. Windows only for now.
+Claude and other agents can open websites and local pages in the preview of their session, read them, click and type. One switch gives them the browser of the session. Scripts and cookies only in incognito tabs that they open themselves.
 
 How to use:
 
@@ -1741,7 +1741,7 @@ Pane focus, resize and zoom keys only act inside a split; elsewhere they reach y
 - Preview: pick a part of a page, write a question and send it to Claude, with a picture.
 - Preview: a button in the title bar, sizes for phone, tablet and desktop, and Ctrl+Shift+M for the whole window.
 - Preview: plain messages instead of the error pages of the browser. The page opens by itself when your server is up.
-- Preview: agents can open and check a local page, click and type in it, and use websites and tabs. One switch, off until you allow it; the start page offers it (Windows).
+- Preview: agents can open and check a local page, click and type in it, and use websites and tabs. One switch, off until you allow it; the start page offers it.
 - Lighter: at most three previews stay loaded.
 
 ### 1.6.0 (2026-12-24)

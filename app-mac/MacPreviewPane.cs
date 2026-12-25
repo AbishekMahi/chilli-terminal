@@ -15,18 +15,20 @@ using ObjCRuntime;
 using WebKit;
 
 // The preview of one session on a Mac, with the messages of app/PreviewPane.cs. It is a web view of its own over a box that the
-// page reserves, without any part of Chilli in it. Nothing is kept. Addresses are judged before opening, at every navigation,
-// and by a block list of WebKit for everything that a page loads. While it sleeps only its address is left.
+// page reserves, without any part of Chilli in it. Addresses are judged before opening, at every navigation, and by a block list
+// of WebKit for everything that a page loads. While it sleeps only its address is left. What agents may do is in
+// MacPreviewAgent.cs and MacPreviewLab.cs, staying signed in in MacPreviewSignin.cs.
 partial class MainForm
 {
-    sealed class PreviewPane : IDisposable
+    sealed partial class PreviewPane : IDisposable
     {
         readonly MainForm f;
         public readonly int Session,
             Tab;
         PvView pv; // null while no page is open, and while it sleeps
         PvNav pvNav;
-        IDisposable pvTitle;
+        IDisposable pvTitle,
+            pvUrlSeen;
         bool pvCreating,
             pvPanel,
             pvAllowExternal,
@@ -35,8 +37,7 @@ partial class MainForm
             pvAway = true,
             pvMax, // the preview fills the window, so Esc belongs to Chilli
             pvWaiting, // nothing of the page has come yet
-            pvWeb, // it shows a website: a preview of its own, and nothing of this Mac opens in it
-            pvLoading;
+            pvWeb; // it shows a website: a preview of its own, and nothing of this Mac opens in it
         int pvGen,
             pvHttp; // the answer of the server when it was an error
         string pvPending,
@@ -48,14 +49,18 @@ partial class MainForm
         long pvLoadMs = -1,
             pvHiddenAt = Environment.TickCount64;
         double pvZoom = 1;
-        CGRect pvRect;
+        CGRect pvRect = new CGRect(0, 0, HiddenWidth, HiddenHeight);
+        const int HiddenWidth = 1280,
+            HiddenHeight = 800; // the size of a page that an agent opened and nobody has looked at yet
+        string pvGoing; // the address that the page is about to open, for a tab that waits for it
+        WKNavigation pvNavNow; // the newest one, so that the end of one before it does not count
         readonly HashSet<string> pvNames = new HashSet<string>(); // names of the allow list that lead to this Mac or a private network
         readonly Ring<ConsoleEntry> pvCons = new Ring<ConsoleEntry>(1000);
         readonly Ring<NetEntry> pvNet = new Ring<NetEntry>(500);
         long pvSentCons,
             pvSentNet;
         Timer pvPush;
-        readonly System.Diagnostics.Stopwatch pvWatchTime = new System.Diagnostics.Stopwatch();
+        readonly System.Diagnostics.Stopwatch pvLoadWatch = new System.Diagnostics.Stopwatch();
         FileSystemWatcher pvWatcher;
         Timer pvDebounce;
         readonly PreviewRetry pvRetry;
@@ -72,6 +77,7 @@ partial class MainForm
                         : null,
                 PvReload
             );
+            PvWireMore((name, handle) => pvOn[name] = handle);
         }
 
         PreviewUrlResult PvCheck(string url)
@@ -81,6 +87,7 @@ partial class MainForm
 
         bool PvSeen => !pvAway && !f.pvMinHidden;
         public bool Awake => pv != null || pvCreating;
+        public bool ShowsWebsite => pvWeb;
 
         public PreviewSleep.Item SleepItem(int id = 0)
         {
@@ -89,7 +96,8 @@ partial class MainForm
                 Id = id,
                 HiddenAt = pvHiddenAt,
                 Hidden = !PvSeen,
-                Busy = pvCreating || pvLoading,
+                Busy = pvAgentUses > 0 || pvCreating || pvLoadWatch.IsRunning,
+                Stays = pvSecret,
             };
         }
 
@@ -98,6 +106,7 @@ partial class MainForm
             pvRetry.Dispose();
             pvPush?.Dispose();
             pvDebounce?.Dispose();
+            pvKeepT?.Dispose();
         }
 
         void PvPost(object o)
@@ -124,7 +133,7 @@ partial class MainForm
                     title = pv != null ? TextClean.Clean(pv.Title ?? "", 300) : "",
                     back = pv?.CanGoBack ?? false,
                     fwd = pv?.CanGoForward ?? false,
-                    loading = pvLoading,
+                    loading = pvLoadWatch.IsRunning,
                     loadMs = pvLoadMs,
                     waiting = pvWaiting && pvNavigated,
                     fail = pvFail,
@@ -134,17 +143,23 @@ partial class MainForm
                     blockedHosts = new string[0],
                     external = pvAllowExternal,
                     web = pvWeb,
-                    agent = false,
+                    agent = PvAgentAllowed,
+                    act = PvAgentMayAct,
+                    agentWeb = f.pvYes.Web(Session),
+                    agentAlways = f.pvYes.Always,
                     panel = pvPanel,
                     engine = "shared",
                     watch = pvWatcher != null,
                     error = pvLastError,
-                    keep = false,
+                    keep = f.PvKeep,
                     imported = false,
-                    signed = false,
-                    signGen = 0,
-                    agentPaused = false,
-                    busy = false,
+                    signed = PvSignedIn,
+                    secret = pvSecret,
+                    lab = pvLab,
+                    passwords = false,
+                    signGen = pvSignGen,
+                    agentPaused = f.pvYes.Sees(Session) && !PvAgentAllowed,
+                    busy = f.pvKeepBusy,
                     blank = pv != null && !pvNavigated,
                     suspended = false,
                 }
@@ -174,7 +189,14 @@ partial class MainForm
             switch (op)
             {
                 case "open":
-                    PvOpen(S("url"), B("typed") && B("web"));
+                    // typed: the user wrote the address, or said yes to the question about its port
+                    PvOpen(
+                        S("url"),
+                        B("typed") ? PvBy.UserYes
+                            : B("link") ? PvBy.Link
+                            : PvBy.User,
+                        B("web")
+                    );
                     break;
                 case "rect":
                     // a hidden page keeps its last size, so that nothing in it moves
@@ -182,6 +204,8 @@ partial class MainForm
                     {
                         pvRect = new CGRect(D("x"), D("y"), Math.Max(0, D("w")), Math.Max(0, D("h")));
                         pvZoom = Math.Max(0.25, Math.Min(1, D("zoom") > 0 ? D("zoom") : 1));
+                        pvCssW = (int)D("cw");
+                        pvCssH = (int)D("ch");
                     }
                     pvMax = B("max");
                     pvWantShow = B("show") && pvRect.Width > 4 && pvRect.Height > 4;
@@ -220,6 +244,7 @@ partial class MainForm
                     break;
                 case "panel":
                     pvPanel = B("on");
+                    PvCdp();
                     if (pvPanel)
                         PvLogs(true);
                     break;
@@ -242,7 +267,7 @@ partial class MainForm
                     {
                         f.pvTrusted[key] = fp;
                         if (pvNav.BadUrl != null)
-                            PvOpen(pvNav.BadUrl);
+                            PvOpen(pvNav.BadUrl, PvBy.Reopen);
                     }
                     break;
                 }
@@ -286,7 +311,7 @@ partial class MainForm
             }
         }
 
-        void PvNote(string text)
+        void PvNotice(string text)
         {
             PvPost(new { ev = "notice", text });
         }
@@ -294,24 +319,11 @@ partial class MainForm
         // ---- Open and close ----
 
         // web: the user opens a website. It gets a preview of its own, so that it never meets the pages of this Mac.
-        async void PvOpen(string raw, bool web = false)
+        async void PvOpen(string raw, PvBy by, bool web = false)
         {
-            var c = PreviewUrl.Check(raw, f.PvAllowHosts());
-            web = web && !c.Ok;
-            if (web)
-                c = PreviewUrl.Check(raw, null, true);
-            if (!c.Ok)
-            {
-                PvPost(
-                    new
-                    {
-                        ev = "refused",
-                        url = TextClean.Clean(raw, 300),
-                        why = c.Why,
-                    }
-                );
+            var c = PvOpenChecked(raw, by, ref web);
+            if (c == null)
                 return;
-            }
             if (web != pvWeb)
             {
                 PvEnd();
@@ -348,20 +360,29 @@ partial class MainForm
                     {
                         pvPending = null;
                         pvNames.Remove(c.Host);
-                        PvPost(
-                            new
-                            {
-                                ev = "refused",
-                                url = c.Url,
-                                why = local
-                                    ? "this Mac leads localhost to another computer"
-                                    : "this name does not lead to this Mac or a private network",
-                            }
+                        PvRefuse(
+                            c.Url,
+                            local
+                                ? "this Mac leads localhost to another computer"
+                                : "this name does not lead to this Mac or a private network"
                         );
+                        PvNavDone(false);
                         return;
                     }
                     if (!local)
                         pvNames.Add(c.Host);
+                }
+                if (PvKeeps)
+                {
+                    await f.pvKeepClosing; // a preview that is closing now saves its sign-ins first
+                    if (gen != pvGen)
+                        return;
+                }
+                if (by == PvBy.Agent && !PvAgentAllowed)
+                {
+                    pvPending = null;
+                    PvNavDone(false);
+                    return;
                 }
                 pvFileRoot = c.Kind == "file" ? Path.GetDirectoryName(c.Path) : null;
                 if (pv == null)
@@ -372,7 +393,7 @@ partial class MainForm
                         return;
                     pvPending = null;
                     pvNavigated = true;
-                    pvNav.Last = c.Url;
+                    pvNav.Last = pvGoing = c.Url;
                     if (c.Kind == "file")
                     {
                         if (!File.Exists(c.Path))
@@ -381,13 +402,19 @@ partial class MainForm
                             return;
                         }
                         // WebKit keeps the page inside its folder. In the top folder of the disk it gets only itself.
-                        pv.LoadFileUrl(
+                        pvNavNow = pv.LoadFileUrl(
                             NSUrl.CreateFileUrl(c.Path, false, null),
                             NSUrl.CreateFileUrl(pvFileRoot == "/" ? c.Path : pvFileRoot, pvFileRoot != "/", null)
                         );
                     }
                     else
-                        pv.LoadRequest(new NSUrlRequest(new NSUrl(c.Url)));
+                    {
+                        var ask = new NSMutableUrlRequest(new NSUrl(c.Url));
+                        if (pvLab && pvHeaders != null)
+                            foreach (var x in pvHeaders)
+                                ask[x.Key] = x.Value;
+                        pvNavNow = pv.LoadRequest(ask);
+                    }
                 });
             }
             catch (Exception e)
@@ -395,6 +422,7 @@ partial class MainForm
                 pvPending = null;
                 pvLastError = "Could not start the preview: " + e.Message;
                 MacLog.Write("preview", e);
+                PvNavDone(false);
             }
             finally
             {
@@ -402,6 +430,17 @@ partial class MainForm
                     pvCreating = false;
                 PvState();
             }
+        }
+
+        // Whoever waits for the page may go on. Not while the next address is on its way already.
+        void PvNavDone(bool ok)
+        {
+            pvNavSeq++;
+            if (pvPending != null)
+                return;
+            foreach (var a in pvNavWaiters.ToArray())
+                a(ok);
+            pvNavWaiters.Clear();
         }
 
         void PvReload()
@@ -415,65 +454,107 @@ partial class MainForm
             if (pv.Url == null || pvFail.Length > 0)
             {
                 if (pvNav.Last != null)
-                    PvOpen(pvNav.Last, pvWeb);
+                    PvOpen(pvNav.Last, PvBy.Reopen, pvWeb);
             }
             else
-                pv.Reload();
+            {
+                var w = pv;
+                PvRules(() => pvNavNow = w.Reload()); // the list is another one after agents were allowed
+            }
         }
 
         void PvMake()
         {
-            var c = new WKWebViewConfiguration
-            {
-                // private; the tabs of one session share it, but never a website with a page of this Mac
-                WebsiteDataStore =
-                    f.pvPanes.Values.FirstOrDefault(p =>
-                        p != this && p.pv != null && p.Session == Session && p.pvWeb == pvWeb
-                    )?.pv.Configuration.WebsiteDataStore ?? WKWebsiteDataStore.NonPersistentDataStore,
-                ProcessPool = new WKProcessPool(),
-            };
-            pvNav = new PvNav(this);
-            c.UserContentController.AddScriptMessageHandler(pvNav, "pvlog");
-            c.UserContentController.AddUserScript(
-                new WKUserScript(new NSString(PvNoPeer), WKUserScriptInjectionTime.AtDocumentStart, false)
-            );
-            c.UserContentController.AddUserScript(
-                new WKUserScript(new NSString(PvCapture), WKUserScriptInjectionTime.AtDocumentStart, false)
-            );
+            var c = new WKWebViewConfiguration { WebsiteDataStore = PvStore(), ProcessPool = new WKProcessPool() };
             c.Preferences.JavaScriptCanOpenWindowsAutomatically = false;
-            pv = new PvView(this, new CGRect(0, 0, 10, 10), c)
-            {
-                Hidden = true,
-                AllowsMagnification = false,
-                AllowsBackForwardNavigationGestures = false,
-                AllowsLinkPreview = false,
-                NavigationDelegate = pvNav,
-                UIDelegate = pvNav,
-            };
+            var nav = new PvNav(this);
+            PvTake(
+                new PvView(this, new CGRect(0, 0, 10, 10), c)
+                {
+                    Hidden = true,
+                    NavigationDelegate = nav,
+                    UIDelegate = nav,
+                },
+                nav
+            );
+        }
+
+        // Private: the tabs of one session share it, but never a website with a page of this Mac, and an incognito tab only with
+        // those of its own name. With "Stay signed in" the two kept ones (MacPreviewSignin.cs).
+        WKWebsiteDataStore PvStore()
+        {
+            if (PvKeeps)
+                return f.PvKeptStore(pvWeb);
+            return f.pvPanes.Values.FirstOrDefault(p =>
+                    p != this
+                    && p.pv != null
+                    && !p.pvKept
+                    && p.Session == Session
+                    && p.pvWeb == pvWeb
+                    && p.pvSecret == pvSecret
+                    && (!pvSecret || pvContext.Length > 0 && pvContext == p.pvContext && pvLab == p.pvLab)
+                )?.pv.Configuration.WebsiteDataStore ?? WKWebsiteDataStore.NonPersistentDataStore;
+        }
+
+        // This tab gets the view: one of its own, or the one of a window that a page opened (MacPreviewLab.cs).
+        void PvTake(PvView w, PvNav nav)
+        {
+            pv = w;
+            w.P = this;
+            pvNav = nav;
+            nav.P = this;
+            pvAt = "about:blank";
+            pcore = new CoreWebView2(this, w);
+            var u = w.Configuration.UserContentController;
+            u.AddScriptMessageHandler(nav, "pvlog");
+            if (pvLab)
+                u.AddScriptMessageHandler(nav, "pvstep");
+            PvScripts();
+            w.AllowsMagnification = false;
+            w.AllowsBackForwardNavigationGestures = false;
+            w.AllowsLinkPreview = false;
             if (OperatingSystem.IsMacOSVersionAtLeast(13, 3))
-                pv.Inspectable = f.CfgBool("preview.devtools", false);
-            pvTitle = pv.AddObserver(
+                w.Inspectable = f.CfgBool("preview.devtools", false);
+            pvTitle = w.AddObserver(
                 "title",
                 NSKeyValueObservingOptions.New,
                 _ =>
                 {
-                    if (pv != null && !pvLoading)
+                    if (pv != null && !pvLoadWatch.IsRunning)
                         PvState();
                 }
             );
+            // a page that changes its address by itself; while one loads, the new address is not yet that of the page
+            pvUrlSeen = w.AddObserver(
+                "URL",
+                NSKeyValueObservingOptions.New,
+                _ =>
+                {
+                    if (pv != w || w.IsLoading || w.Url == null)
+                        return;
+                    pvAt = w.Url.AbsoluteString;
+                    PvState();
+                }
+            );
             if (TestHidden)
-                MacNative.KeepDrawing(pv.Handle);
-            f.win.ContentView.AddSubview(pv, NSWindowOrderingMode.Above, f.web);
+                MacNative.KeepDrawing(w.Handle);
+            f.win.ContentView.AddSubview(w, NSWindowOrderingMode.Above, f.web);
             pvNavigated = false;
             pvWaiting = true;
+            pvKept = PvKeeps;
+            if (pvKept)
+                PvKeepWatch(true);
+            PvCdp();
             PvPlace();
             f.PvSleepSome();
         }
 
         void PvFailed(string kind)
         {
-            pvLoading = pvWaiting = false;
+            pvLoadWatch.Stop();
+            pvWaiting = false;
             pvFail = kind;
+            PvNavDone(false);
             PvState();
             if (PvSeen && PreviewFail.Retries(kind))
                 pvRetry.Start();
@@ -482,31 +563,52 @@ partial class MainForm
         void PvEnd()
         {
             PvPickDone();
+            PvAskEnd(false, null);
+            PvPanelDrop();
             pvRetry.Stop();
             pvGen++;
             PvWatch(null);
             var w = pv;
+            var c = pcore;
             pv = null;
-            pvPending = null;
-            pvCreating = pvLoading = false;
+            pcore = null;
+            pvPending = pvGoing = null;
+            pvNavNow = null;
+            pvCreating = false;
+            pvLoadWatch.Reset();
+            pvWebChecked = pvFreshFirst = false;
             if (w != null)
             {
                 pvTitle?.Dispose();
-                pvTitle = null;
+                pvUrlSeen?.Dispose();
+                pvTitle = pvUrlSeen = null;
+                if (pvKept)
+                {
+                    PvKeepWatch(false);
+                    f.pvKeepClosing = Task.WhenAll(f.pvKeepClosing, PvKeepSessions(c));
+                }
                 bool had = f.win.FirstResponder is NSView v && v.IsDescendantOf(w);
                 w.StopLoading();
                 w.NavigationDelegate = null;
                 w.UIDelegate = null;
-                w.Configuration.UserContentController.RemoveScriptMessageHandler("pvlog");
-                w.Configuration.UserContentController.RemoveAllUserScripts();
+                var u = w.Configuration.UserContentController;
+                u.RemoveScriptMessageHandler("pvlog");
+                u.RemoveScriptMessageHandler("pvstep");
+                u.RemoveAllUserScripts();
                 w.RemoveFromSuperview();
                 w.Dispose();
                 if (had)
                     f.win.MakeFirstResponder(f.web);
             }
             pvNav = null;
+            pvKept = false;
+            PvSignChanged();
             pvCons.Clear();
             pvNet.Clear();
+            pvAll.Clear();
+            PvMoreEnded();
+            pvPageScripts.Clear();
+            pvHeaders = null;
             pvSentCons = pvCons.LastSeq;
             pvSentNet = pvNet.LastSeq;
             pvAllowExternal = pvNavigated = false;
@@ -517,6 +619,7 @@ partial class MainForm
             pvHttp = 0;
             pvCert = null;
             pvWaiting = false;
+            PvNavDone(false);
         }
 
         public void PvClose()
@@ -532,7 +635,7 @@ partial class MainForm
 
         public void PvSleep()
         {
-            string url = pvPending ?? (PvUrl.Length > 0 ? PvUrl : pvNav?.Last) ?? pvSleepUrl;
+            string url = PvReopenUrl();
             bool external = pvAllowExternal;
             PvEnd();
             pvSleepUrl = url;
@@ -541,38 +644,48 @@ partial class MainForm
             f.PvTrimLater();
         }
 
-        // Nothing of this preview is on the disk, so one that a page is signed in to stays awake.
-        public Task PvSleepIfNothingLost()
+        string PvReopenUrl()
         {
-            var w = pv;
-            if (w == null)
-                return Task.CompletedTask;
-            w.Configuration.WebsiteDataStore.HttpCookieStore.GetAllCookies(list =>
-                f.BeginInvoke(
-                    new Action(() =>
-                    {
-                        if (pv == w && (list == null || list.Length == 0) && PreviewSleep.LongHidden(SleepItem(), Environment.TickCount64))
-                            PvSleep();
-                    })
-                )
-            );
+            string u = pvPending ?? (PvUrl.Length > 0 ? PvUrl : pvNav?.Last) ?? pvSleepUrl;
+            return u == "about:blank" ? null : u;
+        }
+
+        // Ends the page, also one that is just starting. The address stays.
+        public Task PvEndKeepingAddress()
+        {
+            string url = PvReopenUrl();
+            PvEnd();
+            pvSleepUrl = url;
             return Task.CompletedTask;
         }
 
-        void PvWakeUp()
+        // A private preview forgets its sign-ins when it sleeps, so one that has any stays awake.
+        public async Task PvSleepIfNothingLost()
         {
-            string url = pvSleepUrl;
-            if (url == null || pvCreating || pv != null)
+            var c = pcore;
+            if (c == null)
                 return;
-            pvFail = "";
-            PvOpen(url, pvWeb);
+            try
+            {
+                // an incognito tab that an agent left behind starts fresh next time
+                if (!pvKept && !pvLab && (await c.CookieManager.GetCookiesAsync(null)).Count > 0)
+                    return;
+            }
+            catch
+            {
+                return;
+            }
+            if (pcore == c && PreviewSleep.LongHidden(SleepItem(), Environment.TickCount64))
+                PvSleep();
         }
+
+        bool pvBehind;
 
         public void PvPlace()
         {
             if (PvSeen)
                 pvHiddenAt = Environment.TickCount64;
-            if (pv == null)
+            if (pv == null || pvSizing)
                 return;
             if (PvSeen && PreviewFail.Retries(pvFail))
                 pvRetry.Start();
@@ -588,12 +701,19 @@ partial class MainForm
                 pv.Frame = place;
             if (Math.Abs((double)pv.PageZoom - pvZoom) > 0.001)
                 pv.PageZoom = (nfloat)pvZoom;
-            if (pv.Hidden == pvWantShow)
+            // a page that only an agent works with lies behind Chilli's own page
+            bool behind = !pvWantShow && pvAgentUses > 0;
+            if (behind != pvBehind)
             {
-                pv.Hidden = !pvWantShow;
-                if (!pvWantShow && f.win.FirstResponder is NSView v && v.IsDescendantOf(pv))
-                    f.win.MakeFirstResponder(f.web);
+                pvBehind = behind;
+                f.win.ContentView.AddSubview(pv, behind ? NSWindowOrderingMode.Below : NSWindowOrderingMode.Above, f.web);
             }
+            bool hide = !pvWantShow && !behind;
+            if (pv.Hidden != hide)
+                pv.Hidden = hide;
+            if (!pvWantShow && f.win.FirstResponder is NSView v && v.IsDescendantOf(pv))
+                f.win.MakeFirstResponder(f.web);
+            PvAskShow();
         }
 
         // ---- What a page may load ----
@@ -702,15 +822,23 @@ partial class MainForm
         const string PvNoPeer =
             "for(const k of['RTCPeerConnection','webkitRTCPeerConnection','WebTransport'])try{delete window[k];if(window[k])Object.defineProperty(window,k,{value:undefined})}catch(e){}";
 
+        // The list for a page. One that agents may read loads nothing from the allow list: it could show them what is there.
+        string PvRulesFor(string url)
+        {
+            var hosts =
+                PvAgentAllowed && url != null && PvAgentCheck(url).Ok
+                    ? new string[0]
+                    : f.PvAllowHosts().Where(h => !h.StartsWith("*") && PreviewUrl.HostClass(h) != "name").Concat(pvNames);
+            return PvRuleText(hosts, pvAllowExternal, pvFileRoot, pvWeb);
+        }
+
         void PvRules(Action then)
         {
             if (pv == null)
                 return;
             int gen = ++pvRuleGen;
             var w = pv;
-            var allow = f.PvAllowHosts();
-            var hosts = allow.Where(h => !h.StartsWith("*") && PreviewUrl.HostClass(h) != "name").Concat(pvNames);
-            string text = PvRuleText(hosts, pvAllowExternal, pvFileRoot, pvWeb);
+            string text = PvRulesFor(pvPending ?? pvGoing ?? PvUrl);
             if (text == w.Rules)
             {
                 then();
@@ -739,6 +867,7 @@ partial class MainForm
                             u.RemoveAllContentRuleLists();
                             u.AddContentRuleList(list);
                             w.Rules = text;
+                            w.RuleList = list;
                             then();
                         })
                     )
@@ -749,13 +878,19 @@ partial class MainForm
 
         sealed class PvView : WKWebView
         {
-            readonly PreviewPane p;
+            PreviewPane p;
             internal string Rules;
+            internal WKContentRuleList RuleList;
 
             public PvView(PreviewPane x, CGRect r, WKWebViewConfiguration c)
                 : base(r, c)
             {
                 p = x;
+            }
+
+            internal PreviewPane P
+            {
+                set { p = value; }
             }
 
             // Chilli's own shortcuts work while the preview has the keyboard. Copy, paste, select all and undo stay with the page.
@@ -840,7 +975,9 @@ partial class MainForm
 
         sealed class PvNav : NSObject, IWKNavigationDelegate, IWKUIDelegate, IWKScriptMessageHandler
         {
-            readonly PreviewPane p;
+            PreviewPane p; // null while a new window waits for its tab
+            bool dropped;
+            readonly List<Action> waiting = new List<Action>();
             internal string Last,
                 BadKey,
                 BadFp,
@@ -851,14 +988,39 @@ partial class MainForm
                 p = x;
             }
 
+            internal PreviewPane P
+            {
+                set { p = value; }
+            }
+
             bool Mine(WKWebView w)
             {
-                return p.pv == w && p.pvNav == this;
+                return p != null && p.pv == w && p.pvNav == this;
+            }
+
+            // The new window has its tab and its block list: what it wanted to open is judged now.
+            internal void Go()
+            {
+                foreach (var x in waiting.ToArray())
+                    x();
+                waiting.Clear();
+            }
+
+            // It gets no tab. WebKit needs an answer all the same.
+            internal void Drop()
+            {
+                dropped = true;
+                Go();
             }
 
             [Export("webView:decidePolicyForNavigationAction:decisionHandler:")]
             public void Policy(WKWebView w, WKNavigationAction a, Action<WKNavigationActionPolicy> decide)
             {
+                if (p == null && !dropped)
+                {
+                    waiting.Add(() => Policy(w, a, decide));
+                    return;
+                }
                 string u = a.Request.Url?.AbsoluteString ?? "";
                 if (!Mine(w))
                 {
@@ -868,66 +1030,102 @@ partial class MainForm
                 if (a.TargetFrame != null && !a.TargetFrame.MainFrame)
                 {
                     var v = PreviewUrl.Request(u, p.f.PvAllowHosts(), p.pvAllowExternal, p.pvFileRoot, out string h, p.pvWeb);
-                    decide(
-                        u == "about:srcdoc" || v == PreviewUrl.Verdict.Allow || v == PreviewUrl.Verdict.Dns && p.pvNames.Contains(h)
-                            ? WKNavigationActionPolicy.Allow
-                            : WKNavigationActionPolicy.Cancel
-                    );
+                    bool ok =
+                        u == "about:srcdoc"
+                        || u == "about:blank"
+                        || (v == PreviewUrl.Verdict.Allow || v == PreviewUrl.Verdict.Dns && p.pvNames.Contains(h))
+                            && !(p.PvAgentAllowed && p.PvAgentMayRead() && PreviewUrl.AgentSubBlocked(u, p.f.PvAllowHosts()));
+                    if (!ok)
+                        decide(WKNavigationActionPolicy.Cancel);
+                    else
+                        Named(w, u, decide, null);
                     return;
                 }
-                var c = p.PvCheck(u);
+                // what an agent clicks leads only where the agent may go itself
+                var c = p.pvActing || p.pvLab ? p.PvAgentCheck(u) : p.PvCheck(u);
+                bool popup = a.TargetFrame == null;
                 if (a.ShouldPerformDownload)
                 {
-                    decide(WKNavigationActionPolicy.Cancel);
-                    p.PvNote("Download blocked: " + PreviewRedact.Url(u));
+                    bool take = c.Ok && p.PvMayFetch;
+                    decide(take ? WKNavigationActionPolicy.Download : WKNavigationActionPolicy.Cancel);
+                    if (!take)
+                        p.PvNotice("Download blocked: " + PreviewRedact.Url(u));
                     return;
                 }
                 if (!c.Ok && u != "about:blank")
                 {
                     decide(WKNavigationActionPolicy.Cancel);
-                    // WebKit does not say whether the user or a script clicked, so the bar asks ("Open here").
-                    if (IsWeb(u) || u.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
-                        p.PvPost(
-                            new
-                            {
-                                ev = "blockedNav",
-                                url = PreviewRedact.Cap(u, 600),
-                                why = c.Why,
-                                popup = a.TargetFrame == null,
-                                redirect = false,
-                                external = IsWeb(u),
-                            }
-                        );
-                    else
-                        p.PvNote("Blocked a link that would start another program (" + PreviewRedact.Cap(u, 80) + ")");
+                    if (!p.PvFollow(u, p.pvActing))
+                    {
+                        p.PvBlockedNav(u, c.Why, popup);
+                        p.PvNavDone(false);
+                    }
                     return;
                 }
-                // A page of another folder, or a name that was not looked up yet, is opened from the start with its own block list.
+                if (popup)
+                {
+                    decide(WKNavigationActionPolicy.Allow); // NewWindow says what becomes of it
+                    return;
+                }
+                // A page of another folder, one with another block list, or a name that was not looked up yet, is opened from the start.
                 bool again =
                     c.Ok
                     && (
                         PvIsName(c) && !p.pvNames.Contains(c.Host)
                         || c.Kind == "file" && Path.GetDirectoryName(c.Path) != p.pvFileRoot
                         || c.Kind == "http" && p.pvFileRoot != null
+                        || p.PvRulesFor(u) != ((PvView)w).Rules
                     );
-                if (again || a.TargetFrame == null)
+                if (again)
                 {
                     decide(WKNavigationActionPolicy.Cancel);
-                    if (c.Ok && a.TargetFrame == null && p.PvSeen)
-                        p.PvPost(
-                            new
-                            {
-                                ev = "newTab",
-                                url = u,
-                                web = p.pvWeb,
-                            }
-                        );
-                    else if (c.Ok)
-                        p.f.BeginInvoke(new Action(() => p.PvOpen(u, p.pvWeb)));
+                    p.f.BeginInvoke(new Action(() => p.PvOpen(u, PvBy.Reopen, p.pvWeb)));
                     return;
                 }
                 Last = c.Ok ? u : Last;
-                decide(WKNavigationActionPolicy.Allow);
+                p.pvWebChecked = p.pvWeb && p.PvAgentAllowed;
+                Named(
+                    w,
+                    u,
+                    decide,
+                    () =>
+                    {
+                        p.PvBlockedNav(u, "this name leads into this Mac or its network", false);
+                        p.PvNavDone(false);
+                    }
+                );
+            }
+
+            // While agents use websites, the name of a page or frame is looked up first.
+            async void Named(WKWebView w, string u, Action<WKNavigationActionPolicy> decide, Action refused)
+            {
+                bool ok = true;
+                if (p.pvWeb && p.PvAgentAllowed && IsWeb(u))
+                    ok = await PvPublicName(new Uri(u).Host);
+                bool mine = Mine(w);
+                decide(ok && mine ? WKNavigationActionPolicy.Allow : WKNavigationActionPolicy.Cancel);
+                if (!ok && mine)
+                    refused?.Invoke();
+            }
+
+            // Only incognito tabs of an agent get here: nobody else may download.
+            [Export("webView:navigationAction:didBecomeDownload:")]
+            public void Fetch(WKWebView w, WKNavigationAction a, WKDownload d)
+            {
+                p.PvFetchStarts(d);
+            }
+
+            [Export("webView:navigationResponse:didBecomeDownload:")]
+            public void Fetch2(WKWebView w, WKNavigationResponse r, WKDownload d)
+            {
+                p.PvFetchStarts(d);
+            }
+
+            [Export("webViewDidClose:")]
+            public void CloseAsked(WKWebView w)
+            {
+                if (Mine(w) && p.pvOpened)
+                    p.PvPost(new { ev = "closeMe" });
             }
 
             static bool IsWeb(string u)
@@ -939,27 +1137,42 @@ partial class MainForm
             [Export("webView:decidePolicyForNavigationResponse:decisionHandler:")]
             public void Response(WKWebView w, WKNavigationResponse r, Action<WKNavigationResponsePolicy> decide)
             {
-                bool show = Mine(w) && r.CanShowMimeType;
-                decide(show ? WKNavigationResponsePolicy.Allow : WKNavigationResponsePolicy.Cancel);
-                if (!show)
+                bool mine = Mine(w);
+                var h = r.Response as NSHttpUrlResponse;
+                bool file =
+                    !r.CanShowMimeType
+                    || mine
+                        && p.pvLab
+                        && (h?.AllHeaderFields[new NSString("Content-Disposition")]?.ToString() ?? "").StartsWith(
+                            "attachment",
+                            StringComparison.OrdinalIgnoreCase
+                        );
+                if (!mine || file)
                 {
-                    if (Mine(w))
-                        p.PvNote("Download blocked: " + PreviewRedact.Url(r.Response.Url?.AbsoluteString ?? ""));
+                    bool take = mine && p.PvMayFetch;
+                    decide(take ? WKNavigationResponsePolicy.Download : WKNavigationResponsePolicy.Cancel);
+                    if (mine && !take)
+                        p.PvNotice("Download blocked: " + PreviewRedact.Url(r.Response.Url?.AbsoluteString ?? ""));
                     return;
                 }
-                if (r.IsForMainFrame && r.Response is NSHttpUrlResponse h && h.StatusCode >= 400)
-                {
+                decide(WKNavigationResponsePolicy.Allow);
+                if (!r.IsForMainFrame || h == null)
+                    return;
+                bool bad = h.StatusCode >= 400;
+                if (bad)
                     p.pvHttp = (int)h.StatusCode;
-                    p.PvAddNet(
-                        new NetEntry
-                        {
-                            method = "GET",
-                            type = "Document",
-                            url = PreviewRedact.Url(h.Url?.AbsoluteString ?? ""),
-                            status = (int)h.StatusCode,
-                        }
-                    );
-                }
+                string url = h.Url?.AbsoluteString ?? "";
+                p.PvAddNet(
+                    new NetEntry
+                    {
+                        method = "",
+                        type = "Document",
+                        url = p.pvLab ? url : PreviewRedact.Url(url),
+                        status = (int)h.StatusCode,
+                        agentOk = p.PvAgentMayTag && p.PvAgentCheck(url).Ok,
+                    },
+                    bad
+                );
             }
 
             [Export("webView:didStartProvisionalNavigation:")]
@@ -967,14 +1180,19 @@ partial class MainForm
             {
                 if (!Mine(w))
                     return;
+                p.PvAskEnd(false, null);
+                p.PvPanelDrop();
+                p.pvNavNow = n;
+                p.pvNavSeq++;
+                p.PvMoreLeft();
+                p.pvAllFrom = p.pvAll.LastSeq;
                 p.pvRetry.Stop();
                 p.pvWaiting = p.pvWaiting || p.pvFail.Length > 0;
-                p.pvLoading = true;
                 p.pvLoadMs = -1;
                 p.pvHttp = 0;
                 p.pvCert = null;
                 p.pvLastError = p.pvFail = "";
-                p.pvWatchTime.Restart();
+                p.pvLoadWatch.Restart();
                 p.PvState();
             }
 
@@ -983,6 +1201,11 @@ partial class MainForm
             {
                 if (!Mine(w))
                     return;
+                p.pvNavSeq++;
+                p.pvAt = w.Url?.AbsoluteString ?? "about:blank";
+                p.pvGoing = null;
+                p.pvFreshFirst = false;
+                p.pvRefs.Clear();
                 p.PvPickDone();
                 p.pvWaiting = false;
                 p.pvRetry.Worked();
@@ -992,35 +1215,47 @@ partial class MainForm
             [Export("webView:didFinishNavigation:")]
             public void Finished(WKWebView w, WKNavigation n)
             {
-                if (!Mine(w))
+                if (!Mine(w) || Old(n))
                     return;
-                p.pvLoading = false;
-                p.pvLoadMs = p.pvWatchTime.ElapsedMilliseconds;
+                p.pvLoadWatch.Stop();
+                p.pvLoadMs = p.pvLoadWatch.ElapsedMilliseconds;
+                p.pvAt = w.Url?.AbsoluteString ?? p.pvAt;
+                p.PvNavDone(true);
                 p.PvState();
+                p.PvKeepSoon();
+            }
+
+            // A newer one has taken its place already.
+            bool Old(WKNavigation n)
+            {
+                return n != null && p.pvNavNow != null && n.Handle != p.pvNavNow.Handle;
             }
 
             [Export("webView:didFailProvisionalNavigation:withError:")]
             public void Failed(WKWebView w, WKNavigation n, NSError e)
             {
-                Fail(w, e);
+                Fail(w, n, e);
             }
 
             [Export("webView:didFailNavigation:withError:")]
             public void Failed2(WKWebView w, WKNavigation n, NSError e)
             {
-                Fail(w, e);
+                Fail(w, n, e);
             }
 
-            void Fail(WKWebView w, NSError e)
+            void Fail(WKWebView w, WKNavigation n, NSError e)
             {
-                if (!Mine(w))
+                if (!Mine(w) || Old(n))
                     return;
-                p.pvLoading = false;
+                p.pvLoadWatch.Stop();
                 // Stopped (NSURLErrorCancelled), or refused by the rules above (WebKit's codes for a blocked load). The page that
                 // was there is still there; without one, the card says so.
                 bool quiet = e.Code == -999 || e.Domain == "WebKitErrorDomain" && (e.Code == 102 || e.Code == 104);
                 if (quiet && !p.pvWaiting && p.pvCert == null)
+                {
+                    p.PvNavDone(false);
                     p.PvState();
+                }
                 else
                     p.PvFailed(
                         p.pvCert != null ? PreviewFail.Certificate
@@ -1035,6 +1270,8 @@ partial class MainForm
                 if (!Mine(w))
                     return;
                 p.PvPickDone();
+                p.PvAskEnd(false, null);
+                p.PvPanelDrop();
                 p.PvFailed(PreviewFail.Crashed);
             }
 
@@ -1048,9 +1285,18 @@ partial class MainForm
                 var s = c.ProtectionSpace;
                 if (s.AuthenticationMethod != "NSURLAuthenticationMethodServerTrust")
                 {
+                    bool word =
+                        s.AuthenticationMethod == "NSURLAuthenticationMethodHTTPBasic"
+                        || s.AuthenticationMethod == "NSURLAuthenticationMethodHTTPDigest";
+                    var given = Mine(w) && word ? p.PvAuthGiven() : null;
+                    if (given != null)
+                    {
+                        done(NSUrlSessionAuthChallengeDisposition.UseCredential, given);
+                        return;
+                    }
                     done(NSUrlSessionAuthChallengeDisposition.CancelAuthenticationChallenge, null);
                     if (Mine(w))
-                        p.PvNote("Sign-in prompt blocked (the preview shows none)");
+                        p.PvNotice("Sign-in prompt blocked (the preview shows none)");
                     return;
                 }
                 var t = s.ServerSecTrust;
@@ -1091,11 +1337,17 @@ partial class MainForm
                 }
             }
 
-            // Never a second window: Policy opens the page in a tab, or refuses it.
+            // Never a second window: the page opens in a tab, or here.
             [Export("webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:")]
             public WKWebView NewWindow(WKWebView w, WKWebViewConfiguration c, WKNavigationAction a, WKWindowFeatures x)
             {
-                return null;
+                if (!Mine(w))
+                    return null;
+                string u = a.Request.Url?.AbsoluteString ?? "";
+                var v = p.PvPopup(c, u, x.Width != null || x.Height != null || x.X != null || x.Y != null);
+                if (v == null && u.Length > 0 && u != "about:blank")
+                    p.PvWindowAsked(u);
+                return v;
             }
 
             [Export("webView:requestMediaCapturePermissionForOrigin:initiatedByFrame:type:decisionHandler:")]
@@ -1104,41 +1356,42 @@ partial class MainForm
                 d(WKPermissionDecision.Deny);
             }
 
-            // Shows a question of the page, clearly marked as such.
-            void Ask(WKFrameInfo fr, string text, bool two, Action<bool> done)
-            {
-                if (TestHidden || p.pv == null || p.pv.Hidden)
-                {
-                    done(false);
-                    return;
-                }
-                var o = fr.SecurityOrigin;
-                var a = new NSAlert
-                {
-                    MessageText = "The page " + TextClean.Clean(o.Host ?? "", 100) + (o.Port > 0 ? ":" + o.Port : "") + " says",
-                    InformativeText = TextClean.Clean(text ?? "", 1000),
-                };
-                a.AddButton("OK");
-                if (two)
-                    a.AddButton("Cancel");
-                a.BeginSheet(p.f.win, r => done(r == NSModalResponse.OK || (long)r == 1000));
-            }
-
             [Export("webView:runJavaScriptAlertPanelWithMessage:initiatedByFrame:completionHandler:")]
             public void Alert(WKWebView w, string m, WKFrameInfo fr, Action done)
             {
-                Ask(fr, m, false, _ => done());
+                Ask(w, "alert", fr, m, null, (_, _) => done());
             }
 
             [Export("webView:runJavaScriptConfirmPanelWithMessage:initiatedByFrame:completionHandler:")]
             public void Confirm(WKWebView w, string m, WKFrameInfo fr, Action<bool> done)
             {
-                Ask(fr, m, true, done);
+                Ask(w, "confirm", fr, m, null, (ok, _) => done(ok));
+            }
+
+            [Export("webView:runJavaScriptTextInputPanelWithPrompt:defaultText:initiatedByFrame:completionHandler:")]
+            public void Prompt(WKWebView w, string m, string suggested, WKFrameInfo fr, Action<NSString> done)
+            {
+                Ask(w, "prompt", fr, m, suggested, (ok, text) => done(ok ? new NSString(text) : null));
+            }
+
+            void Ask(WKWebView w, string kind, WKFrameInfo fr, string m, string suggested, Action<bool, string> done)
+            {
+                if (Mine(w))
+                    p.PvPageAsks(kind, fr, m, suggested, done);
+                else
+                    done(false, null);
             }
 
             [Export("webView:runOpenPanelWithParameters:initiatedByFrame:completionHandler:")]
             public void Pick(WKWebView w, WKOpenPanelParameters q, WKFrameInfo fr, Action<NSArray> done)
             {
+                if (!Mine(w))
+                {
+                    done(null);
+                    return;
+                }
+                if (p.PvAgentPanel(done, q.AllowsMultipleSelection))
+                    return;
                 if (TestHidden)
                 {
                     done(null);
@@ -1157,11 +1410,18 @@ partial class MainForm
             [Export("userContentController:didReceiveScriptMessage:")]
             public void DidReceiveScriptMessage(WKUserContentController c, WKScriptMessage m)
             {
-                if (p.pvNav != this)
+                if (p == null || p.pvNav != this)
                     return;
                 string s = (m.Body as NSString)?.ToString();
                 if (s == null || s.Length > 20000)
                     return;
+                if (m.Name == "pvstep")
+                {
+                    p.PvOnBinding(JsonSerializer.Serialize(new { name = RecordName, payload = s }));
+                    return;
+                }
+                // what a frame that agents may not read says stays hidden from them for good
+                bool agentOk = p.PvAgentMayTag && p.PvAgentMayRead() && p.PvAgentCheck(m.FrameInfo?.Request?.Url?.AbsoluteString ?? "").Ok;
                 try
                 {
                     using (var d = JsonDocument.Parse(s))
@@ -1183,11 +1443,13 @@ partial class MainForm
                                 new NetEntry
                                 {
                                     method = "",
-                                    url = PreviewRedact.Url(T("url")),
+                                    url = p.pvLab ? PreviewRedact.Cap(T("url"), 4000) : PreviewRedact.Url(T("url")),
                                     type = PreviewRedact.Cap(T("type"), 30),
                                     status = I("status"),
                                     ms = I("ms"),
-                                }
+                                    agentOk = agentOk,
+                                },
+                                I("status") >= 400 || I("ms") >= SlowRequestMs
                             );
                             return;
                         }
@@ -1202,6 +1464,7 @@ partial class MainForm
                                 text = PreviewRedact.Text(T("text"), PreviewRedact.MaxText),
                                 url = PreviewRedact.Url(T("url")),
                                 line = I("line"),
+                                agentOk = agentOk,
                             },
                             (x, q) => x.seq = q
                         );
@@ -1212,11 +1475,40 @@ partial class MainForm
             }
         }
 
-        void PvAddNet(NetEntry e)
+        const int SlowRequestMs = 1000;
+
+        // Agents can ask for all of them, the panel shows only those that were slow or went wrong.
+        void PvAddNet(NetEntry e, bool notable)
         {
             e.time = DateTime.Now.ToString("HH:mm:ss.fff");
+            pvNetAt = Environment.TickCount64;
+            pvAll.Add(e.Copy(), (x, q) => x.seq = q);
+            if (!notable)
+                return;
             pvNet.Add(e, (x, q) => x.seq = q);
             PvPushSoon();
+        }
+
+        void PvBlockedNav(string url, string why, bool popup)
+        {
+            bool web =
+                url.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+            // WebKit does not say whether the user or a script clicked, so the bar asks ("Open here").
+            if (web || url.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+                PvPost(
+                    new
+                    {
+                        ev = "blockedNav",
+                        url = PreviewRedact.Cap(url, 600),
+                        why,
+                        popup,
+                        redirect = false,
+                        external = web,
+                    }
+                );
+            else
+                PvNotice("Blocked a link that would start another program (" + PreviewRedact.Cap(url, 80) + ")");
         }
 
         // The open list gets new lines at most four times a second.
@@ -1254,7 +1546,7 @@ partial class MainForm
             );
         }
 
-        // Runs in every page: sends console lines, errors, and slow or failed requests to DidReceiveScriptMessage.
+        // Runs in every page: sends console lines, errors and requests to DidReceiveScriptMessage.
         const string PvCapture = """
 (()=>{'use strict';
 const h=window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.pvlog;if(!h)return;const post=h.postMessage.bind(h),S=JSON.stringify;let n=0;setInterval(()=>{n=0},1000);
@@ -1264,7 +1556,7 @@ const log=(lv,a,url,line)=>{let t='';for(const x of a){if(t.length>2000)break;t+
 for(const[m,lv]of[['log','info'],['info','info'],['warn','warn'],['error','error'],['debug','debug']]){const o=console[m];console[m]=function(...a){log(lv,a);return o.apply(this,a)}}
 addEventListener('error',e=>{const t=e.target;if(t&&t!==window&&(t.src||t.href))log('error',['Could not load '+(t.src||t.href)]);else log('error',['Uncaught '+(e.error?str(e.error):e.message)],e.filename,e.lineno)},true);
 addEventListener('unhandledrejection',e=>log('error',['Uncaught (in promise) '+str(e.reason)]));
-try{new PerformanceObserver(l=>{for(const e of l.getEntries()){const s=e.responseStatus||0;if(s>=400||e.duration>=1000)send({k:'net',url:e.name,type:e.initiatorType,status:s,ms:Math.round(e.duration)})}}).observe({type:'resource',buffered:true})}catch(e){}
+try{new PerformanceObserver(l=>{for(const e of l.getEntries()){const s=e.responseStatus||0;send({k:'net',url:e.name,type:e.initiatorType,status:s,ms:Math.round(e.duration)})}}).observe({type:'resource',buffered:true})}catch(e){}
 })()
 """;
 
@@ -1309,11 +1601,11 @@ try{new PerformanceObserver(l=>{for(const e of l.getEntries()){const s=e.respons
                     b.ClearContents();
                     b.SetDataForType(NSData.FromArray(png), "public.png");
                 }
-                PvNote("Screenshot copied to the clipboard");
+                PvNotice("Screenshot copied to the clipboard");
             }
             catch (Exception e)
             {
-                PvNote("Screenshot failed: " + e.Message);
+                PvNotice("Screenshot failed: " + e.Message);
             }
         }
 
@@ -1324,7 +1616,7 @@ try{new PerformanceObserver(l=>{for(const e of l.getEntries()){const s=e.respons
         bool pvPicking;
         byte[] pvPickPng;
 
-        Task<string> PvRun(string body)
+        Task<string> PvPickAsk(string body)
         {
             var done = new TaskCompletionSource<string>();
             pv.CallAsyncJavaScript(
@@ -1349,7 +1641,7 @@ try{new PerformanceObserver(l=>{for(const e of l.getEntries()){const s=e.respons
             if (w == null || !pvNavigated || pvWaiting || pvFail.Length > 0)
             {
                 PvPickDone();
-                PvNote("Open a page first, then pick a part of it");
+                PvNotice("Open a page first, then pick a part of it");
                 return;
             }
             int gen = ++pvPickGen;
@@ -1361,7 +1653,7 @@ try{new PerformanceObserver(l=>{for(const e of l.getEntries()){const s=e.respons
                 if (gen != pvPickGen || pv != w)
                     return;
                 f.win.MakeFirstResponder(w); // Esc and the arrow keys go to the page
-                var p = PreviewPick.Read(await PvRun(script + "\nreturn await chilliPick.start();"));
+                var p = PreviewPick.Read(await PvPickAsk(script + "\nreturn await chilliPick.start();"));
                 if (gen != pvPickGen || pv != w)
                     return;
                 if (p == null)
@@ -1396,7 +1688,7 @@ try{new PerformanceObserver(l=>{for(const e of l.getEntries()){const s=e.respons
                         url = PreviewRedact.Url(PvUrl),
                         title = TextClean.Clean(w.Title ?? "", 200),
                         web = pvWeb,
-                        signed = false,
+                        signed = PvSignedIn,
                         picture = png == null ? "" : "data:image/png;base64," + Convert.ToBase64String(png),
                     }
                 );
@@ -1423,7 +1715,7 @@ try{new PerformanceObserver(l=>{for(const e of l.getEntries()){const s=e.respons
                 return;
             try
             {
-                await PvRun(script);
+                await PvPickAsk(script);
             }
             catch { } // the page is gone, and the outline with it
         }

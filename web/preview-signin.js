@@ -240,13 +240,13 @@
       ),
       sel,
     );
+    w.appendChild(mk("h3", "", "Agents"));
+    row(
+      "Agents may use the browser in every session",
+      "Claude and other agents open websites, read, click and type without asking again. You can still turn it off in one session",
+      browserSwitch("always", "Agents may use the browser in every session"),
+    );
     if (!Os.mac) {
-      w.appendChild(mk("h3", "", "Agents"));
-      row(
-        "Agents may use the browser in every session",
-        "Claude and other agents open websites, read, click and type without asking again. You can still turn it off in one session",
-        browserSwitch("always", "Agents may use the browser in every session"),
-      );
       w.appendChild(mk("h3", "", "Speed"));
       row(
         "Smooth pages",
@@ -254,8 +254,6 @@
         browserSwitch("gpu", "Smooth pages"),
       );
     }
-    // keeping and importing sign-ins: not in the Mac version yet
-    if (Os.mac) return void w.appendChild(mk("p", "note", "The preview forgets everything when you close it."));
     w.appendChild(mk("h3", "", "Sign-ins"));
     const sw = mk("button", "tg" + (s.keep ? " on" : ""));
     sw.appendChild(mk("i"));
@@ -268,10 +266,11 @@
       "Stay signed in",
       osT(
         "Off: the preview forgets everything when you close it. On: it stays signed in on websites and pages of this PC, like a browser of its own. Incognito tabs never keep anything.",
-      ),
+      ) + (Os.mac ? " Needs macOS 14 or newer." : ""),
       sw,
     );
-    if (s.keep) {
+    // WebKit neither saves passwords for other programs nor takes a file here
+    if (s.keep && !Os.mac) {
       const pw = mk("button", "tg" + (s.passwords ? " on" : ""));
       pw.appendChild(mk("i"));
       pw.setAttribute("role", "switch");
@@ -296,11 +295,12 @@
         pw,
       );
     }
-    row(
-      "Import from a file",
-      "Use a sign-in you exported from your browser. Chilli never reads your browsers itself.",
-      btn("Import…", S.askImport, s.busy),
-    );
+    if (!Os.mac)
+      row(
+        "Import from a file",
+        "Use a sign-in you exported from your browser. Chilli never reads your browsers itself.",
+        btn("Import…", S.askImport, s.busy),
+      );
     if (s.keep || s.imported)
       row(
         s.keep ? "Saved sign-ins" : "Imported sign-ins",

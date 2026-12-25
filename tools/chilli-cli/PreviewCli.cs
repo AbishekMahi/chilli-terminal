@@ -14,6 +14,12 @@ static class PreviewCli
         MaxFile = 1500 * 1000,
         MaxSteps = 500;
 
+    public const string NotOnMac =
+        @"
+NOT IN THE MAC VERSION (WebKit cannot do it, the call says so): route, request, online, permission, emulate --motion, --contrast,
+--forced, --locale and --timezone, pdf --landscape, screenshot --type webp. 'headers' counts for pages opened with 'open' only.
+Clicks and keys are made inside the page: a page that takes only a real mouse or keyboard does not react to them.";
+
     public const string Usage =
         @"chilli-cli preview - the browser beside your session, for pages of this PC and websites (docs\BROWSER-AGENT-API.txt)
 

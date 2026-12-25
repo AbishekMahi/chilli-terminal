@@ -1020,7 +1020,7 @@
       id: "preview-agent",
       cat: "claude",
       name: "Let agents see and use the preview",
-      what: "Claude and other agents can open websites and local pages in the preview of their session, read them, click and type. One switch gives them the browser of the session. No scripts, no cookies. Windows only for now.",
+      what: "Claude and other agents can open websites and local pages in the preview of their session, read them, click and type. One switch gives them the browser of the session. Scripts and cookies only in incognito tabs that they open themselves.",
       how: [
         'Off by default. When an agent needs it, Chilli asks in "Needs you"; click Allow for this session, or Always allow for every session, also after a restart. Or use … > Let agents use the browser. The start page and the first empty preview offer it too.',
         "An option in the … menu that can be on or off shows On or Off at the end of its row.",
@@ -1822,7 +1822,7 @@
         "Preview: pick a part of a page, write a question and send it to Claude, with a picture.",
         "Preview: a button in the title bar, sizes for phone, tablet and desktop, and Ctrl+Shift+M for the whole window.",
         "Preview: plain messages instead of the error pages of the browser. The page opens by itself when your server is up.",
-        "Preview: agents can open and check a local page, click and type in it, and use websites and tabs. One switch, off until you allow it; the start page offers it (Windows).",
+        "Preview: agents can open and check a local page, click and type in it, and use websites and tabs. One switch, off until you allow it; the start page offers it.",
         "Lighter: at most three previews stay loaded.",
       ],
     },

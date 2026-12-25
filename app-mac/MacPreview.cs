@@ -1,38 +1,13 @@
 using System;
-using System.Text.Json;
 using System.Windows.Forms;
 
 // What only the Mac previews share. The list of the previews is in app/PreviewList.cs, one of them in MacPreviewPane.cs.
-// Not on a Mac: agents reading the preview, "stay signed in", and importing sign-ins.
+// Not on a Mac: saving passwords, and importing sign-ins from a file.
 partial class MainForm
 {
     static bool PvIsName(PreviewUrlResult r)
     {
         return r.Kind == "http" && r.Cls == "listed" && PreviewUrl.HostClass(r.Host) == "name";
-    }
-
-    // For Settings and for a session without a preview.
-    void PvIdleState(int session, int tab = 0)
-    {
-        PvPost(
-            new
-            {
-                ev = "state",
-                open = false,
-                url = "",
-            },
-            session,
-            tab
-        );
-    }
-
-    // Messages of the page for parts that the Mac does not have. True when it was one.
-    bool PvSystemOp(string op, int sid, JsonElement r)
-    {
-        if (op != "agent" && op != "keep" && op != "importPick" && op != "forget")
-            return false;
-        PvPost(new { ev = "notice", text = "This part of the preview is not in the Mac version yet" }, sid);
-        return true;
     }
 
     void PvAllAsleep() { }
@@ -49,10 +24,11 @@ partial class MainForm
         PvSleepSome();
     }
 
-    // The window calls this when it closes: nothing watches the disk any more.
+    // The window calls this when it closes: nothing watches the disk any more, and the pictures go.
     void PreviewShutdown()
     {
         foreach (var p in pvPanes.Values)
             p.PvWatch(null);
+        PvCleanShots(true);
     }
 }

@@ -997,8 +997,7 @@
   const moreMenu = e => menuAt(e, moreItems);
   function moreItems(add) {
     add("New tab", () => P.newTab());
-    // not in the Mac version yet
-    if (!Os.mac) add("New incognito tab", () => P.newTab("", { secret: true })).dataset.icon = "incognito";
+    add("New incognito tab", () => P.newTab("", { secret: true })).dataset.icon = "incognito";
     add("Open in your browser", () => {
       if (/^https?:/.test(S.url || "")) send({ op: "external", url: S.url });
       else toast("Nothing to open");
@@ -1015,9 +1014,8 @@
         S.external,
         "globe",
       );
-    // not in the Mac version yet
-    if (!Os.mac) add.sw("Let agents use the browser", () => setAgent(!agentsOn()), agentsOn(), "agent");
-    if (!Os.mac && !S.secret) {
+    add.sw("Let agents use the browser", () => setAgent(!agentsOn()), agentsOn(), "agent");
+    if (!S.secret) {
       const sg = f => () =>
         withSignin()
           .then(f)
@@ -1029,7 +1027,7 @@
         "lock",
       );
       add.line();
-      if (!S.web)
+      if (!S.web && !Os.mac)
         add(
           "Import sign-ins from a file…",
           sg(x => x.askImport()),
@@ -1180,7 +1178,11 @@
         ["Load time", S.loadMs >= 0 ? S.loadMs + " ms" : "—"],
         [
           "Engine",
-          S.engine === "separate" ? osT("own WebView2 engine") : osT("shared WebView2 engine, separate renderer"),
+          S.engine === "webkit"
+            ? "WebKit of macOS"
+            : S.engine === "separate"
+              ? "own WebView2 engine"
+              : "shared WebView2 engine, separate renderer",
         ],
         [
           "Sign-ins",

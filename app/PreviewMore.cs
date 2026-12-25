@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -715,7 +714,7 @@ partial class MainForm
                         .Exists(x => x.url.Contains(request, StringComparison.OrdinalIgnoreCase) || glob.IsMatch(x.url));
                 else if (Tb(r, "idle"))
                 {
-                    if (pvPending.Count > 0 || pvLoadWatch.IsRunning)
+                    if (PvRequestsRun || pvLoadWatch.IsRunning)
                         quiet = 0;
                     else if (quiet == 0)
                         quiet = Environment.TickCount64;
@@ -758,10 +757,7 @@ partial class MainForm
             PvUseBegin();
             try
             {
-                var how = c.Environment.CreatePrintSettings();
-                how.Orientation = landscape ? CoreWebView2PrintOrientation.Landscape : CoreWebView2PrintOrientation.Portrait;
-                how.ShouldPrintBackgrounds = true;
-                bool ok = await c.PrintToPdfAsync(file, how);
+                bool ok = await PvPrint(c, file, landscape);
                 if (ok && PvAgentAllowed && PvAgentMayRead() && !PvAgentLeaving && pcore?.Source == src && pvNavSeq == nav)
                     return PvFileAnswer(file);
             }
@@ -831,12 +827,9 @@ partial class MainForm
                     var first = await PvShotPng(0, false, new ShotHow { Type = "jpeg" });
                     if (!PvAgentAllowed || !PvAgentMayRead() || PvAgentLeaving)
                         return Err("the page changed, try again", "refused");
-                    using (var ms = new MemoryStream(first))
-                    using (var img = Image.FromStream(ms))
-                    {
-                        double k = Math.Min(1, 1280.0 / Math.Max(img.Width, img.Height));
-                        pvVideoSize = new Size((int)(img.Width * k) & ~1, (int)(img.Height * k) & ~1);
-                    }
+                    var size = PvSizeOf(first);
+                    double k = Math.Min(1, 1280.0 / Math.Max(size.Width, size.Height));
+                    pvVideoSize = new Size((int)(size.Width * k) & ~1, (int)(size.Height * k) & ~1);
                     pvVideoFile = PvNewFile("video", "avi");
                     pvVideo = new PreviewVideo(pvVideoFile, pvVideoSize.Width, pvVideoSize.Height, VideoFps);
                     PvUseBegin(); // a page that nobody looks at draws nothing
@@ -927,45 +920,6 @@ partial class MainForm
             {
                 PvDrop(pvVideoFile);
                 return null;
-            }
-        }
-
-        // Every picture of a video has the same size.
-        byte[] PvFit(byte[] jpeg)
-        {
-            using (var ms = new MemoryStream(jpeg))
-            using (var img = Image.FromStream(ms))
-            {
-                if (img.Size == pvVideoSize)
-                    return jpeg;
-                double k = Math.Min(pvVideoSize.Width / (double)img.Width, pvVideoSize.Height / (double)img.Height);
-                int w = (int)(img.Width * k),
-                    h = (int)(img.Height * k);
-                return PvDraw(g => g.DrawImage(img, (pvVideoSize.Width - w) / 2, (pvVideoSize.Height - h) / 2, w, h));
-            }
-        }
-
-        byte[] PvCard(string title)
-        {
-            return PvDraw(g =>
-            {
-                using (var font = new Font("Segoe UI", Math.Max(14, pvVideoSize.Width / 28f), FontStyle.Bold))
-                using (var middle = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
-                    g.DrawString(title, font, Brushes.White, new RectangleF(0, 0, pvVideoSize.Width, pvVideoSize.Height), middle);
-            });
-        }
-
-        byte[] PvDraw(Action<Graphics> draw)
-        {
-            using (var b = new Bitmap(pvVideoSize.Width, pvVideoSize.Height, PixelFormat.Format24bppRgb))
-            using (var g = Graphics.FromImage(b))
-            using (var ms = new MemoryStream())
-            {
-                g.Clear(Color.FromArgb(24, 24, 27));
-                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBilinear;
-                draw(g);
-                b.Save(ms, ImageFormat.Jpeg);
-                return ms.ToArray();
             }
         }
 

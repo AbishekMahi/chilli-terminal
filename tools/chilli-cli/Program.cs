@@ -462,10 +462,10 @@ The profile comes from CHILLI_PROFILE (same as the app). The CLI never starts Ch
         if (request == null)
         {
             Console.WriteLine(PreviewCli.Usage);
+            if (Os.Mac)
+                Console.WriteLine(PreviewCli.NotOnMac);
             return a.Count == 0 ? 1 : 0;
         }
-        if (Os.Mac)
-            return Fail("not_available", "the preview cannot be used by programs in the Mac version yet");
         // The window finds out by itself who asks. This helps when it cannot, so that a call never lands in another session.
         if (
             !request.ContainsKey("session")

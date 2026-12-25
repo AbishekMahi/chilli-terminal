@@ -21,9 +21,6 @@ partial class MainForm
         const int MaxBlockedHosts = 20,
             MaxPendingRequests = 2000,
             SlowRequestMs = 1000,
-            ShotMinutes = 10,
-            MaxShotHeight = 10000,
-            MaxTextBytes = 200 * 1024,
             DnsCacheSeconds = 5,
             HiddenWidth = 1280,
             HiddenHeight = 800; // the size of a page that an agent opened and nobody has looked at yet
@@ -130,34 +127,6 @@ partial class MainForm
             pvKeepT?.Dispose();
         }
 
-        // A signed-in preview needs a yes of its own (app/PreviewSignin.cs).
-        public bool PvAgentAllowed =>
-            pvWeb ? f.pvYes.Web(Session)
-            : PvSignedIn ? pvSignOk
-            : f.pvYes.Sees(Session);
-        bool PvAgentMayAct =>
-            pvWeb ? f.pvYes.Web(Session)
-            : PvSignedIn ? pvSignOk && pvSignAct
-            : f.pvYes.Acts(Session);
-
-        // May an agent open a website (web) or a page of this PC here? The other kind gets a new web view, without the sign-ins of this one.
-        public bool PvAgentMayOpen(bool web)
-        {
-            return web == pvWeb ? PvAgentAllowed
-                : web ? f.pvYes.Web(Session)
-                : f.pvYes.Sees(Session) && !PvKeeps;
-        }
-
-        // Do its sign-ins stay? Never in an incognito tab.
-        bool PvKeeps => f.PvKeep && !pvSecret;
-
-        PreviewUrlResult PvAgentCheck(string url)
-        {
-            return pvWeb ? PreviewUrl.Check(url, null, true) : PreviewUrl.AgentCheck(url, f.PvAllowHosts(), f.PvOwnerDirs(Session));
-        }
-
-        bool pvFreshFirst; // frames of the page may be older than the yes, so agents wait until it was loaded again
-
         void PvPost(object o)
         {
             f.PvPost(o, Session, Tab);
@@ -166,18 +135,6 @@ partial class MainForm
         void PvNotice(string text)
         {
             PvPost(new { ev = "notice", text });
-        }
-
-        void PvRefuse(string url, string why)
-        {
-            PvPost(
-                new
-                {
-                    ev = "refused",
-                    url,
-                    why,
-                }
-            );
         }
 
         // The engine draws the picture of the site as a PNG, so nothing of the page itself gets into Chilli's own page.
@@ -439,64 +396,16 @@ partial class MainForm
 
         // ---- Open, navigate, close ----
 
-        enum PvBy
-        {
-            User, // clicked a link
-            UserYes, // typed the address, or agreed to it
-            Link, // clicked a link that a page made for a new tab: it does not count as opened by the user
-            Agent,
-            Reopen, // Chilli itself, after a sleep or a change of the sign-ins; not counted as opened by the user
-        }
-
         string pvGoing;
+        bool PvRequestsRun => pvPending.Count > 0;
 
         // web: the user opens a website. It gets a preview of its own, so that it never meets the pages of this PC.
         async void PvOpen(string raw, PvBy by, bool web = false)
         {
-            var chk = PreviewUrl.Check(raw, f.PvAllowHosts());
-            web = web && !chk.Ok && (by == PvBy.UserYes || by == PvBy.Reopen || by == PvBy.Agent && f.pvYes.Web(Session));
-            if (web)
-                chk = PreviewUrl.Check(raw, null, true);
-            if (!chk.Ok)
-            {
-                PvRefuse(TextClean.Clean(raw, 300), chk.Why);
+            var chk = PvOpenChecked(raw, by, ref web);
+            if (chk == null)
                 return;
-            }
-            // The address of an agent never goes into a signed-in preview without a yes.
             bool byAgent = by == PvBy.Agent;
-            if (byAgent && !PvAgentMayOpen(web))
-            {
-                PvState();
-                return;
-            }
-            if (f.pvKeepBusy)
-            {
-                PvRefuse(chk.Url, "the saved sign-ins are being changed, try again in a moment");
-                return;
-            }
-            if (!byAgent && by != PvBy.Reopen && !web)
-            {
-                // Cookies are shared by all ports of a host. In a signed-in preview a link to a port that is new in this run asks first.
-                if (f.pvOrigins.MustAsk(chk, pvWeb ? PvKeeps : PvSignedIn, by == PvBy.UserYes))
-                {
-                    PvState();
-                    PvPost(
-                        new
-                        {
-                            ev = "askPort",
-                            url = chk.Url,
-                            host = chk.Host,
-                            port = chk.Port,
-                        }
-                    );
-                    return;
-                }
-                if (by != PvBy.Link)
-                {
-                    PvNoteOwnerFile(chk);
-                    f.pvOrigins.Note(chk);
-                }
-            }
             if (web != pvWeb)
             {
                 PvEnd();
@@ -659,22 +568,6 @@ partial class MainForm
             }
         }
 
-        void PvNoteOwnerFile(PreviewUrlResult chk)
-        {
-            if (chk.Kind != "file")
-                return;
-            string d = Path.GetDirectoryName(chk.Path);
-            if (string.IsNullOrEmpty(d))
-                return;
-            var known = f.PvOwnerDirs(Session);
-            if (!known.Exists(x => string.Equals(x, d, StringComparison.OrdinalIgnoreCase)))
-            {
-                known.Add(d);
-                if (known.Count > MaxOwnerDirs)
-                    known.RemoveAt(0);
-            }
-        }
-
         // ---- Sleep: the web view goes, the address stays ----
 
         public void PvSleep()
@@ -711,39 +604,10 @@ partial class MainForm
                 PvSleep();
         }
 
-        // Chilli opens it again, not the user, so a signed-in preview only gets a page that the user had opened before.
-        public void PvWakeUp()
-        {
-            string url = pvSleepUrl;
-            if (url == null || pvCreating || pcore != null || f.pvKeepBusy)
-                return;
-            pvSleepUrl = null;
-            pvFail = "";
-            if (!PvSignedIn || f.pvOrigins.Has(PreviewUrl.Check(url, f.PvAllowHosts())))
-                PvOpen(url, PvBy.Reopen, pvWeb);
-            else
-                PvOpen(url, PvBy.Link); // asks about the port first
-        }
-
-        // A tab of the last time: it sleeps until it is shown.
-        public void PvLater(string url, bool web)
-        {
-            if (Awake || pvSleepUrl != null || !PreviewUrl.Check(url, web ? null : f.PvAllowHosts(), web).Ok)
-                return;
-            pvWeb = web;
-            pvSleepUrl = url;
-            PvState();
-        }
-
         string PvReopenUrl()
         {
             string u = pcore != null && pvNavigated ? pcore.Source : pvSleepUrl;
             return u == Empty ? null : u;
-        }
-
-        bool PvAgentMayRead()
-        {
-            return pcore == null || !pvFreshFirst && !pvLocalAnswer && PvAgentCheck(pcore.Source ?? "").Ok;
         }
 
         // Every console and network entry is marked, when it is made, with whether agents may read the page that made it.
@@ -771,7 +635,6 @@ partial class MainForm
         bool PvAgentLeaving => pvHistory != null && pvHistory.Leaving;
 
         string pvMainTarget; // the address the main page goes to
-        long pvNavSeq; // goes up at the start and end of every navigation, so a read can see that the page changed meanwhile
 
         // While agents may read the page, nothing inside it may load from the local network or from the hosts of the allow list.
         // The main page itself is judged when its navigation starts.
@@ -782,41 +645,6 @@ partial class MainForm
                 && PvAgentAllowed
                 && PvAgentMayRead()
                 && PreviewUrl.AgentSubBlocked(url, f.PvAllowHosts());
-        }
-
-        // The user clicked a link to a website in a page of this PC: it opens here too. What a page does by itself does not, and what an
-        // agent clicks only when it may use the whole browser. The other way round the user is asked, because a website must not lead into this PC.
-        bool PvFollow(string url, bool userClicked)
-        {
-            bool agent = pvActing;
-            if (pvWeb || agent && !f.pvYes.Web(Session) || !userClicked || !PreviewUrl.Check(url, null, true).Ok)
-                return false;
-            // an agent neither ends a signed-in page this way nor reaches a name of the allow list
-            if (agent && (PvSignedIn || !PreviewUrl.IsWebsite(url, f.PvAllowHosts())))
-                return false;
-            // not from inside an event of the web view that ends now
-            f.BeginInvoke(new Action(() => PvOpen(url, agent ? PvBy.Agent : PvBy.UserYes, true)));
-            return true;
-        }
-
-        // A link that asks for a new window opens in a new tab when the user clicked it. False when it is not for a tab.
-        bool PvNewTab(string url, bool userClicked)
-        {
-            if (!userClicked || pvActing || pvImported || !pvShown)
-                return false;
-            bool local = PreviewUrl.Check(url, f.PvAllowHosts()).Ok;
-            // a website does not lead into this PC
-            if (local ? pvWeb : !PreviewUrl.Check(url, null, true).Ok)
-                return false;
-            PvPost(
-                new
-                {
-                    ev = "newTab",
-                    url,
-                    web = !local,
-                }
-            );
-            return true;
         }
 
         void PvNavigate(PreviewUrlResult chk)

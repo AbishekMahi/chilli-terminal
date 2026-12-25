@@ -8,7 +8,7 @@
   const DATA = "~/Library/Application Support/Chilli",
     RUN = 'open -n -a "Chilli Terminal" --args ';
   // features that do not exist on a Mac
-  const GONE = ["explorer-menu", "measure-ram"];
+  const GONE = ["explorer-menu", "measure-ram", "preview-import"];
   // beginning of the original text -> the whole text on a Mac ("" = left out)
   const SAY = [
     [
@@ -113,10 +113,10 @@
         "/logs/preview-agent.log. Details: docs/BROWSER-AGENT-API.txt.",
     ],
     [
-      "Claude and other agents can open websites and local pages in the preview",
-      "Not in the Mac version yet: agents cannot reach the preview on a Mac.",
+      "What a button on your page does",
+      "What a button on your page does, it really does, also when an agent clicks it. The clicks and keys are made inside the page, so a page that takes only a real mouse or keyboard does not react. Some calls are not possible on a Mac; chilli-cli preview help lists them.",
     ],
-    ["Preview: agents can open and check a local page", ""],
+    ["It uses more memory while it is open", "Needs macOS 14 or newer. Passwords are not saved."],
     ["Alt+Shift+Arrows, or Ctrl+Alt+Arrows", "⌥⌘ and an arrow key."],
     ["Ctrl+Alt+Shift+Right/Down", "⌃⌘→ and ⌃⌘↓ = bigger, ⌃⌘← and ⌃⌘↑ = smaller."],
     ["Inside the built-in editor Ctrl+Shift+Z", ""],
@@ -252,10 +252,7 @@
       if (e.keys) e.keys = e.keys.filter(k => !Os.KEYS[k] || Os.KEYS[k][1]);
       if (e.config) e.config = e.config.filter(k => k !== "engine.gpu" && k !== "engine.extraFlags");
       if (e.actions) e.actions = e.actions.filter(k => k !== "memFree");
-      if (e.settings)
-        e.settings = e.settings.filter(
-          s => !["Smooth pages", "Agents may use the browser in every session"].includes(s[1]),
-        );
+      if (e.settings) e.settings = e.settings.filter(s => s[1] !== "Smooth pages");
     }
     for (const r of H.FIXED_KEYS) {
       if (r[0] === "Ctrl+C with a selection") r[1] = "Select all / clear the terminal";
