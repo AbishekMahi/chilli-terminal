@@ -13,7 +13,8 @@ app-mac/MacPreviewAgent.cs answers the shared code itself: a script of Chilli in
 - Events are not trusted (isTrusted is false). preview.record writes down what the user does, not what an agent does.
 - Frames of another site and closed shadow trees are not read. A script that takes too long goes on without its answer.
 - The list of requests comes from the page's own timing, so a page could leave something out. It has no method and no headers.
-- Names are looked up for pages and frames, not for each picture or script; those pass only the block list of WebKit.
+- Websites need macOS 14: while agents may use them, all their traffic goes through a filter in Chilli (app-mac/MacWebFilter.cs)
+  that refuses every address of this Mac and its network. On an older macOS agents get only pages of this Mac.
 
 1. Transport
 ------------

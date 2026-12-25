@@ -233,6 +233,11 @@ partial class MainForm
                 && PreviewUrl.IsWebsite(uv.GetString(), PvAllowHosts());
         if (t == "preview.tabs" || t == "preview.tab")
             return await PvAgentTabs(t, r, id, caller);
+        if ((toWeb || website) && !PvWebSafe)
+        {
+            PvAudit(t, "refused (macOS too old) session " + id);
+            return Err("Agents can use websites from macOS 14 on. Pages of this Mac work.", "refused");
+        }
         // also an open that would end the website which the user has there
         if ((toWeb || website) && !pvYes.Web(id))
         {

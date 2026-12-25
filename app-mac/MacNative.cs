@@ -165,6 +165,35 @@ static class MacNative
     [DllImport("/usr/lib/libobjc.dylib", EntryPoint = "objc_msgSend")]
     static extern void SetBool(IntPtr o, IntPtr sel, [MarshalAs(UnmanagedType.I1)] bool v);
 
+    [DllImport("/usr/lib/libobjc.dylib")]
+    static extern IntPtr objc_getClass(string n);
+
+    [DllImport("/usr/lib/libobjc.dylib", EntryPoint = "objc_msgSend")]
+    static extern IntPtr Send(IntPtr o, IntPtr sel, IntPtr arg);
+
+    // The store of a web view sends everything through this proxy. The library for .NET has no call for it. False: not possible.
+    public static bool UseProxy(IntPtr store, IntPtr proxy)
+    {
+        IntPtr s = sel_registerName("setProxyConfigurations:");
+        if (!Has(store, sel_registerName("respondsToSelector:"), s))
+            return false;
+        IntPtr list = Send(objc_getClass("NSArray"), sel_registerName("arrayWithObject:"), proxy);
+        if (list == IntPtr.Zero)
+            return false;
+        Send(store, s, list);
+        return true;
+    }
+
+    [DllImport("libc")]
+    static extern int getsid(int pid);
+
+    // The program that leads the terminal session of this one, or 0.
+    public static int TerminalOf(int pid)
+    {
+        int lead = pid > 0 ? getsid(pid) : 0;
+        return lead > 1 ? lead : 0;
+    }
+
     // For hidden test windows only: macOS slows down a page that is on no screen.
     public static void KeepDrawing(IntPtr web)
     {

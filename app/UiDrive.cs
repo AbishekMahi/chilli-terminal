@@ -223,7 +223,13 @@ partial class MainForm
         foreach (var kv in sessPid)
             if (kv.Value > 0 && UiShellIs(kv.Key, kv.Value))
                 map[kv.Value] = kv.Key;
-        return UiDrive.Trace(pid, UiProcessList(), map, UiCreated);
+        int id = UiDrive.Trace(pid, UiProcessList(), map, UiCreated);
+#if MAC
+        // a program that left its parents (nohup) still belongs to the terminal of its session
+        if (id == 0 && map.TryGetValue(MacNative.TerminalOf(pid), out int at))
+            id = at;
+#endif
+        return id;
     }
 
     static List<UiProcTree.P> UiProcessList()

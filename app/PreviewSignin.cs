@@ -44,6 +44,8 @@ partial class MainForm
     static bool? pvKeepWeb;
     bool PvKeepWeb => PvKeep && (pvKeepWeb ??= PvSealed(PvKeepWebText));
 
+    static bool PvWebSafe => true; // every request of a website is judged (PvMustResolve)
+
     static bool PvMarked()
     {
         return PvSealed(PvKeepText) || PvSealed(PvKeepWebText);

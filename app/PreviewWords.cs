@@ -337,7 +337,11 @@ static class PreviewWords
             {
                 // a session in the home folder: programs keep their sign-ins in hidden folders and AppData
                 foreach (string part in full.Substring(root.Length + 1).Split('\\', '/'))
-                    if (part[0] == '.' || part.Equals("AppData", StringComparison.OrdinalIgnoreCase) || part == "Library")
+                    if (
+                        part[0] == '.'
+                        || part.Equals("AppData", StringComparison.OrdinalIgnoreCase)
+                        || part.Equals("Library", StringComparison.OrdinalIgnoreCase)
+                    )
                         return "this file may hold secrets, so agents cannot put it into a page";
                 return null;
             }

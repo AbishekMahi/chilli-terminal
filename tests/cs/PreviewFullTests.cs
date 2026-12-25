@@ -141,7 +141,8 @@ static class PreviewFullTests
                     && PreviewWords.Matcher("/(?<=a)b/") == null
                     && PreviewWords.Matcher("/(a+)+$/")(new string('a', 5000) + "b") == false
                     && PreviewWords.FileRefused(F(Path.Combine(root, ".codex"), "auth.json"), mine) != null
-                    && PreviewWords.FileRefused(F(Path.Combine(root, "AppData"), "a.txt"), mine) != null;
+                    && PreviewWords.FileRefused(F(Path.Combine(root, "AppData"), "a.txt"), mine) != null
+                    && PreviewWords.FileRefused(F(Path.Combine(root, "library"), "a.txt"), mine) != null;
             }
         );
         T(
@@ -273,6 +274,9 @@ static class PreviewFullTests
                     "downloads",
                 }.All(x => PreviewCli.Usage.Contains(x))
         );
+        T("web filter: nothing of this computer, whatever the name", () => Through(PreviewUrl.AddressesPublic, "localhost") == "2");
+        T("web filter: an address as numbers too", () => Through(PreviewUrl.AddressesPublic, "127.0.0.1") == "2");
+        T("web filter: what is allowed arrives, both ways and to the end", () => Through(a => true, "localhost") == "0hello back");
         T(
             "hint: Codex and OpenCode get it too, and the user's own setting wins",
             () =>
@@ -287,5 +291,52 @@ static class PreviewFullTests
                         && AgentHint.Text.Contains("--incognito");
             }
         );
+    }
+
+    // Asks the filter for a small server on this computer. The answer number, then what the server sent.
+    static string Through(Func<System.Net.IPAddress[], bool> fine, string host)
+    {
+        var site = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        site.Start();
+        int port = ((System.Net.IPEndPoint)site.LocalEndpoint).Port;
+        var served = System.Threading.Tasks.Task.Run(() =>
+        {
+            using (var c = site.AcceptTcpClient())
+            {
+                var b = new byte[5];
+                c.GetStream().ReadExactly(b);
+                c.GetStream().Write(b);
+                c.GetStream().Write(System.Text.Encoding.ASCII.GetBytes(" back"));
+            }
+        });
+        try
+        {
+            using (var f = new WebFilter(fine))
+            using (var me = new System.Net.Sockets.TcpClient("127.0.0.1", f.Port) { ReceiveTimeout = 8000 })
+            {
+                var s = me.GetStream();
+                s.Write(new byte[] { 5, 1, 0 });
+                s.ReadExactly(new byte[2]);
+                var name = System.Text.Encoding.ASCII.GetBytes(host);
+                s.Write(new byte[] { 5, 1, 0, 3, (byte)name.Length });
+                s.Write(name);
+                s.Write(new[] { (byte)(port >> 8), (byte)port });
+                var said = new byte[10];
+                s.ReadExactly(said);
+                if (said[1] != 0)
+                    return said[1].ToString();
+                s.Write(System.Text.Encoding.ASCII.GetBytes("hello"));
+                return "0" + new StreamReader(s).ReadToEnd();
+            }
+        }
+        finally
+        {
+            site.Stop();
+            try
+            {
+                served.Wait(1000);
+            }
+            catch (AggregateException) { } // nobody came
+        }
     }
 }

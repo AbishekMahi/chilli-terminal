@@ -41,6 +41,9 @@ partial class MainForm
 
     const bool PvPasswords = false; // WebKit does not offer it to other programs
 
+    static bool PvWebSafe => OperatingSystem.IsMacOSVersionAtLeast(14, 0); // older ones cannot filter one web view
+    WebFilter pvFilter;
+
     static bool PvCanKeep => OperatingSystem.IsMacOSVersionAtLeast(14, 0);
 
     static string PvKeepText(string[] ids)
@@ -93,6 +96,12 @@ partial class MainForm
         string seal = LauncherSeal.MakeWith(PvKeepText(ids), PvKeepEntropy);
         if (seal == null)
             return false;
+        // stores of a file that does not count any more still hold sign-ins, so they are deleted first
+        if (File.Exists(PvKeepOn))
+        {
+            var old = File.ReadLines(PvKeepOn).Take(2).Where(x => Guid.TryParseExact(x, "D", out _));
+            SafeFile.WriteAtomic(PvKeepDel, string.Join("\n", PvTrash().Union(old)));
+        }
         SafeFile.WriteAtomic(PvKeepOn, string.Join("\n", ids) + "\n" + seal);
         return true;
     }

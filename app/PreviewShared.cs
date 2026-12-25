@@ -248,7 +248,7 @@ partial class MainForm
 
         // A signed-in preview needs a yes of its own (app/PreviewSignin.cs).
         public bool PvAgentAllowed =>
-            pvWeb ? f.pvYes.Web(Session)
+            pvWeb ? PvWebSafe && f.pvYes.Web(Session)
             : PvSignedIn ? pvSignOk
             : f.pvYes.Sees(Session);
 

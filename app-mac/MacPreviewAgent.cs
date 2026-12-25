@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using AppKit;
 using CoreGraphics;
 using Foundation;
+using Network;
 using WebKit;
 
 // What an agent may do in the preview of a Mac. The calls, the switches, the log and the refusals are those of Windows
@@ -271,8 +272,24 @@ partial class MainForm
             return (pvCssW, pvCssH, pvShown);
         }
 
-        // While agents use websites, a name that leads into this Mac or its network is refused. WebKit asks only for pages and
-        // frames, so this holds for them and not for a picture or a script.
+        // While agents use websites, everything they load goes through the filter (MacWebFilter.cs). It stays on for the store,
+        // also for the other tabs that use it. False: this website may not be used by agents.
+        bool PvGuard()
+        {
+            if (!pvWeb || !PvAgentAllowed)
+                return true;
+            f.pvFilter ??= new WebFilter(PreviewUrl.AddressesPublic);
+            using (var at = NWEndpoint.Create("127.0.0.1", f.pvFilter.Port.ToString(System.Globalization.CultureInfo.InvariantCulture)))
+            using (var way = NWProxyConfig.CreateSocksV5(at))
+            {
+                if (way == null)
+                    return false;
+                way.FailoverAllowed = false; // without the filter nothing loads
+                return MacNative.UseProxy(pv.Configuration.WebsiteDataStore.Handle, way.Handle);
+            }
+        }
+
+        // A name that leads into this Mac or its network is refused with words here, before the filter would.
         static async Task<bool> PvPublicName(string host)
         {
             try

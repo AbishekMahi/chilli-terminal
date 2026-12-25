@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="*.cs" />
+    <Compile Include="..\..\app-mac\MacWebFilter.cs" Link="app\MacWebFilter.cs" />
     <Compile Include="..\..\app\Activity.cs" Link="app\Activity.cs" />
     <Compile Include="..\..\app\AgentAccess.cs" Link="app\AgentAccess.cs" />
     <Compile Include="..\..\app\AgentStart.cs" Link="app\AgentStart.cs" />

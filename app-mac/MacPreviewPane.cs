@@ -1090,6 +1090,13 @@ partial class MainForm
                     return;
                 }
                 Last = c.Ok ? u : Last;
+                if (!p.PvGuard())
+                {
+                    decide(WKNavigationActionPolicy.Cancel);
+                    p.PvBlockedNav(u, "it could not be loaded safely while agents may use it", false);
+                    p.PvNavDone(false);
+                    return;
+                }
                 p.pvWebChecked = p.pvWeb && p.PvAgentAllowed;
                 Named(
                     w,
