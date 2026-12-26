@@ -157,6 +157,7 @@ static class Tests
         G("PreviewInputTests", () => PreviewInputTests.Run(dir, T));
         G("PreviewFullTests", () => PreviewFullTests.Run(T));
         G("PreviewRulesTests", () => PreviewRulesTests.Run(dir, T));
+        G("KeyAndLogTests", () => KeyAndLogTests.Run(T));
         G("UiAgentTests", () => UiAgentTests.Run(T));
         G("UiDriveTests", () => UiDriveTests.Run(T));
         G("WatcherTests", () => WatcherTests.Run(T));

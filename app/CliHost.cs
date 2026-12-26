@@ -19,7 +19,7 @@ sealed partial class SessionDaemon
 {
     public const int CliMaxRequest = 256 * 1024,
         CliMaxSend = 64 * 1024,
-        CliIdBase = 1000000;
+        CliIdBase = 1000000; // also in MainForm.PvKeyed
     const int CliConnections = 4,
         CliReadMs = 10000,
         FenceMs = 500,
@@ -674,6 +674,7 @@ sealed partial class SessionDaemon
                     cwd,
                     name,
                     inst = s.Inst,
+                    pid = s.Pty.ProcessId,
                 }
             );
         return Ok(

@@ -4,7 +4,7 @@ Every feature of Chilli 1.6.0 (Chilli Terminal): what it is, how to use it, its 
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
-116 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
+117 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
 
 ## Contents
 
@@ -18,7 +18,7 @@ Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-fe
 - [Safety & privacy](#safety--privacy) (13)
 - [Settings](#settings) (5)
 - [Shortcuts](#shortcuts) (2)
-- [Troubleshooting & rollback](#troubleshooting--rollback) (7)
+- [Troubleshooting & rollback](#troubleshooting--rollback) (8)
 - [All shortcuts](#all-shortcuts)
 - [What's new](#whats-new)
 - [Naming](#naming)
@@ -549,14 +549,15 @@ How to use:
 3. Then just ask, for example: open my site in the preview, check it at phone width and fix the errors in the console. Commands for agents: chilli-cli preview help.
 4. Claude Code, Codex and OpenCode know about it by themselves when they start in a Chilli session. Tell another agent once: "You run in Chilli, read chilli-cli guide and chilli-cli preview help".
 5. Your own sign-ins stay yours: scripts, cookies, saved storage, made-up answers and the content of requests work only in incognito tabs that an agent opened itself. The clipboard, the camera and the microphone are never for agents.
-6. Take back Always allow in Settings > Preview > Agents may use the browser in every session.
-7. To let agents look from the start: put "preview": {"allowAgent": true} in config.json. Websites, clicking and typing need your click first.
-8. While it is on the pane shows "Agents can see this preview", "Agents can use this preview" or "Agents can use this browser"; click it to turn access off.
-9. While the preview is signed in, agents are blocked until you click "Agents blocked: signed in" and allow it; that ends when the preview closes. No call returns cookies.
-10. What a button on your page does, it really does, also when an agent clicks it.
-11. When you allowed it, agents act as you on websites where you signed in yourself in this preview, and text on a website can try to trick them. Turn it off when the work is done.
-12. Agents may open and read only localhost pages, and local files from a folder you opened in the preview yourself in this run; LAN and allowHosts pages stay yours. Websites only when you allowed the browser.
-13. Every call is logged without content in %LOCALAPPDATA%\Chilli\logs\preview-agent.log. Details: docs/BROWSER-AGENT-API.txt.
+6. A program can use only the preview of the session it was started in. Each new session has a secret key for that (CHILLI_SESSION_KEY); programs outside Chilli are refused. Sessions started while the background part is still an older version have no key and work as before (Finish update in the status bar).
+7. Take back Always allow in Settings > Preview > Agents may use the browser in every session.
+8. To let agents look from the start: put "preview": {"allowAgent": true} in config.json. Websites, clicking and typing need your click first.
+9. While it is on the pane shows "Agents can see this preview", "Agents can use this preview" or "Agents can use this browser"; click it to turn access off.
+10. While the preview is signed in, agents are blocked until you click "Agents blocked: signed in" and allow it; that ends when the preview closes. No call returns cookies.
+11. What a button on your page does, it really does, also when an agent clicks it.
+12. When you allowed it, agents act as you on websites where you signed in yourself in this preview, and text on a website can try to trick them. Turn it off when the work is done.
+13. Agents may open and read only localhost pages, and local files from a folder you opened in the preview yourself in this run; LAN and allowHosts pages stay yours. Websites only when you allowed the browser.
+14. Every call is logged without content in %LOCALAPPDATA%\Chilli\logs\preview-agent.log. Details: docs/BROWSER-AGENT-API.txt.
 
 **Where:** Preview pane, … menu and footer  
 **Setting:** `preview.allowAgent`  
@@ -1629,6 +1630,19 @@ How to use:
 
 **Where:** Settings > Terminal  
 **Help link:** `help:reset-confirmations`
+
+### Problem report
+
+Facts about Chilli and its last errors as text, to paste where you report a problem.
+
+How to use:
+
+1. Settings > About > Problem report. You see the text first; Copy puts it on the clipboard. Chilli sends nothing.
+2. It has the versions, the memory and the kinds of errors with their places in Chilli's code. It has no text of your sessions, no paths and no names.
+3. Chilli keeps the errors in logs\errors.log in its local data folder, at most 256 KB.
+
+**Where:** Settings > About  
+**Help link:** `help:problem-report`
 
 ### Background part restarted
 

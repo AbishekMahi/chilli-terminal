@@ -34,6 +34,7 @@ static class Program
         "CLAUDE_CODE_SESSION_ATTENDED",
         "CLAUDE_CODE_SESSION_ID",
         "CLAUDE_CODE_SSE_PORT",
+        "CHILLI_SESSION_KEY",
         "TERM_SESSION_ID",
         "TERM_PROGRAM_VERSION",
     };
@@ -126,6 +127,7 @@ static class Program
         CleanEnvironment();
         AppDomain.CurrentDomain.UnhandledException += (s, e) =>
             MacLog.Write("stopped", e.ExceptionObject as Exception ?? new Exception("unknown"));
+        CrashLog.WindowStarted();
         NSApplication.Init();
         var app = NSApplication.SharedApplication;
         app.Delegate = new AppDelegate(req);
@@ -152,6 +154,11 @@ sealed class AppDelegate : NSApplicationDelegate
     public AppDelegate(Req r)
     {
         first = r;
+    }
+
+    public override void WillTerminate(NSNotification n)
+    {
+        CrashLog.WindowEnded();
     }
 
     public override void WillFinishLaunching(NSNotification n)

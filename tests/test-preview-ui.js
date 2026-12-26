@@ -116,6 +116,7 @@ async function until(c, expr, ms = 8000) {
 
 (async () => {
   const c = await connect(port);
+  await agent.learn(c, [await c.evaluate("active.id")]);
   const st = () =>
     c
       .evaluate(
@@ -256,6 +257,7 @@ async function until(c, expr, ms = 8000) {
           "block: download",
           !!(await until(c, "/Download blocked/.test((document.querySelector('.pvmsg')||{}).textContent||'')", 6000)),
         );
+        await sleep(800); // the refused download can still end the page's script
         const fx = await p.evaluate(
           "fetch('https://example.com/data').then(r=>'status '+r.status).catch(e=>'rejected')",
         );
@@ -363,9 +365,9 @@ async function until(c, expr, ms = 8000) {
         (r.text || "").slice(0, 160),
       );
       r = await agent.call(profile, { t: "preview.eval", expr: "1+1" });
-      ok("agent: no script execution call exists", r.ok === false && /unknown/.test(r.error), r);
+      ok("agent: no script in a tab of the user", r.ok === false && r.code === "disabled", r);
       r = await agent.call(profile, { t: "preview.open", url: "https://example.com/" });
-      ok("agent: open refuses a non-local URL", r.ok === false && /refused/.test(r.error), r);
+      ok("agent: open refuses a non-local URL", r.ok === false && r.code === "disabled" && /websites/.test(r.error), r);
       {
         // Claude opens / reads files only from folders the user opened in the preview
         const folder = path.join(process.env.TEMP, "chilli-test-preview"),
@@ -756,16 +758,14 @@ setTimeout(()=>console.log("RACEA console late"),1500);</script>`,
       await sleep(600);
       wshot("1400-preview-fit.png");
       // chip: a localhost URL printed in a terminal (never opens anything by itself)
-      await c.evaluate(
-        "closeFile(PVP);scanFiles(active,'\\x1b[32m  ➜  Local:   http://localhost:5173/\\x1b[0m\\r\\n');true",
-      );
+      await c.evaluate("closeFile(PVP);scanFiles(active,'\\x1b[32m  ➜  Local:   " + site + "/\\x1b[0m\\r\\n');true");
       await sleep(1200);
       const chip = await c.evaluate(
         "(()=>{const e=document.getElementById('cPv');return e&&!e.classList.contains('none')?e.textContent:''})()",
       );
       ok(
-        "chip: 'Preview localhost:5173' shown, nothing opened",
-        /localhost:5173/.test(chip) && !(await c.evaluate("Preview.isOpen()")),
+        "chip: the address of a running server is shown, nothing opened",
+        chip.includes(site.replace("http://", "")) && !(await c.evaluate("Preview.isOpen()")),
         chip,
       );
       wshot("1400-chip.png");

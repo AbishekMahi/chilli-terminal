@@ -263,10 +263,14 @@ static class PreviewAlways
 // Which session's preview a call is about. A program in a session gets the preview of that session and no other one.
 static class PreviewTarget
 {
+    const string Outside =
+        "refused: only a program that runs in the session can use its preview. Run it there, with the variables that Chilli gave the session.";
+
     // caller: the session the program runs in, 0 when unknown. asked: the session in the call, 0 when there is none.
     // shown: the session whose preview is on the screen, 0 for none. 0 = refused, and why says so.
     // acts: it clicks or types, so an unknown program has to name the session.
-    public static int Pick(int caller, int asked, int shown, bool acts, Func<int, bool> exists, out string why)
+    // keyed: does this session have a key? A program that shows it is known as a caller; an unknown one gets nothing there.
+    public static int Pick(int caller, int asked, int shown, bool acts, Func<int, bool> exists, Func<int, bool> keyed, out string why)
     {
         why = "";
         if (caller > 0)
@@ -278,13 +282,21 @@ static class PreviewTarget
         }
         if (asked > 0)
         {
-            if (exists(asked))
+            if (!exists(asked))
+                why = "no such session";
+            else if (keyed(asked))
+                why = Outside;
+            else
                 return asked;
-            why = "no such session";
             return 0;
         }
         if (shown > 0 && !acts)
-            return shown;
+        {
+            if (!keyed(shown))
+                return shown;
+            why = Outside;
+            return 0;
+        }
         why = "say which session (\"session\": its number)";
         return 0;
     }

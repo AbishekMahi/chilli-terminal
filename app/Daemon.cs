@@ -275,7 +275,8 @@ sealed partial class SessionDaemon
         }
         try
         {
-            StartPty(s, r.GetProperty("cmd").GetString());
+            string key = Str(r, "key");
+            StartPty(s, r.GetProperty("cmd").GetString(), key);
             lock (sessions)
             {
                 if (sessions.TryGetValue(id, out var old))
@@ -286,7 +287,16 @@ sealed partial class SessionDaemon
                     catch { }
                 sessions[id] = s;
             }
-            SendJson('N', id, new { ok = true, pid = s.Pty.ProcessId });
+            SendJson(
+                'N',
+                id,
+                new
+                {
+                    ok = true,
+                    pid = s.Pty.ProcessId,
+                    key = !string.IsNullOrEmpty(key),
+                }
+            );
         }
         catch (Exception ex)
         {
@@ -294,9 +304,11 @@ sealed partial class SessionDaemon
         }
     }
 
-    void StartPty(Session s, string command)
+    // key: see SessionKeys.cs
+    void StartPty(Session s, string command, string key = null)
     {
-        s.Pty = new Pty(s.Id, command, s.Cwd, s.Cols, s.Rows);
+        var env = string.IsNullOrEmpty(key) ? null : new Dictionary<string, string> { [SessionKeys.Var] = key };
+        s.Pty = new Pty(s.Id, command, s.Cwd, s.Cols, s.Rows, env);
         s.Pty.HasOutput += _ => OnOutput(s);
         s.Pty.Exited += (_, code) => OnExit(s, code);
     }

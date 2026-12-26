@@ -280,6 +280,12 @@ partial class MainForm
             case "pick":
                 PickFiles(N("id"), S("cwd"), IsTrue(r, "box"));
                 break;
+            case "report":
+                SendReport();
+                break;
+            case "pageError":
+                CrashLog.Page(S("kind"), S("stack"));
+                break;
             case "copy":
                 try
                 {

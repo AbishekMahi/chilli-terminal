@@ -23,6 +23,8 @@ What changed for you in each version, newest first. Versions before 1.6.0 were n
 - **Preview, incognito tabs (Windows):** … > New incognito tab starts without any sign-in and forgets everything when you close it.
 - **Preview, tabs come back:** close Chilli and open it again, and every session has its preview tabs back.
 - **Preview for agents, everything Playwright does (Windows):** fill whole forms, tick boxes, upload and drop files, answer dialogs, key combinations, the mouse at any place, highlight, check a page, PDF, video, a record of all steps, dark mode, whole window. In incognito tabs that an agent opens itself also scripts, cookies, storage, made-up answers, request contents, another place, language or phone, and recording what is done as commands. See `chilli-cli preview help`.
+- **Preview, a key for each session:** a program can use only the preview of the session it was started in, also when it hides where it came from. Programs outside Chilli can no longer use a preview.
+- **Problem report:** Settings > About shows facts about Chilli and its last errors, ready to copy. Chilli keeps its errors in a small file on your computer, without text of your sessions, and sends nothing.
 - **Agents know Chilli by themselves:** Codex and OpenCode sessions get the same short note about Chilli that Claude Code sessions have. Nothing to set up. A note of your own in the settings of Codex stays.
 - **`chilli-cli` keeps working after an update (Windows):** also in sessions that were started before it.
 - **Links open once:** Ctrl+click on a link while Claude Code runs in fullscreen opened it in the preview and in the browser. Right-click a web link to choose where it opens.

@@ -782,8 +782,17 @@
         draw();
       };
       const z = el("div", "acts");
-      z.append(x, y);
-      b.append(z);
+      const rep = el("button", "pill", "Problem report…");
+      rep.onclick = () => J({ t: "report" });
+      z.append(x, y, rep);
+      b.append(
+        z,
+        el(
+          "p",
+          "note",
+          "The report lists facts about Chilli and its last errors. You see it before you copy it, and nothing is sent.",
+        ),
+      );
     }
     return b;
   }

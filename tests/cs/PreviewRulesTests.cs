@@ -112,12 +112,15 @@ static class PreviewRulesTests
         );
         int Pick(int caller, int asked, int shown, bool acts = false)
         {
-            return PreviewTarget.Pick(caller, asked, shown, acts, id => id < 10, out _);
+            return PreviewTarget.Pick(caller, asked, shown, acts, id => id < 10, id => id == 7, out _);
         }
         T("agent: a program in a session gets its own preview", () => Pick(3, 0, 5) == 3 && Pick(3, 3, 5) == 3);
         T(
             "agent: never the one of another session",
-            () => Pick(3, 5, 5) == 0 && PreviewTarget.Pick(3, 5, 5, false, _ => true, out string why) == 0 && why.StartsWith("refused")
+            () =>
+                Pick(3, 5, 5) == 0
+                && PreviewTarget.Pick(3, 5, 5, false, _ => true, _ => false, out string why) == 0
+                && why.StartsWith("refused")
         );
         T(
             "agent: from outside, the one named or the one on the screen",
@@ -128,6 +131,10 @@ static class PreviewRulesTests
                 && Pick(0, 0, 0) == 0
                 && Pick(0, 0, 5, true) == 0
                 && Pick(0, 5, 5, true) == 5
+        );
+        T(
+            "agent: from outside, never a session that has a key",
+            () => Pick(0, 7, 5) == 0 && Pick(0, 0, 7) == 0 && Pick(0, 7, 7, true) == 0 && Pick(7, 0, 5) == 7 && Pick(5, 7, 7) == 0
         );
     }
 }

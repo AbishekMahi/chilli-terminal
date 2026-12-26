@@ -478,6 +478,9 @@ The profile comes from CHILLI_PROFILE (same as the app). The CLI never starts Ch
             && me > 0
         )
             request["session"] = me;
+        string key = Environment.GetEnvironmentVariable("CHILLI_SESSION_KEY");
+        if (!string.IsNullOrEmpty(key))
+            request["sessionKey"] = key; // shows where this program was started when the window cannot find it out
         string pipe = Os.Pipe("Chilli.preview" + Suffix),
             answer = PipeAsk(pipe, request, out string code, out string message, PreviewCli.ReplyMs, PreviewCli.MaxReply);
         if (answer == null)

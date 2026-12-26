@@ -5,6 +5,17 @@
 const host = window.chrome.webview,
   post = s => host.postMessage(s),
   J = o => post("J" + JSON.stringify(MPath.request(o, window.event)));
+// Errors of the page go into the program's error log: their kind and the places in Chilli's scripts, never their text.
+let pageErrors = 0;
+const pageError = e => {
+  const known = e instanceof Error; // anything else can be data of a session
+  if (++pageErrors <= 50)
+    post("J" + JSON.stringify({ t: "pageError", kind: known ? e.name : "", stack: (known && e.stack) || "" }));
+};
+addEventListener("error", e => {
+  if (e.error) pageError(e.error);
+});
+addEventListener("unhandledrejection", e => pageError(e.reason));
 const $ = s => document.querySelector(s),
   $$ = s => [...document.querySelectorAll(s)];
 

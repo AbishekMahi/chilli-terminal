@@ -467,39 +467,11 @@ namespace Microsoft.Web.WebView2.Core
     }
 }
 
-// Unexpected errors of the window, without anything from a session, in logs/mac-errors.log.
+// Unexpected errors of the window (app/CrashLog.cs).
 static class MacLog
 {
-    const long MaxLog = 256 * 1024;
-    static readonly object gate = new object();
-
     public static void Write(string where, Exception e)
     {
-        try
-        {
-            lock (gate)
-            {
-                string d = Path.Combine(Profile.LocalDir, "logs"),
-                    f = Path.Combine(d, "mac-errors.log");
-                Directory.CreateDirectory(d);
-                var fi = new FileInfo(f);
-                if (fi.Exists && fi.Length > MaxLog)
-                    File.Move(f, f + ".1", true);
-                File.AppendAllText(
-                    f,
-                    DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss")
-                        + " "
-                        + where
-                        + ": "
-                        + e.GetType().Name
-                        + " "
-                        + e.Message
-                        + "\n"
-                        + (e.StackTrace ?? "").Split('\n').FirstOrDefault()
-                        + "\n"
-                );
-            }
-        }
-        catch { }
+        CrashLog.Write(where, e);
     }
 }

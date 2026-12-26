@@ -149,6 +149,8 @@ partial class MainForm
         using (var d = JsonDocument.Parse(payload))
         {
             var r = d.RootElement;
+            if (!IsTrue(r, "key"))
+                keys.Forget(id); // the shell did not get it, so none is asked for
             if (r.GetProperty("ok").GetBoolean())
             {
                 SetShell(id, r);
@@ -175,6 +177,7 @@ partial class MainForm
         {
             made = JsonSerializer.Deserialize<JsonElement>(payload);
             UiNoteStart(id, TextOrNull(made, "cwd"), TextOrNull(made, "inst"));
+            SetShell(id, made);
         }
         catch { } // not readable: no tab, but the marks below still count
         UiMarkMade(id);

@@ -78,7 +78,11 @@ partial class MainForm
             e.Cancel = true;
             OpenExternal(e.Uri);
         };
-        core.ProcessFailed += (s, e) => uiAsk.MarkAllUnknown();
+        core.ProcessFailed += (s, e) =>
+        {
+            uiAsk.MarkAllUnknown();
+            CrashLog.Note("page engine: " + e.ProcessFailedKind + ", " + e.Reason + ", exit code " + e.ExitCode);
+        };
         // the frame of the viewer shows the one file that was opened; a link in a PDF goes to the browser
         core.FrameNavigationStarting += (s, e) =>
         {
@@ -96,6 +100,9 @@ partial class MainForm
         if (ready)
             return;
         ready = true;
+#if !MAC
+        WatchErrors();
+#endif
         PostConfig();
         WatchConfig();
         _ = Task.Run(() =>

@@ -98,6 +98,7 @@ const inFiles = (dir, needle) =>
       await ev(`[...document.querySelectorAll('#cfm button')].find(b=>${re}.test(b.textContent)).click();true`);
       await sleep(300);
     };
+  await agent.learn(c, [await c.evaluate("active.id")]);
   const say = m => agent.call(profile, m).catch(e => ({ ok: false, error: e.message })),
     foot = () => ev("(document.querySelector('.pvfoot')||{}).textContent||''"),
     msg = () => ev("(document.querySelector('.pvmsg:not([hidden])')||{}).textContent||''");
@@ -151,7 +152,7 @@ const inFiles = (dir, needle) =>
       await sleep(400);
       ok(
         "stay signed in: asks first, says what it means",
-        /keeps its sign-ins/.test(await ask()),
+        /keeps your sign-ins/.test(await ask()),
         (await ask()).slice(0, 90),
       );
       if (shots) await c.shot(path.join(shots, "keep-ask-1440.png"));
@@ -183,7 +184,7 @@ const inFiles = (dir, needle) =>
       await sleep(400);
       ok(
         "allowing agents: the dialog says why in plain words",
-        /blocked because this preview is signed in as you/.test(await ask()),
+        /This preview is signed in: they can also use this tab with your sign-ins/.test(await ask()),
         await ask(),
       );
       if (shots) await c.shot(path.join(shots, "agent-ask-1440.png"));
@@ -200,7 +201,7 @@ const inFiles = (dir, needle) =>
       await ev("Preview.nav('reload');true");
       await sleep(1200);
       await ev("document.querySelector('.pvag').click();true");
-      await press("/Allow until/");
+      await press("/^Allow$/");
       await sleep(1200);
       r = await say({ t: "preview.console", since: 0, limit: 100 });
       ok(
@@ -212,7 +213,11 @@ const inFiles = (dir, needle) =>
       ok("after allowing: an agent can read the page", r.ok && /Maya Fernandes/.test(r.text));
       r = await say({ t: "preview.state" });
       ok("agent answers never carry a cookie", r.ok && !/sid|cookie/i.test(JSON.stringify(r)), Object.keys(r));
-      for (const t of ["preview.cookies", "preview.storage", "preview.signins", "preview.keep", "preview.importGo"]) {
+      for (const t of ["preview.cookies", "preview.storage"]) {
+        r = await say({ t, op: "list" });
+        ok("not in a tab with the user's sign-ins: " + t, r.ok === false && !/sid/.test(JSON.stringify(r)), r);
+      }
+      for (const t of ["preview.signins", "preview.keep", "preview.importGo"]) {
         r = await say({ t });
         ok("no such agent call: " + t, r.ok === false && /unknown call/.test(r.error));
       }
@@ -378,7 +383,10 @@ const inFiles = (dir, needle) =>
       const other = site.replace("127.0.0.1", "agent-page.localhost"),
         port2 = new URL(site).port;
       await close();
-      await ev(`openPreview(${JSON.stringify(other + "/")},{agent:true});true`);
+      await ev("J({t:'preview',op:'agent',sid:active.id,on:true,gen:pvHost.signGen});true");
+      await sleep(400);
+      r = await say({ t: "preview.open", url: other + "/" });
+      ok("an agent opens a page that the user never opened", r.ok, r);
       await until("Preview.isOpen()&&!pvHost.loading");
       await sleep(800);
       d = await pick(H + ck("localhost", "sid", "import-abc-123"));
@@ -514,7 +522,7 @@ const inFiles = (dir, needle) =>
     }
     if (phase === "narrow") {
       await go(lsite + "/");
-      await ev("J({t:'preview',op:'agent',sid:active.id,on:true});true");
+      await ev("J({t:'preview',op:'agent',sid:active.id,on:true,gen:pvHost.signGen});true");
       await sleep(800);
       wshot("kept-400.png");
       ok(
@@ -525,6 +533,9 @@ const inFiles = (dir, needle) =>
         "400 px: footer label visible",
         await ev(
           "(()=>{const r=document.querySelector('.pvag').getBoundingClientRect();return r.width>0&&r.right<=innerWidth})()",
+        ),
+        await ev(
+          "JSON.stringify([document.querySelector('.pvag').hidden,document.querySelector('.pvag').textContent,document.querySelector('.pvag').getBoundingClientRect(),document.querySelector('.pvfoot').hidden,pvHost])",
         ),
       );
       fs.writeFileSync(

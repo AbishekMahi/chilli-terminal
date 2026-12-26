@@ -165,6 +165,8 @@ partial class MainForm
             return Err("unknown call");
         }
         int caller = pid > 0 ? UiCallerSession(pid) : 0;
+        if (caller == 0) // it left its parents: its key says where it was started
+            caller = keys.Of(Str(r, "sessionKey"));
         var tcs = new TaskCompletionSource<string>();
         try
         {
@@ -194,6 +196,12 @@ partial class MainForm
         ActOff = "Agents may look at the preview but not click or type in it.",
         WebOff = "Agents may not use websites in the preview yet. The owner can allow the whole browser for this session.";
 
+    // Sessions of "chilli-cli new" get no key. Their programs are found by their parents once the shell is known.
+    bool PvKeyed(int id)
+    {
+        return keys.Has(id) || id >= 1000000 && sessPid.ContainsKey(id);
+    }
+
     // Picks the preview of the call: a program in a session gets that session's, never another one's.
     async Task<string> PvAgentRoute(string t, JsonElement r, int caller)
     {
@@ -204,6 +212,7 @@ partial class MainForm
             pvOnScreen,
             t == "preview.tab" || Array.IndexOf(ActCalls, t) >= 0 || Array.IndexOf(LabCalls, t) >= 0,
             s => sessPid.ContainsKey(s) || PvPane(s) != null,
+            PvKeyed,
             out string why
         );
         if (id == 0)

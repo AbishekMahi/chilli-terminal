@@ -30,6 +30,7 @@ static class Program
         "CLAUDE_CODE_MESSAGING_TOKEN",
         "CLAUDE_CODE_SESSION_ATTENDED",
         "CLAUDE_CODE_SESSION_ID",
+        "CHILLI_SESSION_KEY",
         "NO_COLOR",
         "FORCE_COLOR",
     };
@@ -89,6 +90,11 @@ static class Program
             RunWindow(LaunchArgs.Parse(args));
     }
 
+    static void LogCrashes(string who)
+    {
+        AppDomain.CurrentDomain.UnhandledException += (s, e) => CrashLog.Write(who, e.ExceptionObject as Exception);
+    }
+
     static void RunHost()
     {
         using (new Mutex(true, Profile.DaemonMutex, out bool first))
@@ -96,6 +102,7 @@ static class Program
             if (!first)
                 return;
             CleanEnvironment();
+            LogCrashes("session host");
             ProgPath.LeaveStartFolder();
             using (new System.Threading.Timer(Tidy, null, TidyFirstMs, TidyEveryMs))
                 new SessionDaemon().Run();
@@ -131,6 +138,7 @@ static class Program
             return;
         }
         CleanEnvironment();
+        LogCrashes("window, ended");
         RunUi(req);
         string next = NextProgram();
         mutex.Dispose(); // the new window must not find this one
@@ -174,7 +182,9 @@ static class Program
         }
         catch { }
         ApplicationConfiguration.Initialize();
+        CrashLog.WindowStarted();
         Application.Run(new MainForm(req));
+        CrashLog.WindowEnded();
     }
 }
 

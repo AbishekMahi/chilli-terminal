@@ -16,6 +16,8 @@ partial class MainForm
         get { return Environment.GetFolderPath(Environment.SpecialFolder.UserProfile); }
     }
 
+    readonly SessionKeys keys = new SessionKeys(Profile.LocalDir);
+
     void NewSession(JsonElement r)
     {
         if (client == null)
@@ -55,6 +57,7 @@ partial class MainForm
                 {
                     kind = Str(r, "kind"),
                     cmd = command,
+                    key = keys.New(id),
                     cwd,
                     cols = Int(r, "cols", 120),
                     rows = Int(r, "rows", 30),

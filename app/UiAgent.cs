@@ -257,6 +257,7 @@ partial class MainForm
     internal void UiSessionClosed(int id)
     {
         uiSess.Close(id);
+        keys.Forget(id);
         uiCreators.Remove(id);
         uiSrv?.SessionClosed(id);
         uiHub.SessionClosed(id);

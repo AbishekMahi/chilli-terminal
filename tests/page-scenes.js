@@ -169,6 +169,24 @@ const SCENES = [
   },
   { name: "awake-settings", go: open("awake") },
   {
+    name: "problem-report",
+    go: async p => {
+      await p.ev(
+        `__reply.report=()=>({t:"report",text:${JSON.stringify(
+          "Chilli problem report\nChilli 1.6.0\nMicrosoft Windows 10.0.26300 X64\nPage engine WebView2 143.0.3650.96\n\nLast errors:\n2026-12-26 10:12:01 page: TypeError\n  preview.js:120:14 app.js:88:3\n",
+        )}});openSettings("about")`,
+      );
+      await p.wait(400);
+      await p.ev('[...document.querySelectorAll("button")].find(b=>b.textContent==="Problem report…").click()');
+      await p.wait(400);
+      if (!(await p.ev('/TypeError/.test(document.querySelector("#cfm .report").value)'))) throw new Error("no report");
+      await p.ev('__sent.length=0;pageError(new TypeError("x"));pageError("text")');
+      await p.wait(200);
+      if ((await p.ev("__sent.filter(m=>/pageError/.test(m)).length")) !== 2)
+        throw new Error("page errors are not logged");
+    },
+  },
+  {
     name: "queue-empty",
     go: async p => {
       await p.ev("queueOpen(byId[1])");

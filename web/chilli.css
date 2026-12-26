@@ -1209,6 +1209,26 @@ body.light ::-webkit-scrollbar-thumb {
   font-size: 12.5px;
   line-height: 1.55;
 }
+.cfb:has(.report) {
+  width: min(620px, 92vw);
+}
+.report {
+  display: block;
+  width: 100%;
+  height: min(320px, 45vh);
+  box-sizing: border-box;
+  margin: 0 0 14px;
+  padding: 8px 10px;
+  resize: none;
+  background: var(--bg);
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  font:
+    12px "JetBrains Mono",
+    Consolas,
+    monospace;
+  color: var(--fg);
+}
 .cfpre {
   margin: 0 0 14px;
   max-height: 132px;

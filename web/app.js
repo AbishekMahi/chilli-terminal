@@ -628,8 +628,28 @@ function onHostBack(list, saved) {
       : "Reconnected. Your sessions kept running.",
   );
 }
+function showReport(text) {
+  const box = make("textarea", "report");
+  box.readOnly = true;
+  box.value = text;
+  box.setAttribute("aria-label", "Problem report");
+  showDialog(
+    "Problem report",
+    [make("p", "", "Nothing is sent. Copy it and paste it where you report the problem."), box],
+    [["Close"], ["Copy", "go"]],
+    1,
+    i => {
+      if (i !== 1) return;
+      J({ t: "copy", text });
+      toast("Report copied", "ok");
+    },
+  );
+}
 function route(o) {
   switch (o.t) {
+    case "report":
+      showReport(o.text || "");
+      break;
     case "config": {
       const c = merge(DEFAULTS, o.cfg);
       Os.fixKeys(c.keys);

@@ -641,6 +641,7 @@ Object.defineProperty(window,'__chilliIn',{value:d=>{for(const f of list.slice()
         public void Terminated(WKWebView w)
         { // the page ended (memory, crash): load it again; the sessions are in the session host and come back by themselves
             f.uiAsk.MarkAllUnknown();
+            CrashLog.Note("page engine: ended");
             f.ready = f.restored = false;
             f.reconnecting = false;
             w.Reload();

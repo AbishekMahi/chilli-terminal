@@ -1049,6 +1049,7 @@
         "Then just ask, for example: open my site in the preview, check it at phone width and fix the errors in the console. Commands for agents: chilli-cli preview help.",
         'Claude Code, Codex and OpenCode know about it by themselves when they start in a Chilli session. Tell another agent once: "You run in Chilli, read chilli-cli guide and chilli-cli preview help".',
         "Your own sign-ins stay yours: scripts, cookies, saved storage, made-up answers and the content of requests work only in incognito tabs that an agent opened itself. The clipboard, the camera and the microphone are never for agents.",
+        "A program can use only the preview of the session it was started in. Each new session has a secret key for that (CHILLI_SESSION_KEY); programs outside Chilli are refused. Sessions started while the background part is still an older version have no key and work as before (Finish update in the status bar).",
         "Take back Always allow in Settings > Preview > Agents may use the browser in every session.",
         'To let agents look from the start: put "preview": {"allowAgent": true} in config.json. Websites, clicking and typing need your click first.',
         'While it is on the pane shows "Agents can see this preview", "Agents can use this preview" or "Agents can use this browser"; click it to turn access off.',
@@ -1719,6 +1720,19 @@
         ["terminal", "Ask before closing a session"],
         ["terminal", "Ask before pasting several lines"],
       ],
+    },
+    {
+      id: "problem-report",
+      cat: "trouble",
+      name: "Problem report",
+      what: "Facts about Chilli and its last errors as text, to paste where you report a problem.",
+      how: [
+        "Settings > About > Problem report. You see the text first; Copy puts it on the clipboard. Chilli sends nothing.",
+        "It has the versions, the memory and the kinds of errors with their places in Chilli's code. It has no text of your sessions, no paths and no names.",
+        "Chilli keeps the errors in logs\\errors.log in its local data folder, at most 256 KB.",
+      ],
+      where: "Settings > About",
+      tryIt: { k: "open", target: "about" },
     },
     {
       id: "host-restart",

@@ -55,6 +55,9 @@ async function inPage(url, expression, method = "Runtime.evaluate", more) {
   const added = () => ev("(()=>{const t=newTab('shell',{cwd:active.cwd});return t?t.id:active.id})()");
   try {
     const a = await ev("active.id");
+    await ev(
+      "setPrefExt('help.tourDone',true);document.querySelector('#htour')?.remove();document.querySelector('#hring')?.remove();true",
+    );
     await ev(`openPreview('${site}/set-cookie');true`);
     ok("the first session opens a page", await until(async () => (await pages()).some(p => p.url.startsWith(site))));
     await sleep(500);
@@ -127,9 +130,16 @@ async function inPage(url, expression, method = "Runtime.evaluate", more) {
       ),
     );
     await ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));true");
-    ok("Esc brings the pane back", !(await ev("Preview.isMax()")));
+    ok(
+      "Esc brings the pane back",
+      !(await ev("Preview.isMax()")),
+      await ev(
+        "[...document.body.children].filter(e=>getComputedStyle(e).display!=='none'&&e.getBoundingClientRect().height>2).map(e=>e.id+'.'+e.className).join(' ')",
+      ),
+    );
 
-    // agents from outside a session name one
+    // an agent shows the key of its session
+    await agent.learn(c, [a, b]);
     await ev("J({t:'preview',op:'agent',on:true,sid:active.id});true");
     await sleep(400);
     let r = await agent.call(profile, { t: "preview.state" });
@@ -144,6 +154,12 @@ async function inPage(url, expression, method = "Runtime.evaluate", more) {
     ok("agent: a picture of a hidden one", r.ok && r.bytes > 3000, r);
     r = await agent.call(profile, { t: "preview.text", session: 9999 });
     ok("agent: no such session", !r.ok && /no such session/.test(r.error), r);
+    r = await agent.call(profile, { t: "preview.text", session: b, sessionKey: "" });
+    ok("agent: a program that hides where it runs gets nothing", !r.ok && /only a program that runs/.test(r.error), r);
+    r = await agent.call(profile, { t: "preview.state", sessionKey: "" });
+    ok("agent: also not what is on the screen", !r.ok && /only a program that runs/.test(r.error), r);
+    r = await agent.call(profile, { t: "preview.text", session: b, sessionKey: agent.keys[a] });
+    ok("agent: the key of one session is none for another", !r.ok && /own session/.test(r.error), r);
 
     // clicking and typing has a switch of its own
     const form = `http://127.0.0.1:${LATE}/form`;
@@ -157,8 +173,8 @@ async function inPage(url, expression, method = "Runtime.evaluate", more) {
     ok("agent: may look, not click", !r.ok && r.code === "disabled", r);
     await ev("J({t:'preview',op:'agent',on:true,act:true,sid:active.id});true");
     await sleep(300);
-    r = await agent.call(profile, { t: "preview.click", ref: save });
-    ok("agent: a program outside has to name the session to click", !r.ok && r.code === "refused", r);
+    r = await agent.call(profile, { t: "preview.click", ref: save, session: a, sessionKey: "" });
+    ok("agent: a program outside cannot click", !r.ok && r.code === "refused", r);
     for (const size of ["fit", "phone", "desktop"]) {
       await ev(`Preview.size('${size}');true`);
       await sleep(500);
@@ -168,8 +184,8 @@ async function inPage(url, expression, method = "Runtime.evaluate", more) {
       const said = await inPage(form, "document.querySelector('output').textContent");
       ok("agent: clicks a button (" + size + ")", r.ok && said === "saved Ünï " + size, [r, said]);
     }
-    r = await agent.call(profile, { t: "preview.key", key: "f12", session: a });
-    ok("agent: no other keys", !r.ok, r);
+    r = await agent.call(profile, { t: "preview.key", key: "ctrl+v", session: a });
+    ok("agent: the clipboard is the user's", !r.ok, r);
     r = await agent.call(profile, { t: "preview.scroll", by: 500, session: a });
     await sleep(500);
     ok("agent: scrolls", r.ok && (await inPage(form, "scrollY")) > 100, r);
@@ -187,6 +203,7 @@ async function inPage(url, expression, method = "Runtime.evaluate", more) {
     const more = [];
     for (let i = 0; i < 3; i++) {
       more.push(await added());
+      await agent.learn(c, [more[i]]);
       await sleep(500);
       await ev(`J({t:'preview',op:'agent',on:true,sid:${more[i]}});true`);
       r = await agent.call(profile, { t: "preview.open", url: `http://127.0.0.1:${LATE}/?n=${i}`, session: more[i] });
@@ -230,7 +247,7 @@ async function inPage(url, expression, method = "Runtime.evaluate", more) {
     await until(async () => /Click a part/.test(await box(".t")));
     await sleep(700);
     await clickPage(form, "button");
-    ok("pick: the button is named", await until(async () => /^button/.test(await box("b"))), await box("b"));
+    ok("pick: the button is named", await until(async () => /^button/i.test(await box("b"))), await box("b"));
     ok(
       "pick: the part stays marked in the page",
       await until(async () => (await inPage(form, "document.documentElement.lastElementChild.localName")) === "div"),
@@ -283,8 +300,10 @@ async function inPage(url, expression, method = "Runtime.evaluate", more) {
     await sleep(500);
     await ev("byId[active.id].pvSeen='http://127.0.0.1:9414/';openPreview();true");
     ok(
-      "opened again: the last page, not a dead address",
-      await until(async () => (await shown()) && (await ev("Preview.url()")) === form),
+      "opened again after closing all tabs: an empty tab, not a dead address",
+      await until(
+        async () => (await ev("V.path===PVP&&!!document.querySelector('.pv')")) && (await ev("Preview.url()")) === "",
+      ),
       await ev("Preview.url()"),
     );
 
@@ -303,20 +322,7 @@ async function inPage(url, expression, method = "Runtime.evaluate", more) {
       ok("website: the local page is gone", !(await pages()).some(p => p.url.startsWith(form)));
       const r = await agent.call(profile, { t: "preview.text", session: b });
       ok("website: agents cannot read it", r.ok === false && /website/.test(r.error || ""), r);
-      await inPage("https://example.com/", "location.href='" + site + "/';1");
-      await sleep(700);
-      ok("website: cannot open a page of this PC", (await ev("Preview.url()")) === "https://example.com/");
-      ok(
-        "website: cannot load from this PC",
-        (await inPage(
-          "https://example.com/",
-          "fetch('" + site + "/').then(()=>'loaded',()=>'blocked')",
-          "Runtime.evaluate",
-          {
-            awaitPromise: true,
-          },
-        )) !== "loaded",
-      );
+      // that it cannot reach this PC: tests/test-preview-full-ui.js (websites run in an engine this test cannot look into)
       await ev("Preview.go('" + site + "/');true");
       ok(
         "back to a local page",

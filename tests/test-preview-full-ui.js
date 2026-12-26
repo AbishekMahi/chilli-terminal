@@ -6,7 +6,8 @@ const http = require("http"),
   path = require("path");
 const { execFile } = require("child_process");
 const { connect } = require("./cdp.js");
-const { port } = require("./test-profile.js")("preview");
+const { port } = require("./test-profile.js")("preview"),
+  agent = require("./preview-agent.js");
 const arg = k => process.argv[process.argv.indexOf("--" + k) + 1];
 const cli = arg("cli"),
   work = arg("work"),
@@ -84,7 +85,13 @@ const run = (...a) =>
     execFile(
       cli,
       ["preview", ...a, "--session", String(session)],
-      { cwd: work, windowsHide: true, timeout: 60000, maxBuffer: 1 << 24 },
+      {
+        cwd: work,
+        windowsHide: true,
+        timeout: 60000,
+        maxBuffer: 1 << 24,
+        env: { ...process.env, CHILLI_SESSION_KEY: agent.keys[session] || "" },
+      },
       (e, out, err) => res({ code: e ? (e.code ?? 99) : 0, out: String(out).trim(), err: String(err).trim() }),
     ),
   );
@@ -302,6 +309,31 @@ async function commands(c) {
   await good("eval ends by itself when a dialog comes", ["eval", "alert('hi')"], "hi");
   await good("dismiss", ["dialog", "dismiss"]);
   await good("close a tab", ["tab", "close"]);
+
+  // a website, when this computer is online: it reaches nothing of this computer
+  const online = await fetch("https://example.com/").then(
+    r => r.ok,
+    () => false,
+  );
+  if (!online) console.log("NOT RUN: websites (offline)");
+  else {
+    await good("a website opens", ["tab", "new", "https://example.com/", "--incognito"]);
+    await good("it is there", ["wait", "Example Domain", "--timeout", "15"]);
+    const probe = "/probe-" + Date.now(),
+      asked = () => heads.filter(h => h[0].startsWith(probe)).length;
+    await fetch(site + probe);
+    ok("the server notices a request", asked() === 1);
+    await run("eval", "fetch('" + site + probe + "?a',{mode:'no-cors'}).then(()=>'loaded',()=>'blocked')");
+    await run("eval", "new Image().src='" + site.replace("127.0.0.1", "localhost") + probe + "?b'");
+    await run("eval", "location.href='" + site + probe + "?c'");
+    await sleep(2500);
+    ok(
+      "a website cannot load or open anything of this PC",
+      asked() === 1,
+      heads.slice(-4).map(h => h[0]),
+    );
+    await run("tab", "close");
+  }
   (void rec, w, own);
 }
 
@@ -310,6 +342,10 @@ async function commands(c) {
     c = await connect(port);
   try {
     session = await c.evaluate("active.id");
+    await bad("a program without the key of the session is refused", ["state"], "only a program that runs");
+    await agent.learn(c, [session]);
+    if (arg("phase") === "all")
+      await bad("with the key only the switch is missing", ["state"], "Agent access to the preview is off");
     if (arg("phase") === "all") {
       await commands(c);
       // the incognito tabs go; two normal ones stay for the next start

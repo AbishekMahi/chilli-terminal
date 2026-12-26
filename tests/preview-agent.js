@@ -2,9 +2,40 @@
 //   node tests/preview-agent.js <profile|-> '{"t":"preview.state"}'
 // Profile "-" is the pipe of the normal install (\\.\pipe\Chilli.preview).
 "use strict";
-const net = require("net");
+const net = require("net"),
+  fs = require("fs"),
+  os = require("os"),
+  path = require("path");
+// The keys of sessions (app/SessionKeys.cs): a test runs outside of them, so it lets each shell write its key into a file.
+// A call without a session uses the first one that was learned.
+const keys = {};
+let first = 0;
+async function learn(c, ids) {
+  for (const id of ids) {
+    const f = path.join(os.tmpdir(), "chilli-test-key-" + process.pid + "-" + id);
+    for (let i = 0; i < 40 && !keys[id]; i++) {
+      if (i % 10 === 0)
+        await c.evaluate(
+          "post(" +
+            JSON.stringify("I" + id + "\n[IO.File]::WriteAllText('" + f + "',$env:CHILLI_SESSION_KEY)\r") +
+            ");true",
+        );
+      await new Promise(r => setTimeout(r, 500));
+      try {
+        keys[id] = fs.readFileSync(f, "utf8");
+        fs.unlinkSync(f);
+      } catch (e) {
+        // the shell is still starting
+      }
+    }
+    if (!keys[id]) throw new Error("session " + id + " has no key");
+    first = first || id;
+  }
+}
 function call(profile, msg, timeoutMs = 50000) {
   const name = "\\\\.\\pipe\\Chilli.preview" + (profile && profile !== "-" ? "." + profile : "");
+  const key = msg.session === undefined ? keys[first] : keys[msg.session];
+  if (key && msg.sessionKey === undefined) msg = { ...msg, sessionKey: key };
   return new Promise((res, rej) => {
     const s = net.connect(name);
     let buf = "";
@@ -32,7 +63,7 @@ function call(profile, msg, timeoutMs = 50000) {
     });
   });
 }
-module.exports = { call };
+module.exports = { call, learn, keys };
 if (require.main === module) {
   const [profile, json] = process.argv.slice(2);
   call(profile, JSON.parse(json || '{"t":"preview.state"}'))
