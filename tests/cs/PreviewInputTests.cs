@@ -119,7 +119,7 @@ static class PreviewInputTests
                 ok &= y.Web(1);
                 y.Always = false;
                 ok &= !y.Web(1) && !y.Sees(1);
-                string f = System.IO.Path.Combine(dir, "always", "a.json");
+                string f = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "chilli-always-" + Environment.ProcessId, "a.json");
                 ok &= !PreviewAlways.Read(f) && PreviewAlways.Write(f, true) && PreviewAlways.Read(f);
                 ok &= PreviewAlways.Write(f, false) && !PreviewAlways.Read(f);
                 System.IO.File.WriteAllText(f, "{\"always\":\"true\"");
