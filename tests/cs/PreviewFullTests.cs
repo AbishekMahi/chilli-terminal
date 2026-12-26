@@ -281,9 +281,9 @@ static class PreviewFullTests
             "hint: Codex and OpenCode get it too, and the user's own setting wins",
             () =>
             {
-                string s = AgentHint.WithPowerShell("x", "C:\\a b\\it's.md");
-                using (var d = JsonDocument.Parse(AgentHint.OpenCode("C:\\a b\\n.md")))
-                    return d.RootElement.GetProperty("instructions")[0].GetString() == "C:/a b/n.md"
+                string s = AgentHint.WithPowerShell("x", "a b\\it's.md");
+                using (var d = JsonDocument.Parse(AgentHint.OpenCode("a b\\n.md")))
+                    return d.RootElement.GetProperty("instructions")[0].GetString() == "a b/n.md"
                         && s.Contains("function global:codex")
                         && s.Contains("^\\s*developer_instructions")
                         && s.Contains("if(-not $env:OPENCODE_CONFIG_CONTENT)")

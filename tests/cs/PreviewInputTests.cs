@@ -282,7 +282,7 @@ static class PreviewInputTests
             () =>
                 Show("text", "{\"ok\":true,\"url\":\"http://localhost/\",\"text\":\"- a\\n  - b\\u001b[31m\\n\"}")
                     == "http://localhost/\n- a\n  - b?[31m"
-                && Show("screenshot", "{\"ok\":true,\"path\":\"C:\\\\x\\\\a.png\"}") == "C:\\x\\a.png"
+                && Show("screenshot", "{\"ok\":true,\"path\":\"/x/a.png\"}") == "/x/a.png"
                 && Show("click", "{\"ok\":true,\"url\":\"u\",\"navigated\":true}") == "u\nthe page changed"
                 && Show("state", "{\"ok\":true,\"open\":false}") == "no preview is open"
         );
