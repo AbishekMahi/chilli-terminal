@@ -130,7 +130,7 @@ No account, no analytics, no tracking. Chilli itself uses the network only for t
 | You install an update | Downloads it from this project's GitHub releases and compares its checksum. |
 | You start phone access | Connects through Cloudflare, Tailscale or your own server, as you chose. For the free address it first asks, then downloads Cloudflare's helper program from GitHub. |
 | You add a machine | Connects to that computer with SSH. |
-| You use the localhost preview | Loads your local page. Files from other hosts are blocked unless you allow them. |
+| You use the localhost preview | Loads your local page and, like any browser, the files that page takes from other sites. Settings > Preview can block those. |
 
 On Windows the interface uses Microsoft's WebView2, which may contact Microsoft by itself. If you dictate on the phone, the phone's browser turns speech into text, usually through Apple or Google. Your agents and commands connect wherever they normally do.
 

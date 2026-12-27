@@ -72,7 +72,12 @@
   window.withSignin = withSignin;
 
   // ---- the two choices about the browser: in Settings, on the start page and in the first empty preview ----
-  const isOn = kind => (kind === "gpu" ? !!(CFG.engine && CFG.engine.gpu) : !!(window.pvHost && pvHost.agentAlways));
+  const isOn = kind =>
+    kind === "gpu"
+      ? !!(CFG.engine && CFG.engine.gpu)
+      : kind === "sites"
+        ? !(window.pvHost && pvHost.external === false)
+        : !!(window.pvHost && pvHost.agentAlways);
   const setAlways = on => J({ t: "preview", op: "agentAlways", on, sid: active ? active.id : 0 });
   // The switch shows what the program says, not what was clicked.
   window.browserSync = () => {
@@ -93,6 +98,7 @@
     b.setAttribute("aria-label", label);
     b.onclick = () => {
       if (kind === "gpu") return J({ t: "setgpu", on: !isOn(kind) });
+      if (kind === "sites") return J({ t: "preview", op: "sites", on: !isOn(kind), sid: active ? active.id : 0 });
       if (isOn(kind)) return setAlways(false);
       askSafe(
         "Let agents use the browser in every session?",

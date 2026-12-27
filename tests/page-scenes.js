@@ -261,6 +261,7 @@ const SCENES = [
         back: true,
         blocked: 3,
         blockedHosts: ["cdn.example.com"],
+        external: false,
         agent: false,
         agentPaused: true,
         keep: true,
@@ -1213,6 +1214,15 @@ const SCENES = [
       await p.ev("CFG=prefMerge({...CFG,engine:{...CFG.engine,gpu:true}});applyConfig();settingsRefresh()");
       await p.wait(300);
       if ((await p.ev(sw + ".getAttribute('aria-checked')")) !== "true") throw new Error("the switch does not follow");
+      // files from other sites: on until the user blocks them
+      const st = "document.querySelector('[aria-label=\"Files from other sites\"]')";
+      if ((await p.ev(st + ".getAttribute('aria-checked')")) !== "true") throw new Error("other sites are not on");
+      await p.ev("__sent.length=0;" + st + ".click()");
+      if (!(await p.ev('__sent.some(m=>/"op":"sites"/.test(m)&&/"on":false/.test(m))'))) throw new Error("not sent");
+      await p.host({ t: "preview", ev: "state", sid: await p.ev("active.id"), open: false, external: false });
+      await p.wait(300);
+      if ((await p.ev(st + ".getAttribute('aria-checked')")) !== "false")
+        throw new Error("the sites switch does not follow");
       // agents in every session: asks first, only the yes sends it, and the switch follows the program
       const ag = "document.querySelector('[aria-label=\"Agents may use the browser in every session\"]')";
       const sent = '__sent.some(m=>/agentAlways/.test(m)&&/"on":true/.test(m))';

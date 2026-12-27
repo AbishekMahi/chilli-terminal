@@ -410,7 +410,6 @@ partial class MainForm
                 if (p == this || p.Awake)
                     return;
                 p.PvBecomeChildOf(this);
-                p.pvAllowExternal = pvAllowExternal;
                 p.PvTake(w, nav);
                 p.pvNavigated = true;
                 p.pvWaiting = false;

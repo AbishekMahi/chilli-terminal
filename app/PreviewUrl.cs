@@ -424,12 +424,8 @@ static class PreviewUrl
         }
         if (!allowExternal)
             return Verdict.Block;
-        // "Allow external resources": public hosts only; the local network and odd forms stay blocked
-        var ext = Check(u, new List<string> { HostOf(u) });
-        if (!ext.Ok)
-            return Verdict.Block;
-        string cls = HostClass(ext.Host);
-        return cls == "public" || cls == "name" ? Verdict.Allow : Verdict.Block;
+        // The same sites that a website may load from: nothing of the own network, also not by its name.
+        return Check(u, null, true).Ok ? Verdict.Allow : Verdict.Block;
     }
 
     // ws and wss as http and https; null for every other scheme.
@@ -480,26 +476,6 @@ static class PreviewUrl
         if (root.Length <= DriveRoot && d.IndexOf('\\', root.Length) >= 0)
             return Verdict.Block;
         return Verdict.Allow;
-    }
-
-    static string HostOf(string u)
-    {
-        int s = u.IndexOf("//");
-        if (s < 0)
-            return "";
-        string a = u.Substring(s + 2);
-        int e = a.IndexOfAny(new[] { '/', '?', '#' });
-        if (e >= 0)
-            a = a.Substring(0, e);
-        if (a.Contains('@'))
-            return "";
-        if (a.StartsWith("["))
-        {
-            int c = a.IndexOf(']');
-            return c > 0 ? a.Substring(1, c - 1).ToLowerInvariant() : "";
-        }
-        int k = a.IndexOf(':');
-        return (k < 0 ? a : a.Substring(0, k)).ToLowerInvariant();
     }
 
     // ---- What Claude may open or read ----

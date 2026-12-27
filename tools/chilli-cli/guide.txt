@@ -825,11 +825,11 @@ Setting: agent.uiScreenshot
 The preview runs in its own private profile and only opens local addresses; everything else is blocked or offered to your browser.
 - Its own private profile: no cookies, logins, cache or storage from Chilli or your browsers, nothing kept after closing unless you turn on Stay signed in.
 - Other websites, LAN addresses, 0.0.0.0, network shares and tricky address forms are refused; links, redirects and new windows to them show "Open in your browser" with the real address.
-- Files from other sites are blocked and counted; … > Allow files from other sites for now lets them load until the preview closes.
+- Files that a local page takes from other sites load as in any browser, but nothing from your own network. … > Files from other sites, or Settings > Preview, blocks them; the page then shows how many were blocked.
 - Downloads, camera, microphone, location, notifications, sign-in prompts, extensions and DevTools are off; the page cannot talk to Chilli.
 - A self-signed local HTTPS certificate can be trusted for the session after a confirm; nothing is accepted silently.
 - Extra local hosts: add them to preview.allowHosts in config.json.
-Where: Preview pane
+Where: Preview pane, … menu; Settings > Preview
 Setting: preview.allowHosts, preview.devtools
 
 === local-paths | Local paths only | Safety & privacy
@@ -1195,6 +1195,7 @@ Version Unreleased
 - chilli-cli keeps working after an update (Windows): also in sessions that were started before it.
 - Preview, phone and tablet sizes stay in their place: opening the console or making the pane smaller left the page too tall, and it covered the tabs and the address.
 - Preview, sign in with Google works: sign-ins that pass through a very long address were stopped with "too long". The warning about a blocked page no longer shows keys from the address.
+- Preview, pictures and fonts from other sites load: a local page shows covers, fonts and scripts from the internet, as in any browser. Your own network stays blocked. Settings > Preview, or the … menu, blocks other sites again.
 - Links open once: Ctrl+click on a link while Claude Code runs in fullscreen opened it in the preview and in the browser. Right-click a web link to choose where it opens.
 - Lighter: at most three previews stay loaded; the others keep their address and load again when you show them.
 Version 1.6.0 - 2026-12-24

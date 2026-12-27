@@ -246,6 +246,12 @@
       "Claude and other agents open websites, read, click and type without asking again. You can still turn it off in one session",
       browserSwitch("always", "Agents may use the browser in every session"),
     );
+    w.appendChild(mk("h3", "", "Pages of this computer"));
+    row(
+      "Files from other sites",
+      "Pictures, fonts and scripts that your page takes from the internet load as in any browser. Your own network stays blocked. Counts from the next time a page loads",
+      browserSwitch("sites", "Files from other sites"),
+    );
     if (!Os.mac) {
       w.appendChild(mk("h3", "", "Speed"));
       row(

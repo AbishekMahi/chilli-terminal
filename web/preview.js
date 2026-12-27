@@ -25,7 +25,7 @@
     loadMs: -1,
     blocked: 0,
     blockedHosts: [],
-    external: false,
+    external: true,
     web: false, // it shows a website
     before: "", // the page of this PC that led to it
     pick: null, // {info: what was picked, q: the question, pic: with the picture}
@@ -834,7 +834,10 @@
     els.dbg.hidden = !S.panel && (S.web || !S.errN); // else in the … menu
     els.blk.hidden = !S.blocked;
     els.blk.textContent = S.blocked + " request" + (S.blocked > 1 ? "s" : "") + " blocked";
-    els.blk.title = "Files from other sites were blocked: " + S.blockedHosts.join(", ") + ". Allow them in the … menu.";
+    els.blk.title =
+      S.web || S.external
+        ? "Blocked, to protect this computer and your network: " + S.blockedHosts.join(", ")
+        : "Files from other sites were blocked: " + S.blockedHosts.join(", ") + ". Allow them in the … menu.";
     els.eng.textContent = S.open
       ? (S.lab
           ? "Incognito of an agent, it sees everything here"
@@ -847,7 +850,7 @@
                 : S.imported
                   ? "Signed in until you close it"
                   : "Not signed in") +
-        (S.external && !S.web ? " · other sites allowed" : "") +
+        (S.external || S.web ? "" : " · other sites blocked") +
         (S.watch ? " · auto-reload" : "") +
         (S.suspended ? " · paused" : "") +
         (S.loadMs >= 0 ? " · loaded in " + S.loadMs + " ms" : "")
@@ -1014,8 +1017,11 @@
     add.sw("Auto-reload on file changes", () => setWatch(!S.watch), S.watch);
     if (!S.web)
       add.sw(
-        "Allow files from other sites for now",
-        () => send({ op: "allowExternal", on: !S.external }),
+        "Files from other sites",
+        () => {
+          send({ op: "sites", on: !S.external });
+          if (S.url) P.nav("reload");
+        },
         S.external,
         "globe",
       );
@@ -1299,7 +1305,7 @@
         S.loadMs = o.loadMs;
         S.blocked = o.blocked;
         S.blockedHosts = o.blockedHosts || [];
-        S.external = o.external;
+        S.external = o.external !== false;
         if (o.web && !S.web) S.before = was;
         S.web = !!o.web;
         S.agent = o.agent;

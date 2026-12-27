@@ -1030,12 +1030,13 @@
       how: [
         "Its own private profile: no cookies, logins, cache or storage from Chilli or your browsers, nothing kept after closing unless you turn on Stay signed in.",
         'Other websites, LAN addresses, 0.0.0.0, network shares and tricky address forms are refused; links, redirects and new windows to them show "Open in your browser" with the real address.',
-        "Files from other sites are blocked and counted; … > Allow files from other sites for now lets them load until the preview closes.",
+        "Files that a local page takes from other sites load as in any browser, but nothing from your own network. … > Files from other sites, or Settings > Preview, blocks them; the page then shows how many were blocked.",
         "Downloads, camera, microphone, location, notifications, sign-in prompts, extensions and DevTools are off; the page cannot talk to Chilli.",
         "A self-signed local HTTPS certificate can be trusted for the session after a confirm; nothing is accepted silently.",
         "Extra local hosts: add them to preview.allowHosts in config.json.",
       ],
-      where: "Preview pane",
+      where: "Preview pane, … menu; Settings > Preview",
+      settings: [["preview", "Files from other sites"]],
       config: ["preview.allowHosts", "preview.devtools"],
     },
     {

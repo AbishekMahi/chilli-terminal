@@ -37,7 +37,6 @@ partial class MainForm
             pvAway = true,
             pvPanel,
             pvMax, // the preview fills the window, so Esc belongs to Chilli
-            pvAllowExternal,
             pvCdpOn,
             pvClosing,
             pvNavigated, // false while the open preview is still empty
@@ -194,7 +193,7 @@ partial class MainForm
                     cert = pvFail == PreviewFail.Certificate ? pvBadCert : null,
                     blocked = pvBlocked,
                     blockedHosts = pvBlockedHosts.ToArray(),
-                    external = pvAllowExternal,
+                    external = f.PvSites,
                     web = pvWeb,
                     agent = PvAgentAllowed,
                     act = PvAgentMayAct,
@@ -298,10 +297,6 @@ partial class MainForm
                     pvNet.Clear();
                     pvSentCons = pvCons.LastSeq;
                     pvSentNet = pvNet.LastSeq;
-                    break;
-                case "allowExternal":
-                    pvAllowExternal = B("on");
-                    PvState();
                     break;
                 case "trustCert":
                 {
@@ -583,10 +578,8 @@ partial class MainForm
             var c = pcore;
             if (c == null)
                 return;
-            bool external = pvAllowExternal;
             PvEnd();
             pvSleepUrl = url;
-            pvAllowExternal = external;
             PvState();
             f.PvTrimLater();
         }
@@ -721,7 +714,6 @@ partial class MainForm
             PvMoreEnded();
             pvBlocked = 0;
             pvBlockedHosts.Clear();
-            pvAllowExternal = false;
             pvFileRoot = null;
             pvLoadMs = -1;
             pvLoadWatch.Reset();
@@ -1239,6 +1231,8 @@ partial class MainForm
             PvNoteBlocked(e.Request.Uri);
         }
 
+        public void PvSitesNow() { } // every request asks
+
         // Judges everything that a page loads.
         void PvOnRequest(object sender, CoreWebView2WebResourceRequestedEventArgs e)
         {
@@ -1252,8 +1246,15 @@ partial class MainForm
                 PvBlockRequest(e, env, BlockedText + " (Claude can read this page)");
                 return;
             }
-            var v = PreviewUrl.Request(url, f.PvAllowHosts(), pvAllowExternal, pvFileRoot, out string host, pvWeb);
-            if (v == PreviewUrl.Verdict.Allow && env != null && pvWeb && PvAgentAllowed && IsHttp(url))
+            var v = PreviewUrl.Request(url, f.PvAllowHosts(), f.PvSites, pvFileRoot, out string host, pvWeb);
+            // What an agent can see comes from public addresses only, whatever a name stands for. Pages of this PC load as before.
+            if (
+                v == PreviewUrl.Verdict.Allow
+                && env != null
+                && PvAgentAllowed
+                && IsHttp(url)
+                && (pvWeb || !PreviewUrl.Check(url, f.PvAllowHosts()).Ok)
+            )
             {
                 PvMustResolve(e, new Uri(url).IdnHost, f.pvPublic, PreviewUrl.AddressesPublic);
                 return;

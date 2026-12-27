@@ -31,7 +31,6 @@ partial class MainForm
             pvUrlSeen;
         bool pvCreating,
             pvPanel,
-            pvAllowExternal,
             pvNavigated,
             pvWantShow,
             pvAway = true,
@@ -141,7 +140,7 @@ partial class MainForm
                     cert = pvCert,
                     blocked = 0,
                     blockedHosts = new string[0],
-                    external = pvAllowExternal,
+                    external = f.PvSites,
                     web = pvWeb,
                     agent = PvAgentAllowed,
                     act = PvAgentMayAct,
@@ -260,11 +259,6 @@ partial class MainForm
                     pvNet.Clear();
                     pvSentCons = pvCons.LastSeq;
                     pvSentNet = pvNet.LastSeq;
-                    break;
-                case "allowExternal":
-                    pvAllowExternal = B("on");
-                    PvState();
-                    PvRules(PvReload);
                     break;
                 case "trustCert":
                 {
@@ -618,7 +612,7 @@ partial class MainForm
             pvHeaders = null;
             pvSentCons = pvCons.LastSeq;
             pvSentNet = pvNet.LastSeq;
-            pvAllowExternal = pvNavigated = false;
+            pvNavigated = false;
             pvFileRoot = null;
             pvNames.Clear();
             pvLoadMs = -1;
@@ -643,10 +637,8 @@ partial class MainForm
         public void PvSleep()
         {
             string url = PvReopenUrl();
-            bool external = pvAllowExternal;
             PvEnd();
             pvSleepUrl = url;
-            pvAllowExternal = external;
             PvState();
             f.PvTrimLater();
         }
@@ -766,17 +758,6 @@ partial class MainForm
                         "\\[",
                         "[^/]*@",
                         "[^/]*\\.local" + port,
-                    }
-                )
-                {
-                    R("^https?://" + p, no);
-                    R("^wss?://" + p, no);
-                }
-            }
-            if (web)
-                foreach (
-                    var p in new[]
-                    {
                         "127\\.",
                         "[^/:]*\\." + port, // "localhost." is localhost too
                         "[^./:]+" + port,
@@ -794,7 +775,8 @@ partial class MainForm
                     R("^https?://" + p, no);
                     R("^wss?://" + p, no);
                 }
-            else
+            }
+            if (!web)
                 foreach (
                     var h in new[] { "localhost", "[a-z0-9.-]+\\.localhost", "127\\.[0-9]+\\.[0-9]+\\.[0-9]+", "\\[::1\\]" }.Concat(
                         hosts.Select(h => h.Contains(':') ? "\\[" + h + "\\]" : h.Replace(".", "\\."))
@@ -836,8 +818,10 @@ partial class MainForm
                 PvAgentAllowed && url != null && PvAgentCheck(url).Ok
                     ? new string[0]
                     : f.PvAllowHosts().Where(h => !h.StartsWith("*") && PreviewUrl.HostClass(h) != "name").Concat(pvNames);
-            return PvRuleText(hosts, pvAllowExternal, pvFileRoot, pvWeb);
+            return PvRuleText(hosts, f.PvSites, pvFileRoot, pvWeb);
         }
+
+        public void PvSitesNow() => PvRules(() => { });
 
         void PvRules(Action then)
         {
@@ -1036,7 +1020,7 @@ partial class MainForm
                 }
                 if (a.TargetFrame != null && !a.TargetFrame.MainFrame)
                 {
-                    var v = PreviewUrl.Request(u, p.f.PvAllowHosts(), p.pvAllowExternal, p.pvFileRoot, out string h, p.pvWeb);
+                    var v = PreviewUrl.Request(u, p.f.PvAllowHosts(), p.f.PvSites, p.pvFileRoot, out string h, p.pvWeb);
                     bool ok =
                         u == "about:srcdoc"
                         || u == "about:blank"

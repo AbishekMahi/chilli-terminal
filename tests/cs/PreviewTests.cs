@@ -96,7 +96,7 @@ static class PreviewTests
             () => PreviewUrl.Request("ws://localhost:5173/", none, false, null, out h) == PreviewUrl.Verdict.Allow
         );
         T(
-            "Request CDN blocked by default",
+            "Request CDN blocked when the user blocks other sites",
             () => PreviewUrl.Request("https://cdn.jsdelivr.net/npm/x.js", none, false, null, out h) == PreviewUrl.Verdict.Block
         );
         T(
@@ -110,6 +110,20 @@ static class PreviewTests
         T(
             "Request metadata IP blocked with external on",
             () => PreviewUrl.Request("http://169.254.169.254/latest", none, true, null, out h) == PreviewUrl.Verdict.Block
+        );
+        T(
+            "Request names of the own network blocked with external on",
+            () =>
+                new[] { "http://router/x", "http://nas.local/x", "https://build.corp/x", "http://dev.test/x", "wss://box.lan/x" }.All(u =>
+                    PreviewUrl.Request(u, none, true, null, out h) == PreviewUrl.Verdict.Block
+                )
+        );
+        T(
+            "Request own pages and listed names load with external on",
+            () =>
+                PreviewUrl.Request("http://localhost:3000/x", none, true, null, out h) == PreviewUrl.Verdict.Allow
+                && PreviewUrl.Request("http://dev.test/x", dev, true, null, out h) == PreviewUrl.Verdict.Dns
+                && PreviewUrl.Request("wss://live.example.com/x", none, true, null, out h) == PreviewUrl.Verdict.Allow
         );
         T(
             "Request 0.0.0.0 blocked with external on",

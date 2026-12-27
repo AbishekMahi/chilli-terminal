@@ -1399,12 +1399,12 @@ How to use:
 
 1. Its own private profile: no cookies, logins, cache or storage from Chilli or your browsers, nothing kept after closing unless you turn on Stay signed in.
 2. Other websites, LAN addresses, 0.0.0.0, network shares and tricky address forms are refused; links, redirects and new windows to them show "Open in your browser" with the real address.
-3. Files from other sites are blocked and counted; … > Allow files from other sites for now lets them load until the preview closes.
+3. Files that a local page takes from other sites load as in any browser, but nothing from your own network. … > Files from other sites, or Settings > Preview, blocks them; the page then shows how many were blocked.
 4. Downloads, camera, microphone, location, notifications, sign-in prompts, extensions and DevTools are off; the page cannot talk to Chilli.
 5. A self-signed local HTTPS certificate can be trusted for the session after a confirm; nothing is accepted silently.
 6. Extra local hosts: add them to preview.allowHosts in config.json.
 
-**Where:** Preview pane  
+**Where:** Preview pane, … menu; Settings > Preview  
 **Setting:** `preview.allowHosts`, `preview.devtools`  
 **Help link:** `help:preview-privacy`
 

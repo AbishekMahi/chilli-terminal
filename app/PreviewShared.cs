@@ -71,6 +71,24 @@ partial class MainForm
             PvAudit("switch", "on, the signed-in page of session " + session + " (owner)");
     }
 
+    // May pages of this PC load files from other sites, as in any browser? Yes, until the user blocks it.
+    static string PvSitesPath => Path.Combine(Profile.RoamingDir, "preview-sites-blocked.json");
+    bool? pvSites;
+    bool PvSites => pvSites ??= !PreviewAlways.Read(PvSitesPath);
+
+    void PvSitesSet(bool on)
+    {
+        if (!PreviewAlways.Write(PvSitesPath, !on))
+        {
+            PostToast("This could not be saved, so nothing was changed");
+            return;
+        }
+        pvSites = on;
+        foreach (var p in pvPanes.Values)
+            p.PvSitesNow();
+        PvStateAll();
+    }
+
     List<string> PvOwnerDirs(int session)
     {
         if (!pvOwnerDirs.TryGetValue(session, out var list))
@@ -102,6 +120,7 @@ partial class MainForm
                 agentWeb = pvYes.Web(session),
                 agentAlways = pvYes.Always,
                 agentPaused = pvYes.Sees(session) && PvKeep,
+                external = PvSites,
                 url = "",
             },
             session,
@@ -126,6 +145,9 @@ partial class MainForm
                 return true;
             case "agentAlways":
                 PvAgentAlways(sid, on, r);
+                return true;
+            case "sites":
+                PvSitesSet(on);
                 return true;
             case "agentTab":
                 PvTabsAnswer(sid, r);

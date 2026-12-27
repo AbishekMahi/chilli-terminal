@@ -183,7 +183,12 @@ async function until(c, expr, ms = 8000) {
       let s = await st();
       ok("open: preview shows the local page", s.url.startsWith(site), s.url);
       ok("open: the footer says that nothing is signed in", /Not signed in/.test(s.eng), s.eng);
-      ok("blocked: third-party subresources blocked by default (badge)", /requests? blocked/.test(s.blk), s.blk);
+      ok("other sites: allowed until the user blocks them", !/other sites blocked/.test(s.eng), s.eng);
+      await c.evaluate("J({t:'preview',op:'sites',on:false,sid:active.id});Preview.nav('reload');true");
+      await sleep(3500);
+      s = await st();
+      ok("blocked: files from other sites (badge)", /requests? blocked/.test(s.blk), s.blk);
+      ok("blocked: the footer says so", /other sites blocked/.test(s.eng), s.eng);
       let r = await agent.call(profile, { t: "preview.state" }).catch(e => ({ ok: false, error: e.message }));
       ok("agent OFF: state refused", r.ok === false && /off/i.test(r.error || ""), r);
       r = await agent

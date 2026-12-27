@@ -99,7 +99,7 @@ The capture only runs while the panel is open (or while Agent access is on), so 
   - hosts you add to `preview.allowHosts`
 - **Refused:** LAN addresses (`192.168.x.x`, `10.x`, …), `0.0.0.0`, network shares, and odd address forms that hide another host (`http://localhost@evil.com`, `http://2130706433`, …).
 - **Redirects and new windows** that you did not click are blocked when they lead somewhere else. A bar shows the real address and offers **Open here** and **Open in your browser**.
-- **Requests to other hosts** (CDN scripts, fonts, analytics) are blocked by default and counted in the **N requests blocked** badge. … > **Allow external resources (CDNs) this session** lets them load until the preview closes. Page navigation stays local, and LAN addresses stay blocked.
+- **Requests to other sites** (scripts, fonts, pictures, analytics) load as in any browser. Your own network stays blocked: LAN addresses and names such as `nas.local`. … > **Files from other sites**, or the same switch in Settings > Preview, blocks them for all sessions and is remembered; the **N requests blocked** badge then counts them. Page navigation stays local.
 - **Always off:**
   - downloads
   - camera, microphone, location, notifications and clipboard reading

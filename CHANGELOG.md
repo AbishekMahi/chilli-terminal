@@ -29,6 +29,7 @@ What changed for you in each version, newest first. Versions before 1.6.0 were n
 - **`chilli-cli` keeps working after an update (Windows):** also in sessions that were started before it.
 - **Preview, phone and tablet sizes stay in their place:** opening the console or making the pane smaller left the page too tall, and it covered the tabs and the address.
 - **Preview, sign in with Google works:** sign-ins that pass through a very long address were stopped with "too long". The warning about a blocked page no longer shows keys from the address.
+- **Preview, pictures and fonts from other sites load:** a local page shows covers, fonts and scripts from the internet, as in any browser. Your own network stays blocked. Settings > Preview, or the … menu, blocks other sites again.
 - **Links open once:** Ctrl+click on a link while Claude Code runs in fullscreen opened it in the preview and in the browser. Right-click a web link to choose where it opens.
 - **Lighter:** at most three previews stay loaded; the others keep their address and load again when you show them.
 
