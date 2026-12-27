@@ -2,7 +2,7 @@
 
 The preview is a pane next to your terminal that shows a web page: a website, or your own dev server on `localhost`, `127.0.0.1` or `[::1]`, or a local `.html` file. It comes with a small console / network panel. You can also let an agent look at it and use it. **Every session has its own preview**: a page you open in one session never shows in another.
 
-It is not a full browser: it has no extensions, no downloads and no saved passwords.
+It is not a full browser: it has no extensions and no downloads.
 
 ## Open it
 
@@ -17,7 +17,7 @@ It is not a full browser: it has no extensions, no downloads and no saved passwo
   - words that are no address, such as `how to bake bread`: they are sent to Google as a search when you press Enter, never while you type
 - While you type, pages you opened before are suggested. The list is only on this computer, without the end of addresses after `?`. Remove a page with × on the page of a new tab, or all with **Clear**.
 - When a terminal prints a local URL (for example Vite's `Local: http://localhost:5173/`), a small **Preview localhost:5173** chip appears in the status bar. Click it to open the preview. The chip appears only when something answers at that address, and goes when the server ends. It never opens anything by itself; × hides it until a new URL is printed.
-- The globe hides the preview and brings it back with the same tabs. Every session has its own tabs. A session without any gets an empty tab: nothing opens by itself. Closing all tabs starts from scratch, and tabs are not kept when Chilli is closed.
+- The globe hides the preview and brings it back with the same tabs. Every session has its own tabs. A session without any gets an empty tab: nothing opens by itself. Closing all tabs starts from scratch. After a restart of Chilli the tabs come back.
 
 ## Tabs
 
@@ -92,7 +92,7 @@ The capture only runs while the panel is open (or while Agent access is on), so 
 ## What is blocked (privacy and safety)
 
 - **Its own browsing profile.** The preview uses a separate, private (InPrivate) profile for each session. It cannot see the cookies, logins, cache or storage of Chilli's own page or of your real browsers (Edge, Chrome …), and they cannot see its data. Nothing is kept after you close the preview, unless you turn on **Stay signed in** (see below).
-- **Websites** open only when you type the address or click a link to it (on a Mac a bar asks first when a local page leads there). A website gets a new private preview, also when you stay signed in for local pages. It cannot open or load anything of this computer or its network, and agents cannot see it unless you allowed them the whole browser. Without that they get only what you pick and send. A page that sends you to a website by itself is stopped, and a bar offers **Open here**. A website never gets such a button for an address of this PC: type it yourself.
+- **Websites** open only when you type the address or click a link to it (on a Mac a bar asks first when a local page leads there). A website never shares sign-ins or data with a page of this PC. It cannot open or load anything of this computer or its network, and agents cannot see it unless you allowed them the whole browser. Without that they get only what you pick and send. A page that sends you to a website by itself is stopped, and a bar offers **Open here**. A website never gets such a button for an address of this PC: type it yourself.
 - **Local addresses.** Allowed:
   - `http(s)://localhost`, `*.localhost`, `127.x.x.x` and `[::1]` on any port
   - local `.html`, `.htm` and `.svg` files on a local drive
@@ -103,7 +103,7 @@ The capture only runs while the panel is open (or while Agent access is on), so 
 - **Always off:**
   - downloads
   - camera, microphone, location, notifications and clipboard reading
-  - HTTP sign-in prompts and password saving
+  - HTTP sign-in prompts, and password saving unless you turn it on (Windows)
   - extensions
   - links that start other programs
   - DevTools (unless `preview.devtools` is `true`)
@@ -115,11 +115,11 @@ The capture only runs while the panel is open (or while Agent access is on), so 
 Open risks (the full list is in [BROWSER-DESIGN.txt](BROWSER-DESIGN.txt)):
 - WebSocket connections from your page to other hosts cannot be blocked.
 - A website can try a WebSocket to a server on this PC, as in every browser. Most dev servers refuse that.
-- For websites, and with **Allow external resources** on, outside host names are not checked for pointing at your LAN.
+- For websites, and while **Files from other sites** is on, outside host names are not checked for pointing at your LAN.
 
 ## Staying signed in (off by default)
 
-… > **Stay signed in**, or **Settings > Preview**. The preview then keeps its own cookies and site data when you close it, in `%LOCALAPPDATA%\Chilli\preview-signins`. Only your Windows account can open that folder. It is still separate from Chilli's own page and from your browsers.
+… > **Stay signed in**, or **Settings > Preview**. While it is off, the sign-in page of a website offers to turn it on. The preview then keeps its own cookies and site data when you close it, in `%LOCALAPPDATA%\Chilli\preview-signins`. Only your Windows account can open that folder. It is still separate from Chilli's own page and from your browsers.
 
 - It counts for websites and for pages of this PC, for all sessions. The two are kept in separate profiles and never meet. Incognito tabs use neither.
 - Agents that you allowed to use the browser use the websites as you. They never get cookies or passwords.
@@ -147,7 +147,7 @@ After the import the open page loads again, if you opened it yourself. A page th
 
 ## Letting agents use it
 
-An agent can read the preview through a local pipe ([BROWSER-AGENT-API.txt](BROWSER-AGENT-API.txt)). On a Mac this does not work yet. It can:
+An agent can read the preview through a local pipe ([BROWSER-AGENT-API.txt](BROWSER-AGENT-API.txt)), on Windows and on a Mac. It can:
 - open a **local** address, reload, and see the address and title
 - read the page text (from the accessibility tree)
 - read the console and failed requests
@@ -155,7 +155,7 @@ An agent can read the preview through a local pipe ([BROWSER-AGENT-API.txt](BROW
 - with a second switch: click, type, press a few keys, scroll, go back and forward
 - with the switch for the whole browser: open websites and use the tabs
 
-It **cannot** run script in your page or read cookies, and it reaches websites only with that last switch.
+It **cannot** run script in your page or read your cookies, and it reaches websites only with that last switch. In an incognito tab that it opened itself it can do both.
 
 Agents use the command `chilli-cli preview` ([BROWSER-AGENT-API.txt](BROWSER-AGENT-API.txt)); Claude Code sessions started in Chilli know about it. An agent gets the preview of its own session, not those of others. When the switch it needs is off, Chilli puts the question into **Needs you**, at most every ten minutes for each session.
 
@@ -168,9 +168,23 @@ Agents use the command `chilli-cli preview` ([BROWSER-AGENT-API.txt](BROWSER-AGE
 - Every call is logged without content in `%LOCALAPPDATA%\Chilli\logs\preview-agent.log`.
 - Any program running as you can use the preview of a session you allowed.
 
+## What differs on a Mac
+
+The preview uses WebKit, the engine of macOS, instead of WebView2. Everything above works the same, with ⌘ instead of Ctrl, except:
+
+| | On a Mac |
+|---|---|
+| Stay signed in | needs macOS 14. The sign-ins are kept by WebKit in stores of Chilli, not in a folder of files |
+| Websites for agents | need macOS 14, because their traffic goes through a filter |
+| Offer to save passwords | not possible: macOS keeps that for Safari |
+| "N requests blocked" | blocked files are not counted, because WebKit does not tell |
+| Smooth pages | no switch: a Mac always draws with the graphics card |
+| Some commands of `chilli-cli preview` | answering or stopping requests, request contents, working offline, page permissions, another language or time zone, less motion and more contrast, a PDF in landscape, WebP pictures. Each says that it is not possible |
+| Clicks and keys of an agent | made inside the page, so a page that takes only a real mouse does not react |
+
 ## Settings (`%APPDATA%\Chilli\config.json`)
 
-All are optional. Defaults are shown below.
+On a Mac the file is `~/Library/Application Support/Chilli/config.json`. All are optional. Defaults are shown below.
 
 ```json
 "preview": {

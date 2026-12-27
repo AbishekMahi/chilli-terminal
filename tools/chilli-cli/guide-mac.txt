@@ -1168,7 +1168,7 @@ All take --json and --out FILE. Exit codes: 0 ok, 1 error, 2 timeout, 3 refused.
 === whats-new | What is new (this is version 1.6.0) | Start
 Version Unreleased
 
-- Preview on the Mac: incognito tabs, tabs that come back, and agents that use the browser with the same switches and the same chilli-cli preview commands as on Windows. From macOS 14 on the preview can stay signed in. A few commands are not possible with WebKit; chilli-cli preview help lists them.
+- The preview on the Mac does what it does on Windows: websites, tabs that come back, incognito tabs, sizes, pick and ask, importing sign-ins from a file, and agents with the same switches and the same chilli-cli preview commands. Staying signed in and websites for agents need macOS 14. What macOS does not allow is listed in docs/BROWSER.md.
 - Preview, one for each session: the page of one session no longer shows in another. Closing a session ends its preview.
 - Every session has its own panels: files, pictures, Activity and the file explorer stay with their session when you switch. A file that an agent opens waits in the session of that agent and no longer appears in the one you look at.
 - Preview, any website: type or click any link and it opens in the preview, not only local pages. A website gets a private preview of its own, cannot reach this computer or your network, and agents cannot see it unless you allow it.
@@ -1178,15 +1178,15 @@ Version Unreleased
 - Viewer, order of tabs: drag a tab to move it, or press ⇧⌘← or Right on it. It follows the mouse, and pages and files mix freely.
 - Preview, tabs: the + button opens a new tab, and links that want a new window open in one.
 - Preview, easy to reach: a button in the title bar. It hides the preview and brings back the tabs of the session as you left them. A session without tabs starts with an empty one.
-- Set up the browser (Windows): the start page and the first empty preview ask whether agents may use the browser and whether pages are drawn with the graphics card. The … menu shows On or Off for every option.
-- Preview, smooth pages (Windows): Settings > Preview has a switch that draws with the graphics card. Heavy pages scroll about twice as smoothly; it uses about 190 MB more memory.
+- Set up the browser: the start page and the first empty preview ask whether agents may use the browser and, on Windows, whether pages are drawn with the graphics card. The … menu shows On or Off for every option.
+- Preview, smooth pages (Windows): Settings > Preview has a switch that draws with the graphics card. Heavy pages scroll about twice as smoothly; it uses about 190 MB more memory. A Mac always draws with it.
 - Preview, no browser error pages: Chilli says in plain words what is wrong, and opens the page by itself as soon as your server is up.
 - Preview, sizes and the whole window: a button for phone, tablet and desktop size, and ⇧⌘M (Cmd+⇧M) for the whole window.
-- Preview for agents (Windows): chilli-cli preview opens, reads and photographs a local page and shows its errors. One switch in the … menu gives agents the browser of the session: websites, tabs, clicking and typing. They can also hover, drag, choose from dropdowns, wait for text and change the size of the page. Any agent in a session can use it, not only Claude. All are off until you allow them, for one session or always, and Chilli asks in "Needs you".
-- Preview, stay signed in on websites (Windows): Settings > Preview > Stay signed in now keeps your sign-ins on websites too, for all sessions. Saving passwords is a separate switch and off.
-- Preview, incognito tabs (Windows): … > New incognito tab starts without any sign-in and forgets everything when you close it.
+- Preview for agents: chilli-cli preview opens, reads and photographs a local page and shows its errors. One switch in the … menu gives agents the browser of the session: websites, tabs, clicking and typing. They can also hover, drag, choose from dropdowns, wait for text and change the size of the page. Any agent in a session can use it, not only Claude. All are off until you allow them, for one session or always, and Chilli asks in "Needs you".
+- Preview, stay signed in on websites: Settings > Preview > Stay signed in now keeps your sign-ins on websites too, for all sessions. Saving passwords is a separate switch on Windows, and off.
+- Preview, incognito tabs: … > New incognito tab starts without any sign-in and forgets everything when you close it.
 - Preview, tabs come back: close Chilli and open it again, and every session has its preview tabs back.
-- Preview for agents, everything Playwright does (Windows): fill whole forms, tick boxes, upload and drop files, answer dialogs, key combinations, the mouse at any place, highlight, check a page, PDF, video, a record of all steps, dark mode, whole window. In incognito tabs that an agent opens itself also scripts, cookies, storage, made-up answers, request contents, another place, language or phone, and recording what is done as commands. See chilli-cli preview help.
+- Preview for agents, everything Playwright does: fill whole forms, tick boxes, upload and drop files, answer dialogs, key combinations, the mouse at any place, highlight, check a page, PDF, video, a record of all steps, dark mode, whole window. In incognito tabs that an agent opens itself also scripts, cookies, storage, made-up answers, request contents, another place, language or phone, and recording what is done as commands. See chilli-cli preview help.
 - Preview, a key for each session: a program can use only the preview of the session it was started in, also when it hides where it came from. Programs outside Chilli can no longer use a preview.
 - Problem report: Settings > About shows facts about Chilli and its last errors, ready to copy. Chilli keeps its errors in a small file on your computer, without text of your sessions, and sends nothing.
 - Agents know Chilli by themselves: Codex and OpenCode sessions get the same short note about Chilli that Claude Code sessions have. Nothing to set up. A note of your own in the settings of Codex stays.

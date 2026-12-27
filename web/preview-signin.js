@@ -307,12 +307,11 @@
         pw,
       );
     }
-    if (!Os.mac)
-      row(
-        "Import from a file",
-        "Use a sign-in you exported from your browser. Chilli never reads your browsers itself.",
-        btn("Import…", S.askImport, s.busy),
-      );
+    row(
+      "Import from a file",
+      "Use a sign-in you exported from your browser. Chilli never reads your browsers itself.",
+      btn("Import…", S.askImport, s.busy),
+    );
     if (s.keep || s.imported)
       row(
         s.keep ? "Saved sign-ins" : "Imported sign-ins",

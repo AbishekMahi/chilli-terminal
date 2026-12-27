@@ -341,15 +341,8 @@ partial class MainForm
                     PvPushLogs(true);
                     break;
                 case "importGo":
-                {
-                    var hosts = new List<string>();
-                    if (r.TryGetProperty("hosts", out var hl) && hl.ValueKind == JsonValueKind.Array)
-                        foreach (var h in hl.EnumerateArray())
-                            if (h.ValueKind == JsonValueKind.String && hosts.Count < 200)
-                                hosts.Add(h.GetString());
-                    PvImportGo(S("id"), hosts);
+                    PvImportGo(S("id"), PvImportHosts(r));
                     break;
-                }
             }
         }
 

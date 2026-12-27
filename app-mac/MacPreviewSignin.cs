@@ -225,17 +225,81 @@ partial class MainForm
         PvKeepDone("deleted", why);
     }
 
-    // Messages of the page for parts that only Windows has. True when it was one.
+    // Messages of the page that need no preview. True when it was one.
     bool PvOwnOp(string op, bool on)
     {
-        if (op != "importPick" && op != "importCancel" && op != "importReveal" && op != "passwords")
-            return false;
-        PostToast("This part of the preview is not in the Mac version");
-        return true;
+        switch (op)
+        {
+            case "importPick":
+                PvImportPick();
+                return true;
+            case "importCancel":
+                pvImport = null;
+                return true;
+            case "importReveal":
+                if (pvImportPath != null && File.Exists(pvImportPath))
+                    AppKit.NSWorkspace.SharedWorkspace.ActivateFileViewer(new[] { NSUrl.CreateFileUrl(pvImportPath, false, null) });
+                return true;
+            case "passwords":
+                PostToast("macOS does not let other programs save passwords for a web page");
+                return true;
+            default:
+                return false;
+        }
     }
 
     sealed partial class PreviewPane
     {
+        // The cookies go into an empty page of their own (PvStore), before anything is opened in it. The page that was there comes
+        // back after that, but only when the user opened it, because cookies count for all ports of a host.
+        async void PvImportGo(string id, List<string> hosts)
+        {
+            var im = PvImportTake(id, hosts);
+            if (im == null)
+                return;
+            string url = PvReopenUrl();
+            bool own = url != null && !pvWeb && f.pvOrigins.Has(PreviewUrl.Check(url, f.PvAllowHosts()));
+            bool left = url != null && !own;
+            PvEnd();
+            pvWeb = false;
+            pvSleepUrl = null;
+            pvImported = true;
+            PvSignChanged(); // shuts out agents before the first cookie goes in
+            int gen = pvGen,
+                want,
+                added;
+            try
+            {
+                await f.pvKeepClosing;
+                if (gen != pvGen)
+                {
+                    f.PvImportFail("The preview was closed.");
+                    return;
+                }
+                PvMake();
+                var c = pcore;
+                (want, added) = await PvImportPut(c, im, hosts);
+                if (gen != pvGen || pcore != c)
+                {
+                    f.PvImportFail("The preview was closed.");
+                    return;
+                }
+            }
+            catch (Exception e)
+            {
+                MacLog.Write("preview", e);
+                PvEnd();
+                PvState();
+                f.PvImportFail("The preview could not start.");
+                return;
+            }
+            PvKeepSoon();
+            PvState();
+            PvImportDone(im, hosts, want, added, left);
+            if (own)
+                PvOpen(url, PvBy.Reopen);
+        }
+
         CookieWatch pvCookies;
 
         // A site that sets a cookie may just have signed the user in. Only that one changed is looked at.

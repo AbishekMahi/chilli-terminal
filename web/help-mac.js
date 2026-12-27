@@ -8,7 +8,7 @@
   const DATA = "~/Library/Application Support/Chilli",
     RUN = 'open -n -a "Chilli Terminal" --args ';
   // features that do not exist on a Mac
-  const GONE = ["explorer-menu", "measure-ram", "preview-import"];
+  const GONE = ["explorer-menu", "measure-ram"];
   // beginning of the original text -> the whole text on a Mac ("" = left out)
   const SAY = [
     [

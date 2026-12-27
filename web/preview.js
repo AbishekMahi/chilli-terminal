@@ -1074,7 +1074,7 @@
         "lock",
       );
       add.line();
-      if (!S.web && !Os.mac)
+      if (!S.web)
         add(
           "Import sign-ins from a file…",
           sg(x => x.askImport()),

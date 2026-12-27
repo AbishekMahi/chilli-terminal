@@ -2,7 +2,7 @@ using System;
 using System.Windows.Forms;
 
 // What only the Mac previews share. The list of the previews is in app/PreviewList.cs, one of them in MacPreviewPane.cs.
-// Not on a Mac: saving passwords, and importing sign-ins from a file.
+// Not on a Mac: saving passwords. WebKit keeps that for Safari.
 partial class MainForm
 {
     static bool PvIsName(PreviewUrlResult r)

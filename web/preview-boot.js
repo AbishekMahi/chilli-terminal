@@ -220,12 +220,11 @@
   window.items = function () {
     const L = items0();
     const A = (label, hint, fn) => L.push({ label, hint, fn });
-    if (!Os.mac)
-      A("Preview: import sign-ins from a file…", "cookies.txt or JSON", () =>
-        withSignin()
-          .then(S => S.askImport())
-          .catch(() => {}),
-      );
+    A("Preview: import sign-ins from a file…", "cookies.txt or JSON", () =>
+      withSignin()
+        .then(S => S.askImport())
+        .catch(() => {}),
+    );
     A("Preview: open a page…", CFG.keys.preview || "", () =>
       ask(
         "Address to open: a site on this PC (5173, localhost:3000) or a website",

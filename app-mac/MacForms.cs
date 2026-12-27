@@ -136,7 +136,8 @@ namespace System.Windows.Forms
     public sealed class OpenFileDialog : CommonDialog
     {
         public bool Multiselect,
-            CheckFileExists;
+            CheckFileExists,
+            AddToRecent; // the panel of macOS never adds to a list
         public string Title,
             InitialDirectory,
             Filter,

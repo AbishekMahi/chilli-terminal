@@ -30,7 +30,14 @@ node tests/test-help.js         # one page test; the others are tests/test-*.js
 
 `tests/cs/mac-skip.txt` lists the C# tests that are about Windows only, each with its reason. Page tests named `*-ui.js` need a Windows desktop.
 
-`CHILLI_TEST_BUILD=1 scripts/build-mac.sh <folder>` makes a build that a test script can look into. Never install or share that one.
+The preview in the real app, in a window that nobody sees and with data of its own:
+
+```sh
+CHILLI_TEST_BUILD=1 scripts/build-mac.sh /tmp/chilli-test   # never install or share this build
+node tests/test-mac-window.js "/tmp/chilli-test/Chilli Terminal.app"
+```
+
+GitHub runs it too, in the Mac part of `release.yml`, which can be started by hand.
 
 ## What differs from Windows
 
@@ -38,7 +45,7 @@ node tests/test-help.js         # one page test; the others are tests/test-*.js
 |---|---|---|
 | Window | WinForms and WebView2 (`app/Ui*.cs`) | AppKit and WKWebView (`app-mac/UiMac.cs`) |
 | Terminal | ConPTY (`app/Pty.cs`) | Unix pty (`app-mac/MacPty.cs`, `app-mac/native/`) |
-| Localhost preview | WebView2 (`app/PreviewPane.cs`) | WKWebView (`app-mac/MacPreviewPane.cs`). The list of previews is shared (`app/PreviewList.cs`). Agents cannot read it yet. |
+| Localhost preview | WebView2 (`app/PreviewPane.cs`) | WKWebView (`app-mac/MacPreviewPane.cs`). The rules, the list of previews and the calls of agents are shared. What differs for the user: [BROWSER.md](BROWSER.md#what-differs-on-a-mac) |
 | Data | `%APPDATA%\Chilli`, `%LOCALAPPDATA%\Chilli` | `~/Library/Application Support/Chilli` |
 | Updates | installed from inside the app | the app opens the download page |
 

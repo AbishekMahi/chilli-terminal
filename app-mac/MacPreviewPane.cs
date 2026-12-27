@@ -96,6 +96,7 @@ partial class MainForm
                 HiddenAt = pvHiddenAt,
                 Hidden = !PvSeen,
                 Busy = pvAgentUses > 0 || pvCreating || pvLoadWatch.IsRunning,
+                LosesSignin = pvImported,
                 Stays = pvSecret,
             };
         }
@@ -152,7 +153,7 @@ partial class MainForm
                     error = pvLastError,
                     keep = PvKeepsHere,
                     keepWeb = f.PvKeepWeb,
-                    imported = false,
+                    imported = pvImported,
                     signed = PvSignedIn,
                     secret = pvSecret,
                     lab = pvLab,
@@ -308,6 +309,9 @@ partial class MainForm
                     break;
                 case "logs":
                     PvLogs(true);
+                    break;
+                case "importGo":
+                    PvImportGo(S("id"), PvImportHosts(r));
                     break;
             }
         }
@@ -486,10 +490,13 @@ partial class MainForm
         {
             if (PvKeeps)
                 return f.PvKeptStore(pvWeb);
+            if (pvImported) // imported sign-ins are for this tab alone
+                return WKWebsiteDataStore.NonPersistentDataStore;
             return f.pvPanes.Values.FirstOrDefault(p =>
                     p != this
                     && p.pv != null
                     && !p.pvKept
+                    && !p.pvImported
                     && p.Session == Session
                     && p.pvWeb == pvWeb
                     && p.pvSecret == pvSecret
@@ -603,6 +610,7 @@ partial class MainForm
             }
             pvNav = null;
             pvKept = false;
+            pvImported = false;
             PvSignChanged();
             pvCons.Clear();
             pvNet.Clear();

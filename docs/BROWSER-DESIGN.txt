@@ -41,7 +41,7 @@ Code: app/PreviewList.cs (one preview for each session, both systems), app/Previ
                  only from localhost, *.localhost, 127.x.x.x, [::1], names in preview.allowHosts and local .html, .htm and .svg
                  files. The text is checked as it was typed and never repaired.
    Where         navigation, redirects, frames, new windows and every request. Requests to other hosts get an error and are
-                 counted. "Allow external resources" lets files from public hosts load, never pages and never your network.
+                 counted. Files from public hosts load unless "Files from other sites" is off, never pages and never your network.
    Names         names in allowHosts must lead to this PC or a private address, checked at each request.
    Kept apart    no messages or objects between the page and Chilli, no downloads, permissions, password saving, sign-in
                  windows or extensions. DevTools only with preview.devtools.
@@ -55,7 +55,7 @@ Code: app/PreviewList.cs (one preview for each session, both systems), app/Previ
    Links         web/links.js decides once for all links: local, web, file or refused.
    Kept          the folder preview-signins, open only to your account, and a sealed marker written after your yes. A folder
                  without the marker is not used. Deleting closes the preview, waits for its engine, then removes the folder.
-   Import        app/PreviewCookies.cs reads the chosen file in memory. The page gets site names and counts only. The list is
+   Import        app/PreviewImport.cs and app/PreviewCookies.cs, on both systems. The chosen file is read in memory. The page gets site names and counts only. The list is
                  dropped after use, on cancel, on close or after 5 minutes.
    Ports         cookies do not know ports. While signed in, a localhost port you have not opened in this run asks first.
    Agents        blocked while the preview is signed in, until you allow them for that state.

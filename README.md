@@ -78,7 +78,7 @@ Claude Code has the deepest support. The support for Codex and OpenCode was buil
 
 - File explorer, search, a viewer for Markdown, code, pictures, PDF and tables, and a small editor.
 - Git view: changed files, history with a commit graph, the differences of each commit, the history of one file, and who changed each line. It only reads and runs only in folders you allowed.
-- A preview of your localhost site next to the session, with phone, tablet and desktop widths.
+- A browser next to each session, for your localhost site and any website, with phone, tablet and desktop sizes. Agents can use it when you allow them.
 
 **Phone access**
 
