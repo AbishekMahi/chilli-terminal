@@ -302,7 +302,7 @@ static class PreviewRedact
     public const int MaxText = 2000,
         MaxUrl = 600;
     static readonly Regex SecretName = new Regex(
-        "(auth|token|secret|passw|pwd|session|cookie|sig|signature|key|code|credential|jwt|bearer)",
+        "(auth|token|ticket|secret|passw|pwd|session|sid|cookie|sig|signature|key|code|credential|jwt|bearer)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
     );
     static readonly string[] SecretHeaders =

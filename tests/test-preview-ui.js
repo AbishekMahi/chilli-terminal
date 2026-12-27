@@ -245,6 +245,17 @@ async function until(c, expr, ms = 8000) {
           "/redirect was blocked/",
           "block: redirect away from localhost",
         );
+        await nav(
+          "location.href='/redirect-out?long';1",
+          "/redirect was blocked/",
+          "block: redirect to a long address",
+        );
+        s = await c.evaluate("(document.querySelector('.pvmsg')||{}).textContent||''");
+        ok("its key is not shown, and no button opens a cut address", !/LONGKEY|Open in your browser/.test(s), s);
+        await p.evaluate("location.href='/redir?to='+encodeURIComponent('/?long='+'x'.repeat(5000));1").catch(() => {});
+        ok("a redirect to an address of 5,000 characters opens", !!(await until(c, "Preview.url().length>5000", 8000)));
+        await p.evaluate("location.href='/';1").catch(() => {});
+        await until(c, "Preview.url().length<100&&!pvHost.loading", 8000);
         // an http page cannot open file:// at all (Chromium refuses it before any navigation event): the page stays local
         await p.evaluate("location.href='file:///C:/Windows/win.ini';1").catch(() => {});
         await sleep(1200);

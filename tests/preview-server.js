@@ -78,7 +78,9 @@ http
       return res.end();
     }
     if (u === "/redirect-out") {
-      res.writeHead(302, { Location: "https://example.com/" });
+      res.writeHead(302, {
+        Location: "https://example.com/" + (req.url.includes("long") ? "?sidt=" + "LONGKEY".repeat(200) : ""),
+      });
       return res.end();
     }
     if (u === "/download") {

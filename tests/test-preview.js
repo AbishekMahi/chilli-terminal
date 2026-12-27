@@ -29,7 +29,11 @@ t("check non-string", () => {
   assert.strictEqual(P.previewCheck(null, []).ok, false);
   assert.strictEqual(P.previewCheck(5, []).ok, false);
 });
-t("check very long", () => assert.strictEqual(P.previewCheck("http://localhost/" + "a".repeat(3000), []).ok, false));
+t("check long", () => {
+  const long = n => "https://accounts.example.com/SetSID?sidt=" + "a".repeat(n);
+  assert.strictEqual(P.previewCheck(long(20000), [], true).ok, true, "the address of a sign-in");
+  assert.strictEqual(P.previewCheck(long(70000), [], true).ok, false);
+});
 
 // host classes
 const hc = {

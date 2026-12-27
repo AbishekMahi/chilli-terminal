@@ -92,6 +92,7 @@
   // Never an incognito tab, one with imported sign-ins, or a key in an address.
   const KEYS_IN =
     /[?&#;](?:[^=&#]*(?:token|code|key|secret|sess|sid|jwt|bearer|auth|sig|pass|state|ticket|nonce|otp|reset|invite)[^=&#]*=|[^=&#]*=[^&#]{24})/i;
+  const LONG_URL = 2048;
   let keepT = 0;
   function keepTabs() {
     if (!keepT) keepT = setTimeout(keepNow, 400);
@@ -107,7 +108,7 @@
         all[id] = {
           cur: Math.max(0, list.indexOf(g.cur)),
           tabs: list.map(s => ({
-            u: KEYS_IN.test(s.url) ? previewPlainUrl(s.url) : s.url,
+            u: s.url.length > LONG_URL || KEYS_IN.test(s.url) ? previewPlainUrl(s.url) : s.url,
             w: s.web ? 1 : 0,
             t: s.url.includes(s.title) ? "" : String(s.title || "").slice(0, 120), // no title yet: the address, which may hold a key
           })),
@@ -1359,11 +1360,11 @@
         banner(
           "warn",
           (o.popup ? "A new window was blocked: " : o.redirect ? "A redirect was blocked: " : "Blocked: ") +
-            o.url +
+            previewPlainUrl(o.url) + // the rest can hold a key
             " (" +
             o.why +
             ")",
-          o.external
+          o.external && !o.url.endsWith("…") // a cut address opens the wrong page
             ? [
                 // a website does not get a one-click way to a page of this PC
                 ...(S.web ? [] : [["Open here", () => P.go(o.url, { typed: true })]]),

@@ -333,6 +333,16 @@ static class PreviewTests
                 PreviewRedact.Url("http://localhost:3000/cb?code=abc&state=1&access_token=xyz&page=2")
                 == "http://localhost:3000/cb?code=redacted&state=1&access_token=redacted&page=2"
         );
+        T(
+            "Url: the ticket of a sign-in redacted",
+            () => PreviewRedact.Url("https://a.example.com/SetSID?ssdc=1&sidt=ALWU2") == "https://a.example.com/SetSID?ssdc=1&sidt=redacted"
+        );
+        T(
+            "Check: the long address of a sign-in passes, an endless one does not",
+            () =>
+                PreviewUrl.Check("https://a.example.com/SetSID?sidt=" + new string('a', 20000), null, true).Ok
+                && !PreviewUrl.Check("https://a.example.com/SetSID?sidt=" + new string('a', 70000), null, true).Ok
+        );
         T("Url userinfo and fragment removed", () => PreviewRedact.Url("http://u:p@localhost/x#id_token=abc") == "http://localhost/x");
         T("Url capped", () => PreviewRedact.Url("http://localhost/" + new string('a', 5000)).Length <= PreviewRedact.MaxUrl + 1);
         T(

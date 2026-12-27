@@ -16,7 +16,7 @@
    opens one by typing its address or saying yes to it; the preview is then a separate one. */
 (function (root) {
   "use strict";
-  const MAX = 2048;
+  const MAX = 65536; // as in PreviewUrl.cs
   const SCAN_CHARS = 8192;
   const SCAN_URLS = 20;
   const FILE_EXTS = [".html", ".htm", ".svg"];

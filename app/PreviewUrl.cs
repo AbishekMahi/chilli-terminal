@@ -62,7 +62,8 @@ sealed class PreviewUrlResult
 
 static class PreviewUrl
 {
-    const int Max = 2048,
+    // Sign-in pages pass whole tickets on in the address: Google's have several thousand characters.
+    const int Max = 65536,
         MaxHostName = 253,
         MaxPort = 65535;
 
