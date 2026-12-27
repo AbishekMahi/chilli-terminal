@@ -261,7 +261,8 @@
     b.appendChild(root);
     $("#view").classList.add("pvon");
     $("#view").addEventListener("keydown", onKeys);
-    ro = new ResizeObserver(() => P.measure());
+    // the console, a message or a dragged edge leaves less room: a phone or tablet is scaled again
+    ro = new ResizeObserver(() => !quiet && layout());
     ro.observe(els.stage);
     ro.observe(document.body);
     watchOverlays();

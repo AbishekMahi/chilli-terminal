@@ -407,6 +407,27 @@ const SCENES = [
     },
   },
   {
+    // the page is drawn over everything of Chilli, so a phone has to shrink with the room that is left
+    name: "preview-phone-console",
+    go: async p => {
+      await p.ev("__reply.preview=()=>null;activate(byId[1]);openPreview('http://localhost:5173/')");
+      await p.wait(400);
+      await p.host({ t: "preview", ev: "state", sid: 1, open: true, url: "http://localhost:5173/", title: "Shop" });
+      await p.host({ t: "preview", ev: "agentTab", sid: 1, id: 7, what: "size", size: "phone", w: 0, h: 0 });
+      await p.wait(200);
+      const inside = async what => {
+        await p.wait(300);
+        const r = await p.ev(
+          "(()=>{const a=document.querySelector('.pvframe').getBoundingClientRect(),b=document.querySelector('.pvstage').getBoundingClientRect();return a.top>=b.top&&a.bottom<=b.bottom&&a.left>=b.left&&a.right<=b.right?'':[a.top,a.bottom,b.top,b.bottom].map(Math.round).join()})()",
+        );
+        if (r) throw new Error("the phone lies over Chilli, " + what + ": " + r);
+      };
+      await inside("no console");
+      await p.ev("Preview.panel(true)");
+      await inside("console open");
+    },
+  },
+  {
     // an agent gives the page a size: only this tab, and a hidden session answers too
     name: "preview-agent-size",
     go: async p => {
