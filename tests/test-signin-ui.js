@@ -233,6 +233,17 @@ const inFiles = (dir, needle) =>
       await ev("J({t:'preview',op:'agent',sid:active.id,on:true});true");
       await sleep(300);
       await refused("off and on again needs a new yes");
+      // kept sign-ins are one set, so importing in one tab takes back the yes for the others
+      await ev("J({t:'preview',op:'agent',sid:active.id,on:true,gen:pvHost.signGen});true");
+      ok("positive control, agents are allowed in the first tab", await until("pvHost.agent", 5000));
+      const first = await ev("Preview.tabs().find(t=>t.on).n");
+      fs.writeFileSync(cookieFile, ["localhost", "FALSE", "/", "FALSE", "0", "sid", "import-abc-123"].join("\t"));
+      await ev("Preview.newTab();J({t:'preview',op:'importPick'});true");
+      await press("/^Import 1 site/");
+      ok("imported in a second tab", !!(await until("/^Imported 1 cookie/.test((S=>S?S.textContent:'')(document.querySelector('.pvmsg:not([hidden])')))", 12000)), await msg()); // prettier-ignore
+      await ev(`Preview.closeTab(Preview.tabs().find(t=>t.on).n);Preview.pickTab(${first});true`);
+      await sleep(600);
+      await refused("importing in another tab takes back the yes");
       await close();
       await go(lsite + "/");
       await refused("next opening needs a new yes");

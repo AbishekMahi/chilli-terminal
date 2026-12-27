@@ -264,7 +264,7 @@ partial class MainForm
             pvWeb = false;
             pvSleepUrl = null;
             pvImported = true;
-            PvSignChanged(); // shuts out agents before the first cookie goes in
+            PvImportShut();
             int gen = pvGen,
                 want,
                 added;

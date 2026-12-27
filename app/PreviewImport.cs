@@ -171,6 +171,19 @@ partial class MainForm
             return im;
         }
 
+        // Shuts out agents before the first cookie goes in. Kept sign-ins are one set for all tabs with pages of this PC, so a yes
+        // for another one of them does not count any more either.
+        void PvImportShut()
+        {
+            PvSignChanged();
+            foreach (var p in f.pvPanes.Values)
+                if (p != this && PvKeeps && p.PvKeeps && p.pvWeb == pvWeb)
+                {
+                    p.PvSignChanged();
+                    p.PvState();
+                }
+        }
+
         async Task<(int want, int added)> PvImportPut(CoreWebView2 c, PvImport im, List<string> hosts)
         {
             int want = 0,

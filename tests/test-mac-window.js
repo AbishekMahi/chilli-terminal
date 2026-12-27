@@ -133,13 +133,16 @@ async function main() {
 
   // ---- imported sign-ins ----
   const line = ["#HttpOnly_localhost", "FALSE", "/", "FALSE", "2000000000", "sid", "import-abc-123"].join("\t");
-  const load = async () => {
+  const choose = async () => {
     fs.writeFileSync(cookies, "# Netscape HTTP Cookie File\n" + line + "\n");
     await ev("(withSignin().then(S=>S.askImport()),true)");
     await sleep(500);
     if (await ev("[...document.querySelectorAll('#cfm button')].some(b=>/^Choose/.test(b.textContent))"))
       await press("/^Choose/");
     await press("/^Import 1 site/");
+  };
+  const load = async () => {
+    await choose();
     return until("pvHost.imported&&pvHost.open", 12000);
   };
   await fetch(SITE + "/reset");
@@ -172,6 +175,22 @@ async function main() {
   await close();
   s = await go("/");
   ok("on: closed and opened again = still signed in", s.last.signedIn === true && s.ls === "kept", s);
+
+  // kept sign-ins are one set, so importing in one tab takes back the yes for the others
+  await ev("(J({t:'preview',op:'agent',sid:active.id,on:true,gen:pvHost.signGen}),true)");
+  ok("agents are allowed in the first tab", await until("pvHost.agent", 6000), await ev("pvHost"));
+  const first = await ev("Preview.tabs().find(t=>t.on).n");
+  await ev("(Preview.newTab(),true)");
+  await sleep(500);
+  await choose();
+  ok(
+    "imported in a second tab",
+    await until("/^Imported 1 cookie/.test((document.querySelector('.pvmsg')||{}).textContent||'')", 12000),
+  );
+  await ev(`(Preview.closeTab(Preview.tabs().find(t=>t.on).n),Preview.pickTab(${first}),true)`);
+  await sleep(1000);
+  ok("and agents are shut out of the first", /signed in/.test(await agent("text")));
+
   await sleep(1500);
   await stop();
   await start();
@@ -179,9 +198,12 @@ async function main() {
   ok("the window was closed and opened = still signed in", s.last.signedIn === true && s.ls === "kept", s);
   await ev("(withSignin().then(S=>S.askKeep(false)),true)");
   await sleep(500);
+  // the page loads again by itself, and only this first load tells what was left: it writes a new mark of its own
+  await fetch(SITE + "/reset");
   await press("/Turn off and delete/");
-  await until("!pvHost.keep&&!pvHost.busy", 20000);
-  s = await go("/");
+  await until("!pvHost.keep&&!pvHost.busy&&pvHost.open", 20000);
+  for (let i = 0; i < 50 && !(await seen()).ls; i++) await sleep(200);
+  s = await seen();
   ok("turned off = the sign-in is deleted", s.last.signedIn === false && s.ls === "none", s);
 }
 
