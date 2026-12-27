@@ -30,6 +30,10 @@ What changed for you in each version, newest first. Versions before 1.6.0 were n
 - **Preview, phone and tablet sizes stay in their place:** opening the console or making the pane smaller left the page too tall, and it covered the tabs and the address.
 - **Preview, sign in with Google works:** sign-ins that pass through a very long address were stopped with "too long". The warning about a blocked page no longer shows keys from the address.
 - **Preview, pictures and fonts from other sites load:** a local page shows covers, fonts and scripts from the internet, as in any browser. Your own network stays blocked. Settings > Preview, or the … menu, blocks other sites again.
+- **Preview, a blocked download leaves the page alone (Windows):** it used to load the page again, so what you had typed was gone.
+- **Preview asks before a sign-in is lost:** on the sign-in page of a website it offers to stay signed in, when that is off.
+- **Preview, no ended servers:** opening the preview checks again whether the server of the session still answers before it is offered.
+- **Preview, agents see the console again:** closing the console just before agents were allowed could hide the messages of later pages from them until the tab was closed.
 - **Links open once:** Ctrl+click on a link while Claude Code runs in fullscreen opened it in the preview and in the browser. Right-click a web link to choose where it opens.
 - **Lighter:** at most three previews stay loaded; the others keep their address and load again when you show them.
 

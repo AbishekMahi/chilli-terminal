@@ -37,14 +37,25 @@ partial class MainForm
             _ = PvCdpAsync();
         }
 
-        // Turns the log on while the panel is open or agents may read it, else off.
+        CoreWebView2 pvCdpBusy;
+
+        // Turns the log on while the panel is open or agents may read it, else off. One change at a time: an "off" that is still
+        // running would otherwise switch off half of the "on" after it.
         async Task PvCdpAsync()
         {
-            bool want = pcore != null && (pvPanel || PvAgentAllowed);
-            if (want == pvCdpOn || pcore == null)
-                return;
-            pvCdpOn = want;
             var c = pcore;
+            if (c == null || pvCdpBusy == c)
+                return; // the change that is running looks again when it is done
+            pvCdpBusy = c;
+            while (pcore == c && (pvPanel || PvAgentAllowed) != pvCdpOn)
+                await PvCdpSet(c, !pvCdpOn);
+            if (pvCdpBusy == c)
+                pvCdpBusy = null;
+        }
+
+        async Task PvCdpSet(CoreWebView2 c, bool want)
+        {
+            pvCdpOn = want;
             try
             {
                 if (want)
@@ -69,6 +80,8 @@ partial class MainForm
                     await c.CallDevToolsProtocolMethodAsync("Log.disable", "{}");
                     await c.CallDevToolsProtocolMethodAsync("Runtime.disable", "{}");
                     await c.CallDevToolsProtocolMethodAsync("Page.disable", "{}");
+                    if (pcore != c)
+                        return; // another page has begun, with a log of its own
                     pvPending.Clear();
                     pvPendingOrder.Clear();
                     pvStartTs.Clear();
@@ -77,6 +90,8 @@ partial class MainForm
             }
             catch (Exception ex)
             {
+                if (pcore != c)
+                    return;
                 pvLastError = "Console capture: " + ex.Message;
                 PvState();
             }

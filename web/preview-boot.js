@@ -160,6 +160,7 @@
   function openPreview(url, o) {
     const t = active;
     if (V.path !== PVP) openFile(PVP);
+    if (!url) askAlive(t); // it is offered now, and its server may have ended
     return withPreview()
       .then(P => {
         if (active !== t) return;

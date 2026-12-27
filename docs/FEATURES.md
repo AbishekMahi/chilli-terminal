@@ -884,14 +884,15 @@ How to use:
 
 1. … > Stay signed in in the preview bar, or Settings > Preview. Then sign in on the site once.
 2. If you turned it on before websites were part of it, On websites too in Settings > Preview adds them.
-3. The sign-ins count for all sessions. Incognito tabs never use or keep them.
-4. Agents that you allowed to use the browser use these websites as you. They never get your cookies or passwords.
-5. Google can refuse a sign-in in a browser that is built into a program. Then open that site in your normal browser.
-6. Offer to save passwords in Settings > Preview is a separate switch, off by default: a password that is filled in can be used by an agent, and a page could show it.
-7. Delete saved sign-ins… closes the preview and removes everything it saved from this PC; turning the option off does the same.
-8. While the preview is signed in, a link to a port you have not opened since Chilli started asks first: a sign-in for this PC goes to every port on it.
-9. It uses more memory while it is open, because it runs its own browser engine.
-10. While a page of this PC is signed in, agents are blocked until you allow them for that opening.
+3. While it is off, the sign-in page of a website offers to turn it on. × hides the question until Chilli starts again, Don't ask again hides it for good.
+4. The sign-ins count for all sessions. Incognito tabs never use or keep them.
+5. Agents that you allowed to use the browser use these websites as you. They never get your cookies or passwords.
+6. Google can refuse a sign-in in a browser that is built into a program. Then open that site in your normal browser.
+7. Offer to save passwords in Settings > Preview is a separate switch, off by default: a password that is filled in can be used by an agent, and a page could show it.
+8. Delete saved sign-ins… closes the preview and removes everything it saved from this PC; turning the option off does the same.
+9. While the preview is signed in, a link to a port you have not opened since Chilli started asks first: a sign-in for this PC goes to every port on it.
+10. It uses more memory while it is open, because it runs its own browser engine.
+11. While a page of this PC is signed in, agents are blocked until you allow them for that opening.
 
 **Where:** Preview pane, … menu; Settings > Preview  
 **Setting:** `preview.openLinks`  

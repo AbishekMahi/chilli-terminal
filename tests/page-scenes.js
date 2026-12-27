@@ -426,6 +426,22 @@ const SCENES = [
       await inside("no console");
       await p.ev("Preview.panel(true)");
       await inside("console open");
+      // what the line under the page says does not change the size of the page
+      const high = "document.querySelector('.pvframe').getBoundingClientRect().height";
+      const now = o =>
+        p.host({ t: "preview", ev: "state", sid: 1, open: true, url: "http://localhost:5173/", title: "Shop", ...o });
+      const blocked = { blocked: 120, blockedHosts: ["cdn.example.com"], external: false, loadMs: 1234 };
+      const seen = [];
+      for (const o of [blocked, { loading: true }, blocked, { ...blocked, agent: true }]) {
+        await now(o);
+        await p.wait(300);
+        seen.push(await p.ev(high));
+      }
+      if (new Set(seen).size > 1) throw new Error("the phone changed its size: " + seen.join());
+      const cut = await p.ev(
+        "[...document.querySelectorAll('.pvfoot button')].filter(b=>!b.hidden&&(b.getBoundingClientRect().right>innerWidth||b.offsetWidth<90)).map(b=>b.textContent).join()",
+      );
+      if (cut) throw new Error("does not fit: " + cut);
     },
   },
   {
@@ -864,6 +880,8 @@ const SCENES = [
         )
       )
         throw new Error("its server ended, and it is still opened or offered");
+      if (await p.ev("/running in this session/.test(document.body.innerText)"))
+        throw new Error("the empty preview still offers it");
     },
   },
   {
@@ -1200,6 +1218,67 @@ const SCENES = [
         keep: true,
       });
       await p.wait(400);
+    },
+  },
+  {
+    // the sign-in page of a website asks to stay signed in, only while that is off and only until the user said no
+    name: "preview-sign-ask",
+    go: async p => {
+      await p.ev("openPreview()");
+      await p.wait(400);
+      const sid = await p.ev("active.id");
+      const at = async (url, more) => {
+        await p.host({
+          t: "preview",
+          ev: "state",
+          sid,
+          open: true,
+          web: true,
+          title: "Sign in",
+          loadMs: 5,
+          url,
+          ...more,
+        });
+        await p.wait(150);
+        return p.ev("/stay signed in\\?/.test((document.querySelector('.pvmsg:not([hidden])')||{}).textContent||'')");
+      };
+      const G = "https://accounts.google.com/v3/signin/identifier";
+      const want = async (yes, what, url, more) => {
+        if ((await at(url, more)) !== yes) throw new Error((yes ? "does not ask: " : "asks: ") + what);
+      };
+      await want(true, "Google", G);
+      await want(true, "a path", "https://example.com/login?next=%2F");
+      await want(false, "a usual page", "https://example.com/blog/how-to-login-faster?to=/login/");
+      await want(false, "a page of this PC", "http://localhost:5173/login", { web: false });
+      await want(false, "it is on", G, { keep: true, keepWeb: true });
+      await want(true, "on for this PC only", G, { keepWeb: false });
+      await p.ev("[...document.querySelectorAll('.pvmsg button')].find(b=>/^Stay/.test(b.textContent)).click()");
+      await p.wait(500);
+      if (!(await p.ev("/keeps your sign-ins on websites/.test(document.body.innerText)")))
+        throw new Error("the button does not ask");
+      await p.ev("[...document.querySelectorAll('button')].filter(b=>b.textContent==='Cancel').pop().click()");
+      await p.wait(300);
+      await p.ev("[...document.querySelectorAll('.pvmsg button')].find(b=>/^Don/.test(b.textContent)).click()");
+      await want(false, "after Don't ask again", G);
+      await p.ev("store.set('preview.signAsk','')");
+      await want(true, "asked again", G);
+    },
+  },
+  {
+    // × hides the question for this run of Chilli, on every sign-in page
+    name: "preview-sign-later",
+    go: async p => {
+      await p.ev("openPreview()");
+      await p.wait(400);
+      const sid = await p.ev("active.id");
+      const at = async url => {
+        await p.host({ t: "preview", ev: "state", sid, open: true, web: true, title: "Sign in", loadMs: 5, url });
+        await p.wait(150);
+        return p.ev("!!document.querySelector('.pvmsg:not([hidden])')");
+      };
+      if (!(await at("https://accounts.google.com/"))) throw new Error("does not ask");
+      await p.ev("document.querySelector('.pvmsg .pvc').click()");
+      if (await at("https://github.com/login")) throw new Error("asks again after ×");
     },
   },
   {

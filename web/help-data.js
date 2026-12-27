@@ -988,6 +988,7 @@
       how: [
         "… > Stay signed in in the preview bar, or Settings > Preview. Then sign in on the site once.",
         "If you turned it on before websites were part of it, On websites too in Settings > Preview adds them.",
+        "While it is off, the sign-in page of a website offers to turn it on. × hides the question until Chilli starts again, Don't ask again hides it for good.",
         "The sign-ins count for all sessions. Incognito tabs never use or keep them.",
         "Agents that you allowed to use the browser use these websites as you. They never get your cookies or passwords.",
         "Google can refuse a sign-in in a browser that is built into a program. Then open that site in your normal browser.",

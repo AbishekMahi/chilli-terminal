@@ -397,11 +397,18 @@ body.pvmax #body #view {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 8px 12px;
+  padding: 8px 40px 8px 12px;
+  position: relative;
   font-size: 12px;
   border-bottom: 1px solid var(--line);
   flex: none;
   user-select: text;
+}
+/* always in the corner, also when the buttons need a line of their own */
+.pvmsg .pvc {
+  position: absolute;
+  top: 8px;
+  right: 8px;
 }
 .pvmsg[hidden] {
   display: none;
@@ -653,7 +660,9 @@ body.noshot #vt {
   font-size: 11.5px;
   color: var(--muted);
   flex: none;
-  min-height: 26px;
+  /* as high as with its buttons: a phone or tablet above it must not change its size when one comes or goes */
+  box-sizing: border-box;
+  height: 33px;
   min-width: 0;
 }
 .pvfoot.none {
@@ -735,7 +744,7 @@ body.noshot #vt {
     display: none;
   }
 }
-/* narrow pane: the address gets its own line, the footer wraps */
+/* narrow pane: the address gets its own line, the buttons under the page get shorter */
 @container (max-width: 430px) {
   .pvbar {
     flex-wrap: wrap;
@@ -747,8 +756,19 @@ body.noshot #vt {
     flex: 1 0 100%;
     margin: 0;
   }
-  .pvfoot {
-    flex-wrap: wrap;
+  .pvfoot .sp {
+    display: none;
+  }
+  .pvblk,
+  .pvag {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pveng {
+    flex: 1 9 0;
   }
 }
 body.pvside #toast,

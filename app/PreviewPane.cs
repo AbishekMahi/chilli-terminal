@@ -1002,6 +1002,8 @@ partial class MainForm
             };
             c.DownloadStarting += (s, e) =>
             {
+                if (e.DownloadOperation?.Uri == pvMainTarget)
+                    PvWasDownload();
                 if (PvDownload(e))
                     return;
                 e.Cancel = true;
@@ -1180,6 +1182,18 @@ partial class MainForm
                 pvRetry.Start();
             if (kind == PreviewFail.Down)
                 PvReallyDown(pvNavSeq);
+        }
+
+        // The address was a file to download, so its navigation did not fail: the page that was there stays, and nothing loads
+        // again. The browser says so before or after the navigation ended.
+        void PvWasDownload()
+        {
+            pvRefusedNav = pvNavId;
+            if (pvLoadWatch.IsRunning || pvFail.Length == 0)
+                return;
+            pvRetry.Stop();
+            pvFail = pvFirst ? PreviewFail.Stopped : "";
+            PvState();
         }
 
         // "Down" is also what a server gets that takes the call and answers with something that is no page.

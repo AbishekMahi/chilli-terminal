@@ -874,10 +874,9 @@
           (S.agentWeb ? ", open websites and use its tabs" : "") +
           ". Click to turn it off."
         : "The preview is signed in, so agents cannot see it. Click to allow it until you close the preview.";
-    els.foot.classList.toggle(
-      "none",
-      els.ag.hidden && els.blk.hidden && !(S.keep || S.imported || S.secret) && !S.watch,
-    );
+    const none = els.ag.hidden && els.blk.hidden && !(S.keep || S.imported || S.secret) && !S.watch;
+    // it does not go while a page loads: the count of blocked requests starts again then, and the page would change its size twice
+    if (!none || !S.loading) els.foot.classList.toggle("none", none);
     $("#vt").textContent = S.title ? "Preview: " + S.title : "Preview";
     drawTabs();
     drawPh();
@@ -906,13 +905,49 @@
           btns: [["Reload", () => P.nav("reload")]],
         }
       : null;
+  // On the sign-in page of a website, before the user signs in for nothing: the preview would forget it.
+  const SIGN_IN =
+    /^https?:\/\/(?:(?:accounts?|login|signin|auth|sso)\.|[^?#]*\/(?:log[-_]?in|sign[-_]?in|sso)(?:[/.?#]|$))/i;
+  let signLater = false; // until Chilli starts again
+  const signNote = () =>
+    S.web &&
+    !S.keep &&
+    !S.secret &&
+    !S.imported &&
+    !S.fail &&
+    !signLater &&
+    SIGN_IN.test(S.url) &&
+    !store.get("preview.signAsk")
+      ? {
+          kind: "info",
+          text: "The preview forgets this sign-in when you close it. Do you want to stay signed in?",
+          btns: [
+            [
+              "Stay signed in…",
+              () =>
+                withSignin()
+                  .then(x => x.askKeep(true, true))
+                  .catch(() => {}),
+            ],
+            [
+              "Don't ask again",
+              () => {
+                store.set("preview.signAsk", "no");
+                drawBanner();
+              },
+            ],
+          ],
+        }
+      : null;
   function drawBanner() {
     if (!root || quiet) return;
     const m = els.msg;
     m.textContent = "";
     const b =
       S.banner ||
-      (S.error ? { kind: "err", text: S.error, btns: [["Reload", () => P.nav("reload")]] } : S.note || httpNote());
+      (S.error
+        ? { kind: "err", text: S.error, btns: [["Reload", () => P.nav("reload")]] }
+        : S.note || signNote() || httpNote());
     m.hidden = !b;
     if (!b) return P.measure();
     m.className = "pvmsg " + b.kind;
@@ -929,6 +964,7 @@
     c.onclick = () => {
       if (!S.banner && !S.error) {
         if (S.note) S.note = null;
+        else if (signNote()) signLater = true;
         else S.httpSeen = S.http;
       }
       S.banner = null;

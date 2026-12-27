@@ -268,12 +268,17 @@ async function until(c, expr, ms = 8000) {
         ok("block: file:// from a web page (refused by the engine)", s.url.startsWith(site), s.url);
         await nav("location.href='http://192.168.1.1/';1", "/LAN address/", "block: LAN address");
         await c.evaluate("document.querySelector('.pvc')&&document.querySelector('.pvc').click();true");
+        await until(c, "!pvHost.loading&&!pvHost.fail", 8000);
+        await p.evaluate("window.stays=1");
         await p.evaluate("location.href='/download';1").catch(() => {});
         ok(
           "block: download",
           !!(await until(c, "/Download blocked/.test((document.querySelector('.pvmsg')||{}).textContent||'')", 6000)),
         );
-        await sleep(800); // the refused download can still end the page's script
+        await sleep(3000);
+        s = await c.evaluate("({fail:pvHost.fail,url:Preview.url()})");
+        s.stays = await p.evaluate("window.stays===1");
+        ok("a refused download leaves the page as it was", s.stays && !s.fail && s.url.startsWith(site), s);
         const fx = await p.evaluate(
           "fetch('https://example.com/data').then(r=>'status '+r.status).catch(e=>'rejected')",
         );
@@ -518,13 +523,13 @@ setTimeout(()=>console.log("RACEA console late"),1500);</script>`,
           hidden(r, /RACEA|chilli-feat-l5/),
           { n: r.entries && r.entries.length },
         );
-        r = await agent.call(profile, { t: "preview.reload" });
+        const again = await agent.call(profile, { t: "preview.reload" });
         await sleep(1500); // B's first load was made while leaving A (hidden); a reload of B is Claude's
         r = await agent.call(profile, { t: "preview.console", since: 0, limit: 1000 });
         ok(
           "positive control, B's own console after a reload",
           r.ok && /RACEB console/.test(JSON.stringify(r)) && !/RACEA/.test(JSON.stringify(r)),
-          { n: r.entries && r.entries.length },
+          { n: r.entries && r.entries.length, again, last: r.entries && r.entries.slice(-2), error: r.error },
         );
         r = await agent.call(profile, { t: "preview.network", since: 0, limit: 500 });
         ok(
