@@ -2,7 +2,7 @@
 // Window side: app/UpdateHost.cs. The check asks GitHub once a day; "updates": { "check": false } or the switch turns it off.
 (function () {
   "use strict";
-  if (!DEFAULTS.updates) DEFAULTS.updates = { check: true };
+  if (!DEFAULTS.updates) DEFAULTS.updates = { check: true, ahead: true };
   if (!CFG.updates) CFG.updates = { ...DEFAULTS.updates };
   const el = (tag, cls, txt) => {
     const e = document.createElement(tag);
@@ -36,31 +36,65 @@
     step = null,
     box = null,
     asked = false,
-    started = false;
+    started = false,
+    ready = "", // downloaded and checked: only the restart is left
+    looked = false,
+    blocked = "",
+    command = "";
+  const checking = () => CFG.updates && CFG.updates.check !== false;
+  const aheadOn = () => checking() && CFG.updates.ahead !== false;
   const latest = () => (list.length && newer(list[0].version, mine) ? list[0] : null);
 
   function check(byHand) {
     if (loading) return;
     loading = true;
     asked = !!byHand;
+    looked = true;
     store.set("updCheck", Date.now());
     draw();
-    J({ t: "update", op: "list" });
+    J({ t: "update", op: "list", ahead: aheadOn(), hand: !!byHand });
   }
   function auto() {
-    if (CFG.updates && CFG.updates.check !== false && Date.now() - (+store.get("updCheck", 0) || 0) > DAY_MS)
-      check(false);
+    // a version that waited since the last start is checked again before it is offered
+    const waits = !looked && aheadOn() && !!store.get("updReady", "");
+    if (checking() && (waits || Date.now() - (+store.get("updCheck", 0) || 0) > DAY_MS)) check(false);
+  }
+  function drop() {
+    ready = "";
+    store.set("updReady", "");
+  }
+  // once per version, and never again on a later start
+  function say(version, text) {
+    if (store.get("updSaid", "") === version) return;
+    store.set("updSaid", version);
+    toast(text, "ok");
+  }
+  function onReady(o) {
+    const v = String(o.version || "");
+    if (!aheadOn() || !VER.test(v) || (mine && !newer(v, mine))) return;
+    ready = v;
+    store.set("updReady", v);
+    say(v, "Chilli " + v + ' is ready. Click "Restart to update" at the bottom when it suits you.');
+    chip();
+    draw();
   }
   function onList(o) {
     loading = false;
     mine = String(o.version || "");
     error = o.ok ? "" : String(o.error || "The check did not work.");
-    if (o.ok) list = (Array.isArray(o.list) ? o.list : []).filter(r => r && VER.test(r.version));
-    const n = latest();
-    if (n && !asked && store.get("updSaid", "") !== n.version) {
-      store.set("updSaid", n.version);
-      toast("Chilli " + n.version + ' is out. Click "Update" at the bottom to install it.', "ok");
+    if (o.ok) {
+      list = (Array.isArray(o.list) ? o.list : []).filter(r => r && VER.test(r.version));
+      blocked = String(o.blocked || "");
+      command = String(o.command || "");
     }
+    const n = latest();
+    if (o.ok && (blocked || !n || (ready && ready !== n.version))) {
+      ready = "";
+      if (blocked || !n) drop();
+    }
+    // with downloads ahead of time the news comes when the version is ready
+    if (n && !asked && (blocked || !aheadOn()))
+      say(n.version, "Chilli " + n.version + ' is out. Click "Update" at the bottom to install it.');
     chip();
     draw();
   }
@@ -68,17 +102,25 @@
   function chip() {
     const n = latest();
     let c = $("#cUpdate");
-    if (!n && !step) {
+    if (!n && !step && !ready) {
       if (c) c.remove();
       return;
     }
     if (!c) {
-      c = btn("chip", "", () => (step ? openSettings("updates") : ask(latest())));
+      c = btn("chip", "", () => {
+        if (step || blocked) openSettings("updates");
+        else if (ready) install(ready);
+        else ask(latest());
+      });
       c.id = "cUpdate";
       $("#sPlus").after(c);
     }
-    c.textContent = step ? stepText() : "Update to " + n.version;
-    c.title = step ? "Click to see the versions" : "A new version of Chilli is ready to install";
+    c.textContent = step ? stepText() : ready ? "Restart to update to " + ready : "Update to " + n.version;
+    c.title = step
+      ? "Click to see the versions"
+      : ready
+        ? "Downloaded and checked. The window restarts; your sessions keep running."
+        : "A new version of Chilli is out";
   }
   const stepText = () =>
     step.step === "download"
@@ -87,24 +129,23 @@
         ? "Installing…"
         : "Restarting…";
 
+  function install(version) {
+    if (step) return;
+    step = { step: "download", percent: 0 };
+    chip();
+    draw();
+    J({ t: "update", op: "install", version });
+  }
+
   function ask(r) {
-    if (!r || step) return;
+    if (!r || step || blocked) return;
     const back = !newer(r.version, mine);
     choose(
       (back ? "Go back to version " : "Update to version ") + r.version + "?",
       "Chilli downloads this version, checks it, then closes and opens its window again. Your sessions keep running.",
       [
         ["Later", null],
-        [
-          back ? "Restart and go back" : "Restart and update",
-          "go",
-          () => {
-            step = { step: "download", percent: 0 };
-            chip();
-            draw();
-            J({ t: "update", op: "install", version: r.version });
-          },
-        ],
+        [back ? "Restart and go back" : "Restart and update", "go", () => install(r.version)],
       ],
     );
   }
@@ -133,20 +174,28 @@
               ? error
               : !list.length
                 ? "No check yet."
-                : n
-                  ? "Version " + n.version + " is out. You have " + mine + "."
-                  : "You have the newest version (" + mine + ").",
+                : ready
+                  ? "Version " + ready + " is downloaded and checked. You have " + mine + "."
+                  : n
+                    ? "Version " + n.version + " is out. You have " + mine + "."
+                    : "You have the newest version (" + mine + ").",
       );
     head.setAttribute("role", "status");
     const acts = el("div", "sacts"),
       again = btn("pill", "Check now", () => check(true));
     again.disabled = loading || !!step;
-    if (n && !step) acts.append(btn("pill go", "Restart and update", () => ask(n)));
+    if (n && !step && !blocked)
+      acts.append(btn("pill go", "Restart and update", () => (ready === n.version ? install(ready) : ask(n))));
     acts.append(
       again,
       btn("pill", "Open on GitHub", () => window.open(RELEASES, "_blank"), "Opens the releases page in your browser"),
     );
     box.append(head, acts);
+    if (blocked) {
+      const why = el("p", "note", blocked + (command ? " To update, run this in a terminal: " : ""));
+      if (command) why.append(el("code", "", command));
+      box.append(why);
+    }
     if (!list.length) return;
     const l = el("div", "uplist");
     for (const r of list) {
@@ -158,7 +207,7 @@
         s.append(el("span", "", r.downloads === 1 ? "1 download" : (+r.downloads).toLocaleString("en") + " downloads"));
       if (r.version === mine) s.append(el("em", "", "You have this one"));
       d.append(s, notes(r.notes));
-      if (r.version !== mine && r.setup && !step)
+      if (r.version !== mine && r.setup && !step && !blocked)
         d.append(
           btn("pill", newer(r.version, mine) ? "Install this version" : "Go back to this version", () => ask(r)),
         );
@@ -201,26 +250,53 @@
   settingsPages.updates = () => {
     const w = el("div");
     w.append(el("h3", "", "Updates"));
-    const sw = el("button", "tg" + (CFG.updates.check !== false ? " on" : ""));
-    sw.append(el("i"));
-    sw.setAttribute("role", "switch");
-    sw.setAttribute("aria-label", "Look for new versions");
-    const on = () => CFG.updates.check !== false;
-    sw.setAttribute("aria-checked", String(on()));
-    sw.onclick = () => {
-      setPrefExt("updates.check", !on());
-      sw.classList.toggle("on", on());
+    const row = (name, note, path, after) => {
+      const key = path.split(".")[1];
+      const sw = el("button", "tg" + (CFG.updates[key] !== false ? " on" : ""));
+      sw.append(el("i"));
+      sw.setAttribute("role", "switch");
+      sw.setAttribute("aria-label", name);
+      const on = () => CFG.updates[key] !== false;
       sw.setAttribute("aria-checked", String(on()));
+      sw.onclick = () => {
+        setPrefExt(path, !on());
+        sw.classList.toggle("on", on());
+        sw.setAttribute("aria-checked", String(on()));
+        after();
+      };
+      const line = el("div", "sr"),
+        text = el("div", "stx");
+      text.append(el("b", "", name), el("small", "", note));
+      line.append(text, sw);
+      return line;
     };
-    const r = el("div", "sr"),
-      t = el("div", "stx");
-    t.append(
-      el("b", "", "Look for new versions"),
-      el("small", "", "Asks GitHub once a day. Nothing is installed without your click."),
+    // off: a download under way stops and the file goes; on again: the next check fetches it
+    const switched = () => {
+      if (aheadOn()) {
+        if (latest()) check(true); // asked for now, so an earlier failed try does not hold it back
+        return;
+      }
+      drop();
+      J({ t: "update", op: "aheadOff" });
+      chip();
+      draw();
+    };
+    w.append(
+      row(
+        "Look for new versions",
+        "Asks GitHub once a day. Nothing is installed without your click.",
+        "updates.check",
+        switched,
+      ),
+      row(
+        "Download new versions ahead of time",
+        "Needs the daily check. Not on a metered connection. Updating then takes one click.",
+        "updates.ahead",
+        switched,
+      ),
     );
-    r.append(t, sw);
     box = el("div");
-    w.append(r, box);
+    w.append(box);
     setTimeout(() => {
       draw();
       if (!list.length && !loading && !error) check(true);
@@ -232,6 +308,7 @@
   window.route = function (o) {
     if (o && o.t === "updateList") return onList(o);
     if (o && o.t === "updateStep") return onStep(o);
+    if (o && o.t === "updateReady") return onReady(o);
     if (o && o.t === "hostInfo" && o.version) mine = o.version;
     const r = route0.apply(this, arguments);
     if (o && o.t === "config" && !started) {
@@ -246,7 +323,7 @@
     notes,
     check,
     get state() {
-      return { list, mine, error, step };
+      return { list, mine, error, step, ready, blocked };
     },
   };
 })();

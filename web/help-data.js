@@ -119,7 +119,9 @@
       name: "Update Chilli",
       what: "See every version and install a new one with one click. Your sessions keep running.",
       how: [
-        'When a new version is out, "Update to ..." appears in the status bar. Click it, then "Restart and update": Chilli downloads the version, checks it and opens its window again.',
+        'The newest version is downloaded and checked in the background. Then "Restart to update to ..." appears in the status bar: click it when it suits you. Nothing restarts by itself.',
+        'Without the download ahead of time, "Update to ..." appears instead: click it, then "Restart and update". Turn the download off in Settings > Updates ("updates": {"ahead": false}). It also waits on a metered connection.',
+        "If Scoop looks after Chilli, or Chilli may not write into its folder, Settings > Updates shows the command to update instead.",
         "Settings > Updates lists every version with its notes. You can also go back to an older one there.",
         'Chilli asks GitHub once a day. Turn that off in Settings > Updates ("updates": {"check": false}).',
         'On a Mac the app has to be in a folder you may write to, such as Applications. If Chilli says that the part keeping your sessions running was started from the app itself, choose "Quit and End All Sessions" once, open Chilli again and update.',
@@ -127,8 +129,12 @@
         "A copy you unpacked yourself is not replaced: the update installs Chilli for your Windows account and opens that one.",
       ],
       where: "Settings > Updates; status bar",
-      config: ["updates.check"],
-      settings: [["updates", ""]],
+      config: ["updates.check", "updates.ahead"],
+      settings: [
+        ["updates", ""],
+        ["updates", "Look for new versions"],
+        ["updates", "Download new versions ahead of time"],
+      ],
     },
     {
       id: "new-claude",

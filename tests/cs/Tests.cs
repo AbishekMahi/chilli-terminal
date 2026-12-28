@@ -131,6 +131,7 @@ static class Tests
         G("SessionHostTests", () => SessionHostTests.Run(T));
         G("TranscriptTests", () => TranscriptTests.Run(T));
         G("UpdateTests", () => UpdateTests.Run(T));
+        G("UpdateAheadTests", () => UpdateAheadTests.Run(T));
         G("StartTests", () => StartTests.Run(T));
         G("PaneTests", () => PaneTests.Run(T));
         G("GitHistoryTests", () => GitHistoryTests.Run(T));
