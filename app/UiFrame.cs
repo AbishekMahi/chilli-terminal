@@ -153,6 +153,20 @@ partial class MainForm
         PreviewIdle(idle);
     }
 
+#if !MAC
+    bool toldAway;
+
+    // The browser engine of Windows does not learn by itself that its window was minimized; on the Mac it does
+    void TellAway()
+    {
+        bool away = WindowState == FormWindowState.Minimized;
+        if (away == toldAway || core == null)
+            return;
+        toldAway = away;
+        PostNow(new { t = "windowAway", away });
+    }
+#endif
+
     void SetEngineMemory(CoreWebView2MemoryUsageTargetLevel level)
     {
         try

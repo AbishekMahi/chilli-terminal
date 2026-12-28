@@ -75,6 +75,9 @@ partial class MainForm : Form
         {
             if (WindowState == FormWindowState.Minimized)
                 Idle(true);
+#if !MAC
+            TellAway();
+#endif
         };
         var trim = new System.Windows.Forms.Timer { Interval = TrimEveryMs };
         trim.Tick += (s, e) =>

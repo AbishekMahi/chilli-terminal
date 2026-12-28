@@ -409,7 +409,7 @@ function addGl(t) {
     });
     t.term.loadAddon(w);
     t.gl = w;
-    if (document.hidden) glRestLater(); // a session opened from the phone, for example
+    if (outOfSight()) glRestLater(); // a session opened from the phone, for example
   } catch (e) {
     // the terminal goes on with the light renderer
   }
@@ -420,22 +420,25 @@ const glShown = () => {
   if (CFG.engine && CFG.engine.renderer === "webgl") for (const t of tabs) if (t.el.classList.contains("on")) addGl(t);
 };
 // A window out of sight draws nothing: without surfaces it needs about 80 MB less. They come back before it is seen again.
+let windowAway = false; // minimized, as the program on Windows says
+const outOfSight = () => document.hidden || windowAway;
 function glRestLater() {
   clearTimeout(glRestTimer);
-  if (!document.hidden) return;
+  if (!outOfSight()) return;
   glRestTimer = setTimeout(() => {
-    if (!document.hidden) return;
+    if (!outOfSight()) return;
     glRests = true;
     for (const t of tabs) if (t.gl) dropGl(t);
   }, glRestMs);
 }
-document.addEventListener("visibilitychange", () => {
+function sightChanged() {
   glRestLater();
-  if (document.hidden || !glRests) return;
+  if (outOfSight() || !glRests) return;
   glRests = false;
   glShown();
   fitAll(); // the window may have another size now
-});
+}
+document.addEventListener("visibilitychange", sightChanged);
 // xterm notices only after the next frame that a terminal came into view and would show an old picture until then.
 // Told at once, it draws in the same frame. The names belong to xterm's inside: without them it is just that frame late.
 function setShown(t, on) {
@@ -859,6 +862,10 @@ function route(o) {
       break;
     case "defTerm":
       onDefaultTerminal(o);
+      break;
+    case "windowAway":
+      windowAway = !!o.away;
+      sightChanged();
       break;
     case "memtrimmed":
       onMemTrimmed();

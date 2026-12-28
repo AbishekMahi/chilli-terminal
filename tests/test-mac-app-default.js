@@ -241,6 +241,15 @@ async function main() {
       [await ev("active.term.cols"), cols],
     );
     await ev("(()=>{delete document.hidden;return true})()");
+    // on Windows the program says it, because the page does not notice that its window was minimized
+    const away = on => ev(`(route({t:"windowAway",away:${on}}),true)`);
+    await away(true);
+    ok("minimized: no drawing surface", !!(await until("!tabs.some(t=>t.gl)", 5000)));
+    await away(false);
+    ok(
+      "back again: drawn by WebGL in the same size",
+      !!(await until("!!active.gl", 5000)) && (await ev("active.term.cols")) === cols,
+    );
     const width = await ev(
       `(()=>{const c=document.createElement("canvas").getContext("2d");c.font="100px "+active.term.options.fontFamily;return ["\\uf07b","\\uf0e7","M"].map(x=>c.measureText(x).width)})()`,
     );
