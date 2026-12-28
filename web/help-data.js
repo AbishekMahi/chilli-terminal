@@ -634,6 +634,18 @@
       tryIt: { k: "open", target: "explorer" },
     },
     {
+      id: "git-ask",
+      cat: "files",
+      name: "Ask about these lines",
+      what: "Choose lines of a difference in the Git view, write a question, and it goes to the session of that folder with the file and line numbers.",
+      how: [
+        "Click a line number. Shift+click or drag takes more lines.",
+        "With the keyboard: Tab to the lines, up and down choose, Shift takes more, Enter goes to the question.",
+        "Enter sends it. Nothing is sent while the session asks you something or holds unsent text.",
+      ],
+      where: "Git view > a difference",
+    },
+    {
       id: "git-view",
       cat: "files",
       name: "Git view (history, changes, who changed a line)",
@@ -1405,6 +1417,18 @@
       settings: [["terminal", "Copy on select"]],
       actions: ["copy", "paste"],
       tryIt: { k: "settings", sec: "terminal", row: "Copy on select" },
+    },
+    {
+      id: "copy-clean",
+      cat: "terminal",
+      name: "Copy clean",
+      what: "Copies the selection without trailing spaces and without the indent that all its lines share. Code keeps its own indent.",
+      how: [
+        "Select text, then Shift+right-click and choose Copy clean, or find it in the command list.",
+        "Copy as one paragraph also joins hard-wrapped lines of text. Lists, headings and code blocks keep their lines.",
+      ],
+      where: "Terminal > Shift+right-click",
+      palette: ["Copy clean", "Copy as one paragraph"],
     },
     {
       id: "paste-guard",

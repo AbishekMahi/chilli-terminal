@@ -42,7 +42,7 @@
     if (!o.agent) return "none";
     if (!o.known) return "wait";
     if (o.st === "asking" || o.st === "limit") return typed ? "wait" : o.st;
-    if (!o.box) return "wait";
+    if (!o.box || o.st === "unclear") return "wait"; // a screen that cannot be read for sure
     if (typed) return holds ? "enter" : "wait";
     return o.text ? "text" : "type";
   }
@@ -266,5 +266,5 @@
     grow();
     if (!k.busy) q.focus();
   }
-  root.PvAsk = { draw };
+  root.PvAsk = { draw, deliver }; // deliver: also for git-ask.js
 })(typeof window !== "undefined" ? window : this);
