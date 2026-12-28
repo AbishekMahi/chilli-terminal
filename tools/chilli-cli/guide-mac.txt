@@ -1168,6 +1168,10 @@ All take --json and --out FILE. Exit codes: 0 ok, 1 error, 2 timeout, 3 refused.
 === whats-new | What is new (this is version 1.6.0) | Start
 Version Unreleased
 
+- Mac, copy and paste in text fields: Cmd+V and Cmd+C in a search, rename or message box stay there. They used to go to the terminal. Cut, Undo and Redo work too.
+- Mac, notifications: they have a sound, and Chilli tells you when macOS has them switched off.
+- Mac, window: Esc no longer ends full screen, a window closed in full screen keeps its size, and menu actions bring a minimised window back.
+- Mac, errors: after an unexpected error the window goes on and says so, as on Windows.
 - The preview on the Mac does what it does on Windows: websites, tabs that come back, incognito tabs, sizes, pick and ask, importing sign-ins from a file, and agents with the same switches and the same chilli-cli preview commands. Staying signed in and websites for agents need macOS 14. What macOS does not allow is listed in docs/BROWSER.md.
 - Preview, one for each session: the page of one session no longer shows in another. Closing a session ends its preview.
 - Every session has its own panels: files, pictures, Activity and the file explorer stay with their session when you switch. A file that an agent opens waits in the session of that agent and no longer appears in the one you look at.

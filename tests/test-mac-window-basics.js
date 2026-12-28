@@ -1,7 +1,7 @@
 // The window of the real Mac app, in a window that nobody sees and with data of its own: what macOS does differently from
 // Windows and has to be made good by the program.
 //   CHILLI_TEST_BUILD=1 scripts/build-mac.sh <folder>
-//   node tests/test-mac-app.js "<folder>/Chilli Terminal.app"
+//   node tests/test-mac-window-basics.js "<folder>/Chilli Terminal.app"
 // The clipboard of the user is not touched.
 "use strict";
 const fs = require("fs"),

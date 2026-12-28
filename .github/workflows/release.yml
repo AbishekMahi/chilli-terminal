@@ -96,6 +96,7 @@ jobs:
         run: |
           CHILLI_TEST_BUILD=1 scripts/build-mac.sh "$RUNNER_TEMP/window"
           node tests/test-mac-window.js "$RUNNER_TEMP/window/Chilli Terminal.app"
+          node tests/test-mac-window-basics.js "$RUNNER_TEMP/window/Chilli Terminal.app"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mac

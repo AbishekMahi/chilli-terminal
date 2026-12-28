@@ -35,6 +35,7 @@ The preview in the real app, in a window that nobody sees and with data of its o
 ```sh
 CHILLI_TEST_BUILD=1 scripts/build-mac.sh /tmp/chilli-test   # never install or share this build
 node tests/test-mac-window.js "/tmp/chilli-test/Chilli Terminal.app"
+node tests/test-mac-window-basics.js "/tmp/chilli-test/Chilli Terminal.app"
 ```
 
 GitHub runs it too, in the Mac part of `release.yml`, which can be started by hand.
@@ -46,6 +47,7 @@ GitHub runs it too, in the Mac part of `release.yml`, which can be started by ha
 | Window | WinForms and WebView2 (`app/Ui*.cs`) | AppKit and WKWebView (`app-mac/UiMac.cs`) |
 | Terminal | ConPTY (`app/Pty.cs`) | Unix pty (`app-mac/MacPty.cs`, `app-mac/native/`) |
 | Localhost preview | WebView2 (`app/PreviewPane.cs`) | WKWebView (`app-mac/MacPreviewPane.cs`). The rules, the list of previews and the calls of agents are shared. What differs for the user: [BROWSER.md](BROWSER.md#what-differs-on-a-mac) |
+| Notifications | tray pop-up and taskbar flash | macOS notification with sound, and one Dock bounce |
 | Data | `%APPDATA%\Chilli`, `%LOCALAPPDATA%\Chilli` | `~/Library/Application Support/Chilli` |
 | Updates | installed from inside the app | the app opens the download page |
 

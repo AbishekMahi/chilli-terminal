@@ -172,7 +172,7 @@
     ],
     [
       '"engine.devtools": true turns on',
-      '"engine.devtools": true turns on the browser developer tools. Off by default.',
+      '"engine.devtools": true lets Safari inspect the page (Safari > Develop > your Mac > Chilli Terminal), from the next start of the window. Off by default.',
     ],
     [
       "--add-dir: a full local folder",
