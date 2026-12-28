@@ -47,6 +47,33 @@ static class MacHostCopy
         return bundle + Inside;
     }
 
+    // the folder of the copies with links resolved; null when it is itself a link or cannot be told
+    static string RealRoot(string root)
+    {
+        root = root ?? Root;
+        if (new DirectoryInfo(root).LinkTarget != null)
+            return null;
+        string real = MacNative.Final(root, out _);
+        return string.IsNullOrEmpty(real) ? null : real;
+    }
+
+    // the program file is the one its folder is named after
+    static bool Matches(string exe, string key)
+    {
+        try
+        {
+            using (var f = File.OpenRead(exe))
+                return key.EndsWith(
+                    "-" + Convert.ToHexString(SHA256.HashData(f)).Substring(0, KeyHashChars).ToLowerInvariant(),
+                    StringComparison.Ordinal
+                );
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     // Is this program file (as the system names it, links resolved) a host copy below root?
     public static bool IsCopy(string exe, string root = null)
     {
@@ -58,11 +85,11 @@ static class MacHostCopy
     {
         string bundle = BundleOf(exe),
             dir = bundle == null ? null : Path.GetDirectoryName(bundle),
-            real = MacNative.Final(root ?? Root, out _);
-        if (dir == null || string.IsNullOrEmpty(real) || Path.GetFileName(bundle) != AppName)
+            real = RealRoot(root);
+        if (dir == null || real == null || Path.GetFileName(bundle) != AppName)
             return null;
         var m = Key.Match(Path.GetFileName(dir));
-        return m.Success && Path.GetDirectoryName(dir) == real ? m.Groups[1].Value : null;
+        return m.Success && Path.GetDirectoryName(dir) == real && Matches(exe, m.Value) ? m.Groups[1].Value : null;
     }
 
     // the program files of all host copies
@@ -71,12 +98,13 @@ static class MacHostCopy
         var exes = new List<string>();
         try
         {
-            string real = MacNative.Final(root ?? Root, out _);
-            if (!string.IsNullOrEmpty(real))
+            string real = RealRoot(root);
+            if (real != null)
                 foreach (string dir in Directory.GetDirectories(real))
                 {
                     string exe = ExeOf(Path.Combine(dir, AppName));
-                    if (Key.IsMatch(Path.GetFileName(dir)) && File.Exists(exe))
+                    string key = Path.GetFileName(dir);
+                    if (Key.IsMatch(key) && Matches(exe, key))
                         exes.Add(exe);
                 }
         }
@@ -84,14 +112,57 @@ static class MacHostCopy
         return exes;
     }
 
-    // What a host copy may be told at its start: only a program file of an app, as a full path.
-    public static string WindowFrom(string[] args, string own, string root = null)
+    // A host runs from a copy when its program file is below the folder of the copies, sound or not.
+    public static bool InCopyFolder(string exe, string root = null)
+    {
+        string real = MacNative.Final(root ?? Root, out _);
+        return exe != null && !string.IsNullOrEmpty(real) && exe.StartsWith(real + "/", StringComparison.Ordinal);
+    }
+
+    // The window a host copy serves: the program file in its start words, but only when that very program started this host
+    // (parent = the program file of the parent process, null when it is gone) and is this build of Chilli with a whole
+    // signature. Anybody can write start words; "open" and the like leave another program as the parent. null = refused.
+    public static string WindowFrom(string[] args, string own, string parent, string root = null)
     {
         if (!IsCopy(own, root))
             return null;
         string a = args.FirstOrDefault(x => x.StartsWith(WindowArgument, StringComparison.Ordinal));
-        string exe = a?.Substring(WindowArgument.Length);
-        return SafePath.IsLocalDrivePath(exe) && BundleOf(exe) != null && Path.GetFullPath(exe) == exe ? exe : null;
+        string exe = a?.Substring(WindowArgument.Length),
+            bundle = BundleOf(exe);
+        if (bundle == null || !SafePath.IsLocalDrivePath(exe) || Path.GetFullPath(exe) != exe || parent != exe)
+            return null;
+        string key = Path.GetFileName(Path.GetDirectoryName(BundleOf(own)));
+        return Matches(exe, key) && Signed(bundle) ? exe : null;
+    }
+
+    // the two places an app is installed into
+    public static string[] InstallExes(string home = null)
+    {
+        home = home ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        return new[] { ExeOf("/Applications/" + AppName), ExeOf(Path.Combine(home, "Applications", AppName)) };
+    }
+
+    // May this program file attach to a host that was started for the window "given"? That file itself, or, only when
+    // nothing is there any more (the app was moved), the app in one of the two places it is installed into.
+    public static bool Admits(string given, string exe, string[] installed = null)
+    {
+        return given != null && exe != null && (exe == given || !File.Exists(given) && (installed ?? InstallExes()).Contains(exe));
+    }
+
+    // what the start words of a host name as its window, or null
+    public static string GivenTo(string[] words)
+    {
+        return words?.FirstOrDefault(x => x.StartsWith(WindowArgument, StringComparison.Ordinal))?.Substring(WindowArgument.Length);
+    }
+
+    // why a window at another place cannot reach the sessions; the host is never stopped from here
+    public static string ElsewhereMessage(string host)
+    {
+        string app = BundleOf(host) ?? host;
+        return "the part that keeps your sessions running belongs to a Chilli at "
+            + app
+            + ". It was left running. Put the app back there, or open it from there, to reach your sessions"
+            + (app.Contains("/AppTranslocation/", StringComparison.Ordinal) ? " (or restart the Mac to end them)" : "");
     }
 
     // The program file to start the session host from, or null when no sound copy can be made (the host then starts from the
@@ -102,7 +173,8 @@ static class MacHostCopy
         {
             root = root ?? Root;
             string bundle = BundleOf(exe);
-            if (bundle == null)
+            // macOS runs a freshly downloaded app from a temporary place: nothing is made for a path that will be gone
+            if (bundle == null || exe.Contains("/AppTranslocation/", StringComparison.Ordinal))
                 return null;
             Os.PrivateDir(root);
             string key;
@@ -115,6 +187,9 @@ static class MacHostCopy
             Tidy(root, key);
             if (!Sound(dir, key))
             {
+                // a copy is never removed under a program that runs from it
+                if (Directory.Exists(dir) && InUse(dir))
+                    return null;
                 Remove(dir);
                 string made = Path.Combine(root, NewPrefix + Environment.ProcessId);
                 Remove(made);
@@ -141,14 +216,8 @@ static class MacHostCopy
             exe = ExeOf(copy);
         if (!File.Exists(exe) || new DirectoryInfo(dir).LinkTarget != null || new DirectoryInfo(copy).LinkTarget != null)
             return false;
-        using (var f = File.OpenRead(exe))
-            if (
-                !key.EndsWith(
-                    "-" + Convert.ToHexString(SHA256.HashData(f)).Substring(0, KeyHashChars).ToLowerInvariant(),
-                    StringComparison.Ordinal
-                )
-            )
-                return false;
+        if (!Matches(exe, key))
+            return false;
         return Signed(copy);
     }
 
@@ -162,8 +231,8 @@ static class MacHostCopy
     {
         try
         {
-            string real = MacNative.Final(root, out _);
-            if (string.IsNullOrEmpty(real))
+            string real = RealRoot(root);
+            if (real == null)
                 return;
             var running = RunningPrograms();
             if (running == null)
@@ -177,6 +246,14 @@ static class MacHostCopy
             }
         }
         catch { } // a copy stays one start longer
+    }
+
+    // does a program run from below this folder? Yes when that cannot be told.
+    static bool InUse(string dir)
+    {
+        string real = MacNative.Final(dir, out _);
+        var running = RunningPrograms();
+        return running == null || string.IsNullOrEmpty(real) || running.Any(p => p.StartsWith(real + "/", StringComparison.Ordinal));
     }
 
     // null = the list of processes could not be read

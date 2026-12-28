@@ -175,6 +175,8 @@ static class MacUpdateTests
                     && MacHostCopy.Prepare(program, "1.2.4", root) == null;
             }
         );
+        // the last call made room for another version: this one again
+        copy = MacHostCopy.Prepare(MacHostCopy.ExeOf(app), "1.2.3", root);
         T(
             "host copy: only the exact place counts",
             () =>
@@ -191,11 +193,120 @@ static class MacUpdateTests
             {
                 string window = MacHostCopy.ExeOf(app),
                     word = MacHostCopy.WindowArgument + window;
-                return MacHostCopy.WindowFrom(new[] { "--daemon", word }, copy, root) == window
-                    && MacHostCopy.WindowFrom(new[] { "--daemon", word }, window, root) == null
-                    && MacHostCopy.WindowFrom(new[] { "--daemon" }, copy, root) == null
-                    && MacHostCopy.WindowFrom(new[] { MacHostCopy.WindowArgument + program }, copy, root) == null
-                    && MacHostCopy.WindowFrom(new[] { word.Replace("/Contents/", "/../x.app/Contents/") }, copy, root) == null;
+                return MacHostCopy.WindowFrom(new[] { "--daemon", word }, copy, window, root) == window
+                    && MacHostCopy.WindowFrom(new[] { "--daemon", word }, window, window, root) == null
+                    && MacHostCopy.WindowFrom(new[] { "--daemon" }, copy, window, root) == null
+                    && MacHostCopy.WindowFrom(new[] { MacHostCopy.WindowArgument + program }, copy, program, root) == null
+                    && MacHostCopy.WindowFrom(new[] { word.Replace("/Contents/", "/../x.app/Contents/") }, copy, window, root) == null;
+            }
+        );
+        T(
+            "host copy: start words are refused when that program did not start the host, or its parent is gone",
+            () =>
+            {
+                var words = new[] { "--daemon", MacHostCopy.WindowArgument + MacHostCopy.ExeOf(app) };
+                return MacHostCopy.WindowFrom(words, copy, "/sbin/launchd", root) == null
+                    && MacHostCopy.WindowFrom(words, copy, program, root) == null
+                    && MacHostCopy.WindowFrom(words, copy, null, root) == null;
+            }
+        );
+        T(
+            "host copy: a parent that is not this build, or whose app was changed, is refused",
+            () =>
+            {
+                string other = App(Fresh(), "1.2.3", "com.example.evil"),
+                    changed = App(Fresh(), "1.2.3");
+                File.WriteAllText(Path.Combine(changed, "Contents", "Resources", "added"), "x");
+                return new[] { other, changed }.All(x =>
+                    MacHostCopy.WindowFrom(new[] { MacHostCopy.WindowArgument + MacHostCopy.ExeOf(x) }, copy, MacHostCopy.ExeOf(x), root)
+                    == null
+                );
+            }
+        );
+        T(
+            "host copy: started by a program that its words do not name, it ends at once",
+            () =>
+            {
+                // the real start of a host copy is in tests/test-mac-update.js; here only the place rule
+                return MacHostCopy.InCopyFolder(copy, root)
+                    && !MacHostCopy.InCopyFolder(MacHostCopy.ExeOf(app), root)
+                    && !MacHostCopy.InCopyFolder(root + "x/Chilli", root);
+            }
+        );
+        T(
+            "host copy: the installed app counts only when the window's file is gone",
+            () =>
+            {
+                string given = MacHostCopy.ExeOf(App(Fresh(), "1.2.3")),
+                    installed = MacHostCopy.ExeOf(App(Fresh(), "1.2.3")),
+                    elsewhere = MacHostCopy.ExeOf(App(Fresh(), "1.2.3"));
+                var places = new[] { installed };
+                bool before = MacHostCopy.Admits(given, given, places) && !MacHostCopy.Admits(given, installed, places);
+                File.Delete(given);
+                return before
+                    && MacHostCopy.Admits(given, installed, places)
+                    && !MacHostCopy.Admits(given, elsewhere, places)
+                    && !MacHostCopy.Admits(null, installed, places)
+                    && MacHostCopy
+                        .InstallExes("/h")
+                        .SequenceEqual(
+                            new[]
+                            {
+                                "/Applications/Chilli Terminal.app/Contents/MacOS/Chilli",
+                                "/h/Applications/Chilli Terminal.app/Contents/MacOS/Chilli",
+                            }
+                        );
+            }
+        );
+        T(
+            "host copy: none for an app that macOS runs from a temporary place",
+            () =>
+            {
+                string moved = App(Directory.CreateDirectory(Fresh() + "/AppTranslocation/x").FullName, "1.2.3"),
+                    other = Path.Combine(Fresh(), "host.noindex");
+                return MacHostCopy.Prepare(MacHostCopy.ExeOf(moved), "1.2.3", other) == null && !Directory.Exists(other);
+            }
+        );
+        T(
+            "host copy: a linked folder of copies is not trusted",
+            () =>
+            {
+                string link = Path.Combine(Fresh(), "host.noindex");
+                Directory.CreateSymbolicLink(link, root);
+                return !MacHostCopy.IsCopy(copy, link)
+                    && MacHostCopy.Exes(link).Count == 0
+                    && MacHostCopy.Prepare(MacHostCopy.ExeOf(app), "1.2.3", link) == null;
+            }
+        );
+        T(
+            "host copy: a program that does not fit the name of its folder is not trusted",
+            () =>
+            {
+                string dir = Path.Combine(root, "1.2.3-" + new string('0', 32)),
+                    fake = App(Directory.CreateDirectory(dir).FullName, "1.2.3");
+                bool refused =
+                    !MacHostCopy.IsCopy(MacHostCopy.ExeOf(fake), root) && !MacHostCopy.Exes(root).Contains(MacHostCopy.ExeOf(fake));
+                Directory.Delete(dir, true);
+                return refused;
+            }
+        );
+        T(
+            "host copy: a changed copy that a program runs from is left, and none is used",
+            () =>
+            {
+                var running = Start(copy);
+                try
+                {
+                    string extra = Path.Combine(MacHostCopy.BundleOf(copy), "Contents", "Resources", "added");
+                    File.WriteAllText(extra, "x");
+                    bool left = MacHostCopy.Prepare(MacHostCopy.ExeOf(app), "1.2.3", root) == null && File.Exists(extra);
+                    File.Delete(extra);
+                    return left && !running.HasExited;
+                }
+                finally
+                {
+                    Stop(running);
+                }
             }
         );
         T(
@@ -320,12 +431,12 @@ static class MacUpdateTests
             () =>
             {
                 string app = App(Fresh(), "1.0.0"),
-                    staged = MacUpdate.Stage(Zipped(App(Fresh(), "2.0.0")), app, "2.0.0", out bool current);
-                MacUpdate.Replace(app, staged, "2.0.0");
+                    staged = MacUpdate.Stage(Zipped(App(Fresh(), "2.0.0")), app, "2.0.0", out bool current, out string digest);
+                MacUpdate.Replace(app, staged, "2.0.0", digest);
                 bool up = current && Said(app) == "2.0.0" && Said(staged) == "1.0.0";
                 MacUpdate.Tidy(app);
-                staged = MacUpdate.Stage(Zipped(App(Fresh(), "1.0.0")), app, "1.0.0", out _);
-                MacUpdate.Replace(app, staged, "1.0.0");
+                staged = MacUpdate.Stage(Zipped(App(Fresh(), "1.0.0")), app, "1.0.0", out _, out digest);
+                MacUpdate.Replace(app, staged, "1.0.0", digest);
                 return up && Said(app) == "1.0.0" && !Throws(() => MacUpdate.Check(app, "1.0.0"));
             }
         );
@@ -334,7 +445,7 @@ static class MacUpdateTests
             () =>
             {
                 string app = App(Fresh(), "1.0.0");
-                return Throws(() => MacUpdate.Stage(Zipped(App(Fresh(), "2.0.1")), app, "2.0.0", out _))
+                return Throws(() => MacUpdate.Stage(Zipped(App(Fresh(), "2.0.1")), app, "2.0.0", out _, out _))
                     && Said(app) == "1.0.0"
                     && !Directory.Exists(Path.Combine(Path.GetDirectoryName(app), MacUpdate.StageName));
             }
@@ -344,9 +455,87 @@ static class MacUpdateTests
             () =>
             {
                 string app = App(Fresh(), "1.0.0"),
-                    staged = MacUpdate.Stage(Zipped(App(Fresh(), "2.0.0")), app, "2.0.0", out _);
+                    staged = MacUpdate.Stage(Zipped(App(Fresh(), "2.0.0")), app, "2.0.0", out _, out string digest);
                 File.WriteAllText(Path.Combine(staged, "Contents", "Resources", "version.txt"), "evil");
-                return Throws(() => MacUpdate.Replace(app, staged, "2.0.0")) && Said(app) == "1.0.0";
+                return Throws(() => MacUpdate.Replace(app, staged, "2.0.0", digest)) && Said(app) == "1.0.0";
+            }
+        );
+        T(
+            "replace: a download signed again after its check is not put in",
+            () =>
+            {
+                string app = App(Fresh(), "1.0.0"),
+                    staged = MacUpdate.Stage(Zipped(App(Fresh(), "2.0.0")), app, "2.0.0", out _, out string digest);
+                // another program with a whole signature of its own
+                File.Copy("/usr/bin/true", MacHostCopy.ExeOf(staged), true);
+                Sh("/usr/bin/codesign", "-f", "-s", "-", staged);
+                return MacUpdate.Check(staged, "2.0.0")
+                    && Throws(() => MacUpdate.Replace(app, staged, "2.0.0", digest))
+                    && Said(app) == "1.0.0";
+            }
+        );
+        T(
+            "replace: a session started before or during the swap stops an older version",
+            () =>
+            {
+                string app = App(Fresh(), "2.0.0"),
+                    staged = MacUpdate.Stage(Zipped(App(Fresh(), "1.0.0")), app, "1.0.0", out _, out string digest);
+                int asked = 0;
+                bool before = Throws(() => MacUpdate.Replace(app, staged, "1.0.0", digest, () => false)) && Said(app) == "2.0.0";
+                bool during = Throws(() => MacUpdate.Replace(app, staged, "1.0.0", digest, () => ++asked == 1));
+                return before && during && asked == 2 && Said(app) == "2.0.0" && Said(staged) == "1.0.0";
+            }
+        );
+        T(
+            "idle: only when the list is there, holds this window and the host, and nothing is or may be its child",
+            () =>
+            {
+                (int, int)[] none = { (10, 1), (20, 10), (30, 1) };
+                return MacUpdate.Idle(none, 10, 30)
+                    && !MacUpdate.Idle(null, 10, 30)
+                    && !MacUpdate.Idle(new (int, int)[0], 10, 30)
+                    && !MacUpdate.Idle(none, 11, 30)
+                    && !MacUpdate.Idle(none, 10, 31)
+                    && !MacUpdate.Idle(none, 10, 0)
+                    && !MacUpdate.Idle(new[] { (10, 1), (30, 1), (40, 30) }, 10, 30)
+                    && !MacUpdate.Idle(new[] { (10, 1), (30, 1), (40, -1) }, 10, 30);
+            }
+        );
+        T(
+            "idle: the list of this Mac names every parent, and a child counts",
+            () =>
+            {
+                var waits = Start(program);
+                try
+                {
+                    var all = MacNative.Parents();
+                    return all.Contains((waits.Id, Environment.ProcessId))
+                        && all.All(p => p.Parent >= 0)
+                        && MacUpdate.Idle(all, Environment.ProcessId, waits.Id)
+                        && !MacUpdate.Idle(all, waits.Id, Environment.ProcessId);
+                }
+                finally
+                {
+                    Stop(waits);
+                }
+            }
+        );
+        T(
+            "cancel: a closing that was not carried out ends the update",
+            () =>
+            {
+                MacUpdate.CloseWatch New() => new MacUpdate.CloseWatch();
+                var direct = New();
+                var answered = New();
+                var later = New();
+                var again = New();
+                return direct.Stays(false, false)
+                    && answered.Stays(true, false)
+                    && answered.Stays(false, true)
+                    && later.Stays(true, false)
+                    && !later.Stays(false, false)
+                    && again.Stays(true, false)
+                    && !again.Stays(true, false);
             }
         );
         T(
@@ -354,12 +543,12 @@ static class MacUpdateTests
             () =>
             {
                 string app = App(Fresh(), "1.0.0"),
-                    staged = MacUpdate.Stage(Zipped(App(Fresh(), "2.0.0")), app, "2.0.0", out _);
+                    staged = MacUpdate.Stage(Zipped(App(Fresh(), "2.0.0")), app, "2.0.0", out _, out string digest);
                 var host = Start(MacHostCopy.ExeOf(app), "--daemon");
                 try
                 {
                     return MacUpdate.ProcessRefusal(app)?.Contains("Quit and End All Sessions") == true
-                        && Throws(() => MacUpdate.Replace(app, staged, "2.0.0"))
+                        && Throws(() => MacUpdate.Replace(app, staged, "2.0.0", digest))
                         && Said(app) == "1.0.0"
                         && !host.HasExited;
                 }

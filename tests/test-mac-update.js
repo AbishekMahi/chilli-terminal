@@ -169,6 +169,22 @@ async function main() {
     host = hosts()[0];
   ok("the session host runs from its own copy", !!host && host.line.includes("/data/local/host.noindex/"), host?.line);
 
+  // ---- a host copy takes a window only from the program that started it ----
+  const copyIn = path.join(root, "data3", "local", "host.noindex");
+  run("/bin/mkdir", "-p", copyIn);
+  run("/usr/bin/ditto", path.join(root, "data/local/host.noindex"), copyIn);
+  const inside = fs.readdirSync(copyIn)[0];
+  const forged = cp.spawnSync(
+    path.join(copyIn, inside, "Chilli Terminal.app/Contents/MacOS/Chilli"),
+    ["--daemon", "--window=" + exe],
+    {
+      env: { ...env, CHILLI_PROFILE: "macupdate3", CHILLI_DATA_DIR: path.join(root, "data3") },
+      timeout: 20000,
+      windowsHide: true,
+    },
+  );
+  ok("a host copy started by another program ends at once", forged.status === 2, forged.status);
+
   // ---- a download that does not match its checksum ----
   const sums = path.join(feed, "v" + b, "SHA256SUMS.txt"),
     good = fs.readFileSync(sums, "utf8");
@@ -217,6 +233,32 @@ async function main() {
     !!(await until(() => fs.readdirSync(path.join(root, "data/local/host.noindex")).length === 1)),
   );
   ok("no chip any more", !!(await page("!document.querySelector('#cHost')")));
+
+  // ---- the app is moved while the sessions live ----
+  await ev("CLOSE").catch(() => {});
+  await until(() => !windows().length);
+  const moved = path.join(root, "moved", "Chilli Terminal.app"),
+    kept = hosts()[0].pid,
+    shells = () =>
+      run("/bin/ps", "-axo", "pid=,ppid=")
+        .split("\n")
+        .map(l => l.trim().split(/\s+/))
+        .filter(c => +c[1] === kept)
+        .map(c => c[0])
+        .join(),
+    before = shells();
+  fs.mkdirSync(path.dirname(moved));
+  fs.renameSync(app, moved);
+  cp.spawn(path.join(moved, "Contents/MacOS/Chilli"), ["--cwd", work], { env, stdio: "ignore", windowsHide: true });
+  const told = await page("document.body.innerText.match(/Could not start the part[^\\n]*/)?.[0]??null", 60000);
+  ok("a moved app is told where its sessions are", !!told && told.includes(path.dirname(app)), told);
+  await sleep(3000);
+  // ("Finish update" ended the counting command: the new host has a new shell)
+  ok(
+    "and the session host and its shell were left running",
+    hosts().some(p => p.pid === kept) && shells() === before && before !== "",
+    [before, shells()],
+  );
 }
 
 main()

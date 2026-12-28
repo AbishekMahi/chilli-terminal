@@ -77,8 +77,15 @@ sealed class DaemonClient
     {
         var facts = PipeTrust.Read(p);
         image = facts.Image;
-        string expected = MacHostCopy.IsCopy(image) ? image : MacNative.PathOf(Environment.ProcessId),
-            why = PipeTrust.Check(facts, WindowsIdentity.GetCurrent().User, expected);
+        bool copy = MacHostCopy.IsCopy(image);
+        string own = MacNative.PathOf(Environment.ProcessId),
+            why = PipeTrust.Check(facts, WindowsIdentity.GetCurrent().User, copy ? image : own);
+        // the app was moved while its sessions live: say so instead of losing the connection again and again
+        string given = copy ? MacHostCopy.GivenTo(MacNative.Words((int)(facts.Pid ?? 0))) : null;
+        if (why == null && given != null && !MacHostCopy.Admits(given, own))
+            why = MacHostCopy.ElsewhereMessage(given);
+        else if (why != null && !copy && MacHostCopy.BundleOf(image) != null && image != own)
+            why = MacHostCopy.ElsewhereMessage(image);
         if (why != null)
             LastError = why;
         return why == null;

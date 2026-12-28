@@ -160,10 +160,15 @@ static class PipeTrust
     }
 
     // stricter than on Windows: the window must be exactly the program file this session host was started by. A host runs
-    // from a copy of the app (MacHostCopy.cs) and is told that file once, at its start; an update replaces it in place.
+    // from a copy of the app (MacHostCopy.cs) and learns that file once, at its start; an update replaces it in place. Only
+    // when that file is gone (the app was moved) the installed app counts too (MacHostCopy.Admits).
     public static string CheckWindowClient(Facts f, SecurityIdentifier me)
     {
-        return Check(f, me, MacHostCopy.WindowExe ?? MacNative.PathOf(Environment.ProcessId));
+        string given = MacHostCopy.WindowExe,
+            expected = given == null ? MacNative.PathOf(Environment.ProcessId)
+            : MacHostCopy.Admits(given, f?.Image) ? f.Image
+            : given;
+        return Check(f, me, expected);
     }
 #else
     public static Facts Read(NamedPipeClientStream p)
