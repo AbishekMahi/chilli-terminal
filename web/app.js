@@ -867,7 +867,6 @@ function route(o) {
       break;
     }
     case "ls": {
-      if (window.Gallery) Gallery.listed(o);
       // a machine that is not connected: the explorer shows a button to connect
       if (o.kind === "ask") {
         if (o.path === EX.root || (EX.root && o.path.startsWith(EX.root))) {
@@ -876,6 +875,7 @@ function route(o) {
         }
         break;
       }
+      if (window.Gallery) Gallery.listed(o);
       const j = JSON.stringify(o.items),
         same = EX.cache[o.path] && EX.sig[o.path] === j;
       EX.sig[o.path] = j;
