@@ -38,6 +38,10 @@ static class MacTests
             Watch(T, tmp);
             Trust(T, tmp);
             Seal(T, tmp);
+            SshLinks(T);
+            Handed(T, tmp);
+            Waiting(T);
+            Default(T, tmp);
         }
         finally
         {
@@ -47,6 +51,201 @@ static class MacTests
             }
             catch { }
         }
+    }
+
+    static void SshLinks(Action<string, Func<bool>> T)
+    {
+        string Args(string url) => SshLink.Parse(url) is { } l ? string.Join(" ", l.Arguments()) : null;
+        T("ssh: a host", () => Args("ssh://box.example.com") == "-- box.example.com");
+        T("ssh: user and port", () => Args("SSH://me@10.0.0.2:2222/") == "-p 2222 -l me -- 10.0.0.2");
+        T("ssh: IPv6", () => Args("ssh://[fe80::1]:22") == "-p 22 -- fe80::1");
+        T("ssh: the command is a list, nothing to quote", () =>
+            MacShell.Direct("/usr/bin/ssh", SshLink.Parse("ssh://me@h").Arguments()) == "[\"/usr/bin/ssh\",\"-l\",\"me\",\"--\",\"h\"]"
+        );
+        foreach (
+            var bad in new[]
+            {
+                null,
+                "",
+                "ssh://",
+                "ssh://-oProxyCommand=calc",
+                "ssh://-oProxyCommand=x@host",
+                "ssh://me@-host",
+                "ssh://-l@host",
+                "ssh://me:secret@host",
+                "ssh://me:@host",
+                "ssh://a@b@host",
+                "ssh://@host",
+                "ssh://host/path",
+                "ssh://host//",
+                "ssh://host?proxy=x",
+                "ssh://host#x",
+                "ssh://ho st",
+                "ssh://ho%20st",
+                "ssh://%2doption",
+                "ssh://host;id",
+                "ssh://host`id`",
+                "ssh://$(id)@host",
+                "ssh://me|x@host",
+                "ssh://host\n",
+                "ssh://host\0x",
+                "ssh://ho\u202est",
+                "ssh://h\u00f6st",
+                "ssh://host\\x",
+                "ssh://host:0",
+                "ssh://host:65536",
+                "ssh://host:-1",
+                "ssh://host:22a",
+                "ssh://host:",
+                "ssh://[fe80::1%en0]",
+                "ssh://[1.2.3.4]",
+                "ssh://[::g]",
+                "ssh:host",
+                "ssh:/host",
+                "sftp://host",
+                " ssh://host",
+                "ssh://" + new string('a', 600),
+            }
+        )
+            T("ssh refused: " + TextClean.Clean(bad, 40), () => SshLink.Parse(bad) == null);
+    }
+
+    static void Handed(Action<string, Func<bool>> T, string tmp)
+    {
+        string Make(string name, bool runs)
+        {
+            string f = Path.Combine(tmp, name);
+            File.WriteAllText(f, "#!/bin/sh\n");
+            File.SetUnixFileMode(
+                f,
+                runs ? UnixFileMode.UserRead | UnixFileMode.UserExecute | UnixFileMode.UserWrite : UnixFileMode.UserRead
+            );
+            return f;
+        }
+        HandedKind? Kind(string f) => HandedFile.Look(f)?.Kind;
+        string command = Make("it's here.command", true),
+            program = Make("program", true),
+            downloaded = Make("got.tool", true),
+            link = Path.Combine(tmp, "link.txt");
+        Sh("/usr/bin/xattr", "-w", "com.apple.quarantine", "0083;00000000;Safari;", downloaded);
+        File.CreateSymbolicLink(link, downloaded);
+        T("handed: a command file runs after a yes", () => Kind(command) == HandedKind.Run);
+        T("handed: a program without an ending too", () => Kind(program) == HandedKind.Run);
+        T("handed: a command file without the mark", () => Kind(Make("plain.command", false)) == HandedKind.NotMarked);
+        T("handed: a download is never run", () => Kind(downloaded) == HandedKind.Downloaded);
+        T("handed: nor through a link", () => Kind(link) == HandedKind.Downloaded);
+        T("handed: a shell script stays a file to read", () => Kind(Make("build.sh", true)) == null);
+        T("handed: a plain file without an ending", () => Kind(Make("README", false)) == null);
+        T("handed: a folder, and nothing", () => Kind(tmp) == null && Kind(Path.Combine(tmp, "no.command")) == null);
+        T("handed: a path with a quote or a new line", () =>
+            Kind(Make("a\"b.command", true)) == null && Kind(Make("a\nb.command", true)) == null
+        );
+        string named = Path.Combine(tmp, "named.command");
+        File.CreateSymbolicLink(named, Make("real.sh", true));
+        T("handed: a command link to another file is the same when looked at again", () =>
+            HandedFile.Look(named) is { } l && HandedFile.Look(l.Given) == l
+        );
+        T("handed: the stamp changes with the file", () =>
+        {
+            var before = HandedFile.Look(command);
+            File.AppendAllText(command, "echo more\n");
+            return before != HandedFile.Look(command);
+        });
+    }
+
+    static void Waiting(Action<string, Func<bool>> T)
+    {
+        Question Q(string key, bool own = false) => new Question(key, "", "", "", null, own);
+        T("questions: at most three wait", () =>
+        {
+            var w = new Questions();
+            return w.Add(Q("1"), 0) && w.Add(Q("2"), 0) && w.Add(Q("3"), 0) && !w.Add(Q("4"), 0) && w.First.Key == "1";
+        });
+        T("questions: the same one once", () =>
+        {
+            var w = new Questions();
+            w.Add(Q("1"), 0);
+            w.Add(Q("1"), 0);
+            w.Done();
+            return w.First == null;
+        });
+        T("questions: at most ten a minute", () =>
+        {
+            var w = new Questions();
+            int taken = 0;
+            for (int i = 0; i < 100; i++, w.Done())
+                if (w.Add(Q("k" + i), i))
+                    taken++;
+            return taken == Questions.PerMinute && w.Add(Q("later"), 70000);
+        });
+        T("questions: one refusal message in five seconds", () =>
+        {
+            var w = new Questions();
+            return w.MayWarn(0) && !w.MayWarn(4999) && w.MayWarn(5000);
+        });
+        T("questions: your own click is not crowded out", () =>
+        {
+            var w = new Questions();
+            for (int i = 0; i < 20; i++)
+                w.Add(Q("k" + i), 0);
+            return w.Add(Q("mine", true), 0);
+        });
+    }
+
+    sealed class FakeApps : IDefaultApps
+    {
+        public readonly Dictionary<string, string> Now = new Dictionary<string, string>();
+        public string Refuse; // setting this app fails
+
+        public string Get(string what) => Now.GetValueOrDefault(what);
+
+        public System.Threading.Tasks.Task<string> Set(string what, string app)
+        {
+            if (app == Refuse)
+                return System.Threading.Tasks.Task.FromResult("no");
+            Now[what] = app;
+            return System.Threading.Tasks.Task.FromResult<string>(null);
+        }
+
+        public string Name(string app) => app;
+    }
+
+    static void Default(Action<string, Func<bool>> T, string tmp)
+    {
+        const string Me = "me.app",
+            Other = "other.app";
+        string file = Path.Combine(tmp, "default-terminal.json"),
+            command = DefaultTerminal.What[0],
+            program = DefaultTerminal.What[1];
+        var apps = new FakeApps();
+        apps.Now[command] = Other;
+        var d = new DefaultTerminal(apps, Me, file);
+        T("default: not at first", () => d.State() == "no" && d.BackName() == DefaultTerminal.Terminal);
+        string both = Other + " and " + DefaultTerminal.Terminal;
+        T("default: all of it", () => d.Make().Result == null && d.State() == "yes" && d.BackName() == both);
+        T("default: a second time keeps the way back", () => d.Make().Result == null && d.BackName() == both);
+        T("default: back, to Terminal where there was none", () =>
+            d.Back().Result == null && apps.Now[command] == Other && apps.Now[program] == DefaultTerminal.Terminal
+        );
+        T("default: a later choice of the user stays", () =>
+        {
+            d.Make().Wait();
+            apps.Now[program] = "later.app";
+            bool part = d.State() == "part";
+            d.Back().Wait();
+            return part && apps.Now[program] == "later.app";
+        });
+        T("default: an old app that is gone gives Terminal", () =>
+        {
+            d.Make().Wait();
+            apps.Refuse = Other;
+            return d.Back().Result == null && apps.Now[command] == DefaultTerminal.Terminal;
+        });
+        T("default: a bad saved file means Terminal", () =>
+        {
+            File.WriteAllText(file, "{\"" + command + "\":\"../../x y\"}");
+            return d.BackName() == DefaultTerminal.Terminal;
+        });
     }
 
     static void Quote(Action<string, Func<bool>> T)
@@ -102,103 +301,86 @@ static class MacTests
                     )
                     .WaitForExit();
             };
-            T(
-                "pipe: a leftover file nobody listens on does not block the next start",
-                () =>
+            T("pipe: a leftover file nobody listens on does not block the next start", () =>
+            {
+                leave();
+                if (!File.Exists(pn))
+                    return false;
+                using (first())
+                    return File.Exists(pn);
+            });
+            T("pipe: one that is in use is never taken over", () =>
+            {
+                File.Delete(pn);
+                using (first())
                 {
-                    leave();
-                    if (!File.Exists(pn))
+                    try
+                    {
+                        first().Dispose();
                         return false;
-                    using (first())
+                    }
+                    catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                    {
                         return File.Exists(pn);
+                    }
                 }
-            );
-            T(
-                "pipe: one that is in use is never taken over",
-                () =>
+            });
+            T("pipe: a caller between two instances is answered by the next one", () =>
+            {
+                string gap = Path.Combine(pd, "g.ui");
+                Func<System.IO.Pipes.NamedPipeServerStream> make = () =>
+                    MacPipeServer.Create(
+                        gap,
+                        System.IO.Pipes.PipeDirection.InOut,
+                        1,
+                        System.IO.Pipes.PipeTransmissionMode.Byte,
+                        System.IO.Pipes.PipeOptions.Asynchronous,
+                        0,
+                        0,
+                        null
+                    );
+                var only = make();
+                using (var caller = new System.IO.Pipes.NamedPipeClientStream(".", gap, System.IO.Pipes.PipeDirection.InOut))
                 {
-                    File.Delete(pn);
-                    using (first())
+                    caller.Connect(3000); // in the queue: nobody has taken it yet
+                    only.Dispose();
+                    using (var next = make())
                     {
-                        try
-                        {
-                            first().Dispose();
+                        if (!next.WaitForConnectionAsync().Wait(3000))
                             return false;
-                        }
-                        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
-                        {
-                            return File.Exists(pn);
-                        }
+                        next.WriteByte(7);
+                        return caller.ReadByte() == 7;
                     }
                 }
-            );
-            T(
-                "pipe: a caller between two instances is answered by the next one",
-                () =>
-                {
-                    string gap = Path.Combine(pd, "g.ui");
-                    Func<System.IO.Pipes.NamedPipeServerStream> make = () =>
-                        MacPipeServer.Create(
-                            gap,
-                            System.IO.Pipes.PipeDirection.InOut,
-                            1,
-                            System.IO.Pipes.PipeTransmissionMode.Byte,
-                            System.IO.Pipes.PipeOptions.Asynchronous,
-                            0,
-                            0,
-                            null
-                        );
-                    var only = make();
-                    using (var caller = new System.IO.Pipes.NamedPipeClientStream(".", gap, System.IO.Pipes.PipeDirection.InOut))
-                    {
-                        caller.Connect(3000); // in the queue: nobody has taken it yet
-                        only.Dispose();
-                        using (var next = make())
-                        {
-                            if (!next.WaitForConnectionAsync().Wait(3000))
-                                return false;
-                            next.WriteByte(7);
-                            return caller.ReadByte() == 7;
-                        }
-                    }
-                }
-            );
-            T(
-                "pipe: a normal file of that name stays",
-                () =>
-                {
-                    File.Delete(pn); // the socket stays while the program that made it runs
-                    File.WriteAllText(pn, "mine");
-                    return !MacPipeServer.DropLeftover(pn) && File.ReadAllText(pn) == "mine";
-                }
-            );
+            });
+            T("pipe: a normal file of that name stays", () =>
+            {
+                File.Delete(pn); // the socket stays while the program that made it runs
+                File.WriteAllText(pn, "mine");
+                return !MacPipeServer.DropLeftover(pn) && File.ReadAllText(pn) == "mine";
+            });
             try
             {
                 Directory.Delete(pd, true);
             }
             catch { }
         }
-        T(
-            "command list only",
-            () =>
+        T("command list only", () =>
+        {
+            try
             {
-                try
-                {
-                    MacShell.Parse("/bin/sh -c id", new List<string>(), new Dictionary<string, string>());
-                    return false;
-                }
-                catch (ArgumentException)
-                {
-                    return true;
-                }
+                MacShell.Parse("/bin/sh -c id", new List<string>(), new Dictionary<string, string>());
+                return false;
             }
-        );
-        T(
-            "ssh line is a list",
-            () =>
-                SshArgs.Line("/usr/bin/ssh", new[] { "-o", "a b\"c" }) is string l
-                && l.StartsWith("[")
-                && System.Text.Json.JsonSerializer.Deserialize<string[]>(l).SequenceEqual(new[] { "/usr/bin/ssh", "-o", "a b\"c" })
+            catch (ArgumentException)
+            {
+                return true;
+            }
+        });
+        T("ssh line is a list", () =>
+            SshArgs.Line("/usr/bin/ssh", new[] { "-o", "a b\"c" }) is string l
+            && l.StartsWith("[")
+            && System.Text.Json.JsonSerializer.Deserialize<string[]>(l).SequenceEqual(new[] { "/usr/bin/ssh", "-o", "a b\"c" })
         );
     }
 
@@ -210,72 +392,53 @@ static class MacTests
         Directory.CreateDirectory(sub);
         Directory.CreateDirectory(ab);
         File.CreateSymbolicLink(Path.Combine(a, "out"), ab);
-        T(
-            "inside",
-            () =>
-                UiAgentCore.Inside(sub, a)
-                && UiAgentCore.Inside(a + "/", a)
-                && !UiAgentCore.Inside(ab, a)
-                && !UiAgentCore.Inside(sub + "/../../ab", a)
-                && !UiAgentCore.Inside(a.ToUpperInvariant() + "/sub", a)
+        T("inside", () =>
+            UiAgentCore.Inside(sub, a)
+            && UiAgentCore.Inside(a + "/", a)
+            && !UiAgentCore.Inside(ab, a)
+            && !UiAgentCore.Inside(sub + "/../../ab", a)
+            && !UiAgentCore.Inside(a.ToUpperInvariant() + "/sub", a)
         );
-        T(
-            "no link below",
-            () =>
-                UiAgentCore.NoLinkBelow(sub, a)
-                && !UiAgentCore.NoLinkBelow(Path.Combine(a, "out"), a)
-                && !UiAgentCore.NoLinkBelow(Path.Combine(a, "missing"), a)
+        T("no link below", () =>
+            UiAgentCore.NoLinkBelow(sub, a)
+            && !UiAgentCore.NoLinkBelow(Path.Combine(a, "out"), a)
+            && !UiAgentCore.NoLinkBelow(Path.Combine(a, "missing"), a)
         );
-        T(
-            "fixed drive",
-            () =>
-                UiAgentCore.FixedDrive(a)
-                && !UiAgentCore.FixedDrive(Path.Combine(a, "missing"))
-                && !UiAgentCore.FixedDrive("/net/x")
-                && !UiAgentCore.FixedDrive("relative")
+        T("fixed drive", () =>
+            UiAgentCore.FixedDrive(a)
+            && !UiAgentCore.FixedDrive(Path.Combine(a, "missing"))
+            && !UiAgentCore.FixedDrive("/net/x")
+            && !UiAgentCore.FixedDrive("relative")
         );
         string id1 = "",
             id2 = "";
-        T(
-            "real path: link followed, id stays",
-            () =>
-                GitTrust.Final(Path.Combine(a, "out"), out id1) == ab && GitTrust.Final(ab, out id2) == ab && id1 == id2 && id1.Length > 34
+        T("real path: link followed, id stays", () =>
+            GitTrust.Final(Path.Combine(a, "out"), out id1) == ab && GitTrust.Final(ab, out id2) == ab && id1 == id2 && id1.Length > 34
         );
-        T(
-            "real path: another folder, another id",
-            () =>
-            {
-                GitTrust.Final(a, out string x);
-                return x != id1;
-            }
-        );
-        T(
-            "real path: a replaced folder has another id",
-            () =>
-            {
-                Directory.Move(ab, ab + "2");
-                Directory.CreateDirectory(ab);
-                GitTrust.Final(ab, out string x);
-                return x != id1;
-            }
-        );
-        T(
-            "real path: letter case is the real one",
-            () =>
-            {
-                string f = GitTrust.Final(Path.Combine(tmp, "A"), out _);
-                return f == null || f == a;
-            }
-        );
+        T("real path: another folder, another id", () =>
+        {
+            GitTrust.Final(a, out string x);
+            return x != id1;
+        });
+        T("real path: a replaced folder has another id", () =>
+        {
+            Directory.Move(ab, ab + "2");
+            Directory.CreateDirectory(ab);
+            GitTrust.Final(ab, out string x);
+            return x != id1;
+        });
+        T("real path: letter case is the real one", () =>
+        {
+            string f = GitTrust.Final(Path.Combine(tmp, "A"), out _);
+            return f == null || f == a;
+        });
         T("real path: no folder", () => GitTrust.Final(Path.Combine(tmp, "none"), out _) == null);
         File.WriteAllText(Path.Combine(tmp, "x.output"), "1");
-        T(
-            "background output",
-            () =>
-                ActivityTail.IsAllowedOutputPath(tmp + "/x.output", tmp)
-                && !ActivityTail.IsAllowedOutputPath(tmp + "/../x.output", tmp)
-                && !ActivityTail.IsAllowedOutputPath(tmp + "x/y.output", tmp)
-                && !ActivityTail.IsAllowedOutputPath(tmp + "/x.txt", tmp)
+        T("background output", () =>
+            ActivityTail.IsAllowedOutputPath(tmp + "/x.output", tmp)
+            && !ActivityTail.IsAllowedOutputPath(tmp + "/../x.output", tmp)
+            && !ActivityTail.IsAllowedOutputPath(tmp + "x/y.output", tmp)
+            && !ActivityTail.IsAllowedOutputPath(tmp + "/x.txt", tmp)
         );
         T("watch plan", () => WatchPlan.Wanted(new[] { "/a/", "/a", "//h/x", "rel", "/", "/net/h" }, 9).SequenceEqual(new[] { "/a", "/" }));
         foreach (
@@ -327,27 +490,20 @@ static class MacTests
         Directory.CreateDirectory(r + "/sub");
         string why = null;
         GitTrust.Repo repo = null;
-        T(
-            "git: not allowed = nothing runs",
-            () => GitSafe.Status(r, _ => false, out why, out repo) == null && why == "ask" && repo.Top == r && !File.Exists(hit)
+        T("git: not allowed = nothing runs", () =>
+            GitSafe.Status(r, _ => false, out why, out repo) == null && why == "ask" && repo.Top == r && !File.Exists(hit)
         );
-        T(
-            "git: status in an allowed folder, from a subfolder",
-            () =>
-            {
-                string o = GitSafe.Status(r + "/sub", _ => true, out why, out repo);
-                return o != null && GitSafe.Entries(o).Any(e => e.path == "a.txt" && e.s == "M");
-            }
-        );
+        T("git: status in an allowed folder, from a subfolder", () =>
+        {
+            string o = GitSafe.Status(r + "/sub", _ => true, out why, out repo);
+            return o != null && GitSafe.Entries(o).Any(e => e.path == "a.txt" && e.s == "M");
+        });
         T("git: no program of the repository ran", () => !File.Exists(hit));
-        T(
-            "git: two reads give the same id",
-            () =>
-            {
-                GitTrust.Find(r, out var x);
-                return x.Id == repo.Id;
-            }
-        );
+        T("git: two reads give the same id", () =>
+        {
+            GitTrust.Find(r, out var x);
+            return x.Id == repo.Id;
+        });
         Sh(git, "-C", r, "config", "core.worktree", "/tmp");
         T("git: work folder elsewhere", () => GitSafe.Status(r, _ => true, out why, out repo) == null && why == "elsewhere");
         Sh(git, "-C", r, "config", "core.worktree", r);
@@ -408,14 +564,11 @@ static class MacTests
         void Is(string level, string want, params string[] cmds)
         {
             foreach (var c in cmds)
-                T(
-                    "watch " + level + " " + c.Replace(tmp, "T") + " = " + want + " is " + W(c, level),
-                    () =>
-                    {
-                        string g = W(c, level);
-                        return g == want || want.EndsWith("*") && g.StartsWith(want.TrimEnd('*'));
-                    }
-                );
+                T("watch " + level + " " + c.Replace(tmp, "T") + " = " + want + " is " + W(c, level), () =>
+                {
+                    string g = W(c, level);
+                    return g == want || want.EndsWith("*") && g.StartsWith(want.TrimEnd('*'));
+                });
         }
         Is(
             "safe",
@@ -627,37 +780,28 @@ static class MacTests
             T("edit goes to the user: " + f, () => E(f).StartsWith("escalate:"));
         foreach (var f in new[] { "/Users/x/y.ts", "../../../../../../../../etc/hosts.ts", ".env", "/Library/x.ts" })
             T("edit refused: " + f, () => E(f).StartsWith("deny:"));
-        T(
-            "edit: another name in the question",
-            () =>
-                WatchPolicy
-                    .Classify("Edit file", "Do you want to make this edit to b.ts?", new[] { "src/a.ts" }, p, new[] { p }, null, "safe")
-                    .ToString() == "escalate:path-mismatch"
+        T("edit: another name in the question", () =>
+            WatchPolicy
+                .Classify("Edit file", "Do you want to make this edit to b.ts?", new[] { "src/a.ts" }, p, new[] { p }, null, "safe")
+                .ToString() == "escalate:path-mismatch"
         );
-        T(
-            "session outside the folders",
-            () =>
-                WatchPolicy.Classify("Bash command", "?", new[] { "npm test" }, o, new[] { p }, null, "safe").ToString()
-                == "escalate:session-outside-folders"
+        T("session outside the folders", () =>
+            WatchPolicy.Classify("Bash command", "?", new[] { "npm test" }, o, new[] { p }, null, "safe").ToString()
+            == "escalate:session-outside-folders"
         );
-        T(
-            "folder key",
-            () =>
-            {
-                Directory.CreateDirectory(p + "/.git");
-                return WatcherHub.FolderKey(p + "/src/", out bool g) == p && g;
-            }
-        );
+        T("folder key", () =>
+        {
+            Directory.CreateDirectory(p + "/.git");
+            return WatcherHub.FolderKey(p + "/src/", out bool g) == p && g;
+        });
     }
 
     static void Trust(Action<string, Func<bool>> T, string tmp)
     {
-        T(
-            "program of the app bundle",
-            () =>
-                PipeTrust
-                    .AppExes("/Applications/Chilli Terminal.app/Contents/MonoBundle/")
-                    .SequenceEqual(new[] { "/Applications/Chilli Terminal.app/Contents/MacOS/Chilli" })
+        T("program of the app bundle", () =>
+            PipeTrust
+                .AppExes("/Applications/Chilli Terminal.app/Contents/MonoBundle/")
+                .SequenceEqual(new[] { "/Applications/Chilli Terminal.app/Contents/MacOS/Chilli" })
         );
         var me = MacIdentity.GetCurrent().User;
         var exes = new[] { "/Applications/C.app/Contents/MacOS/Chilli" };
@@ -674,10 +818,8 @@ static class MacTests
             );
         T("trusted: same user, same file", () => C(5, exes[0], me) == null);
         T("refused: other user", () => C(5, exes[0], new MacUser(me.Uid + 1)) != null && C(5, exes[0], null) != null);
-        T(
-            "refused: other file, no file, no process",
-            () =>
-                C(5, "/tmp/Chilli", me) != null && C(5, null, me) != null && C(null, exes[0], me) != null && C(5, exes[0] + "2", me) != null
+        T("refused: other file, no file, no process", () =>
+            C(5, "/tmp/Chilli", me) != null && C(5, null, me) != null && C(null, exes[0], me) != null && C(5, exes[0] + "2", me) != null
         );
         T("a user that is nobody equals nobody", () => !new MacUser(-1).Equals(new MacUser(-1)));
     }
@@ -699,95 +841,71 @@ static class MacTests
             {
                 return PreviewUrl.Request(u, no, false, root, out ph);
             }
-            T(
-                "preview: a file page of this Mac opens, spaces and accents too",
-                () =>
+            T("preview: a file page of this Mac opens, spaces and accents too", () =>
+            {
+                var r = PreviewUrl.Check("file:///Users/me/my%20site/caf%C3%A9.html", no);
+                return r.Ok && r.Path == "/Users/me/my site/caf\u00e9.html";
+            });
+            T("preview: network and relative file addresses refused", () =>
+                !PreviewUrl.Check("file://server/share/a.html", no).Ok
+                && !PreviewUrl.Check("file:////server/a.html", no).Ok
+                && !PreviewUrl.Check("file:a.html", no).Ok
+            );
+            T("preview: a page gets files of its own folder and below", () =>
+                V("file:///Users/me/site/a.css", "/Users/me/site") == PreviewUrl.Verdict.Allow
+                && V("file:///Users/me/site/img/a.png", "/Users/me/site") == PreviewUrl.Verdict.Allow
+            );
+            T("preview: nothing outside, no neighbour folder, no ..", () =>
+                new[]
                 {
-                    var r = PreviewUrl.Check("file:///Users/me/my%20site/caf%C3%A9.html", no);
-                    return r.Ok && r.Path == "/Users/me/my site/caf\u00e9.html";
-                }
+                    "file:///Users/me/.ssh/id",
+                    "file:///Users/me/site-evil/a.css",
+                    "file:///Users/me/site/../.ssh/id",
+                    "file:///Users/me/site/%2e%2e/.ssh/id",
+                }.All(u => V(u, "/Users/me/site") == PreviewUrl.Verdict.Block)
             );
-            T(
-                "preview: network and relative file addresses refused",
-                () =>
-                    !PreviewUrl.Check("file://server/share/a.html", no).Ok
-                    && !PreviewUrl.Check("file:////server/a.html", no).Ok
-                    && !PreviewUrl.Check("file:a.html", no).Ok
+            T("preview: a page at / gets files next to it only", () =>
+                V("file:///a.css", "/") == PreviewUrl.Verdict.Allow && V("file:///Users/me/secret.txt", "/") == PreviewUrl.Verdict.Block
             );
-            T(
-                "preview: a page gets files of its own folder and below",
-                () =>
-                    V("file:///Users/me/site/a.css", "/Users/me/site") == PreviewUrl.Verdict.Allow
-                    && V("file:///Users/me/site/img/a.png", "/Users/me/site") == PreviewUrl.Verdict.Allow
-            );
-            T(
-                "preview: nothing outside, no neighbour folder, no ..",
-                () =>
-                    new[]
-                    {
-                        "file:///Users/me/.ssh/id",
-                        "file:///Users/me/site-evil/a.css",
-                        "file:///Users/me/site/../.ssh/id",
-                        "file:///Users/me/site/%2e%2e/.ssh/id",
-                    }.All(u => V(u, "/Users/me/site") == PreviewUrl.Verdict.Block)
-            );
-            T(
-                "preview: a page at / gets files next to it only",
-                () =>
-                    V("file:///a.css", "/") == PreviewUrl.Verdict.Allow && V("file:///Users/me/secret.txt", "/") == PreviewUrl.Verdict.Block
-            );
-            T(
-                "preview: a known file counts alone, letter case matters",
-                () =>
-                {
-                    var o = new PreviewOrigins();
-                    o.Note(PreviewUrl.Check("file:///w/a.html", no));
-                    return o.Has(PreviewUrl.Check("file:///w/a.html", no))
-                        && !o.Has(PreviewUrl.Check("file:///w/A.html", no))
-                        && !o.Has(PreviewUrl.Check("file:///w/b.html", no));
-                }
-            );
-            T(
-                "preview: agents get no file page on the Mac",
-                () => !PreviewUrl.AgentCheck("file:///w/a.html", no, new List<string> { "/w" }).Ok
+            T("preview: a known file counts alone, letter case matters", () =>
+            {
+                var o = new PreviewOrigins();
+                o.Note(PreviewUrl.Check("file:///w/a.html", no));
+                return o.Has(PreviewUrl.Check("file:///w/a.html", no))
+                    && !o.Has(PreviewUrl.Check("file:///w/A.html", no))
+                    && !o.Has(PreviewUrl.Check("file:///w/b.html", no));
+            });
+            T("preview: agents get no file page on the Mac", () =>
+                !PreviewUrl.AgentCheck("file:///w/a.html", no, new List<string> { "/w" }).Ok
             );
             T("seal: opens again", () => MacSeal.Unprotect(b, e).SequenceEqual(new byte[] { 7, 8 }));
             T("seal: key file is private", () => File.GetUnixFileMode(f) == (UnixFileMode.UserRead | UnixFileMode.UserWrite));
-            T(
-                "seal: other purpose, changed or cut",
-                () =>
-                {
-                    var x = (byte[])b.Clone();
-                    x[x.Length - 1] ^= 1;
-                    return MacSeal.Unprotect(b, new byte[] { 2 }) == null
-                        && MacSeal.Unprotect(x, e) == null
-                        && MacSeal.Unprotect(b.Take(20).ToArray(), e) == null
-                        && MacSeal.Unprotect(null, e) == null;
-                }
-            );
+            T("seal: other purpose, changed or cut", () =>
+            {
+                var x = (byte[])b.Clone();
+                x[x.Length - 1] ^= 1;
+                return MacSeal.Unprotect(b, new byte[] { 2 }) == null
+                    && MacSeal.Unprotect(x, e) == null
+                    && MacSeal.Unprotect(b.Take(20).ToArray(), e) == null
+                    && MacSeal.Unprotect(null, e) == null;
+            });
             string d2 = Path.Combine(tmp, "seal2");
             Directory.CreateDirectory(d2);
             File.WriteAllBytes(d2 + "/seal.key", new byte[32]);
             File.SetUnixFileMode(d2 + "/seal.key", (UnixFileMode)0x1A4);
-            T(
-                "seal: a key others can read is refused",
-                () =>
-                {
-                    MacSeal.DirOverride = d2;
-                    return MacSeal.Protect(new byte[1], e) == null;
-                }
-            );
+            T("seal: a key others can read is refused", () =>
+            {
+                MacSeal.DirOverride = d2;
+                return MacSeal.Protect(new byte[1], e) == null;
+            });
             string d3 = Path.Combine(tmp, "seal3");
             Directory.CreateDirectory(d3);
             File.CreateSymbolicLink(d3 + "/seal.key", f);
-            T(
-                "seal: a link is refused",
-                () =>
-                {
-                    MacSeal.DirOverride = d3;
-                    return MacSeal.Protect(new byte[1], e) == null;
-                }
-            );
+            T("seal: a link is refused", () =>
+            {
+                MacSeal.DirOverride = d3;
+                return MacSeal.Protect(new byte[1], e) == null;
+            });
         }
         finally
         {

@@ -77,7 +77,11 @@ partial class MainForm
         foreach (var request in pending)
             HandleReq(request, true);
         pending.Clear();
+        SessionsRestored();
     }
+
+    // Mac: questions about handed files waited for this (app-mac/MacDefault.cs)
+    partial void SessionsRestored();
 
     static string HostError()
     {

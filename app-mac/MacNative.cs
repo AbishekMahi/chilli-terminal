@@ -38,6 +38,29 @@ static class MacNative
         out int master
     );
 
+    // man getxattr; options 0 follows a link
+    [DllImport("libSystem.dylib", SetLastError = true)]
+    static extern nint getxattr(
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string path,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string name,
+        IntPtr value,
+        nint size,
+        uint position,
+        int options
+    );
+
+    const int NoFollow = 1,
+        NoSuchAttribute = 93; // XATTR_NOFOLLOW, ENOATTR
+
+    // of the file itself or of what a link points to; anything that cannot be told counts as "has it"
+    public static bool HasAttribute(string path, string name)
+    {
+        foreach (int options in new[] { 0, NoFollow })
+            if (getxattr(path, name, IntPtr.Zero, 0, 0, options) >= 0 || Marshal.GetLastPInvokeError() != NoSuchAttribute)
+                return true;
+        return false;
+    }
+
     [DllImport(Lib)]
     public static extern int chilli_pty_resize(int master, int cols, int rows);
 

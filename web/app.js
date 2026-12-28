@@ -253,6 +253,8 @@ function newTab(kind, opts = {}) {
       name: opts.name || "",
       restart: !!opts.id, // the program keeps the folder this id started in
     };
+    // Mac: the program runs what you said yes to (a handed file or ssh link)
+    if (opts.handed) t.newMsg.handed = opts.handed;
     // options of a launcher, only from runLauncher (launchers.js)
     if (kind === "claude" && opts.lopts && typeof opts.lopts === "object") t.newMsg.lopts = opts.lopts;
     if (opts.local) t.newMsg.local = opts.local;
@@ -758,7 +760,7 @@ function route(o) {
     }
     case "newTab":
       if (o.initial && tabs.length) break;
-      newTab(o.kind, { cwd: o.cwd, name: o.name, args: o.args });
+      newTab(o.kind, { cwd: o.cwd, name: o.name, args: o.args, handed: o.handed });
       break;
     case "started": {
       const t = byId[o.id];
@@ -795,6 +797,9 @@ function route(o) {
       break;
     case "shellmenu":
       onShellMenu(o);
+      break;
+    case "defTerm":
+      onDefaultTerminal(o);
       break;
     case "memtrimmed":
       onMemTrimmed();

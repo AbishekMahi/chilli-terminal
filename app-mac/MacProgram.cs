@@ -160,6 +160,7 @@ sealed class AppDelegate : NSApplicationDelegate
     readonly Req first;
     readonly List<Req> waiting = new List<Req>(); // handed over before the window was there
     FinderService service;
+    readonly List<NSUrl> early = new List<NSUrl>(); // files and links that need a question, before the window was there
     MainForm f;
     bool asked;
 
@@ -205,6 +206,9 @@ sealed class AppDelegate : NSApplicationDelegate
         foreach (var r in waiting)
             f.TakeFromMac(r);
         waiting.Clear();
+        foreach (var u in early)
+            f.TakeHanded(u);
+        early.Clear();
     }
 
     public override bool ApplicationShouldTerminateAfterLastWindowClosed(NSApplication a)
@@ -235,10 +239,20 @@ sealed class AppDelegate : NSApplicationDelegate
     }
 
     // Folders and files dropped on the Dock icon or opened with Chilli: a folder starts a session there, a file opens
-    // in the viewer.
+    // in the viewer. A file that a terminal would run, and an ssh link, are asked about first (MacDefault.cs).
     public override void OpenUrls(NSApplication a, NSUrl[] urls)
     {
-        Hand(LaunchArgs.Handed(urls.Select(u => u.IsFileUrl ? u.Path : null), false));
+        var plain = new List<string>();
+        foreach (var u in urls)
+            if (u.IsFileUrl && HandedFile.Look(u.Path) == null)
+                plain.Add(u.Path);
+            else if (f != null)
+                f.TakeHanded(u);
+            else if (early.Count < Questions.MaxWaiting)
+                early.Add(u);
+        Hand(LaunchArgs.Handed(plain, false));
+        if (f == null && early.Count > 0)
+            first.raise = true;
     }
 
     // Before the window is there, the first folder joins the start itself, so no other shell opens beside it.
