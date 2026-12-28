@@ -22,7 +22,7 @@ async function setup(p, s) {
     mach:o=>o.op==="list"?{t:"mach",op:"list",machines:window.__mach||[]}:o.op==="online"?(window.__mach||[]).map(m=>({t:"mach",op:"online",mid:m.id,online:m.id!=="b2"})):o.rid&&window.__machReply&&__machReply[o.op]?{t:"mach",op:"done",rid:o.rid,...__machReply[o.op](o)}:null,
     remote:o=>o.op==="state"&&window.__phone?{t:"remote",op:"state",...__phone}:null,
     preview:o=>o.op==="status"?{t:"preview",ev:"state",open:false}:null,
-    queueLoad:()=>({t:"queueData",data:""}),queueWho:o=>({t:"queueWho",id:o.id,agent:"claude"}),
+    queueLoad:()=>({t:"queueData",data:""}),queueWho:o=>({t:"queueWho",id:o.id,seq:o.seq,agent:"claude"}),
     gitTrustList:()=>({t:"gitTrustList",items:window.__git||[]}),
     start:o=>o.op==="scan"?{t:"startInfo",version:"1.5.0",npm:false,agents:[{id:"claude",found:true},{id:"codex",found:false},{id:"opencode",found:false}],folders:o.folders}:null,
     mem:()=>({t:"mem",host:4e7,web:1.4e8,dmn:0})})})()`);

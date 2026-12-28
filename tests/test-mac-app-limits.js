@@ -3,7 +3,8 @@
 //   node tests/test-mac-app-limits.js "<folder>/Chilli Terminal.app"     (a test build, see tests/mac-app.js)
 "use strict";
 const fs = require("fs"),
-  path = require("path");
+  path = require("path"),
+  cp = require("child_process");
 const t = require("./mac-app.js").create("limits", { config: { startPage: false, help: { tourDone: true } } });
 const { ok, step, ev, until, type, click, button, sees, put } = t;
 const J = JSON.stringify;
@@ -71,10 +72,16 @@ async function main() {
     await t.start();
     ok("the session is back", await until(`!!byId[${A}]`));
     ok(
-      "the window says the switch is still on",
-      await until("$('#toast').textContent.includes('still on')", 10000),
-      await ev("$('#toast').textContent"),
+      "a notice shows the text with its length",
+      await until(`($('#qhold')?.innerText||'').includes('${OWN.length} characters')`, 20000),
+      await ev("$('#qhold')?.innerText||''"),
     );
+    await t.sleep(10000);
+    ok("and nothing is typed before the click", got().length === before, got());
+    await ev(`([...document.querySelectorAll('#qhold button')].find(b=>b.textContent==='Go on').click(),true)`);
+    ok("a click made by a script does not count", await ev("!!$('#qhold')"));
+    await click(button("#qhold", "Go on"));
+    ok("the notice goes", await until("!$('#qhold')", 5000));
     ok(
       "after the restart the own text is sent once the limit is seen again",
       await t.waitFor(async () => got().includes(OWN), 60000),
@@ -117,6 +124,9 @@ async function main() {
     await t.start();
     await until(`!!byId[${B}]`);
     await ev(`(activate(byId[${B}]),termFocus(),true)`);
+    await until("!!$('#qhold')", 20000);
+    await click(button("#qhold", "Go on"));
+    await ev("(termFocus(),true)");
     await type("my own words");
     await t.sleep(20000);
     ok(
@@ -124,7 +134,35 @@ async function main() {
       got().filter(x => x === OWN).length === 1 && (await t.screen(B)).includes("my own words"),
       [got(), await t.screen(B)],
     );
-    await ev(`(closeTab(byId[${B}]),closeTab(byId[${A}]),activate(byId[${home}]),true)`);
+    await ev(`(closeTab(byId[${B}]),activate(byId[${A}]),true)`);
+
+    // the user quits the agent: the switch goes off, the shell stays
+    await ev("(queueOpen(active),true)");
+    await until("!!$('#qov label.sw input')");
+    await click("$('#qov label.sw input')");
+    ok("the switch can be turned on again", await ev("$('#qov label.sw input').checked"));
+    await shut();
+    await ev("(termFocus(),true)");
+    await t.sleep(1500);
+    const fake = cp.spawnSync("/usr/bin/pgrep", ["-f", path.join(__dirname, "fake-claude-queue.js")], {
+      encoding: "utf8",
+      windowsHide: true,
+    });
+    for (const pid of fake.stdout.split("\n").filter(Boolean)) {
+      const own = cp.spawnSync("/usr/sbin/lsof", ["-a", "-p", pid, "-d", "cwd", "-Fn"], {
+        encoding: "utf8",
+        windowsHide: true,
+      });
+      if (own.stdout.includes(t.root)) process.kill(+pid);
+    }
+    await ev(`(activate(byId[${A}]),queueOpen(active),true)`);
+    ok(
+      "when the agent ends, the switch goes off and says why",
+      await until("!$('#qov label.sw input').checked&&/no longer runs/.test($('#qov').innerText)", 30000),
+      await dialog(),
+    );
+    await shut();
+    await ev(`(closeTab(byId[${A}]),activate(byId[${home}]),true)`);
   });
 
   // ---- the dialog was opened before the saved list arrived: the list must not be lost ----

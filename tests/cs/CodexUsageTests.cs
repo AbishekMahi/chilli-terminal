@@ -85,6 +85,37 @@ static class CodexUsageTests
                 && CodexUsage.Parse("{\"type\":\"response_item\",\"payload\":{\"text\":\"\\\"token_count\\\" \\\"rate_limits\\\"\"}}") == null
         );
         T(
+            "codex usage: a broken escape in a text is a line without numbers, not an error",
+            () => One(Win("5", "300", "\"resets_at\":1"), "null", "\"limit_id\":\"\\ud800\",") == null
+        );
+        T(
+            "codex usage: a record that is a link is not read",
+            () =>
+            {
+                string home = Directory.CreateTempSubdirectory("cx").FullName;
+                try
+                {
+                    string day = Path.Combine(home, "sessions", "2026", "12", "28"),
+                        outside = Path.Combine(home, "elsewhere.jsonl");
+                    Directory.CreateDirectory(day);
+                    File.WriteAllText(outside, Line("{\"primary\":" + Win("9", "300", "\"resets_at\":1") + "}") + "\n");
+                    try
+                    {
+                        File.CreateSymbolicLink(Path.Combine(day, "rollout-link.jsonl"), outside);
+                    }
+                    catch (IOException)
+                    {
+                        return true; // Windows without the right to make links: there is none to refuse
+                    }
+                    return CodexUsage.Read(home) == null;
+                }
+                finally
+                {
+                    Directory.Delete(home, true);
+                }
+            }
+        );
+        T(
             "codex usage: the end of the newest record; a record without numbers is passed over",
             () =>
             {

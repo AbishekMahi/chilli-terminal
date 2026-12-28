@@ -56,15 +56,17 @@ partial class MainForm
                     queueTimer = new Timer(_ => QueueTick(), null, QueueTickMs, QueueTickMs);
                 break;
             case "queueWho":
+                // the page takes only the answer to its newest question
+                int seq = r.TryGetProperty("seq", out var sv) && sv.ValueKind == JsonValueKind.Number && sv.TryGetInt32(out int n) ? n : 0;
                 Task.Run(() =>
                 {
-                    string agent = QueueAgent(id),
-                        ses = QueueRun(id);
+                    var (agent, ses) = QueueWho(id);
                     PostLater(
                         new
                         {
                             t = "queueWho",
                             id,
+                            seq,
                             agent,
                             ses,
                         }
@@ -104,35 +106,29 @@ partial class MainForm
         }
     }
 
-    string QueueAgent(int id)
+    // The agent that runs in a session, and the name of this run: the shell and the agent program, each by id and start time.
+    // A tab id can come back for another program and a shell outlives its agent; these cannot. "" = none or not known, and
+    // then "continue after the reset" sends nothing.
+    (string agent, string run) QueueWho(int id)
     {
+        string agent = "";
         try
         {
             if (!sessPid.TryGetValue(id, out int root) || !UiShellIs(id, root))
-                return "";
-            return QueueCore.AgentOf(root, UiProcessList(), UiCommandLine);
+                return ("", "");
+            agent = QueueCore.AgentOf(root, UiProcessList(), UiCommandLine, out int process);
+            return (agent, agent.Length > 0 && process > 0 ? QueueStamp(root) + "." + QueueStamp(process) : "");
         }
         catch
         {
-            return "";
+            return (agent, ""); // it has ended
         }
     }
 
-    // Names this run of a session: the id of its shell and when that started. A tab id can come back for another program,
-    // this pair cannot. "" = not known, and then "continue after the reset" sends nothing.
-    string QueueRun(int id)
+    static string QueueStamp(int process)
     {
-        try
-        {
-            if (!sessPid.TryGetValue(id, out int root))
-                return "";
-            using var shell = Process.GetProcessById(root);
-            return root + "." + new DateTimeOffset(shell.StartTime.ToUniversalTime()).ToUnixTimeSeconds();
-        }
-        catch
-        {
-            return ""; // it has ended
-        }
+        using var p = Process.GetProcessById(process);
+        return process + "." + new DateTimeOffset(p.StartTime.ToUniversalTime()).ToUnixTimeSeconds();
     }
 
     static bool QueueDrawnLate(string res)
@@ -160,9 +156,10 @@ partial class MainForm
             };
             Func<string, JsonObject, string> press = (op, x) =>
             {
-                if (QueueAgent(id) != agent)
+                var now = QueueWho(id);
+                if (now.agent != agent)
                     return UiAgentCore.Fail("refused", "refused: the agent is not running in that session");
-                if (run.Length > 0 && QueueRun(id) != run)
+                if (run.Length > 0 && now.run != run)
                     return UiAgentCore.Fail("refused", "refused: another run is in that session now");
                 x["queue"] = token;
                 return UiPage(op, x);
