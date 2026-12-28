@@ -5,6 +5,7 @@ What changed for you in each version, newest first. Versions before 1.6.0 were n
 ## Unreleased
 
 - **Open with Chilli on a Mac:** right-click a folder in Finder and choose "Open with Chilli" (under Services). It opens a shell in that folder, also when Chilli is closed.
+- **Windows, installed apps:** after a repair, Windows shows the plain version number. A quiet uninstall always refuses while sessions run.
 - **Two accounts side by side:** a launcher can have its own account folder for Claude Code or Codex, for example one for work and one for yourself. You sign in there once, and the session comes back with the same account.
 - **Claude conversations stay for a year:** Claude Code deletes conversations after 30 days. In Claude sessions that Chilli starts it keeps them for 365 days, unless your own Claude settings say otherwise. Settings > Launchers shows Claude's own number and can change it.
 - **Codex conversations come back** after a restart of the computer, as those of Claude Code do.
