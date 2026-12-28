@@ -783,6 +783,9 @@ function route(o) {
     case "shellmenu":
       onShellMenu(o);
       break;
+    case "lowmem":
+      onLowMem(o);
+      break;
     case "memtrimmed":
       onMemTrimmed();
       break;

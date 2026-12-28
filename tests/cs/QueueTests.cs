@@ -23,6 +23,15 @@ static class QueueTests
 
     public static void Run(Action<string, Func<bool>> T)
     {
+        T(
+            "queue: the agent's own program is named, and not when two run side by side",
+            () =>
+            {
+                QueueCore.AgentOf(10, new[] { P(10, 1, "pwsh.exe"), P(11, 10, "claude.exe") }, id => "", out int one);
+                QueueCore.AgentOf(10, new[] { P(10, 1, "pwsh.exe"), P(11, 10, "claude.exe"), P(12, 10, "claude.exe") }, id => "", out int two);
+                return one == 11 && two == 0;
+            }
+        );
         T("queue: claude under the shell", () => Agent(null, P(10, 1, "pwsh.exe"), P(11, 10, "claude.exe")) == "claude");
         T(
             "queue: claude as a node script, behind cmd",

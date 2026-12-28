@@ -153,6 +153,7 @@ static class Tests
         G("LauncherOptionsTests", () => LauncherOptionsTests.Run(T));
         G("LaunchArgsTests", () => LaunchArgsTests.Run(T));
         G("ExternalUrlTests", () => ExternalUrlTests.Run(T));
+        G("StyleFileTests", () => StyleFileTests.Run(T));
         G("PreviewAgentTests", () => PreviewAgentTests.Run(T));
         G("PreviewHistoryTests", () => PreviewHistoryTests.Run(dir, T));
         G("PreviewPickTests", () => PreviewPickTests.Run(dir, T));
@@ -170,6 +171,7 @@ static class Tests
         G("QueueTests", () => QueueTests.Run(T));
         G("CodexUsageTests", () => CodexUsageTests.Run(T));
         G("UiCliTests", () => UiCliTests.Run(dir, T));
+        G("SystemTests", () => SystemTests.Run(T));
         G("GitSafeTests", () => GitSafeTests.Run(T));
         G("PromptTests", () => PromptTests.Run(T));
 #if MAC

@@ -1480,6 +1480,12 @@ body.light #menu {
   padding: 3px 4px;
   border-radius: 5px;
 }
+#mpop .mr.sys {
+  grid-template-columns: 130px 1fr minmax(66px, max-content);
+}
+#mpop .mr.ses {
+  grid-template-columns: minmax(0, 130px) 1fr 66px 36px;
+}
 #mpop .mr.link {
   cursor: pointer;
 }
@@ -1525,6 +1531,50 @@ body.light #menu {
 #mpop .mnote.small {
   font-size: 11px;
   line-height: 1.5;
+}
+/* the computer is nearly out of memory: a notice above the status bar */
+#lowmem {
+  position: fixed;
+  right: 12px;
+  bottom: 40px;
+  z-index: 24;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: min(460px, calc(100vw - 24px));
+  padding: 10px 12px;
+  background: var(--panel);
+  color: var(--fg);
+  border: 1px solid var(--bad);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px var(--shade);
+  font-size: 12.5px;
+}
+#lowmem span {
+  flex: 1 1 200px;
+  overflow-wrap: anywhere;
+}
+#lowmem .lmx {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+#lowmem .lmx:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+#lowmem .lmx svg {
+  width: 14px;
+  height: 14px;
 }
 /* narrow sessions panel: the search box gets smaller, the + button stays */
 .ph .sq {
@@ -2046,4 +2096,20 @@ body.tabs-top .ghead.sec {
   padding: 0;
   border: 0;
   cursor: pointer;
+}
+/* a session with the look of its folder or launcher (web/style-boot.js) */
+.term.looked::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--look);
+  z-index: 5;
+  pointer-events: none;
+}
+.card.looked {
+  box-shadow: inset 3px 0 var(--look);
+}
+.chip.lookchip {
+  border-bottom: 2px solid var(--look);
 }

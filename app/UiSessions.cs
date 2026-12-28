@@ -54,7 +54,12 @@ partial class MainForm
     {
         if (connected)
         {
-            client?.Send('L', 0, ""); // the page was loaded again; without a client, reconnecting is under way and asks itself
+            // the page was loaded again; without a client, reconnecting is under way and asks itself
+            if (client != null)
+            {
+                PostHostInfo(client);
+                client.Send('L', 0, "");
+            }
             return;
         }
         connected = true;

@@ -31,6 +31,7 @@ In the app, press `F1` for help on every feature, with *Try it* buttons.
 | [Architecture](ARCHITECTURE.md) | How the parts fit together |
 | [Building on a Mac](MAC.md) | Tools, scripts and what differs from Windows |
 | [Engineering](ENGINEERING.md) | The details behind the rules for code in this project |
+| [Package managers](PACKAGING.md) | For the maintainer: bring a release to Homebrew and winget |
 | [Interface rules](UI-RULES.md) | Words, spacing, colours, keyboard, widths |
 | [Viewer header](VIEWER-HEADER-MATRIX.txt) | Which button shows for which kind of file |
 | [Brand](BRANDING.md) | Logo files, sizes and colours |

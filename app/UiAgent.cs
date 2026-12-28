@@ -35,6 +35,7 @@ partial class MainForm
     {
         uiOn = UiStart("control", "agent.uiControl");
         uiShot = UiStart("shot", "agent.uiScreenshot");
+        uiSystem = UiStart("system", "agent.uiSystem");
         UiMadeLoad();
         uiAsk.LastOutput = id => lastOutTick.TryGetValue(id, out long t) ? t : 0;
         Resize += (s, e) => UiNoteSize();
@@ -43,6 +44,8 @@ partial class MainForm
         {
             Enabled = () => uiOn,
             ShotEnabled = () => uiOn && uiShot,
+            SystemOn = () => uiOn && uiSystem,
+            System = SystemForAgent,
             MachineShown = () => MachShown,
             AppVersion = () =>
             {
@@ -79,6 +82,8 @@ partial class MainForm
                 + uiAnswer
                 + " read="
                 + uiRead
+                + " system="
+                + uiSystem
                 + (uiAccess.Broken ? " (switch file not readable: all off)" : "")
         );
     }
@@ -364,7 +369,9 @@ partial class MainForm
                 string n = Convert.ToHexString(RandomNumberGenerator.GetBytes(TicketBytes));
                 string asked = S("which");
                 string which =
-                    asked == "shot" || asked == "type" || asked == "answer" || asked == "read" || asked == "watcher" ? asked : "control";
+                    asked == "shot" || asked == "type" || asked == "answer" || asked == "read" || asked == "system" || asked == "watcher"
+                        ? asked
+                        : "control";
                 lock (uiNonces)
                 {
                     uiNonces.Clear();
@@ -386,7 +393,7 @@ partial class MainForm
             {
                 string cap = S("cap");
                 bool on = B("on");
-                if (cap != "type" && cap != "answer" && cap != "read")
+                if (cap != "type" && cap != "answer" && cap != "read" && cap != "system")
                     break;
                 if (!uiMsgFromApp)
                 {
@@ -482,6 +489,7 @@ partial class MainForm
                     type = uiType,
                     answer = uiType && uiAnswer,
                     read = uiRead,
+                    system = uiSystem,
                 }
             )
         );

@@ -23,7 +23,11 @@
     <Compile Include="Program.cs" />
     <Compile Include="..\..\app\PipeCall.cs" Link="PipeCall.cs" />
     <Compile Include="..\..\app\UiFence.cs" Link="UiFence.cs" />
-    <Compile Include="UiCli.cs;UiCliText.cs;Guide.cs;PreviewCli.cs" />
+    <Compile Include="UiCli.cs;UiCliText.cs;Guide.cs;PreviewCli.cs;SystemCli.cs" />
+    <Compile Include="..\..\app\Mem.cs" Link="Mem.cs" />
+    <Compile Include="..\..\app\SystemStats.cs" Link="SystemStats.cs" />
+    <Compile Include="..\..\app\SystemReader.cs" Link="SystemReader.cs" />
+    <Compile Include="..\..\app\InfoCard.cs" Link="InfoCard.cs" />
     <Compile Include="..\..\app\Profile.cs" Link="Profile.cs" />
     <Compile Include="..\..\app\Safe.cs" Link="Safe.cs" />
     <Compile Include="..\..\app\PipeTrust.cs" Link="PipeTrust.cs" />

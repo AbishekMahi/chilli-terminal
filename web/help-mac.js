@@ -165,8 +165,8 @@
     ],
     ['"engine.gpu": true, or Settings', ""],
     [
-      "What uses RAM:",
-      "What uses RAM: Chilli's parts and each session (with every program it started). Clear background history.",
+      "This computer (processor",
+      "This computer (processor, memory, swap, disks, battery) and what uses it: Chilli's parts and each session with every program it started. Clear background history.",
     ],
     ['"Free memory" moves idle', '"Clear background history" drops the scrollback of other sessions.'],
     ["If GPU rendering is on and heavy", ""],

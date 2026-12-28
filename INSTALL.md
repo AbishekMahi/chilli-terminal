@@ -4,9 +4,9 @@ Download only from the [releases page](https://github.com/AbishekMahi/chilli-ter
 
 | System | File |
 |---|---|
-| Windows 10 (version 1809 or later) or Windows 11 | `Chilli-x.y.z-Setup.exe` |
-| Windows, without installing | `Chilli-x.y.z-win-x64.zip` |
-| Mac with Apple silicon, macOS 13.3 or later | `Chilli-x.y.z-mac-arm64.zip` |
+| Windows 10 (version 1809 or later) or Windows 11 | [Chilli-Windows-Setup.exe](https://github.com/AbishekMahi/chilli-terminal/releases/latest/download/Chilli-Windows-Setup.exe) |
+| Windows, without installing | [Chilli-Windows-portable.zip](https://github.com/AbishekMahi/chilli-terminal/releases/latest/download/Chilli-Windows-portable.zip) |
+| Mac with Apple silicon, macOS 13.3 or later | [Chilli-Mac.zip](https://github.com/AbishekMahi/chilli-terminal/releases/latest/download/Chilli-Mac.zip) |
 
 Windows 10 has not been tested. There is no version for Intel Macs or Linux.
 
@@ -17,10 +17,16 @@ Windows 10 has not been tested. There is no version for Intel Macs or Linux.
 
 ## Check the download
 
-Windows releases have a file `SHA256SUMS.txt`. In PowerShell, in your Downloads folder:
+Each release has a file `SHA256SUMS.txt`. In PowerShell, in your Downloads folder:
 
 ```powershell
-Get-FileHash .\Chilli-x.y.z-Setup.exe -Algorithm SHA256
+Get-FileHash .\Chilli-Windows-Setup.exe -Algorithm SHA256
+```
+
+On a Mac, in Terminal:
+
+```sh
+shasum -a 256 ~/Downloads/Chilli-Mac.zip
 ```
 
 The code must match the line for that file in `SHA256SUMS.txt`. Capital or small letters do not matter. If it does not match, delete the download.

@@ -1,13 +1,16 @@
-// Chilli's helper for macOS, used by MacNative.cs: pseudo terminals and their programs, facts about processes and folders,
-// and keeping the computer awake.
+// Chilli's helper for macOS, used by MacNative.cs: pseudo terminals and their programs, facts about processes, folders and
+// the computer, and keeping the computer awake.
 // .NET must not fork (its other threads would be missing in the child), so fork and exec happen here, in C, and only
 // async-signal-safe calls are made between them.
+#include <IOKit/IOKitLib.h>
+#include <IOKit/ps/IOPSKeys.h>
 #include <IOKit/ps/IOPowerSources.h>
 #include <IOKit/pwr_mgt/IOPMLib.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <libproc.h>
 #include <mach/mach.h>
+#include <mach/mach_time.h>
 #include <pthread.h>
 #include <signal.h>
 #include <spawn.h>
@@ -385,4 +388,179 @@ API int chilli_final(const char *dir, char *out, int cap, unsigned char *volume,
     *inode = st.st_ino;
     *born = (long long)st.st_birthtimespec.tv_sec * 1000000000LL + st.st_birthtimespec.tv_nsec;
     return (int)n;
+}
+
+// ---- The computer, for the system panel and chilli-cli (app/SystemReader.cs) ----
+// Ticks of all processor cores since the start: busy and total. 0 = read.
+API int chilli_cpu(int64_t *busy, int64_t *total)
+{
+    host_cpu_load_info_data_t v;
+    mach_msg_type_number_t c = HOST_CPU_LOAD_INFO_COUNT;
+    mach_port_t h = mach_host_self();
+    kern_return_t r = host_statistics(h, HOST_CPU_LOAD_INFO, (host_info_t)&v, &c);
+    mach_port_deallocate(mach_task_self(), h);
+    if (r != KERN_SUCCESS) return -1;
+    *busy = (int64_t)v.cpu_ticks[CPU_STATE_USER] + v.cpu_ticks[CPU_STATE_SYSTEM] + v.cpu_ticks[CPU_STATE_NICE];
+    *total = *busy + v.cpu_ticks[CPU_STATE_IDLE];
+    return 0;
+}
+
+// Bytes of the four parts that Activity Monitor's "Memory Used" is made of: app (internal), purgeable, wired, compressed.
+API int chilli_vm(int64_t out[4])
+{
+    vm_statistics64_data_t v;
+    mach_msg_type_number_t c = HOST_VM_INFO64_COUNT;
+    mach_port_t h = mach_host_self();
+    kern_return_t r = host_statistics64(h, HOST_VM_INFO64, (host_info64_t)&v, &c);
+    mach_port_deallocate(mach_task_self(), h);
+    if (r != KERN_SUCCESS) return -1;
+    out[0] = (int64_t)v.internal_page_count * (int64_t)vm_page_size;
+    out[1] = (int64_t)v.purgeable_count * (int64_t)vm_page_size;
+    out[2] = (int64_t)v.wire_count * (int64_t)vm_page_size;
+    out[3] = (int64_t)v.compressor_page_count * (int64_t)vm_page_size;
+    return 0;
+}
+
+// A number the system keeps under a name (hw.memsize, the memory pressure level ...); -1 = not there.
+API int64_t chilli_number(const char *name)
+{
+    int64_t v = 0;
+    size_t n = sizeof v;
+    if (sysctlbyname(name, &v, &n, NULL, 0) != 0) return -1;
+    if (n == sizeof(int32_t)) return *(int32_t *)&v;
+    return n == sizeof v ? v : -1;
+}
+
+// A text the system keeps under a name; returns its length, 0 = not there.
+API int chilli_text(const char *name, char *out, int cap)
+{
+    size_t n = (size_t)cap;
+    if (cap <= 0 || sysctlbyname(name, out, &n, NULL, 0) != 0 || n == 0) return 0;
+    out[cap - 1] = 0;
+    return (int)strlen(out);
+}
+
+API int chilli_swap(int64_t *used, int64_t *total)
+{
+    struct xsw_usage u;
+    size_t n = sizeof u;
+    if (sysctlbyname("vm.swapusage", &u, &n, NULL, 0) != 0) return -1;
+    *used = (int64_t)u.xsu_used;
+    *total = (int64_t)u.xsu_total;
+    return 0;
+}
+
+// Seconds since the computer started; -1 = not known.
+API int64_t chilli_uptime(void)
+{
+    struct timeval t;
+    size_t n = sizeof t;
+    if (sysctlbyname("kern.boottime", &t, &n, NULL, 0) != 0) return -1;
+    return (int64_t)(time(NULL) - t.tv_sec);
+}
+
+// Processor time a process has used in all, in nanoseconds, and when it started (microseconds since 1970); 0 = read.
+API int chilli_usage(int pid, int64_t *cpu, int64_t *start)
+{
+    struct rusage_info_v2 r;
+    struct proc_bsdinfo b;
+    mach_timebase_info_data_t base;
+    if (proc_pid_rusage(pid, RUSAGE_INFO_V2, (rusage_info_t *)&r) != 0) return -1;
+    if (proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &b, sizeof b) != (int)sizeof b) return -1;
+    if (mach_timebase_info(&base) != KERN_SUCCESS || base.denom == 0) return -1;
+    // the times are in the ticks of the machine's clock, which are not nanoseconds on Apple silicon
+    *cpu = (int64_t)((__uint128_t)(r.ri_user_time + r.ri_system_time) * base.numer / base.denom);
+    *start = (int64_t)b.pbi_start_tvsec * 1000000 + (int64_t)b.pbi_start_tvusec;
+    return 0;
+}
+
+// The same layout as MacNative.Disk.
+struct chilli_disk {
+    int64_t total, free;
+    char mount[1024];
+};
+
+// The disks of this computer that Finder would show. The list is what the system already knows (MNT_NOWAIT) and a network
+// share is dropped by its flag, so no share is ever asked anything.
+API int chilli_disks(struct chilli_disk *out, int cap)
+{
+    int n = getfsstat(NULL, 0, MNT_NOWAIT), k = 0;
+    if (n <= 0) return 0;
+    struct statfs *all = malloc((size_t)n * sizeof *all);
+    if (!all) return 0;
+    n = getfsstat(all, n * (int)sizeof *all, MNT_NOWAIT);
+    for (int i = 0; i < n && k < cap; i++) {
+        struct statfs *f = &all[i];
+        int root = strcmp(f->f_mntonname, "/") == 0;
+        if (!(f->f_flags & MNT_LOCAL) || strstr(f->f_fstypename, "fuse")) continue;
+        // hidden volumes of the system, and disk images that only install something
+        if (!root && (f->f_flags & (MNT_DONTBROWSE | MNT_RDONLY))) continue;
+        if (!f->f_blocks) continue;
+        out[k].total = (int64_t)f->f_blocks * f->f_bsize;
+        out[k].free = (int64_t)f->f_bavail * f->f_bsize;
+        strlcpy(out[k].mount, f->f_mntonname, sizeof out[k].mount);
+        k++;
+    }
+    free(all);
+    return k;
+}
+
+// The battery: percent and state (0 on battery, 1 charging, 2 plugged in, not charging). -1 = there is none.
+API int chilli_battery(int *percent, int *state)
+{
+    int found = -1;
+    CFTypeRef info = IOPSCopyPowerSourcesInfo();
+    if (!info) return -1;
+    CFArrayRef list = IOPSCopyPowerSourcesList(info);
+    for (CFIndex i = 0; list && i < CFArrayGetCount(list) && found < 0; i++) {
+        CFDictionaryRef d = IOPSGetPowerSourceDescription(info, CFArrayGetValueAtIndex(list, i));
+        if (!d) continue;
+        CFStringRef type = CFDictionaryGetValue(d, CFSTR(kIOPSTypeKey));
+        if (!type || CFStringCompare(type, CFSTR(kIOPSInternalBatteryType), 0) != kCFCompareEqualTo) continue;
+        int now = 0, max = 0;
+        CFNumberRef a = CFDictionaryGetValue(d, CFSTR(kIOPSCurrentCapacityKey));
+        CFNumberRef b = CFDictionaryGetValue(d, CFSTR(kIOPSMaxCapacityKey));
+        if (!a || !b || !CFNumberGetValue(a, kCFNumberIntType, &now) || !CFNumberGetValue(b, kCFNumberIntType, &max) || max <= 0)
+            continue;
+        CFStringRef from = CFDictionaryGetValue(d, CFSTR(kIOPSPowerSourceStateKey));
+        int plugged = from && CFStringCompare(from, CFSTR(kIOPSACPowerValue), 0) == kCFCompareEqualTo;
+        *percent = (now * 100 + max / 2) / max;
+        *state = CFDictionaryGetValue(d, CFSTR(kIOPSIsChargingKey)) == kCFBooleanTrue ? 1 : plugged ? 2 : 0;
+        found = 0;
+    }
+    if (list) CFRelease(list);
+    CFRelease(info);
+    return found;
+}
+
+// The product name ("MacBook Pro (14-inch ...)") as the machine states it; returns its length, 0 = not stated.
+API int chilli_model(char *out, int cap)
+{
+    io_registry_entry_t e = IORegistryEntryFromPath(MACH_PORT_NULL, "IODeviceTree:/product");
+    if (!e) return 0;
+    CFTypeRef v = IORegistryEntryCreateCFProperty(e, CFSTR("product-name"), NULL, 0);
+    IOObjectRelease(e);
+    int n = 0;
+    if (v && CFGetTypeID(v) == CFDataGetTypeID() && cap > 0) {
+        CFIndex len = CFDataGetLength(v);
+        if (len >= cap) len = cap - 1;
+        memcpy(out, CFDataGetBytePtr(v), (size_t)len);
+        out[len] = 0;
+        n = (int)strlen(out);
+    }
+    if (v) CFRelease(v);
+    return n;
+}
+
+// Cores of the graphics processor; 0 = not stated.
+API int chilli_gpu_cores(void)
+{
+    io_service_t s = IOServiceGetMatchingService(MACH_PORT_NULL, IOServiceMatching("IOAccelerator"));
+    if (!s) return 0;
+    CFTypeRef v = IORegistryEntryCreateCFProperty(s, CFSTR("gpu-core-count"), NULL, 0);
+    IOObjectRelease(s);
+    int n = 0;
+    if (v && CFGetTypeID(v) == CFNumberGetTypeID()) CFNumberGetValue(v, kCFNumberIntType, &n);
+    if (v) CFRelease(v);
+    return n;
 }

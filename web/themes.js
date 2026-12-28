@@ -209,11 +209,63 @@ const THEMES = {
     brightWhite: "#f3efe9",
   },
 };
+// the themes of the ready-made looks (web/style-data.js): background, text, cursor, selection, 8 colours, 8 bright ones
+{
+  const names = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"],
+    bright = n => "bright" + n[0].toUpperCase() + n.slice(1),
+    full = (background, foreground, cursor, selectionBackground, a, b) => {
+      const t = { background, foreground, cursor, cursorAccent: background, selectionBackground };
+      names.forEach((n, i) => ((t[n] = a[i]), (t[bright(n)] = b[i])));
+      return t;
+    };
+  Object.assign(THEMES, {
+    clean: full(
+      "#15171c",
+      "#e3e6ed",
+      "#7aa2f7",
+      "#2c3a57",
+      ["#2a2e37", "#f07178", "#98d982", "#e8c07d", "#7aa2f7", "#c4a0f5", "#6cc7d9", "#c9ced9"],
+      ["#767e8f", "#ff9096", "#b4eaa0", "#f6d69d", "#9dbdff", "#d9bdff", "#92dced", "#f4f6fa"],
+    ),
+    neon: full(
+      "#0c0620",
+      "#ece8ff",
+      "#ff3fd0",
+      "#45206b",
+      ["#241a3d", "#ff4d7d", "#3dffa8", "#ffe45c", "#5ea8ff", "#ff5ce1", "#2ee9ff", "#d6cff5"],
+      ["#8a7bbd", "#ff7ba0", "#7dffc4", "#fff08f", "#8cc4ff", "#ff8dec", "#7ff2ff", "#ffffff"],
+    ),
+    paper: full(
+      "#f7f2e7",
+      "#2f2b23",
+      "#a33b20",
+      "#e5d8b8",
+      ["#2f2b23", "#a8271c", "#3f6b1f", "#865a00", "#22568f", "#7d3a78", "#0f6a6a", "#d8cfbb"],
+      ["#6f675a", "#b83726", "#47741f", "#8c6008", "#2c639f", "#8f4489", "#147374", "#efe8d8"],
+    ),
+    forest: full(
+      "#0e1a14",
+      "#d6e2d0",
+      "#e6b450",
+      "#27442f",
+      ["#1d2e23", "#e87f6d", "#8fc978", "#e3bd68", "#7db4c9", "#c99bc0", "#72c2a4", "#c5d1bd"],
+      ["#748a76", "#ff9d8a", "#b0e096", "#f5d58c", "#9dd0e3", "#e1b6d8", "#93dcc0", "#eef5e9"],
+    ),
+    amber: full(
+      "#140d03",
+      "#ffb938",
+      "#ffd27a",
+      "#4a3208",
+      ["#2b1e07", "#ff6a3c", "#d8d24a", "#ffcf5c", "#e0a063", "#ff8f70", "#e8c98a", "#ffd894"],
+      ["#9a7430", "#ff8a60", "#eee56e", "#ffe08a", "#f0ba82", "#ffab90", "#f5dcaa", "#fff0cc"],
+    ),
+  });
+}
 // old theme ids in saved settings and config.json keep working
 const THEME_ALIAS = { "claude-black": "coal", "claude-dark": "charcoal" },
   themeId = n => (THEMES[n] || CFG.themes[n] ? n : THEME_ALIAS[n] || n);
 const theme = () => {
-  const id = themeId(themeName || CFG.theme),
+  const id = themeId(themeName || (window.StyleBoot && StyleBoot.followed()) || CFG.theme),
     t = { ...(THEMES[id] || CFG.themes[id] || THEMES["warm"]) };
   return typeof prefTheme === "function" ? prefTheme(t) : t;
 };
@@ -277,5 +329,8 @@ function applyTheme() {
   r.setProperty("--sel", shade(t.background, 0.07 * d));
   r.setProperty("--hover", shade(t.background, 0.045 * d));
   r.setProperty("--muted", mutedFor(t.foreground, shade(t.background, 0.045 * d), dark));
-  J({ t: "theme", bg: t.background, dark });
+  // system: the colours follow the system's light and dark, so the window must not force its own on the page
+  J({ t: "theme", bg: t.background, dark, system: !!(window.StyleBoot && StyleBoot.followed()) });
 }
+// the tests and web/style-data.js use the same colour sums
+if (typeof module === "object" && module.exports) module.exports = { THEMES, lum, shade, contrast };

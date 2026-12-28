@@ -167,7 +167,13 @@ partial class MainForm
                 Text = TextClean.Clean(S("text"), 300);
                 break;
             case "theme":
-                SetTheme(S("bg"), r.TryGetProperty("dark", out var dark) && dark.GetBoolean());
+                SetTheme(S("bg"), r.TryGetProperty("dark", out var dark) && dark.GetBoolean(), IsTrue(r, "system"));
+                break;
+            case "styleOpen":
+                OpenStyleFile();
+                break;
+            case "styleSave":
+                SaveStyleFile(S("name"), S("text"));
                 break;
             case "flash":
                 Flash();
@@ -342,6 +348,11 @@ partial class MainForm
             // memory
             case "mem":
                 Task.Run(MemSum);
+                if (r.TryGetProperty("warn", out var warn) && warn.ValueKind == JsonValueKind.True)
+                    Task.Run(WatchMemory);
+                break;
+            case "memwatch": // the window is visible but in the background
+                Task.Run(WatchMemory);
                 break;
             case "memdetail":
                 Task.Run(MemDetail);
@@ -401,13 +412,13 @@ partial class MainForm
         }
     }
 
-    void SetTheme(string background, bool dark)
+    void SetTheme(string background, bool dark, bool system)
     {
         try
         {
             BackColor = ColorTranslator.FromHtml(background);
         }
         catch { } // not a colour: keep the last one
-        SetTitleBarDark(dark);
+        SetTitleBarDark(dark, system);
     }
 }

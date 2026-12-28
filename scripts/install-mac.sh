@@ -14,7 +14,8 @@ fi
 new="$to/.chilli-new.app"
 trap 'rm -rf "${new:?}"' EXIT
 
-running() { pgrep -f "^$to/$name/Contents/MacOS/Chilli" >/dev/null; }
+# -a: also the Chilli this script was started from, which pgrep leaves out otherwise
+running() { pgrep -a -f "^$to/$name/Contents/MacOS/Chilli" >/dev/null; }
 stop() { echo "$1 Nothing was changed." >&2; exit 1; }
 
 case ${1:-} in

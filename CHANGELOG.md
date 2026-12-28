@@ -5,13 +5,23 @@ What changed for you in each version, newest first. Versions before 1.6.0 were n
 ## Unreleased
 
 - **Open with Chilli on a Mac:** right-click a folder in Finder and choose "Open with Chilli" (under Services). It opens a shell in that folder, also when Chilli is closed.
+- **Windows, installed apps:** after a repair, Windows shows the plain version number. A quiet uninstall always refuses while sessions run.
+- **This computer in the memory panel:** processor, memory, swap, local disks and battery, and how much processor each session uses.
+- **Low memory:** one notice when the computer is nearly out of memory, naming the session that uses the most. The switch is in Settings > Notifications.
+- **`chilli-cli system`** gives agents and scripts the same numbers, with its own switch under Agent access. **`chilli-cli info`** prints a card about this computer.
+- **Style page:** Settings > Appearance has a sample terminal that changes at once with every choice. Undo goes back step by step, and "Back to normal" restores the defaults.
+- **Ready-made looks:** one click sets theme, accent, text and cursor together. "Surprise me" mixes a new readable one.
+- **Day and night:** a light and a dark theme that follow the system. Off until you choose it.
+- **Your own themes:** make one, with a warning when text is hard to read. Bring in themes from iTerm2, Windows Terminal and Ghostty, and save a look as a file to share it.
+- **A look per project:** give a folder or a launcher its own theme or accent, for example red for a live server.
+- **Effects:** dim the panes you are not in, a soft colour fade, a retro screen. All are off at first.
 - **Two accounts side by side:** a launcher can have its own account folder for Claude Code or Codex, for example one for work and one for yourself. You sign in there once, and the session comes back with the same account.
 - **Claude conversations stay for a year:** Claude Code deletes conversations after 30 days. In Claude sessions that Chilli starts it keeps them for 365 days, unless your own Claude settings say otherwise. Settings > Launchers shows Claude's own number and can change it.
 - **Codex conversations come back** after a restart of the computer, as those of Claude Code do.
 - **Copy clean:** select text in a terminal, then Shift+right-click (or use the command list) to copy it without trailing spaces or the shared indent. "Copy as one paragraph" also joins lines that the agent had broken.
 - **Ask about lines:** in the git view, choose lines of a change, write a question and send it to the session of that folder, with the file and the line numbers.
 - **Codex usage limits:** while a Codex session is open, the status bar shows how much of the 5-hour and weekly limit is used, from the records Codex writes. What they do not say shows as "unknown".
-- **Continue after the usage limit:** the switch and your text are kept when the window restarts. The screen is checked again before anything is typed, and Chilli says what it sent and when.
+- **Continue after the usage limit:** the switch and your text are kept when the window restarts. Then it waits for one click, on a notice that shows your text. The screen is checked again before anything is typed, and the switch goes off when the agent in the session ends or is replaced.
 - **Typing for you:** Chilli checks again which agent runs in a session before it types there, and types nothing without a fresh answer.
 - **Busy sessions do not get stuck:** a terminal could stop showing output for good after the window's page had to load again. Output while a tab comes back stays in order, and the first output of a new session is no longer missed.
 - **A session that failed while the window was closed** keeps its tab and its last output, marked as ended.

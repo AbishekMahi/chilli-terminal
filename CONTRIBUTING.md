@@ -56,7 +56,9 @@ dotnet run --project tests\cs\SafeTests.csproj -c Release
 ```
 
 - `tests/test-*.js` are page tests. Those named `*-ui.js` need a test window and are started by the matching script in `scripts/`.
-- On a Mac, `node scripts/test-mac.js` runs the C# tests.
+- `node scripts/test-page.js` runs all page tests that need no window.
+- On a Mac, `node scripts/test-mac.js` runs the C# tests, and `scripts/run-window-tests-mac.js` tests the real app in a window you do not see ([docs/MAC.md](docs/MAC.md)).
+- Use made-up names, `example.com` addresses and invented projects in tests, docs and screenshots. Never real customers, products, people or keys.
 - A new feature, setting or shortcut needs an entry in `web/help-data.js`. Then run `node scripts/gen-features.js`, which writes [docs/FEATURES.md](docs/FEATURES.md) and the manual for agents. Do not edit those by hand.
 - User-visible changes get a line in [CHANGELOG.md](CHANGELOG.md).
 

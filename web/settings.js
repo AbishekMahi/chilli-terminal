@@ -134,6 +134,11 @@
     "rose-pine": "Rosé Pine",
     solarized: "Solarized",
     matrix: "Matrix",
+    clean: "Clean",
+    neon: "Neon",
+    paper: "Paper",
+    forest: "Forest night",
+    amber: "Retro amber",
   };
 
   window.themeLabel = n => THEME_LABEL[n] || n;
@@ -150,7 +155,10 @@
     const p = store.get("prefs", {});
     return p && typeof p === "object" && !Array.isArray(p) ? p : {};
   };
-  const savePrefs = p => store.set("prefs", p);
+  const savePrefs = p => {
+    if (window.StyleBoot) StyleBoot.note(prefs(), p); // for Undo
+    store.set("prefs", p);
+  };
   // the program starts the shells, so it is told the prompt style chosen here ("" = what config.json says)
   let sentPrompt = null;
   function sendPrompt() {
@@ -177,12 +185,22 @@
     for (let i = 0; i < k.length - 1; i++) o = o[k[i]] = o[k[i]] || {};
     if (val === null || val === undefined) delete o[k[k.length - 1]];
     else o[k[k.length - 1]] = val;
+    // a theme chosen by hand is meant to stay, so day and night stops
+    if (path === "theme" && val && CFG.daynight && CFG.daynight.on) p.daynight = { ...p.daynight, on: false };
     savePrefs(p);
-    sendPrompt();
     reapply();
   }
   window.setPrefExt = setPref;
+  // several preferences at once: the Style page and Undo
+  window.prefsStore = {
+    get: prefs,
+    set: p => {
+      savePrefs(p);
+      reapply();
+    },
+  };
   function reapply() {
+    sendPrompt(); // also after Undo and "Back to normal"
     if (BASE) CFG = merge(BASE, prefs());
     if (prefs().theme) themeName = null;
     applyConfig();
@@ -341,6 +359,26 @@
     s.onchange = () => fn(s.value);
     return s;
   }
+  (window.styleSections || (window.styleSections = [])).push({
+    title: "Prompt",
+    build: into =>
+      into.append(
+        row(
+          "Prompt style",
+          "For new shells: folder, git branch and last result. A prompt you set up yourself stays as it is",
+          select(
+            [
+              ["off", "Off (default)"],
+              ["clean", "Clean"],
+              ["arrows", "Arrows"],
+              ["twolines", "Two lines"],
+            ],
+            (CFG.prompt && CFG.prompt.style) || "off",
+            v => setPref("prompt.style", v),
+          ),
+        ),
+      ),
+  });
   const SECTIONS = [
     ["appearance", "Appearance"],
     ["terminal", "Terminal"],
@@ -353,21 +391,12 @@
   const MAIN = ["appearance", "layout", "notify", "launch", "machines", "keys", "help", "updates", "about"];
   const mainPages = () => MAIN.map(k => SECTIONS.find(s => s[0] === k)).filter(Boolean),
     advancedPages = () => SECTIONS.filter(s => !MAIN.includes(s[0]));
+  window.SettingsUi = { el, row, toggle, slider, select, close: () => close() };
   window.settingsRefresh = () => syncPanel();
   window.settingsSections = SECTIONS;
   window.settingsPages = {}; // other scripts add a page: settingsSections.splice(...) + settingsPages[key]=()=>element
-  const ACCENTS = [
-    ["#ff9a55", "Chilli"],
-    ["#ffb454", "Amber"],
-    ["#ff6b5e", "Coral"],
-    ["#f472b6", "Rose"],
-    ["#c792ea", "Violet"],
-    ["#6fa8ff", "Blue"],
-    ["#4cc9f0", "Cyan"],
-    ["#5fd38d", "Green"],
-  ];
   function curTheme() {
-    return themeId(prefs().theme || CFG.theme);
+    return themeId((window.StyleBoot && StyleBoot.followed()) || prefs().theme || CFG.theme);
   }
   function body() {
     const b = el("div", "sb"),
@@ -380,140 +409,7 @@
       if (h && h === pg.firstElementChild && h.textContent === (SECTIONS.find(s => s[0] === nav) || [])[1]) h.remove();
       return b;
     }
-    if (nav === "appearance") {
-      b.append(el("h3", "", "Theme"));
-      const g = el("div", "tgrid");
-      for (const name of themeList()) {
-        const t = THEMES[name] || CFG.themes[name];
-        const c = el("button", "tcard" + (curTheme() === name ? " on" : ""));
-        c.style.background = t.background;
-        c.style.color = t.foreground;
-        const bar = el("div", "tbar");
-        [t.red, t.green, t.yellow, t.blue, t.magenta, t.cyan].forEach(x => {
-          const i = el("i");
-          i.style.background = x;
-          bar.append(i);
-        });
-        const a = el("div", "tacc");
-        a.style.background = t.cursor;
-        c.append(el("span", "tn", THEME_LABEL[name] || name), bar, a);
-        c.onclick = () => {
-          themeName = null;
-          setPref("theme", name);
-          setPref("accent", null);
-        };
-        g.append(c);
-      }
-      b.append(g, el("h3", "", "Accent colour"));
-      const sw = el("div", "swatches"),
-        cur = p.accent || "";
-      const none = el("button", "sw none" + (!cur ? " on" : ""), "Theme");
-      none.title = "Use the theme's own accent";
-      none.onclick = () => setPref("accent", null);
-      sw.append(none);
-      for (const [c, n] of ACCENTS) {
-        const s = el("button", "sw" + (cur === c ? " on" : ""));
-        s.style.background = c;
-        s.title = n;
-        s.onclick = () => setPref("accent", c);
-        sw.append(s);
-      }
-      const ci = document.createElement("input");
-      ci.type = "color";
-      ci.value = cur || theme().cursor;
-      ci.title = "Custom colour";
-      ci.onchange = () => setPref("accent", ci.value);
-      sw.append(ci);
-      b.append(sw);
-      b.append(el("h3", "", "Text"));
-      b.append(
-        row(
-          "Terminal font",
-          "Falls back to JetBrains Mono if not installed",
-          select(
-            (Os.mac
-              ? ["JetBrains Mono", "Menlo", "Monaco", "SF Mono", "Fira Code", "Source Code Pro", "Courier New"]
-              : [
-                  "JetBrains Mono",
-                  "Cascadia Mono",
-                  "Cascadia Code",
-                  "Consolas",
-                  "Fira Code",
-                  "Source Code Pro",
-                  "Lucida Console",
-                  "Courier New",
-                ]
-            ).map(x => [x, x]),
-            CFG.font.family,
-            v => setPref("font.family", v),
-          ),
-        ),
-      );
-      b.append(
-        row(
-          "Font size",
-          osT("Also changes with Ctrl + and Ctrl -"),
-          slider(
-            9,
-            30,
-            1,
-            CFG.font.size,
-            v => v + " px",
-            v => setPref("font.size", v),
-          ),
-        ),
-      );
-      b.append(
-        row(
-          "Line height",
-          "",
-          slider(
-            1,
-            1.8,
-            0.05,
-            CFG.font.lineHeight,
-            v => v.toFixed(2),
-            v => setPref("font.lineHeight", v),
-          ),
-        ),
-      );
-      b.append(
-        row(
-          "Letter spacing",
-          "",
-          slider(
-            0,
-            2,
-            0.1,
-            CFG.font.letterSpacing || 0,
-            v => v.toFixed(1),
-            v => setPref("font.letterSpacing", v),
-          ),
-        ),
-      );
-    } else if (nav === "terminal") {
-      b.append(
-        row(
-          "Cursor shape",
-          "",
-          select(
-            [
-              ["bar", "Bar"],
-              ["block", "Block"],
-              ["underline", "Underline"],
-            ],
-            CFG.cursor.style,
-            v => setPref("cursor.style", v),
-          ),
-        ),
-      );
-      b.append(
-        row(
-          "Blinking cursor",
-          "",
-          toggle(CFG.cursor.blink, v => setPref("cursor.blink", v)),
-        ),
-      );
+    if (nav === "terminal") {
       b.append(
         row(
           "History kept per session",
@@ -557,22 +453,6 @@
             ],
             CFG.engine && CFG.engine.renderer === "dom" ? "dom" : "webgl",
             v => setPref("engine.renderer", v),
-          ),
-        ),
-      );
-      b.append(
-        row(
-          "Prompt style",
-          "For new shells: folder, git branch and last result. A prompt you set up yourself stays as it is",
-          select(
-            [
-              ["off", "Off (default)"],
-              ["clean", "Clean"],
-              ["arrows", "Arrows"],
-              ["twolines", "Two lines"],
-            ],
-            (CFG.prompt && CFG.prompt.style) || "off",
-            v => setPref("prompt.style", v),
           ),
         ),
       );
@@ -798,7 +678,10 @@
       x.onclick = () => J({ t: "settings" });
       const y = el("button", "pill", "Reset appearance to defaults");
       y.onclick = () => {
-        savePrefs({});
+        themeName = null;
+        // your own themes and the looks of folders stay
+        const { themes, folderLooks } = prefs();
+        savePrefs({ themes, folderLooks });
         store.set("sw", 0);
         store.set("ew", 0);
         reapply();

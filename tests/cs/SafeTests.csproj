@@ -19,6 +19,7 @@
     <Compile Include="..\..\app\CodexUsage.cs" Link="app\CodexUsage.cs" />
     <Compile Include="..\..\app\CrashLog.cs" Link="app\CrashLog.cs" />
     <Compile Include="..\..\app\SessionKeys.cs" Link="app\SessionKeys.cs" />
+    <Compile Include="..\..\app\StyleFile.cs" Link="app\StyleFile.cs" />
     <Compile Include="..\..\app\ExternalUrl.cs" Link="app\ExternalUrl.cs" />
     <Compile Include="..\..\app\Files.cs" Link="app\Files.cs" />
     <Compile Include="..\..\app\FirstMessage.cs" Link="app\FirstMessage.cs" />
@@ -33,6 +34,9 @@
     <Compile Include="..\..\app\MachineHub.cs" Link="app\MachineHub.cs" />
     <Compile Include="..\..\app\Machines.cs" Link="app\Machines.cs" />
     <Compile Include="..\..\app\Mem.cs" Link="app\Mem.cs" />
+    <Compile Include="..\..\app\SystemStats.cs" Link="app\SystemStats.cs" />
+    <Compile Include="..\..\app\SystemReader.cs" Link="app\SystemReader.cs" />
+    <Compile Include="..\..\app\InfoCard.cs" Link="app\InfoCard.cs" />
     <Compile Include="..\..\app\Os.cs" Link="app\Os.cs" />
     <Compile Include="..\..\app\Panes.cs" Link="app\Panes.cs" />
     <Compile Include="..\..\app\PhoneChat.cs" Link="app\PhoneChat.cs" />

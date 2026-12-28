@@ -52,7 +52,7 @@ partial class MainForm : Form
         }
         catch { }
         BackColor = Color.FromArgb(10, 10, 10);
-        SetTitleBarDark(true);
+        SetTitleBarDark(true, false);
         Padding = new Padding(EdgePx); // the strip where the mouse can resize the window
         wv.Dock = DockStyle.Fill;
         wv.DefaultBackgroundColor = BackColor;

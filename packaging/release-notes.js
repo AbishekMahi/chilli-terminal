@@ -19,4 +19,17 @@ const section = read("CHANGELOG.md").split(/^## /m).slice(1).find(s => s.split(/
 if (!section) fail(`CHANGELOG.md has no section "## ${version}"`);
 const notes = section.slice(section.indexOf("\n") + 1).trim();
 if (!notes) fail(`The section ${version} in CHANGELOG.md is empty`);
+
+// which file for which system, at the top of the release page; Chilli leaves this part out when it shows the notes
+const url = file => `https://github.com/AbishekMahi/chilli-terminal/releases/download/v${version}/Chilli-${version}-${file}`;
+console.log(`<!-- downloads -->
+| Your system | Download |
+|---|---|
+| Windows 10 or 11 | **[Chilli for Windows](${url("Setup.exe")})** |
+| Windows, without installing | [Zip file](${url("win-x64.zip")}) |
+| Mac with Apple silicon, macOS 13.3 or later | **[Chilli for Mac](${url("mac-arm64.zip")})** |
+
+Windows and macOS warn you the first time. [What to do](https://github.com/AbishekMahi/chilli-terminal/blob/v${version}/INSTALL.md)
+<!-- /downloads -->
+`);
 console.log(notes);

@@ -18,6 +18,8 @@
     ok: v => typeof v === "number" && isFinite(v) && v >= min && v <= max,
   });
   const yes = { type: "boolean", ok: v => typeof v === "boolean" };
+  // a short text that the setter reads itself; wants = what the refusal says
+  const word = wants => ({ type: "text", wants, ok: v => typeof v === "string" && v.length > 0 && v.length <= 100 });
   const pick = f => ({ type: "choice", options: f, ok: v => f().some(o => o === v) });
   // key, what it is called on the page, its check, where it lives: p = a page preference (path), else own get / set in ctx
   function settings(c) {
@@ -47,6 +49,7 @@
         "",
       ),
       P("font.size", "Font size", num(9, 30, 1), 14),
+      P("font.weight", "Font weight", num(100, 800, 100), 400),
       P("font.lineHeight", "Line height", num(1, 1.8, 0.05), 1.2),
       P("font.letterSpacing", "Letter spacing", num(0, 2, 0.1), 0),
       P(
@@ -74,6 +77,58 @@
         pick(() => ["webgl", "dom"]),
         "webgl",
       ),
+      {
+        key: "look",
+        name: "Ready-made look (null = back to normal)",
+        kind: pick(c.style.looks),
+        get: c.style.look,
+        set: c.style.setLook,
+      },
+      {
+        key: "daynight.on",
+        name: "Follow the system's light and dark",
+        kind: yes,
+        get: c.style.follows,
+        set: c.style.follow,
+      },
+      ...["light", "dark"].map(k => ({
+        key: "daynight." + k,
+        name: "Theme when the system is " + k,
+        kind: pick(c.themes),
+        get: () => c.cfg("daynight." + k) || "",
+        set: v => c.pref("daynight." + k, v),
+      })),
+      {
+        key: "theme.colour",
+        name: "One colour of your own theme, as name=#rrggbb (names: background, foreground, cursor, selectionBackground, red ...)",
+        kind: word("name=#rrggbb"),
+        get: () => "",
+        set: c.style.colour,
+      },
+      {
+        key: "theme.save",
+        name: "Save the colours in use under a name",
+        kind: word("a name"),
+        get: () => "",
+        set: c.style.save,
+      },
+      {
+        key: "theme.delete",
+        name: "Delete a theme of your own",
+        kind: pick(c.style.ownThemes),
+        get: () => "",
+        set: c.style.remove,
+      },
+      {
+        key: "look.folder",
+        name: 'Look of a folder: "#rrggbb PATH", "THEME PATH" or "off PATH"',
+        kind: word('"#rrggbb PATH", "THEME PATH" or "off PATH"'),
+        get: c.style.folders,
+        set: c.style.folder,
+      },
+      P("effects.panes", "Dim the other panes", yes, false),
+      P("effects.fade", "Colour fade", yes, false),
+      P("effects.retro", "Retro screen", yes, false),
       P(
         "prompt.style",
         "Prompt style (new shells)",
@@ -149,6 +204,8 @@
       act("zoomIn", "Bigger", () => c.run("zoomIn")),
       act("zoomOut", "Smaller", () => c.run("zoomOut")),
       act("zoomReset", "Normal size", () => c.run("zoomReset")),
+      act("surpriseLook", "A new mix of colours, font and cursor", () => c.style.surprise()),
+      act("styleUndo", "Take back the last change of the look", () => c.style.undo()),
       act("paneZoom", "Zoom the current pane, or show all panes", () => c.pane("zoom")),
       act("equalize", "Make the panes the same size", () => c.pane("equalize")),
       act("writeBox", "Open or close the box for longer messages", () => c.run("richInput"), true),
@@ -192,10 +249,11 @@
                   ? "true or false"
                   : s.kind.type === "colour"
                     ? "#rrggbb"
-                    : "a font name"),
+                    : s.kind.wants || "a font name"),
         );
-      const was = s.get();
-      s.set(a.value);
+      const was = s.get(),
+        done = s.set(a.value);
+      if (done && done.error) return fail("refused", done.error);
       const now = s.get(); // null = back to the default
       return { ok: true, data: { key: s.key, was, value: now } };
     }

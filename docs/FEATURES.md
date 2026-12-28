@@ -4,7 +4,7 @@ Every feature of Chilli 1.6.0 (Chilli Terminal): what it is, how to use it, its 
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
-124 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
+130 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
 
 ## Contents
 
@@ -14,7 +14,7 @@ Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-fe
 - [Splits](#splits) (8)
 - [Tab strip & layout](#tab-strip--layout) (7)
 - [Search & palette](#search--palette) (4)
-- [Terminal](#terminal) (13)
+- [Terminal](#terminal) (19)
 - [Safety & privacy](#safety--privacy) (13)
 - [Settings](#settings) (5)
 - [Shortcuts](#shortcuts) (2)
@@ -459,7 +459,7 @@ Turn it on for one session: when the usage limit resets, Chilli sends your conti
 
 How to use:
 
-1. Open Task queue in that session and tick "Continue this session after the reset". You can change the text. After a restart of the window the screen is checked again before anything is typed; after a restart of the computer or of the background part the switch is off.
+1. Open Task queue in that session and tick "Continue this session after the reset". You can change the text. After a restart of the window the switch waits: a notice shows your text, and you press Go on once. It goes off when the agent ends or another one takes its place, and after a restart of the computer or of the background part.
 2. One tick is one send. What was sent, and when, is shown in the Task queue.
 3. Claude Code can often continue by itself. When it says so on the screen, Chilli sends nothing.
 4. The reset time comes only from the agent. When it is unknown, Chilli says so and sends nothing.
@@ -1336,11 +1336,12 @@ How to use:
 
 ### Cursor, history and exit behaviour
 
-Cursor shape and blink, lines of history kept per session, and whether a session closes when its program ends.
+Lines of history kept per session, and whether a session closes when its program ends.
 
 How to use:
 
-1. Settings > Terminal: Cursor shape, Blinking cursor, History kept per session (more lines = more memory), Close a session when its program ends.
+1. Settings > Terminal: History kept per session (more lines = more memory), Close a session when its program ends.
+2. Cursor shape and blink are on the Style page: Settings > Appearance.
 
 **Where:** Settings > Terminal  
 **Setting:** `cursor.style`, `cursor.blink`, `scrollback`, `closeOnExit`  
@@ -1348,7 +1349,7 @@ How to use:
 
 ### Themes and accent colour
 
-17 built-in themes (dark and light, including Chilli Brand in the logo's colours) and an accent colour; your own themes in config.json.
+22 built-in themes (dark and light, including Chilli Brand in the logo's colours) and an accent colour, chosen on the Style page with a sample terminal that changes at once.
 
 How to use:
 
@@ -1367,24 +1368,90 @@ A nicer shell prompt with nothing to set up: Clean (folder and branch), Arrows (
 
 How to use:
 
-1. Settings > Terminal > Prompt style, or chilli-cli ui set prompt.style twolines, or "prompt": {"style": "clean"} in config.json. Off is the default.
+1. Settings > Appearance > Prompt, or chilli-cli ui set prompt.style twolines, or "prompt": {"style": "clean"} in config.json. Off is the default.
 2. It counts for new shells: zsh and bash on a Mac, PowerShell on Windows. fish and cmd keep their own prompt.
 3. A prompt you set up yourself (a theme, Oh My Posh, Starship, Powerlevel10k, Pure) stays as it is, and no file of yours is changed.
 4. The branch is read from the repository as text, without running git. Counts of changed files are not shown.
 5. Arrows and the branch sign use symbol characters of Nerd Fonts.
 
-**Where:** Settings > Terminal  
+**Where:** Settings > Appearance  
 **Setting:** `prompt.style`  
 **Help link:** `help:prompt-style`
 
-### Fonts and text size
+### Ready-made looks and Surprise me
 
-Terminal font, size, line height and letter spacing.
+One click sets theme, accent, font, spacing and cursor together. Undo takes every change back.
 
 How to use:
 
-1. Settings > Appearance > Text.
-2. "font.weight" in config.json sets the weight (default 400).
+1. Settings > Appearance: click Clean, Neon, Paper, Forest night, Retro amber or Chilli.
+2. "Surprise me" mixes a new readable look. "Undo" goes back one step at a time.
+3. "Back to normal" takes back theme, accent, text and cursor. Your own themes and folder looks stay.
+4. Agents: "chilli-cli ui set look paper", "chilli-cli ui action styleUndo", "chilli-cli ui action surpriseLook".
+
+**Where:** Settings > Appearance  
+**Help link:** `help:looks`
+
+### Effects
+
+Dim the panes you are not in, a soft colour fade, or a retro screen. Each is off until you switch it on.
+
+How to use:
+
+1. Settings > Appearance > Effects.
+2. Retro screen stays off while your computer asks for less motion.
+3. Agents: "chilli-cli ui set effects.panes true".
+
+**Where:** Settings > Appearance  
+**Setting:** `effects.panes`, `effects.fade`, `effects.retro`  
+**Help link:** `help:effects`
+
+### Day and night
+
+A light and a dark theme that follow the system's setting while Chilli runs. Off until you switch it on.
+
+How to use:
+
+1. Settings > Appearance > Day and night.
+2. Choosing a theme by hand switches it off.
+
+**Where:** Settings > Appearance  
+**Setting:** `daynight.on`, `daynight.light`, `daynight.dark`  
+**Help link:** `help:daynight`
+
+### Your own themes and theme files
+
+Pick every colour yourself, with a plain warning when text is hard to read. Import theme files of iTerm2, Ghostty and other terminals, and save a look as a small file.
+
+How to use:
+
+1. Settings > Appearance > Your own themes: "Make a theme", then Change, Copy or Delete.
+2. "Import theme…" reads .itermcolors, JSON colour schemes, Ghostty theme files and Chilli looks. Only colours, font, spacing and cursor are read.
+3. "Save this look…" writes a .chilli-look.json file for someone else.
+
+**Where:** Settings > Appearance  
+**Help link:** `help:own-themes`
+
+### A look for a folder or launcher
+
+Its own theme or accent for one folder or launcher, for example red for a live server. Its sessions show a stripe in that colour. Off until you set one.
+
+How to use:
+
+1. Settings > Appearance > Folders and launchers.
+2. Or in config.json: "folderLooks": [{"folder": "~/live", "accent": "#ff6b5e"}].
+
+**Where:** Settings > Appearance  
+**Setting:** `folderLooks`  
+**Help link:** `help:folder-looks`
+
+### Fonts and text size
+
+Terminal font, size, weight, line height and letter spacing.
+
+How to use:
+
+1. Settings > Appearance > Text and cursor.
 
 **Where:** Settings > Appearance  
 **Setting:** `font.family`, `font.size`, `font.lineHeight`, `font.letterSpacing`, `font.weight`  
@@ -1392,17 +1459,33 @@ How to use:
 
 ### Memory panel
 
-What uses RAM: Chilli's parts and each session (with every program it started). Free memory and clear background history.
+This computer (processor, memory, swap, disks, battery) and what uses it: Chilli's parts and each session with every program it started. Free memory and clear background history.
 
 How to use:
 
 1. Click the memory chip in the status bar. Click a session row to go to it.
-2. "Free memory" moves idle memory out of RAM (nothing is closed). "Clear background history" drops the scrollback of other sessions.
-3. If GPU rendering is on and heavy, a button turns it off.
+2. While the panel is open the numbers are read again every 2 seconds. A session's processor number is its share of the whole computer. Network drives are never looked at.
+3. When the computer is nearly out of memory, one notice names the session that uses the most. Chilli never closes anything by itself. Switch: Settings > Notifications.
+4. "Free memory" moves idle memory out of RAM (nothing is closed). "Clear background history" drops the scrollback of other sessions.
+5. If GPU rendering is on and heavy, a button turns it off.
 
 **Where:** Status bar memory chip  
 **Setting:** `engine.gpu`  
 **Help link:** `help:memory`
+
+### System numbers and info card
+
+chilli-cli system gives agents and scripts the numbers of the memory panel. chilli-cli info prints a card about this computer.
+
+How to use:
+
+1. chilli-cli system [--json]: processor, memory, swap, disks, battery, and memory and processor use of each session by its number. No names, titles or folders.
+2. It works only while "Let an agent control the window" and "Let an agent see system usage" are on. Both are on from the start.
+3. chilli-cli info: system, processor, graphics, memory and disks, uptime, shell and theme. Add --name to show your user and computer name. NO_COLOR turns the colours off.
+
+**Where:** Command line; Settings > System  
+**Setting:** `agent.uiSystem`  
+**Help link:** `help:system-info`
 
 ### Terminal size chip
 

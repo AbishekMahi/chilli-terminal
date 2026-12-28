@@ -6,7 +6,10 @@
 [![Downloads](https://img.shields.io/github/downloads/AbishekMahi/chilli-terminal/total?label=downloads)](https://github.com/AbishekMahi/chilli-terminal/releases)
 [![License: MIT](https://img.shields.io/github/license/AbishekMahi/chilli-terminal)](LICENSE)
 
-[Download](https://github.com/AbishekMahi/chilli-terminal/releases/latest) · [Why Chilli](#why-chilli) · [Quick start](#quick-start) · [Features](#features) · [Questions](#questions) · [Documentation](docs/README.md) · [Changelog](CHANGELOG.md)
+[Download](#download) · [Why Chilli](#why-chilli) · [Quick start](#quick-start) · [Features](#features) · [Questions](#questions) · [Documentation](docs/README.md) · [Changelog](CHANGELOG.md)
+
+[![Download for Windows](https://img.shields.io/badge/Download-Windows-E8590C?style=for-the-badge)](https://github.com/AbishekMahi/chilli-terminal/releases/latest/download/Chilli-Windows-Setup.exe)
+[![Download for Mac](https://img.shields.io/badge/Download-Mac-E8590C?style=for-the-badge)](https://github.com/AbishekMahi/chilli-terminal/releases/latest/download/Chilli-Mac.zip)
 
 </div>
 
@@ -40,15 +43,17 @@ With one coding agent, any terminal will do. With four, you keep switching betwe
 | **Your conversations stay** | Claude Code deletes conversations after 30 days. In the sessions Chilli starts, it keeps them for a year. |
 | **Private and free** | No account, no analytics, no tracking. Open source under the MIT license. |
 
-## Install
+## Download
 
-Get the file from the [latest release](https://github.com/AbishekMahi/chilli-terminal/releases/latest).
+Choose your system. The links always give you the newest version.
 
 | System | File | How |
 |---|---|---|
-| Windows 10 or 11 | `Chilli-x.y.z-Setup.exe` | Open it and click Install. No administrator rights needed. |
-| Windows, without installing | `Chilli-x.y.z-win-x64.zip` | Unpack it into a folder you keep, then open `Chilli.exe`. |
-| Mac with Apple silicon, macOS 13.3 or later | `Chilli-x.y.z-mac-arm64.zip` | Unpack it and move Chilli Terminal into Applications. |
+| Windows 10 or 11 | **[Chilli for Windows](https://github.com/AbishekMahi/chilli-terminal/releases/latest/download/Chilli-Windows-Setup.exe)** | Open it and click Install. No administrator rights needed. |
+| Windows, without installing | [Zip file](https://github.com/AbishekMahi/chilli-terminal/releases/latest/download/Chilli-Windows-portable.zip) | Unpack it into a folder you keep, then open `Chilli.exe`. |
+| Mac with Apple silicon, macOS 13.3 or later | **[Chilli for Mac](https://github.com/AbishekMahi/chilli-terminal/releases/latest/download/Chilli-Mac.zip)** | Unpack it and move Chilli Terminal into Applications. |
+
+Every version, with its notes and checksums, is on the [releases page](https://github.com/AbishekMahi/chilli-terminal/releases).
 
 The files are not signed with a paid certificate, so Windows and macOS warn you the first time. [INSTALL.md](INSTALL.md) explains what you see, how to check the download, and how to update or remove Chilli.
 
@@ -196,7 +201,7 @@ Yes, with OpenCode or Codex and a model program such as Ollama, LM Studio or lla
 No. The agents you use may have their own prices.
 
 **How much memory does it need?**
-More than a plain native terminal, because the interface runs in a web view. The memory panel in the status bar shows what Chilli and each session use.
+More than a plain native terminal, because the interface runs in a web view. The memory panel in the status bar shows what Chilli and each session use, and the processor, memory, disks and battery of this computer. `chilli-cli system` and `chilli-cli info` show the same in a terminal.
 
 ## Build from source
 

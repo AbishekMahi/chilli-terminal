@@ -380,4 +380,17 @@ function create(area, options = {}) {
   };
 }
 
-module.exports = { create };
+// A copy of Node under the name of an agent. Some builds of Node (Homebrew's new ones) keep their code in a library beside
+// the program, which they look for in ../lib.
+function copyNode(to) {
+  const real = fs.realpathSync(process.execPath),
+    from = path.join(path.dirname(real), "..", "lib"),
+    lib = path.join(path.dirname(to), "..", "lib");
+  fs.copyFileSync(real, to);
+  fs.chmodSync(to, 0o755);
+  const parts = fs.existsSync(from) ? fs.readdirSync(from).filter(f => /^libnode\..*dylib$/.test(f)) : [];
+  if (parts.length) fs.mkdirSync(lib, { recursive: true });
+  for (const f of parts) fs.copyFileSync(path.join(from, f), path.join(lib, f));
+}
+
+module.exports = { create, copyNode };

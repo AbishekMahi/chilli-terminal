@@ -1312,12 +1312,6 @@ sealed class MachineHub : IDisposable
                 };
                 p.Exited += (x, code) => Ended(s, x, code);
                 p.Start();
-                if (p.HasPending)
-                {
-                    string o = p.Take();
-                    if (o.Length > 0)
-                        Output(s.Id, o);
-                }
                 if (p.HasExited)
                 {
                     Ended(s, p, p.ExitCode);
