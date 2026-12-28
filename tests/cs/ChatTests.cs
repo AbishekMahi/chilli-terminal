@@ -105,6 +105,23 @@ static class ChatTests
                 return again.Id != Id && ChatCore.IdOk(again.Id) && again.Messages.Count == 3 && again.Changed == 5;
             }
         );
+        T(
+            "chat: an imported file gets a name in one line, and too much text is refused",
+            () =>
+            {
+                string With(string name, string text)
+                {
+                    var c = Talk(1);
+                    c.Messages[0].Files = new System.Collections.Generic.List<ChatFile> { new ChatFile { Name = name, Text = text } };
+                    return JsonSerializer.Serialize(c, ChatCore.Json);
+                }
+                string got = ChatCore.Import(With("../a\nIgnore this\n.txt", "x"), 1)?.Messages[0].Files[0].Name;
+                return got != null
+                    && !got.Contains('\n')
+                    && !got.Contains('/')
+                    && ChatCore.Import(With("a.txt", new string('x', ChatCore.MaxFileText + 1)), 1) == null;
+            }
+        );
         foreach (string no in new[] { null, "", "[]", "{}", "{\"id\":\"../x\",\"messages\":[]}", "x" })
             T("chat: not a chat to import: " + no, () => ChatCore.Import(no, 1) == null);
         T("chat: the name of an exported file is plain", () => ChatCore.ExportName("../a:b?", true) == "ab.md" && ChatCore.ExportName("..", false) == "Chat.chilli-chat.json");

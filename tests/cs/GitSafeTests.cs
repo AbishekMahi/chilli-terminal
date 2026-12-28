@@ -957,6 +957,15 @@ static class GitSafeTests
             }
         );
         T(
+            "lid: also when the user logs out",
+            () =>
+            {
+                var lid = new FakeLid();
+                using var ended = new System.Threading.CancellationTokenSource(50);
+                return LidGuard.Run(new Silent(), new StringWriter(), lid, 60000, ended.Token) == 0 && lid.Restored == 1;
+            }
+        );
+        T(
             "lid: a setting somebody else made stays",
             () =>
             {

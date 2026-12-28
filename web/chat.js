@@ -183,7 +183,7 @@
       const last = i === lastAnswer,
         context = last && st && st.model ? st.model.context : 0;
       want.push([
-        [i, m.role, m.end, last, context, m.used, m.text.length, m.text].join("|"),
+        [chat.id, i, m.role, m.end, last, context, m.used, (m.files || []).length, m.text.length, m.text].join("|"),
         () => messageNode(m, last, i),
       ]);
     });

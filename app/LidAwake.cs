@@ -21,11 +21,12 @@ interface ILidSetting
 
 static class LidGuard
 {
-    public const string Arg = "--lid-guard";
+    public const string Arg = "--lid-guard",
+        RestoreArg = "--lid-restore"; // for the uninstaller: only puts the setting back
     public const int SilentMs = 60000;
 
     // Runs until the window stops writing. The answer in the first line: "ok" or "no"
-    public static int Run(Stream orders, TextWriter say, ILidSetting lid, int silentMs = SilentMs)
+    public static int Run(Stream orders, TextWriter say, ILidSetting lid, int silentMs = SilentMs, CancellationToken ended = default)
     {
         string why = lid.Change();
         if (why == null || why == "")
@@ -38,11 +39,11 @@ static class LidGuard
                 while (true)
                 {
                     var read = orders.ReadAsync(one, 0, one.Length);
-                    if (!read.Wait(silentMs) || read.Result <= 0)
+                    if (!read.Wait(silentMs, ended) || read.Result <= 0)
                         break;
                 }
             }
-            catch (Exception e) when (e is AggregateException || e is IOException) { }
+            catch (Exception e) when (e is AggregateException || e is IOException || e is OperationCanceledException) { }
             return why == null && !lid.Restore() ? 1 : 0;
         }
         say.WriteLine("no");
@@ -52,9 +53,25 @@ static class LidGuard
 
     public static int Start()
     {
+        using var ended = new CancellationTokenSource();
+        // logging out or shutting down ends this process too: put the setting back first
+        using var term = PosixSignalRegistration.Create(PosixSignal.SIGTERM, c => End(c, ended));
+        using var hup = PosixSignalRegistration.Create(PosixSignal.SIGHUP, c => End(c, ended));
+        using var interrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, c => End(c, ended));
         using var orders = Console.OpenStandardInput();
         using var say = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false));
-        return Run(orders, say, new LidSetting(Profile.LocalDir));
+        return Run(orders, say, new LidSetting(Profile.LocalDir), SilentMs, ended.Token);
+    }
+
+    static void End(PosixSignalContext c, CancellationTokenSource ended)
+    {
+        c.Cancel = true;
+        ended.Cancel();
+    }
+
+    public static int Restore()
+    {
+        return new LidSetting(Profile.LocalDir).Restore() ? 0 : 1;
     }
 }
 
@@ -62,7 +79,7 @@ static class LidGuard
 sealed class LidHold
 {
     const int StartMs = 15000,
-        EndMs = 5000;
+        EndMs = 20000; // two commands of the system, each with its own limit
     Process guard;
 
     public bool Held
@@ -158,7 +175,10 @@ sealed class LidSetting : ILidSetting
     {
         if (!Left)
         {
-            if (MacPower.SleepIsOff())
+            bool? off = MacPower.SleepIsOff();
+            if (off == null)
+                return "read";
+            if (off == true)
                 return ""; // another program or the user did that
             Write("{}");
         }
@@ -172,8 +192,8 @@ sealed class LidSetting : ILidSetting
     {
         if (!Left)
             return true;
-        // also when "on" failed: then it is off already
-        if (!MacPower.Set(false) && MacPower.SleepIsOff())
+        // also when the change itself failed: then there is nothing to put back. Unknown counts as not done
+        if (!MacPower.Set(false) && MacPower.SleepIsOff() != false)
             return false;
         Forget();
         return true;
@@ -239,8 +259,9 @@ sealed class LidSetting : ILidSetting
 #if MAC
 static class MacPower
 {
-    const string Rule = "/etc/sudoers.d/chilli-lid",
-        Pmset = "/usr/bin/pmset",
+    // one for each user of this Mac
+    static readonly string Rule = "/etc/sudoers.d/chilli-lid-" + MacNative.getuid();
+    const string Pmset = "/usr/bin/pmset",
         Sudo = "/usr/bin/sudo";
     const int CommandMs = 8000,
         PasswordMs = 180000;
@@ -252,10 +273,12 @@ static class MacPower
         return Run(Sudo, CommandMs, out _, "-n", Pmset, "-a", "disablesleep", off ? "1" : "0") == 0;
     }
 
-    public static bool SleepIsOff()
+    // null = unknown
+    public static bool? SleepIsOff()
     {
-        return Run(Pmset, CommandMs, out string text, "-g") == 0
-            && System.Text.RegularExpressions.Regex.IsMatch(text, @"SleepDisabled\s+1");
+        if (Run(Pmset, CommandMs, out string text, "-g") != 0 || text.Length == 0)
+            return null;
+        return System.Text.RegularExpressions.Regex.IsMatch(text, @"SleepDisabled\s+1");
     }
 
     // The user may run these three commands without a password and nothing else. The number of the user, not the name: a name

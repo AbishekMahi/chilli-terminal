@@ -87,6 +87,11 @@ static class Program
             Environment.ExitCode = LidGuard.Start();
             return;
         }
+        if (args.Length > 0 && args[0] == LidGuard.RestoreArg)
+        {
+            Environment.ExitCode = LidGuard.Restore();
+            return;
+        }
         if (Profile.Name.Length > 0)
             Environment.SetEnvironmentVariable("CHILLI_STATUS_DIR", Path.Combine(Profile.LocalDir, "status"));
         if (Array.IndexOf(args, "--daemon") >= 0)

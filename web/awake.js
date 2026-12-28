@@ -31,6 +31,7 @@
     "": "Closing the lid still puts it to sleep.",
     held: "It goes on with the lid closed.",
     battery: "The battery is below 20%, so closing the lid puts it to sleep.",
+    stuck: "Chilli could not put the lid setting back, so the computer does not sleep. It tries again every minute.",
     failed: "The system refused to go on with the lid closed.",
   };
   const chip = document.createElement("button");
@@ -45,14 +46,20 @@
     const s = state,
       batt = !s.held && s.why === "battery",
       bad = !s.held && s.why === "failed";
-    chip.classList.toggle("none", !(s.held || batt || bad));
-    lab.textContent = s.held ? osT("PC stays awake") : osT("PC may sleep");
+    chip.classList.toggle("none", !(s.held || batt || bad || s.lid === "stuck"));
+    lab.textContent = s.held || s.lid === "stuck" ? osT("PC stays awake") : osT("PC may sleep");
     const who = s.n === 1 ? "1 session is working" : s.n + " sessions are working";
-    chip.title = s.held
-      ? who + osT(", so Windows will not go to sleep by itself. ") + osT(LID[s.lid] || LID[""]) + " Click to change."
-      : batt
-        ? who + osT(", but the PC runs on battery, so it may go to sleep. Click to change.")
-        : who + osT(", but Windows refused to stay awake.");
+    chip.title =
+      s.lid === "stuck"
+        ? LID.stuck
+        : s.held
+          ? who +
+            osT(", so Windows will not go to sleep by itself. ") +
+            osT(LID[s.lid] || LID[""]) +
+            " Click to change."
+          : batt
+            ? who + osT(", but the PC runs on battery, so it may go to sleep. Click to change.")
+            : who + osT(", but Windows refused to stay awake.");
     chip.setAttribute("aria-label", lab.textContent + ". " + chip.title);
   }
   const route0 = window.route;
@@ -131,12 +138,12 @@
       lidWait
         ? "Waiting for the system\u2026"
         : osT(
-            "While an agent works, closing the lid does not put the PC to sleep. Do not put it in a bag then: it gets hot. Unplugged only above 20% battery.",
+            "While an agent works, closing the lid does not put the PC to sleep. Do not put it in a bag then: it gets hot. Unplugged, all of this ends below 20% battery.",
           ) + (Os.mac && !on ? " macOS asks for an administrator password once." : ""),
       on,
       "",
-      () => {
-        if (lidWait) return;
+      e => {
+        if (lidWait || !e.isTrusted) return;
         lidWait = true;
         J({ t: "awakeLid", on: !on });
         lidDraw();

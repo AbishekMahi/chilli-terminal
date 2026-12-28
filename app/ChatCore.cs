@@ -290,6 +290,11 @@ static class ChatCore
             c.Title = TitleOf(c.Title);
             if (c.Messages.Any(m => m.Files != null && m.Files.Any(f => f?.Name == null || f.Text == null)))
                 return null;
+            // a file made by others: names in one line, and no more text than the page may attach
+            foreach (var f in c.Messages.Where(m => m.Files != null).SelectMany(m => m.Files))
+                f.Name = FileName(f.Name);
+            if (c.Messages.Any(m => m.Files != null && (m.Files.Count > MaxFiles || m.Files.Sum(f => (long)f.Text.Length) > MaxFileText)))
+                return null;
             c.From = Math.Clamp(c.From, 0, c.Messages.Count);
             // written by hand or by another version: the same limits as from the page
             c.Settings = c.Settings == null ? null : Settings(JsonSerializer.SerializeToElement(c.Settings, Json));
@@ -314,7 +319,7 @@ static class ChatCore
             c.Changed = now;
             return c;
         }
-        catch (JsonException)
+        catch (Exception e) when (e is JsonException || e is InvalidOperationException) // the second: half a character as text
         {
             return null;
         }
