@@ -4,11 +4,11 @@ Every feature of Chilli 1.8.0 (Chilli Terminal): what it is, how to use it, its 
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
-137 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
+138 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
 
 ## Contents
 
-- [Sessions](#sessions) (29)
+- [Sessions](#sessions) (30)
 - [Claude](#claude) (13)
 - [Files & editor](#files--editor) (25)
 - [Splits](#splits) (8)
@@ -76,6 +76,25 @@ How to use:
 **Where:** + > Local model…; palette "New session with a local model" and "Models: download, add or remove"  
 **Palette:** *New session with a local model*, *Models: download, add or remove*  
 **Help link:** `help:local-model`
+
+### Chat with a local model
+
+Ask a built-in model something without an agent. It is quicker than an agent, and nothing leaves this computer.
+
+How to use:
+
+1. + > Chat with a local model. Enter sends, Shift+Enter makes a new line, and the stop button ends an answer.
+2. Click the model's name at the top to switch it. The chat stays. One built-in model is loaded at a time, so sessions with a local model change too.
+3. The gear has the settings: thinking on, short or off, context size, longest answer, creativity and your own instructions. More has Top P, Top K, Min P and the repeat penalty.
+4. A smaller context size needs less memory. While sessions use the model, a change waits until they are closed.
+5. The chat cannot read your files and runs no commands. For that, start a session with an agent.
+6. Chats are saved on this computer, up to 500. Point at one in the list to rename or delete it. Its id is at the end of the settings.
+7. When a chat gets longer than the model can hold, the oldest messages are left out. A line shows from where on the model still reads.
+8. It works with built-in models, not with Ollama or LM Studio, and not from the phone yet.
+
+**Where:** + > Chat with a local model; Home; palette "Chat with a local model"  
+**Palette:** *Chat with a local model*  
+**Help link:** `help:local-chat`
 
 ### When an agent is not installed
 
@@ -2065,6 +2084,11 @@ Fixed keys (cannot be changed):
 Pane focus, resize and zoom keys only act inside a split; elsewhere they reach your program. `F1` goes to full-screen programs (htop, mc, vim) while they run.
 
 ## What's new
+
+### Unreleased ()
+
+- Chat with a local model: ask a built-in model something without an agent. + menu or Home.
+- The chat has its own settings: thinking, context size, longest answer, creativity and your own instructions.
 
 ### 1.8.0 (2026-12-28)
 

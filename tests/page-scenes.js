@@ -1595,6 +1595,39 @@ const SCENES = [
     },
   },
   {
+    name: "chat",
+    go: async p => {
+      await chatPage(p);
+      await openSaved(p, CHAT);
+      await p.wait(500);
+    },
+  },
+  {
+    name: "chat-empty",
+    go: async p => {
+      await p.ev("window.__noModel=true");
+      await chatPage(p);
+    },
+  },
+  {
+    name: "chat-settings",
+    go: async p => {
+      await chatPage(p);
+      await openSaved(p, CHAT);
+      await p.click('#chat [title="Chat settings"]');
+      await p.wait(300);
+    },
+  },
+  {
+    name: "chat-list",
+    go: async p => {
+      await chatPage(p);
+      await openSaved(p, { ...CHAT, live: { text: "", thought: "" } });
+      if (p.w < 800) await p.click(".chtoggle");
+      await p.wait(300);
+    },
+  },
+  {
     name: "phone-page",
     page: "remote-phone/index.html",
     go: async p => {
@@ -1606,5 +1639,39 @@ const recent = p =>
   p.ev(
     `__reply.preview=()=>null;store.set("preview.recent",[{u:"https://example.org/",t:"Example: A sample site"},{u:"https://example.org/pricing",t:"Pricing | Example"},{u:"https://github.com/",t:"GitHub"},{u:"http://localhost:3000/",t:""}])`,
   );
+
+const CHAT_ID = "0f8fad5b-d9cb-469f-a165-70867728950e",
+  CHAT = {
+    t: "chatOne",
+    chat: {
+      id: CHAT_ID,
+      title: "How do I sort a list of names in JavaScript when some of them have accents?",
+      from: 0,
+      messages: [
+        { role: "user", text: "How do I sort a list of names in JavaScript when some of them have accents?" },
+        {
+          role: "assistant",
+          thought: "localeCompare is the right tool here.",
+          text: 'Use `localeCompare`. It knows the order of the language:\n\n```js\nconst names = ["Zoë", "Émile", "anna"];\nnames.sort((a, b) => a.localeCompare(b));\n// a long line that has to scroll inside its own box and never makes the page wider than the window\n```\n\n| Way | Accents | Speed |\n| --- | --- | --- |\n| `sort()` | wrong | fast |\n| `localeCompare` | right | good |\n\n1. It keeps **É** beside E.\n2. For many names, make one [Intl.Collator](https://developer.mozilla.org/) and use it again.\n\n<img src=x onerror="window.__bad=1"><button>Click me</button>',
+          end: "stop",
+        },
+        { role: "user", text: "Thanks!" },
+        { role: "assistant", text: "You're welcome.", end: "stop", used: 9000, speed: 38.4 },
+      ],
+    },
+  };
+async function openSaved(p, answer) {
+  await p.ev(
+    `(()=>{const f=__reply.localChat;__reply.localChat=o=>o.op==="open"?${JSON.stringify(answer)}:f(o);document.querySelector(".chopen").click()})()`,
+  );
+  await p.wait(400);
+}
+async function chatPage(p) {
+  await p.ev(`__reply.localChat=o=>o.op==="list"?{t:"chatState",busy:null,chats:window.__noModel?[]:[{id:"${CHAT_ID}",title:"How do I sort a list of names in JavaScript when some of them have accents?",changed:Date.now()},{id:"1",title:"Ideas for a birthday",changed:Date.now()-9e7},{id:"2",title:"Recipe",changed:Date.now()-9e9}],
+    settings:{thinking:"auto",context:0,longest:0,instructions:""},
+    model:window.__noModel?null:{id:"a",label:"A-model-with-a-very-long-name-12B-instruct-Q4_K",thinks:true,auto:65536,context:65536,sizes:[{tokens:8192,bytes:6e9,fits:true},{tokens:65536,bytes:9e9,fits:true},{tokens:131072,bytes:2e10,fits:false}]}}:null`);
+  await p.ev("localModels.chat()");
+  await p.wait(400);
+}
 
 module.exports = { SCENES, setup };

@@ -110,6 +110,25 @@
       tryIt: { k: "palette", q: "New session with a local model" },
     },
     {
+      id: "local-chat",
+      cat: "sessions",
+      name: "Chat with a local model",
+      what: "Ask a built-in model something without an agent. It is quicker than an agent, and nothing leaves this computer.",
+      how: [
+        "+ > Chat with a local model. Enter sends, Shift+Enter makes a new line, and the stop button ends an answer.",
+        "Click the model's name at the top to switch it. The chat stays. One built-in model is loaded at a time, so sessions with a local model change too.",
+        "The gear has the settings: thinking on, short or off, context size, longest answer, creativity and your own instructions. More has Top P, Top K, Min P and the repeat penalty.",
+        "A smaller context size needs less memory. While sessions use the model, a change waits until they are closed.",
+        "The chat cannot read your files and runs no commands. For that, start a session with an agent.",
+        "Chats are saved on this computer, up to 500. Point at one in the list to rename or delete it. Its id is at the end of the settings.",
+        "When a chat gets longer than the model can hold, the oldest messages are left out. A line shows from where on the model still reads.",
+        "It works with built-in models, not with Ollama or LM Studio, and not from the phone yet.",
+      ],
+      where: '+ > Chat with a local model; Home; palette "Chat with a local model"',
+      palette: ["Chat with a local model"],
+      tryIt: { k: "palette", q: "Chat with a local model" },
+    },
+    {
       id: "agent-not-installed",
       cat: "sessions",
       name: "When an agent is not installed",
@@ -2164,6 +2183,14 @@
 
   // "What's new", from CHANGELOG.md
   const WHATS_NEW = [
+    {
+      v: "Unreleased",
+      date: "",
+      items: [
+        "Chat with a local model: ask a built-in model something without an agent. + menu or Home.",
+        "The chat has its own settings: thinking, context size, longest answer, creativity and your own instructions.",
+      ],
+    },
     {
       v: "1.8.0",
       date: "2026-12-28",

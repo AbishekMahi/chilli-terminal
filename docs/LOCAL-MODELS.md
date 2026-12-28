@@ -19,6 +19,23 @@ The first time, Chilli downloads its engine, a fixed release of [llama.cpp](http
 
 **Limits:** only GGUF models in one file. No Codex yet, and no Macs with Intel chips. Windows needs the Visual C++ runtime of Microsoft, which most computers have.
 
+## Chat without an agent
+
+Choose **+ > Chat with a local model**, or **Chat** beside a model in **Models…**. The chat sends only your messages to the model, not the long instructions of an agent, so it answers sooner. It has no access to files and runs no commands.
+
+The gear opens the settings:
+
+| Setting | What it does |
+| --- | --- |
+| Thinking | On, short, off, or as the model likes. Off is faster. Some models do not think at all. |
+| Context size | How much text the model holds at a time, with the memory it needs. A change loads the model again. While sessions use the model, a change waits until they are closed. |
+| Longest answer | Ends an answer at this length. |
+| Creativity | The temperature: 0 is exact, above 1 is playful. |
+| Instructions | Text the model reads before every chat. |
+| More | Top P, Top K, Min P, repeat penalty. Empty means the model's own value. |
+
+Chats are files in Chilli's data folder on this computer, in `chats`. Other programs you run could read them.
+
 ## Start a session with another model program
 
 1. Install a model program: [Ollama](https://ollama.com/download) or [LM Studio](https://lmstudio.ai/download). llama.cpp works too.

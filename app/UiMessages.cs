@@ -134,6 +134,9 @@ partial class MainForm
             case "models":
                 OnModels(r);
                 break;
+            case "localChat":
+                OnChat(r);
+                break;
             case "start":
                 OnStart(r);
                 break;

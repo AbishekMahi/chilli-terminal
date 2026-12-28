@@ -1,0 +1,465 @@
+/* The chat with the built-in model: a page over the sessions, like Home (start.css). */
+#chat {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  display: none;
+  background: var(--bg);
+  color: var(--fg);
+  color-scheme: dark;
+  user-select: text;
+  font:
+    13px/1.55 Inter,
+    sans-serif;
+  container-type: inline-size;
+}
+body.light #chat {
+  color-scheme: light;
+}
+#chat.on {
+  display: flex;
+}
+#chat [hidden] {
+  display: none;
+}
+#chat > section {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+#chat header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px 0 16px;
+}
+#chat h1 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#chat p {
+  margin: 0;
+}
+#chat .ib {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+#chat small,
+.chnote {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* your chats */
+.chside {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 232px;
+  padding: 8px;
+  border-right: 1px solid var(--line);
+}
+.chside .chnew {
+  min-height: 32px;
+}
+.chchats {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.chchats .chnote {
+  padding: 8px;
+}
+.chchats h3 {
+  margin: 12px 8px 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+.chrow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 6px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 32px;
+}
+.chrow:hover {
+  background: var(--hover);
+}
+.chrow.on {
+  background: var(--sel);
+}
+.chopen {
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 8px;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* the title has the whole row until the row is used; the buttons are reachable with Tab all the time */
+#chat .chsmall {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 26px;
+  opacity: 0;
+}
+#chat .chopen + .chsmall {
+  right: 28px;
+}
+.chrow:hover .chopen,
+.chrow:focus-within .chopen {
+  padding-right: 58px;
+}
+#chat .chrow:hover .chsmall,
+#chat .chrow:focus-within .chsmall {
+  opacity: 1;
+}
+#chat .chtoggle {
+  display: none;
+}
+.chmodelb {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 72px;
+  max-width: min(280px, 50%);
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.chmodelb:hover {
+  background: var(--hover);
+}
+.chmodelb span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chmodelb i {
+  color: var(--muted);
+  font-style: normal;
+}
+
+/* the conversation */
+.chscroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.chlist {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  box-sizing: border-box;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px 20px 24px;
+}
+.chmsg {
+  min-width: 0;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 120px;
+}
+.chmsg.chlive {
+  content-visibility: visible;
+}
+.chuser {
+  align-self: flex-end;
+  max-width: 85%;
+}
+.chsaid {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--sel);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+#chat .md-body {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+#chat .md-body.chplain {
+  white-space: pre-wrap;
+}
+#chat .md-body > :first-child {
+  margin-top: 0;
+}
+#chat .md-body pre {
+  margin: 0;
+  overflow: auto;
+}
+#chat .md-body pre code {
+  background: none;
+}
+#chat .md-body table {
+  display: block;
+  overflow: auto;
+}
+.chcode {
+  position: relative;
+  margin: 12px 0;
+}
+#chat .chcopy {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  background: var(--panel);
+}
+.chthought {
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.chthought summary,
+.chsettings summary {
+  width: fit-content;
+  min-height: 24px;
+  cursor: pointer;
+}
+.chthought div {
+  padding: 4px 0 4px 12px;
+  border-left: 2px solid var(--line2);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.chacts {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  margin: 4px 0 0 -6px;
+}
+.chacts small {
+  margin-left: 4px;
+}
+.chwait {
+  color: var(--muted);
+}
+.chcut {
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+.chempty {
+  box-sizing: border-box;
+  max-width: 460px;
+  margin: 0 auto;
+  padding: clamp(24px, 16vh, 140px) 20px 0;
+  text-align: center;
+}
+.chempty h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.chempty > p {
+  color: var(--muted);
+}
+.chnone {
+  margin-top: 20px;
+}
+.chnone .pill {
+  margin: 12px 4px 0;
+}
+
+/* writing */
+#chat footer {
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 4px 20px 16px;
+}
+.chproblem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 0 8px;
+  color: var(--bad);
+}
+.chline {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 6px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.chline:focus-within {
+  border-color: var(--accent);
+}
+.chline textarea {
+  flex: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 32px;
+  padding: 5px 6px;
+  border: 0;
+  outline: 0; /* the frame around it shows the focus */
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: 13.5px;
+  resize: none;
+}
+#chat .chline .ib {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line2);
+}
+#chat .chline .chgo {
+  color: var(--accent);
+}
+
+/* settings */
+.chsettings {
+  flex: none;
+  box-sizing: border-box;
+  width: 300px;
+  padding: 0 16px 16px;
+  overflow: auto;
+  border-left: 1px solid var(--line);
+  background: var(--panel);
+  scrollbar-width: thin;
+}
+#chat .chsettings header {
+  justify-content: space-between;
+  padding: 0;
+}
+.chsettings h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.chfield {
+  display: grid;
+  gap: 4px;
+  margin-top: 16px;
+}
+.chfield label {
+  font-weight: 500;
+}
+.chfield select,
+.chfield input,
+.chfield textarea,
+.chname {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font:
+    12.5px/1.5 Inter,
+    sans-serif;
+}
+.chfield textarea {
+  resize: vertical;
+}
+.chfield [aria-invalid="true"] {
+  border-color: var(--bad);
+}
+.chsettings details {
+  margin-top: 16px;
+}
+.chid {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  margin-top: 20px;
+}
+.chid small {
+  grid-column: 1 / -1;
+}
+.chid code {
+  overflow: hidden;
+  font:
+    11px "JetBrains Mono",
+    monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* little room: the chats and the settings lie over the conversation */
+@container (max-width: 760px) {
+  .chside {
+    position: absolute;
+    inset: 44px auto 0 0;
+    z-index: 2;
+    visibility: hidden;
+    background: var(--panel);
+  }
+  #chat.chlisted .chside {
+    visibility: visible;
+    box-shadow: 0 18px 50px var(--shade);
+  }
+  #chat .chtoggle {
+    display: grid;
+  }
+  #chat .chsmall {
+    opacity: 1;
+  }
+  .chopen {
+    padding-right: 58px;
+  }
+  #chat h1 {
+    visibility: hidden; /* the list names the chat; the model and the buttons need the room */
+  }
+  .chsettings {
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: 3;
+    width: min(320px, 100%);
+    box-shadow: 0 18px 50px var(--shade);
+  }
+  #chat header {
+    padding-left: 8px;
+  }
+  .chmodelb {
+    max-width: 60%;
+  }
+  .chlist,
+  #chat footer {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+}

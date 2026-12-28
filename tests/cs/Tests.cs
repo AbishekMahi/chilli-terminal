@@ -149,6 +149,7 @@ static class Tests
         G("EngineTests", () => EngineTests.Run(T));
         G("GgufTests", () => GgufTests.Run(T));
         G("ModelFitTests", () => ModelFitTests.Run(T));
+        G("ChatTests", () => ChatTests.Run(T));
         G("ModelHubTests", () => ModelHubTests.Run(T));
         G("ModelDownloadTests", () => ModelDownloadTests.Run(T));
         G("ModelLibraryTests", () => ModelLibraryTests.Run(T));

@@ -101,6 +101,8 @@
     <Compile Include="..\..\app\LocalModels.cs" Link="app\LocalModels.cs" />
     <Compile Include="..\..\app\LocalProbe.cs" Link="app\LocalProbe.cs" />
     <Compile Include="..\..\app\PhoneShell.cs" Link="app\PhoneShell.cs" />
+    <Compile Include="..\..\app\ChatCore.cs" Link="app\ChatCore.cs" />
+    <Compile Include="..\..\app\ChatStore.cs" Link="app\ChatStore.cs" />
     <Compile Include="..\..\app\EngineCore.cs" Link="app\EngineCore.cs" />
     <Compile Include="..\..\app\EngineFiles.cs" Link="app\EngineFiles.cs" />
     <Compile Include="..\..\app\EngineRun.cs" Link="app\EngineRun.cs" />

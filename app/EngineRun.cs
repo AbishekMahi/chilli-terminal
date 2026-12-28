@@ -33,6 +33,7 @@ static class EngineRun
         StopMs = 5000,
         IdleMs = 2 * 60000,
         StartSlackMs = 2000,
+        SilentMs = 10 * 60000, // a long conversation is read, or a sleeping model loaded, before the first word
         MaxAnswerBytes = 1 << 20;
 
     static readonly Lazy<HttpClient> Http = new Lazy<HttpClient>(() =>
@@ -84,6 +85,61 @@ static class EngineRun
             when (e is HttpRequestException || e is IOException || e is OperationCanceledException && !stop.IsCancellationRequested)
         {
             return (0, null);
+        }
+    }
+
+    // Asks for one answer and hands on each part of it; got returns false to end it. 0 = answered, else the number of tokens of a
+    // conversation that does not fit. An ended connection ends the work of the engine too.
+    public static async Task<int> Chat(EngineRecord r, string body, Func<ChatPart, bool> got, CancellationToken stop)
+    {
+        if (!Alive(r))
+            throw new EngineException("engine"); // another program may have the port by now: it must not get the text
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        limit.CancelAfter(SilentMs);
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "http://127.0.0.1:" + r.Port + "/v1/chat/completions");
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", r.Key);
+            request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+            using var answer = await Http
+                .Value.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, limit.Token)
+                .ConfigureAwait(false);
+            using var stream = await answer.Content.ReadAsStreamAsync(limit.Token).ConfigureAwait(false);
+            using var line = new MemoryStream();
+            var bytes = new byte[16384];
+            bool ended = false;
+            for (int n; (n = await stream.ReadAsync(bytes, limit.Token).ConfigureAwait(false)) > 0; )
+            {
+                limit.CancelAfter(SilentMs);
+                for (int i = 0; i < n; i++)
+                {
+                    if (bytes[i] != (byte)'\n' || !answer.IsSuccessStatusCode)
+                    {
+                        if (line.Length >= MaxAnswerBytes)
+                            throw new EngineException("engine");
+                        line.WriteByte(bytes[i]);
+                        continue;
+                    }
+                    var part = ChatCore.Part(Encoding.UTF8.GetString(line.GetBuffer(), 0, (int)line.Length).TrimEnd('\r'));
+                    line.SetLength(0);
+                    if (part == null)
+                        continue;
+                    if (part.Failed)
+                        throw new EngineException("engine");
+                    ended |= part.End != null;
+                    if (!got(part))
+                        return 0;
+                }
+            }
+            if (answer.IsSuccessStatusCode)
+                return ended ? 0 : throw new EngineException("engine");
+            int tokens = ChatCore.TooLong(Encoding.UTF8.GetString(line.GetBuffer(), 0, (int)line.Length));
+            return tokens > 0 ? tokens : throw new EngineException("engine");
+        }
+        catch (Exception e)
+            when (e is HttpRequestException || e is IOException || e is OperationCanceledException && !stop.IsCancellationRequested)
+        {
+            throw new EngineException("engine");
         }
     }
 
@@ -221,7 +277,7 @@ static class EngineRun
     }
 
     // A reload cuts off an answer that is being written, so a switch waits for its end
-    static async Task Idle(EngineRecord r, CancellationToken stop)
+    public static async Task Idle(EngineRecord r, CancellationToken stop)
     {
         long until = Environment.TickCount64 + IdleMs;
         while (true)

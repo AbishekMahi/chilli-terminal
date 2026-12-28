@@ -627,7 +627,8 @@ partial class MainForm
     void ModelRemove(string id, bool deleteFile)
     {
         var library = Library;
-        bool inUse = EngineInUse;
+        bool inUse = EngineInUse,
+            answering = chatJob != null;
         Task.Run(async () =>
         {
             string said = null;
@@ -638,6 +639,8 @@ partial class MainForm
                 bool holds = now != null && now.Model == id;
                 if (holds && (inUse || EngineHanded))
                     said = "Sessions use this model. Switch to another one first.";
+                else if (holds && answering)
+                    said = "The chat is using this model. Wait for the answer or stop it first.";
                 else
                 {
                     if (holds)
@@ -662,6 +665,7 @@ partial class MainForm
                     EngineShow("ready");
                 }
                 ModelsRefresh();
+                ChatState();
             });
         });
     }
@@ -748,14 +752,21 @@ partial class MainForm
     // Makes the engine run with this model. null = done, else a short code. The model that ran before comes back when the
     // new one does not start. Runs beside the window's thread, one call at a time: what runs now is read inside the lock, so
     // that two sessions that start together get one engine. library: taken on the window's thread, it locks itself.
-    // forSession: a session is about to start with it
-    async Task<string> EngineUse(ModelLibrary library, ModelEntry entry, bool inUse, bool forSession, CancellationToken stop)
+    // forSession: a session is about to start with it. wanted: the context size chosen for the chat, 0 = what suits this computer
+    async Task<string> EngineUse(
+        ModelLibrary library,
+        ModelEntry entry,
+        bool inUse,
+        bool forSession,
+        int wanted,
+        CancellationToken stop
+    )
     {
         await engineTurn.WaitAsync(stop).ConfigureAwait(false);
         string problem = "engine";
         try
         {
-            problem = await EngineUseNow(library, entry, inUse || EngineHanded, stop).ConfigureAwait(false);
+            problem = await EngineUseNow(library, entry, inUse || EngineHanded, forSession, wanted, stop).ConfigureAwait(false);
             if (problem == null && forSession)
                 engineHanded = Environment.TickCount64;
             return problem;
@@ -785,7 +796,14 @@ partial class MainForm
         }
     }
 
-    async Task<string> EngineUseNow(ModelLibrary library, ModelEntry entry, bool inUse, CancellationToken stop)
+    async Task<string> EngineUseNow(
+        ModelLibrary library,
+        ModelEntry entry,
+        bool inUse,
+        bool forSession,
+        int wanted,
+        CancellationToken stop
+    )
     {
         string program = EngineFiles.Installed(EngineDir);
         if (program == null)
@@ -805,16 +823,11 @@ partial class MainForm
             return "memory";
         var old = EngineNow();
         bool alive = EngineRun.Alive(old);
-        // Running sessions were told a size at their start: less would cut their conversation without a word
-        int context = fit.Context;
-        if (inUse && old != null && old.Model != entry.Id)
-        {
-            if (context < old.Context)
-                return "smaller";
-            context = old.Context;
-        }
+        int context = ModelFit.Context(entry.Size, info, TotalMemory, wanted, old?.Context ?? 0, inUse, forSession);
+        if (context == 0)
+            return "smaller";
         LocalOnWindow(() => EngineShow("loading"));
-        if (alive && old.Settled && old.Model == entry.Id)
+        if (alive && old.Settled && old.Model == entry.Id && old.Context == context)
         {
             await EngineRun.Load(old, stop).ConfigureAwait(false);
             return null;
@@ -840,6 +853,7 @@ partial class MainForm
                 throw;
             }
         }
+        await EngineRun.Idle(old, stop).ConfigureAwait(false); // stopped or given up here, nothing has to be put back
         string idBefore = old.Model;
         bool settledBefore = old.Settled;
         var before = library.Find(idBefore);
@@ -906,12 +920,27 @@ partial class MainForm
         var entry = Library.Find(id);
         if (entry == null || engineState == "loading")
             return;
+        if (chatJob != null)
+        {
+            LocalPost(
+                new
+                {
+                    t = "modelsSwitched",
+                    id,
+                    ok = false,
+                    problem = "answering",
+                    back = engine?.Model,
+                }
+            );
+            return;
+        }
         var library = Library;
         bool inUse = EngineInUse;
+        _ = Chats; // made on the window's thread
         EngineShow("loading");
         Task.Run(async () =>
         {
-            string problem = await EngineUse(library, entry, inUse, false, CancellationToken.None);
+            string problem = await EngineUse(library, entry, inUse, false, ChatContext(), CancellationToken.None);
             LocalOnWindow(() =>
             {
                 bool runs = EngineRun.Alive(engine);
@@ -927,6 +956,7 @@ partial class MainForm
                 );
                 foreach (var s in LocalRecords.Where(x => x.Value.Server == LocalModels.BuiltIn).Select(x => x.Key).ToList())
                     LocalInfo(s);
+                ChatState();
             });
         });
     }

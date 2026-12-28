@@ -202,6 +202,11 @@
     close(true);
     window.localModels.open({ server: "chilli", model: id });
   }
+  function chatWith(e, id) {
+    if (!trusted(e)) return;
+    close(true);
+    window.localModels.chat({ model: id });
+  }
   function askRemove(e, m) {
     if (!trusted(e)) return;
     const parts = [],
@@ -256,7 +261,12 @@
         "start",
       );
       go.setAttribute("aria-label", "Start a session with " + C.nameOf(m));
-      acts.append(go);
+      const talk = act(
+        button("Chat", e => chatWith(e, m.id), "", "Talk to this model, without an agent"),
+        "chat",
+      );
+      talk.setAttribute("aria-label", "Chat with " + C.nameOf(m));
+      acts.append(go, talk);
     }
     const drop = act(
       button("Remove…", e => askRemove(e, m), "mdquiet"),
@@ -854,8 +864,14 @@
     node.addEventListener("mousedown", e => e.stopPropagation());
     const r = anchor ? anchor.getBoundingClientRect() : { left: innerWidth, top: innerHeight - 32 };
     document.body.append(node);
-    node.style.bottom = Math.max(4, innerHeight - r.top + 4) + "px";
-    node.style.maxHeight = Math.max(160, r.top - 8) + "px";
+    // above a button of the status bar, below one at the top of a page
+    if (r.top > innerHeight / 2) {
+      node.style.bottom = Math.max(4, innerHeight - r.top + 4) + "px";
+      node.style.maxHeight = Math.max(160, r.top - 8) + "px";
+    } else {
+      node.style.top = r.bottom + 4 + "px";
+      node.style.maxHeight = Math.max(160, innerHeight - r.bottom - 12) + "px";
+    }
     node.style.left = Math.max(8, Math.min(r.left, innerWidth - node.offsetWidth - 8)) + "px";
     document.addEventListener("mousedown", outside, true);
     addEventListener("resize", leave);

@@ -62,6 +62,19 @@ Start an agent with a model that runs on this computer: a built-in one that Chil
 Where: + > Local model…; palette "New session with a local model" and "Models: download, add or remove"
 In the command palette: New session with a local model, Models: download, add or remove
 
+=== local-chat | Chat with a local model | Sessions
+Ask a built-in model something without an agent. It is quicker than an agent, and nothing leaves this computer.
+- + > Chat with a local model. Enter sends, Shift+Enter makes a new line, and the stop button ends an answer.
+- Click the model's name at the top to switch it. The chat stays. One built-in model is loaded at a time, so sessions with a local model change too.
+- The gear has the settings: thinking on, short or off, context size, longest answer, creativity and your own instructions. More has Top P, Top K, Min P and the repeat penalty.
+- A smaller context size needs less memory. While sessions use the model, a change waits until they are closed.
+- The chat cannot read your files and runs no commands. For that, start a session with an agent.
+- Chats are saved on this computer, up to 500. Point at one in the list to rename or delete it. Its id is at the end of the settings.
+- When a chat gets longer than the model can hold, the oldest messages are left out. A line shows from where on the model still reads.
+- It works with built-in models, not with Ollama or LM Studio, and not from the phone yet.
+Where: + > Chat with a local model; Home; palette "Chat with a local model"
+In the command palette: Chat with a local model
+
 === agent-not-installed | When an agent is not installed | Sessions
 Instead of an error you see the maker's own install command, with Copy and Try again.
 - "Open a shell with this command" types it for you. It runs only when you press Enter.
@@ -1357,6 +1370,10 @@ the user are not for pages or agents.
 All take --json and --out FILE. Exit codes: 0 ok, 1 error, 2 timeout, 3 refused.
 
 === whats-new | What is new (this is version 1.8.0) | Start
+Version Unreleased
+
+- Chat with a local model: ask a built-in model something without an agent, quicker and private. Switch the model at the top, stop an answer or ask for another one. Your chats are saved on this computer. The chat cannot read files or run commands. Open it from the + menu or Home.
+- Settings for the chat: thinking on, short or off, context size with the memory it needs, longest answer, creativity, your own instructions, and more.
 Version 1.8.0 - 2026-12-28
 
 - Built-in local models: download a model from Hugging Face or add a .gguf file, and start Claude Code or OpenCode with it. The search shows the size of each model and if it runs well on your computer. Models you already have from LM Studio, Hugging Face, llama.cpp, Jan or GPT4All are found by themselves. No other program to install. Chilli says before the download whether it fits your computer.
@@ -1379,85 +1396,3 @@ Version 1.8.0 - 2026-12-28
 - Ask an agent to change settings: it can now also reach updates, stay awake, the memory warning, the background picture and where localhost links open. It knows the steps by hand for every setting and can open the page at the right place. What protects you, such as the agent switches, is still changed only by you.
 - The icon follows the program: when Claude ends in a session, the session shows as a shell a few seconds later, and as Claude again when you start it.
 - Choose folders with a click: launchers have a "Choose…" button for their folder and their account folder.
-Version 1.7.0 - 2026-12-28
-
-The first public version, for Windows and macOS. The highlights: Chilli on the Mac does what it does on Windows, a browser beside every session with "Pick and ask", a Style page with ready-made looks and prompt styles, two accounts side by side, this computer's numbers in the memory panel, and updates that are ready when you are.
-
-- Text starts at the bottom: a new terminal grows upwards, as in a chat. Programs that use the whole screen look as always. To start at the top: Settings > Terminal > Text starts at.
-- Tidier settings: a search field finds a setting on any page. Rarely used pages and choices are folded away under "More".
-- Open with Chilli on a Mac: right-click a folder in Finder and choose "Open with Chilli" (under Services). It opens a shell in that folder, also when Chilli is closed.
-- Windows, installed apps: after a repair, Windows shows the plain version number. A quiet uninstall always refuses while sessions run.
-- Updates are ready when you are: a new version is downloaded and checked in the background, and one click on Restart to update installs it. Your sessions keep running. Nothing is downloaded on a metered connection, and Settings > Updates has the switch.
-- Mac, default terminal: Chilli can open script files, programs without a file ending and ssh:// links (Settings > System). It asks before it runs or connects, never runs a downloaded file, and can give everything back.
-- Icons in styled prompts (Oh My Posh, Starship, Powerlevel10k) show without installing a special font.
-- This computer in the memory panel: processor, memory, swap, local disks and battery, and how much processor each session uses.
-- Low memory: one notice when the computer is nearly out of memory, naming the session that uses the most. The switch is in Settings > Notifications.
-- chilli-cli system gives agents and scripts the same numbers, with its own switch under Agent access. chilli-cli info prints a card about this computer.
-- Style page: Settings > Appearance has a sample terminal that changes at once with every choice. Undo goes back step by step, and "Back to normal" restores the defaults.
-- Ready-made looks: one click sets theme, accent, text and cursor together. "Surprise me" mixes a new readable one.
-- Prompt styles: clean, arrows or two lines, with folder, git branch, Node version, the result of the last command and how long it took. For shells started in Chilli; off until you choose one, and your own shell files are not changed.
-- Background picture: your own PNG, JPEG or WebP behind the text, with strength and blur. Chilli fades it until the text stays readable. Off until you choose one.
-- Day and night: a light and a dark theme that follow the system. Off until you choose it.
-- Your own themes: make one, with a warning when text is hard to read. Bring in themes from iTerm2, Windows Terminal and Ghostty, and save a look as a file to share it.
-- A look per project: give a folder or a launcher its own theme or accent, for example red for a live server. Agents can see these looks, but cannot change or remove them.
-- Effects: dim the panes you are not in, a soft colour fade, a retro screen. All are off at first.
-- Two accounts side by side: a launcher can have its own account folder for Claude Code or Codex, for example one for work and one for yourself. You sign in there once, and the session comes back with the same account.
-- Claude conversations stay for a year: Claude Code deletes conversations after 30 days. In Claude sessions that Chilli starts it keeps them for 365 days, unless your own Claude settings say otherwise. Settings > Launchers shows Claude's own number and can change it.
-- Codex conversations come back after a restart of the computer, as those of Claude Code do.
-- Copy clean: select text in a terminal, then Shift+right-click (or use the command list) to copy it without trailing spaces or the shared indent. "Copy as one paragraph" also joins lines that the agent had broken.
-- Ask about lines: in the git view, choose lines of a change, write a question and send it to the session of that folder, with the file and the line numbers.
-- Codex usage limits: while a Codex session is open, the status bar shows how much of the 5-hour and weekly limit is used, from the records Codex writes. What they do not say shows as "unknown".
-- Continue after the usage limit: the switch and your text are kept when the window restarts. Then it waits for one click, on a notice that shows your text. The screen is checked again before anything is typed, and the switch goes off when the agent in the session ends or is replaced.
-- Typing for you: Chilli checks again which agent runs in a session before it types there, and types nothing without a fresh answer.
-- Busy sessions do not get stuck: a terminal could stop showing output for good after the window's page had to load again. Output while a tab comes back stays in order, and the first output of a new session is no longer missed.
-- A session that failed while the window was closed keeps its tab and its last output, marked as ended.
-- After a crash of the page: the window loads again by itself and says when unsaved changes in the editor were lost.
-- Tabs: Chilli says when your open tabs cannot be saved. A new tab can no longer pick up the Claude conversation of a closed one.
-- chilli-cli wait: waiting no longer holds up other commands. At most 8 can wait at once.
-- Problem report: more of Chilli's own errors are in it, also those of the part that keeps your sessions running.
-- Mac, chilli-cli: a command could rarely end without an answer.
-- Settings file: a config.json with a comma too many, which many editors leave behind, works. It used to be refused.
-- Mac, chilli-cli: it says at once that Chilli is not running. It used to wait and report a timeout.
-- Closing with the keyboard: Cmd+W (Ctrl+Shift+W) closes Settings, Help or the command list when one is open, and never the session behind it.
-- Needs you: a question is found while a program keeps drawing, and text that a command printed further up no longer counts as a question in a plain shell.
-- Screen readers: questions and the command list say what they are and which entry is chosen. The Tab key stays inside a question.
-- Mac without Apple's developer tools: the git view says that git is missing. macOS no longer asks to install the tools.
-- Mac, updates in the app: Settings > Updates installs a version, newer or older, with one click, and your sessions keep running. Coming from 1.6.0 or earlier, end all sessions once first.
-- Mac, preview for agents: stopping requests, working offline and a PDF in landscape work now. Answering requests, request details, a made-up place, another language and real clicks (in the agent's incognito tab, only on pages of this Mac) work in part; each command says what it does not cover. The bar counts blocked files.
-- Mac, the keyboard stays with you: an agent working in the preview no longer takes it from your terminal.
-- Mac, copy and paste in text fields: Cmd+V and Cmd+C in a search, rename or message box stay there. They used to go to the terminal. Cut, Undo and Redo work too.
-- Mac, notifications: they have a sound, and Chilli tells you when macOS has them switched off.
-- Mac, window: Esc no longer ends full screen, a window closed in full screen keeps its size, and menu actions bring a minimised window back.
-- Mac, errors: after an unexpected error the window goes on and says so, as on Windows.
-- The preview on the Mac does what it does on Windows: websites, tabs that come back, incognito tabs, sizes, pick and ask, importing sign-ins from a file, and agents with the same switches and the same chilli-cli preview commands. Staying signed in and websites for agents need macOS 14. What macOS does not allow is listed in docs/BROWSER.md.
-- Preview, one for each session: the page of one session no longer shows in another. Closing a session ends its preview.
-- Every session has its own panels: files, pictures, Activity and the file explorer stay with their session when you switch. A file that an agent opens waits in the session of that agent and no longer appears in the one you look at.
-- Preview, any website: type or click any link and it opens in the preview, not only local pages. A website gets a private preview of its own, cannot reach this computer or your network, and agents cannot see it unless you allow it.
-- Preview, pick and ask: press the pick button (Ctrl+Shift+K, Cmd+Shift+K), click a part of the page and write your question. The part stays marked while you write. The session beside it gets the question, what the element is and a picture.
-- Preview, like a browser: the tabs are the top row, with the picture of each site and a sign while it loads. The address box suggests pages you opened before and searches with Google when you type words. A new tab lists running servers and recent pages. Ctrl+L, Ctrl+T, Ctrl+R and Ctrl+W work.
-- Preview, menus: the page stays visible behind a menu or dialog. It used to disappear.
-- Viewer, order of tabs: drag a tab to move it, or press Ctrl+Shift+Left or Right on it. It follows the mouse, and pages and files mix freely.
-- Preview, tabs: the + button opens a new tab, and links that want a new window open in one.
-- Preview, easy to reach: a button in the title bar. It hides the preview and brings back the tabs of the session as you left them. A session without tabs starts with an empty one.
-- Set up the browser: the start page and the first empty preview ask whether agents may use the browser and, on Windows, whether pages are drawn with the graphics card. The … menu shows On or Off for every option.
-- Preview, smooth pages (Windows): Settings > Preview has a switch that draws with the graphics card. Heavy pages scroll about twice as smoothly; it uses about 190 MB more memory. A Mac always draws with it.
-- Preview, no browser error pages: Chilli says in plain words what is wrong, and opens the page by itself as soon as your server is up.
-- Preview, sizes and the whole window: a button for phone, tablet and desktop size, and Ctrl+Shift+M (Cmd+Shift+M) for the whole window.
-- Preview for agents: chilli-cli preview opens, reads and photographs a local page and shows its errors. One switch in the … menu gives agents the browser of the session: websites, tabs, clicking and typing. They can also hover, drag, choose from dropdowns, wait for text and change the size of the page. Any agent in a session can use it, not only Claude. All are off until you allow them, for one session or always, and Chilli asks in "Needs you".
-- Preview, stay signed in on websites: Settings > Preview > Stay signed in now keeps your sign-ins on websites too, for all sessions. Saving passwords is a separate switch on Windows, and off.
-- Preview, incognito tabs: … > New incognito tab starts without any sign-in and forgets everything when you close it.
-- Preview, tabs come back: close Chilli and open it again, and every session has its preview tabs back.
-- Preview for agents, everything Playwright does: fill whole forms, tick boxes, upload and drop files, answer dialogs, key combinations, the mouse at any place, highlight, check a page, PDF, video, a record of all steps, dark mode, whole window. In incognito tabs that an agent opens itself also scripts, cookies, storage, made-up answers, request contents, another place, language or phone, and recording what is done as commands. See chilli-cli preview help.
-- Preview, a key for each session: a program can use only the preview of the session it was started in, also when it hides where it came from. Programs outside Chilli can no longer use a preview.
-- Problem report: Settings > About shows facts about Chilli and its last errors, ready to copy. Chilli keeps its errors in a small file on your computer, without text of your sessions, and sends nothing.
-- Agents know Chilli by themselves: Codex and OpenCode sessions get the same short note about Chilli that Claude Code sessions have. Nothing to set up. A note of your own in the settings of Codex stays.
-- chilli-cli keeps working after an update (Windows): also in sessions that were started before it.
-- Preview, phone and tablet sizes stay in their place: opening the console or making the pane smaller left the page too tall, and it covered the tabs and the address.
-- Preview, sign in with Google works: sign-ins that pass through a very long address were stopped with "too long". The warning about a blocked page no longer shows keys from the address.
-- Preview, pictures and fonts from other sites load: a local page shows covers, fonts and scripts from the internet, as in any browser. Your own network stays blocked. Settings > Preview, or the … menu, blocks other sites again.
-- Preview, a blocked download leaves the page alone (Windows): it used to load the page again, so what you had typed was gone.
-- Preview asks before a sign-in is lost: on the sign-in page of a website it offers to stay signed in, when that is off.
-- Preview, no ended servers: opening the preview checks again whether the server of the session still answers before it is offered.
-- Preview, agents see the console again: closing the console just before agents were allowed could hide the messages of later pages from them until the tab was closed.
-- Links open once: Ctrl+click on a link while Claude Code runs in fullscreen opened it in the preview and in the browser. Right-click a web link to choose where it opens.
-- Lighter: at most three previews stay loaded; the others keep their address and load again when you show them.

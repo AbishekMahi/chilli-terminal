@@ -24,6 +24,7 @@
     smaller:
       "This model holds less text than the running sessions need. Close those sessions first, or choose another model.",
     engine: "The model engine did not start. Try again, or restart Chilli.",
+    answering: "The chat is using this model. Wait for the answer or stop it, then switch.",
     busy: "Chilli is still busy with another step. Wait a moment, then try again.",
     path: "Chilli cannot use a file in this place. Move it to a folder on this computer, then add it again.",
   };

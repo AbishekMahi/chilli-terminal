@@ -218,6 +218,11 @@
       const r = linkFar(h, a.textContent);
       return r.here ? Object.assign(r, { mid: f.mid }) : null;
     }
+    // written by a model: the text of a link may name another place than its address
+    if (a.closest("#chat")) {
+      const r = linkCheck(h, a.textContent);
+      return r.kind === "web" || r.kind === "local" ? r : null;
+    }
     if (!isLocalLink(h)) return null;
     const r = linkCheck(h, a.textContent);
     return r.kind === "local" ? r : null;
@@ -234,15 +239,20 @@
     },
     true,
   );
-  // a middle click on a link in a file of another machine would open it without a question
+  // a middle click on a link of a model, or in a file of another machine, would open it without a question
   document.addEventListener(
     "auxclick",
     e => {
       const a = e.button === 1 && e.target && e.target.closest && e.target.closest("a[href]"),
+        chat = a && a.closest("#chat"),
         f = a && a.closest("#view") && farFile();
-      if (!f) return;
+      if (!f && !chat) return;
       e.preventDefault();
       e.stopPropagation();
+      if (chat) {
+        const r = pageLink(e);
+        return void (r && (r.says ? askFirst(r, () => openLink(r)) : openLink(r)));
+      }
       const r = linkFar(a.getAttribute("href") || "", a.textContent);
       if (r.here) askHere(r, f.mid, () => openLink(r));
       else if (r.kind === "web") r.says ? askFirst(r, () => openLink(r)) : openLink(r);

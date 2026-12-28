@@ -2,6 +2,11 @@
 
 What changed for you in each version, newest first. Versions before 1.7.0 were not published.
 
+## Unreleased
+
+- **Chat with a local model:** ask a built-in model something without an agent, quicker and private. Switch the model at the top, stop an answer or ask for another one. Your chats are saved on this computer. The chat cannot read files or run commands. Open it from the + menu or Home.
+- **Settings for the chat:** thinking on, short or off, context size with the memory it needs, longest answer, creativity, your own instructions, and more.
+
 ## 1.8.0 - 2026-12-28
 
 - **Built-in local models:** download a model from Hugging Face or add a `.gguf` file, and start Claude Code or OpenCode with it. The search shows the size of each model and if it runs well on your computer. Models you already have from LM Studio, Hugging Face, llama.cpp, Jan or GPT4All are found by themselves. No other program to install. Chilli says before the download whether it fits your computer.

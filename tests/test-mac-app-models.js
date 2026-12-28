@@ -127,7 +127,9 @@ async function choose(letter) {
 
 async function main() {
   await t.start();
-  let session, sid, before;
+  // for this long after a start the engine counts as in use (HandedMs in app/ModelsHost.cs)
+  const HANDED_MS = 135000;
+  let session, sid, before, handed;
   await step("start", async () => {
     await ev("localModels.models(),true");
     ok(
@@ -154,6 +156,7 @@ async function main() {
     await ev(`(()=>{const i=$('#lmFolder');i.value=${J(t.work)};i.oninput();return true})()`);
     await until("!document.querySelector('.lmgo').disabled");
     await click("document.querySelector('.lmgo')");
+    handed = Date.now() + HANDED_MS;
     session = await until("tabs.find(x=>x.local&&x.local.server==='chilli')?.id", 60000);
     ok("a session starts", !!session, await ev("$('#local')?.innerText"));
     ok(
@@ -206,6 +209,126 @@ async function main() {
     });
     ok("it is on no command line", key.length === 64 && !list.includes(key));
     ok("and not in the record", !fs.readFileSync(path.join(engineDir, "engine.json"), "utf8").includes(key));
+  });
+
+  /* ---------- the chat ---------- */
+  const chats = path.join(t.local, "chats"),
+    saved = () =>
+      fs.existsSync(chats)
+        ? fs
+            .readdirSync(chats)
+            .filter(f => /^[0-9a-f-]{36}\.json$/.test(f))
+            .map(f => JSON.parse(fs.readFileSync(path.join(chats, f), "utf8")))
+        : [];
+  const rested = "!document.querySelector('.chgo').hidden",
+    answers = "document.querySelectorAll('.chmodel:not(.chlive)').length",
+    note = () => ev("document.querySelector('.chproblem').innerText+' | '+$('#chat').innerText.slice(0,400)");
+  const pick = async (key, value) => {
+    // a list of the system cannot be opened in a hidden window: the message is the one a choice sends
+    await ev(
+      `(()=>{const o=chatSettings;o.${key}=${J(value)};J({t:"localChat",op:"settings",settings:o});return true})()`,
+    );
+  };
+  await step("chat", async () => {
+    await ev("(()=>{const m=localModels.chat();return true})()");
+    ok(
+      "the page opens with the model that runs",
+      await until("$('#chModel')?.innerText.startsWith('one')"),
+      await note(),
+    );
+    await ev(
+      "(()=>{const r=window.route;window.route=o=>{if(o&&o.t==='chatState')window.chatSettings=o.settings;return r(o)};J({t:'localChat',op:'list'});return true})()",
+    );
+    await until("window.chatSettings");
+    await pick("longest", 40);
+    await t.type("Once upon");
+    ok("typing goes into the chat", (await ev("document.querySelector('.chline textarea').value")) === "Once upon");
+    ok("nothing is written before Enter", saved().length === 0);
+    await t.key("enter");
+    ok("the model answers", await until(rested + "&&" + answers + "===1", 60000), await note());
+    const c = saved()[0];
+    ok(
+      "question and answer are saved, with an id",
+      saved().length === 1 && c.messages.length === 2 && c.messages[1].text.length > 0 && c.messages[1].used > 0,
+      c,
+    );
+    ok("only this user can open the chats", (fs.statSync(chats).mode & 0o777) === 0o700);
+    ok("no session got the text", !(await t.screen(session)).includes("Once upon"));
+    await t.type("And then");
+    await t.key("enter");
+    ok("it goes on in the same chat", await until(rested + "&&" + answers + "===2", 60000), await note());
+    ok("one file, four messages", saved().length === 1 && saved()[0].messages.length === 4, saved()[0]);
+  });
+  await step("chat: another model", async () => {
+    await click("$('#chModel')");
+    const item = `document.querySelector('.mdmi[data-id="${id("b")}"]')`;
+    await until(item);
+    const place = await ev(
+      "(()=>{const r=$('#mdmenu').getBoundingClientRect();return [r.top,r.bottom,innerHeight]})()",
+    );
+    ok("the menu is on the screen", place[0] > 0 && place[1] <= place[2], place);
+    await click(item);
+    ok("the name follows", await until("$('#chModel').innerText.startsWith('two')", 60000), await note());
+    await click("[...document.querySelectorAll('#chat button')].find(b=>b.title==='Answer again')");
+    ok(
+      "the other model answers again",
+      await t.waitFor(() => saved()[0].messages.length === 4 && saved()[0].messages[3].model === "two", 60000),
+      saved()[0],
+    );
+    await until(rested);
+  });
+  await step("chat: context size", async () => {
+    await pick("context", 8192);
+    await t.waitFor(() => /8192/.test(fs.readFileSync(path.join(chats, "settings.json"), "utf8")));
+    await until("chatSettings.context===8192");
+    ok("a running session keeps its size", record().Context === CONTEXT, record());
+    await ev(`(J({t:"close",id:${session}}),true)`);
+    await until(`!byId[${session}]`);
+    await t.waitFor(() => Date.now() > handed, HANDED_MS);
+    await pick("context", 16384);
+    ok(
+      "without sessions the engine gets the smaller one",
+      await t.waitFor(() => record().Context === 16384, 60000),
+      record(),
+    );
+    if (await ev("!$('#chat').classList.contains('on')")) await ev("localModels.chat(),true");
+    await click("document.querySelector('.chline textarea')");
+    await t.type("Hello");
+    await t.key("enter");
+    ok(
+      "the chat goes on after it",
+      await t.waitFor(() => saved()[0].messages.length === 6 && saved()[0].messages[5].end !== "cut", 60000),
+      await note(),
+    );
+    await until(rested);
+  });
+  await step("chat: a session ends below", async () => {
+    const next = await t.newShell(),
+      ends = await t.newShell();
+    await ev("(CFG.closeOnExit=true,localModels.chat(),true)");
+    await until("$('#chat').classList.contains('on')");
+    await click("document.querySelector('.chline textarea')");
+    await t.type("first ");
+    await ev(`(J({t:"localChat",op:"list"}),post("I${ends}\\nexit\\r"),true)`);
+    ok("the session is gone", await until(`!byId[${ends}]`));
+    await t.type("second");
+    ok(
+      "the chat stays and keeps the keyboard",
+      await until(
+        "$('#chat').classList.contains('on')&&document.querySelector('.chline textarea').value==='first second'",
+      ),
+      await note(),
+    );
+    ok("no other session got the text", !(await t.screen(next)).includes("second"));
+    await ev("(document.querySelector('.chline textarea').value='',true)");
+  });
+  await step("chat: delete", async () => {
+    await ev("document.querySelector('.chrow .chopen').focus(),true");
+    await click("[...document.querySelectorAll('.chrow button')].find(b=>/^Delete/.test(b.title))");
+    await click(t.button("#cfm", "Delete chat"));
+    ok("the chat is gone", await t.waitFor(() => saved().length === 0), saved());
+    ok("so is its copy", !fs.readdirSync(chats).some(f => /^[0-9a-f]{8}-/.test(f)), fs.readdirSync(chats));
+    ok("the page is empty again", await until("!document.querySelector('.chempty').hidden"));
   });
 }
 t.run(main);
