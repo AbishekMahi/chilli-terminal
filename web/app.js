@@ -236,6 +236,8 @@ function newTab(kind, opts = {}) {
     // options of a launcher, only from runLauncher (launchers.js)
     if (kind === "claude" && opts.lopts && typeof opts.lopts === "object") t.newMsg.lopts = opts.lopts;
     if (opts.local) t.newMsg.local = opts.local;
+    // the account folder of a launcher; the program checks it and keeps it for the tab
+    if (opts.account) Object.assign(t.newMsg, { account: opts.account, accountFor: opts.accountFor });
     J(t.newMsg);
   }
   if (opts.restore && opts.skipInfo && window.markLauncherSession) markLauncherSession(t, opts.skipInfo);
@@ -487,6 +489,8 @@ function setKind(t, k, auto) {
   drawCtx();
 }
 function onKinds(o) {
+  // a Codex conversation changed: the program adds it when the tabs are sent, so they are sent again
+  if (o.resave) ((savedTabs = ""), saveTabs());
   if (window.agentKinds) agentKinds(o);
   const set = new Set(o.ids || []);
   for (const t of tabs) {

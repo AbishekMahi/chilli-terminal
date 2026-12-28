@@ -46,7 +46,8 @@ partial class MainForm
                                 if (sids.TryGetValue(tid, out string sid))
                                     d["sid"] = sid;
                             // reopened without its model it would go on in the cloud, so only the folder is kept
-                            if (LocalFor(tid) != null)
+                            // a workspace holds no account folder, so such a conversation would go on under another account
+                            if (LocalFor(tid) != null || AccountOf(tid) != null)
                             {
                                 d["kind"] = "shell";
                                 d.Remove("sid");

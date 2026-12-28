@@ -295,10 +295,10 @@ partial class MainForm
         );
     }
 #else
-    // A local session needs PowerShell: only there Chilli can set its variables after the user's own profile has run
+    // A local session and one with an account folder need PowerShell: only there Chilli can set its variables after the user's own profile has run
     string ShellFor(int id)
     {
-        return LocalFor(id) != null ? PowerShellPath() : ResolveShell();
+        return LocalFor(id) != null || AccountOf(id) != null ? PowerShellPath() : ResolveShell();
     }
 #endif
 
@@ -306,7 +306,7 @@ partial class MainForm
     string LocalVariables(int id, bool fish = false)
     {
         var start = LocalFor(id);
-        return start == null ? ""
+        return start == null ? AccountVariables(id, fish)
             : Os.Mac ? LocalModels.ShellVariables(start, fish)
             : LocalModels.PowerShellVariables(start);
     }

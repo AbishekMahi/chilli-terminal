@@ -30,6 +30,8 @@ partial class MainForm
         bool restart = IsTrue(r, "restart");
         string stored = UiStoredStart(id),
             cwd = StartDir(restart && stored != null ? stored : Str(r, "cwd"));
+        if (!AccountReady(r, id))
+            return;
         if (StartAgentMissing(r, id, cwd))
             return;
         if (!restart)
@@ -67,6 +69,7 @@ partial class MainForm
                 }
             )
         );
+        string account = AccountOf(id)?.Dir;
         if (extras.Length > 0)
             PostNow(
                 new
@@ -76,6 +79,7 @@ partial class MainForm
                     cwd,
                     skip,
                     dirs,
+                    account,
                 }
             );
         else
@@ -85,6 +89,7 @@ partial class MainForm
                     t = "started",
                     id,
                     cwd,
+                    account,
                 }
             );
         if (firstMessage != null)

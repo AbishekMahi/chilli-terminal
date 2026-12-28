@@ -148,6 +148,7 @@ static class Tests
         G("PreviewTests", () => PreviewTests.Run(dir, T));
         G("CookieTests", () => CookieTests.Run(dir, T));
         G("FirstMessageTests", () => FirstMessageTests.Run(T));
+        G("AccountTests", () => AccountTests.Run(T));
         G("LauncherOptionsTests", () => LauncherOptionsTests.Run(T));
         G("LaunchArgsTests", () => LaunchArgsTests.Run(T));
         G("ExternalUrlTests", () => ExternalUrlTests.Run(T));

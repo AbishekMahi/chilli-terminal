@@ -12,6 +12,8 @@
     <Compile Include="..\..\app-mac\MacWebFilter.cs" Link="app\MacWebFilter.cs" />
     <Compile Include="..\..\app\Activity.cs" Link="app\Activity.cs" />
     <Compile Include="..\..\app\AgentAccess.cs" Link="app\AgentAccess.cs" />
+    <Compile Include="..\..\app\AgentConversations.cs" Link="app\AgentConversations.cs" />
+    <Compile Include="..\..\app\ClaudeKeep.cs" Link="app\ClaudeKeep.cs" />
     <Compile Include="..\..\app\AgentStart.cs" Link="app\AgentStart.cs" />
     <Compile Include="..\..\app\ClaudeArgs.cs" Link="app\ClaudeArgs.cs" />
     <Compile Include="..\..\app\CrashLog.cs" Link="app\CrashLog.cs" />

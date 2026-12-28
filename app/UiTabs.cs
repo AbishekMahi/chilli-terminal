@@ -59,8 +59,12 @@ partial class MainForm
             saved["hard"] = true; // the user typed this name: Claude's own title does not replace it
         LocalMark(id, tab, saved);
         string sid = SidOf(id);
-        if (kind == "claude" && sid != null && File.Exists(Path.Combine(ProjectDir(cwd), sid + ".jsonl")))
+        // an account folder that is away for now keeps the id for when it is back
+        var account = AccountOf(id);
+        bool away = account != null && !Directory.Exists(account.Dir);
+        if (kind == "claude" && sid != null && (away || File.Exists(Path.Combine(ProjectDir(id, cwd), sid + ".jsonl"))))
             saved["sid"] = sid;
+        TabAgentMark(id, kind, cwd, saved);
         if (tab.TryGetProperty("panes", out var panes) && PaneLayout.Clean(panes) is { } layout)
             saved["panes"] = layout;
         return saved;

@@ -47,7 +47,7 @@ partial class MainForm
                 sids.TryGetValue(id, out sid);
             string cwd = uiSess.StartOf(id);
             return sid != null && cwd != null && Regex.IsMatch(sid, @"^[0-9A-Fa-f-]{36}\z")
-                ? WatchRecord.Read(Path.Combine(ProjectDir(cwd), sid + ".jsonl"))
+                ? WatchRecord.Read(Path.Combine(ProjectDir(id, cwd), sid + ".jsonl"))
                 : null;
         };
         h.ClaudeLive = UiClaudeLive;

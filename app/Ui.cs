@@ -60,6 +60,7 @@ partial class MainForm : Form
 #endif
         LoadConfig();
         LoadSids();
+        LoadTabAgents();
         RestoreWindow();
         PlaceTestWindow();
         pending.Add(first);

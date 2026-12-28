@@ -4,12 +4,12 @@ Every feature of Chilli 1.6.0 (Chilli Terminal): what it is, how to use it, its 
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
-117 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
+120 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
 
 ## Contents
 
-- [Sessions](#sessions) (25)
-- [Claude](#claude) (11)
+- [Sessions](#sessions) (27)
+- [Claude](#claude) (12)
 - [Files & editor](#files--editor) (23)
 - [Splits](#splits) (8)
 - [Tab strip & layout](#tab-strip--layout) (7)
@@ -287,6 +287,34 @@ How to use:
 **Palette:** *Claude in **, *Shell in **  
 **Help link:** `help:launchers`
 
+### A second account for Claude Code or Codex
+
+A launcher can keep an agent's sign-in, settings and conversations in a folder of its own, so two accounts run side by side.
+
+How to use:
+
+1. Make an empty folder, for example "~/.claude-work".
+2. Settings > Launchers: put it in Account folder of a Claude launcher, or of a command launcher that starts claude or codex.
+3. Start the launcher and sign in there once with the agent itself. Chilli never reads or copies sign-in files.
+4. The session shows the folder on its card and in the status bar, and comes back with the same account. When the folder is gone the session is not started; another account is never used instead.
+5. A saved workspace keeps only the folder of such a session, not its conversation.
+
+**Where:** Settings > Launchers  
+**Help link:** `help:account-folder`
+
+### Codex conversations come back
+
+After a restart of the computer, a tab that ran Codex continues the same conversation.
+
+How to use:
+
+1. Nothing to do. While Codex runs, Chilli notes which conversation file it has open, and starts the tab with codex resume and that id.
+2. When it cannot tell which conversation is meant, the tab comes back as a plain shell. It never takes the most recent one.
+3. OpenCode conversations do not come back by themselves.
+
+**Where:** Sessions  
+**Help link:** `help:codex-resume`
+
 ### Snippets and quick actions *(config / command line only)*
 
 Text you send to the current session from the palette, defined in config.json.
@@ -393,6 +421,19 @@ How to use:
 **Help link:** `help:keep-awake`
 
 ## Claude
+
+### How long Claude conversations are kept
+
+Claude Code deletes old conversations, after 30 days unless its settings say otherwise. See the value and change it.
+
+How to use:
+
+1. Settings > Launchers, at the bottom: pick the days and press Change…
+2. The exact change is shown first. Only that one setting of Claude Code is written, and a copy of the file is kept beside it.
+3. Claude Code decides whether it follows it. Account folders have their own setting.
+
+**Where:** Settings > Launchers  
+**Help link:** `help:claude-keep`
 
 ### Task queue
 

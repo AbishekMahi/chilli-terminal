@@ -145,9 +145,19 @@
     }
     const cwd = (l.folder || "").trim() || "";
     const name = (l.name || "").trim();
+    const accountFor = accountAgent(l),
+      account = accountFor ? (l.account || "").trim() : "";
+    if (account && !/^(~[\\/])?/.exec(account)[0] && !isLocalDrivePath(account)) {
+      toast("Launcher not started: the account folder must be a full folder path on this computer");
+      return null;
+    }
     let t;
     const NT = window.openNew || newTab; // openNew follows Settings > Layout > "New sessions open as"
-    if (l.kind === "command" && (l.cmd || "").trim())
+    const acc = account ? { account, accountFor } : {};
+    if (l.kind === "command" && account)
+      // typed by the program itself, so the account is set in the same shell first
+      t = NT("shell", { cwd, name, typed: l.cmd.trim(), ...acc });
+    else if (l.kind === "command" && (l.cmd || "").trim())
       t = NT("shell", {
         cwd,
         name,
@@ -156,12 +166,18 @@
     else if (l.kind === "shell") t = NT("shell", { cwd, name });
     else {
       const args = (strict + ((l.prompt || "").trim() ? " " + psq(l.prompt.trim()) : "")).trim();
-      t = NT("claude", { cwd, name, args, lopts: lo });
+      t = NT("claude", { cwd, name, args, lopts: lo, ...acc });
     }
     if (t && (l.group || "").trim() && window.groupSession) groupSession(t, l.group.trim());
     return t;
   }
   window.runLauncher = runLauncher;
+  // which agent's account folder a launcher can have: null = none
+  function accountAgent(l) {
+    if ((l.kind || "claude") === "claude") return "claude";
+    const m = l.kind === "command" && /^\s*(claude|codex)(\s|$)/.exec(l.cmd || "");
+    return m ? m[1] : null;
+  }
 
   // + menu: your launchers right under the two built-ins
   window.plusMenu = function (anchor) {
@@ -345,6 +361,7 @@
           l.cmd = v;
           unseal();
           save();
+          syncAccount();
           check();
         },
         true,
@@ -370,6 +387,28 @@
       },
       true,
     );
+    const acc = field(
+      "Account folder (optional)",
+      "",
+      l.account,
+      v => {
+        l.account = v;
+        save();
+        check();
+      },
+      true,
+    );
+    const accHint = el(
+      "div",
+      "lhint",
+      "A folder of its own for another account. Make it, start this launcher and sign in there once. Settings, sign-in and conversations of the agent are kept in it. Empty = your usual account.",
+    );
+    accHint.style.cssText = hint.style.cssText;
+    const syncAccount = () => {
+      const who = accountAgent(l);
+      acc.style.display = accHint.style.display = who ? "" : "none";
+      acc.lastChild.placeholder = osT(who === "codex" ? "e.g. ~\\.codex-work" : "e.g. ~\\.claude-work");
+    };
     const sync = () => {
       const k = sel.value;
       if (k !== (l.kind || "claude")) unseal();
@@ -380,10 +419,11 @@
         k === "command" ? "e.g. npm run dev" : osT('e.g. --model opus --add-dir "C:\\code\\shared"');
       cmd.style.display = k === "shell" ? "none" : "";
       pr.style.display = k === "claude" ? "" : "none";
+      syncAccount();
       check();
     };
     sel.onchange = sync;
-    grid.append(cmd, hint, err, warn, pr, grp);
+    grid.append(cmd, hint, err, warn, pr, acc, accHint, grp);
     sync();
     c.append(head, grid);
     return c;
@@ -431,6 +471,22 @@ body.tabs-top #cards .card:has(.skipb) .a{min-width:0}body.tabs-top #cards .card
   document.head.appendChild(lcss);
   // Sessions that skip permissions or have extra folders get a badge and a status bar chip. The window or the session host
   // says so, never the page itself, so a refused start does not show it.
+  const accountLine = t => "Account folder: " + t.account;
+  function markAccount(id, dir) {
+    const t = byId[id];
+    if (!t || typeof dir !== "string" || !dir) return;
+    t.account = cleanText(dir, 300);
+    drawCards();
+    if (t === active) drawStatus();
+  }
+  const route1 = window.route;
+  window.route = function (o) {
+    const r = route1.apply(this, arguments);
+    if (o && o.t === "started") markAccount(o.id, o.account);
+    // a window that connects to running sessions reads it from the saved tabs
+    if (o && o.t === "sessions") for (const s of o.saved || []) markAccount(s.id, s.account);
+    return r;
+  };
   const lineFor = t =>
     (t.skipPerms
       ? "Claude runs commands and edits files in this session without asking you (--dangerously-skip-permissions)."
@@ -454,6 +510,10 @@ body.tabs-top #cards .card:has(.skipb) .a{min-width:0}body.tabs-top #cards .card
         else a.appendChild(b);
       }
     }
+    for (const c of document.querySelectorAll("#cards .card[data-id]")) {
+      const t = byId[+c.dataset.id];
+      if (t && t.account && !c.title.includes(accountLine(t))) c.title += (c.title ? "\n" : "") + accountLine(t);
+    }
     return r;
   };
   const ds0 = window.drawStatus;
@@ -471,6 +531,14 @@ body.tabs-top #cards .card:has(.skipb) .a{min-width:0}body.tabs-top #cards .card
       b.id = "cSkip";
       b.title = lineFor(active);
       c.prepend(b);
+    }
+    if (c && active && active.account) {
+      const leafName = active.account.split(/[\\/]/).filter(Boolean).pop() || active.account;
+      const a = el("button", "chip", "account " + leafName);
+      a.id = "cAccount";
+      a.title = accountLine(active);
+      a.onclick = () => toast(accountLine(active));
+      c.prepend(a);
     }
     return r;
   };
@@ -505,6 +573,7 @@ body.tabs-top #cards .card:has(.skipb) .a{min-width:0}body.tabs-top #cards .card
       render(box);
     };
     box.append(add);
+    if (window.claudeKeepRow) box.append(claudeKeepRow());
   }
   settingsPages.launch = () => {
     const b = el("div");

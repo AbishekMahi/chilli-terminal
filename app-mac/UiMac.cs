@@ -1089,7 +1089,11 @@ Object.defineProperty(window,'__chilliIn',{value:d=>{for(const f of list.slice()
         sid = null;
         string shell = ResolveShell();
         if (!string.IsNullOrEmpty(custom))
-            return MacShell.Command(shell, AddPath(shell, AgentStart.FirstWord(custom, out _)) + custom, SessionVars(envId));
+            return MacShell.Command(
+                shell,
+                AddPath(shell, AgentStart.FirstWord(custom, out _)) + LocalVariables(envId, MacShell.Fish(shell)) + custom,
+                SessionVars(envId)
+            );
         if (kind != "claude")
         {
             string setup = (AgentStart.TestPath != null ? AddPath(shell, null) : "") + LocalVariables(envId, MacShell.Fish(shell));
@@ -1131,14 +1135,20 @@ Object.defineProperty(window,'__chilliIn',{value:d=>{for(const f of list.slice()
         string text,
             typed = Str(r, "typed");
         var a = AgentStart.ById(Str(r, "agent"));
-        if (a != null && a.Id != "claude")
+        if (CodexResumeOf(r, id) is string resume)
+            text = resume;
+        else if (a != null && a.Id != "claude")
             text = a.Exe;
         else if (typed.Trim().Length > 0)
             text = typed.Trim();
         else
             return null;
         string shell = ResolveShell();
-        return MacShell.Command(shell, AddPath(shell, AgentStart.FirstWord(text, out _)) + text, SessionVars(id));
+        return MacShell.Command(
+            shell,
+            AddPath(shell, AgentStart.FirstWord(text, out _)) + LocalVariables(id, MacShell.Fish(shell)) + text,
+            SessionVars(id)
+        );
     }
 
     internal static void Menu(string action)

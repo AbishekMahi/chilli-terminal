@@ -1,0 +1,202 @@
+// The real Mac app with account folders, Codex conversations that come back and the setting for Claude's conversations.
+// Stand-ins only: a script for claude and a small program called codex that keeps its conversation file open, as Codex does.
+//   node tests/test-mac-app-accounts.js "<folder>/Chilli Terminal.app"     (a test build, see tests/mac-app.js)
+"use strict";
+const fs = require("fs"),
+  path = require("path"),
+  cp = require("child_process"),
+  os = require("os");
+
+const bin = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "chilli-acc-bin-")));
+const t = require("./mac-app.js").create("accounts", {
+  config: { startPage: false, help: { tourDone: true } },
+  env: { PATH: [bin, path.dirname(process.execPath), "/usr/bin", "/bin", "/usr/sbin", "/sbin"].join(":") },
+});
+const { ok, step, ev, until, click, sees, put } = t;
+const J = JSON.stringify;
+const read = f => (fs.existsSync(f) ? fs.readFileSync(f, "utf8") : "");
+
+// writes a record below the account folder, as Claude Code does, and says which account and words it got
+const fakeClaude = `"use strict";
+const fs = require("fs"), path = require("path");
+const a = process.argv.slice(2), at = a.indexOf("--session-id"), back = a.indexOf("--resume");
+const sid = a[(at >= 0 ? at : back) + 1];
+const dir = process.env.CLAUDE_CONFIG_DIR;
+const root = dir ? path.join(dir, "projects") : process.env.CHILLI_CLAUDE_PROJECTS;
+const folder = path.join(root, process.cwd().replace(/[^A-Za-z0-9]/g, "-"));
+fs.mkdirSync(folder, { recursive: true });
+fs.appendFileSync(path.join(folder, sid + ".jsonl"), '{"type":"user","message":{"role":"user","content":"hi"}}\\n');
+console.log("FAKECLAUDE account=" + (dir ? path.basename(dir) : "-") + " " + (back >= 0 ? "resumed " : "new ") + sid);
+setInterval(() => {}, 1 << 30);
+`;
+const fakeCodex = `
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/stat.h>
+int main(int argc, char **argv) {
+  const char *set = getenv("CODEX_HOME");
+  char home[2000], dir[2200], file[2400], cwd[2000], part[2200];
+  snprintf(home, sizeof home, "%s%s", set ? set : getenv("HOME"), set ? "" : "/.codex");
+  // Chilli's shell hook may add "-c developer_instructions=..." before the words
+  int resumed = argc >= 3 && !strcmp(argv[argc - 2], "resume");
+  const char *id = resumed ? argv[argc - 1] : getenv("FAKE_ID") ? getenv("FAKE_ID") : "0199aaaa-0000-7000-8000-000000000001";
+  const char *steps[] = {"", "/sessions", "/sessions/2026", "/sessions/2026/12", "/sessions/2026/12/28"};
+  for (int i = 0; i < 5; i++) { snprintf(part, sizeof part, "%s%s", home, steps[i]); mkdir(part, 0700); }
+  snprintf(dir, sizeof dir, "%s", part);
+  snprintf(file, sizeof file, "%s/rollout-2026-12-28T10-00-00-%s.jsonl", dir, id);
+  if (resumed && access(file, F_OK)) { puts("FAKECODEX no such conversation"); return 1; }
+  FILE *f = fopen(file, "a");
+  if (!f || !getcwd(cwd, sizeof cwd)) return 1;
+  if (!resumed) fprintf(f, "{\\"type\\":\\"session_meta\\",\\"payload\\":{\\"id\\":\\"%s\\",\\"cwd\\":\\"%s\\",\\"source\\":\\"cli\\"}}\\n", id, cwd);
+  fflush(f);
+  const char *slash = set ? strrchr(set, '/') : NULL;
+  printf("FAKECODEX account=%s %s %s\\n", slash ? slash + 1 : "-", resumed ? "resumed" : "new", id);
+  fflush(stdout);
+  for (;;) pause();
+}
+`;
+fs.writeFileSync(path.join(bin, "fake-claude.js"), fakeClaude);
+fs.writeFileSync(path.join(bin, "codex.c"), fakeCodex);
+cp.execFileSync("/usr/bin/cc", ["-o", path.join(bin, "codex"), path.join(bin, "codex.c")], { windowsHide: true });
+fs.writeFileSync(
+  path.join(t.roaming, "config.json"),
+  J({
+    startPage: false,
+    help: { tourDone: true },
+    claude: { command: `'${process.execPath}' '${path.join(bin, "fake-claude.js")}'`, args: "" },
+  }),
+);
+
+const folder = name => {
+  const d = path.join(t.root, name);
+  fs.mkdirSync(d, { recursive: true });
+  return d;
+};
+const saved = () => {
+  try {
+    return JSON.parse(read(path.join(t.roaming, "tabs.json")));
+  } catch {
+    return [];
+  }
+};
+const entry = id => saved().find(x => x.id === id) || {};
+const launch = l => ev(`(()=>{const x=runLauncher(${J(l)});return x?x.id:0})()`);
+const WORK_ID = "0199aaaa-0000-7000-8000-000000000001",
+  OWN_ID = "0199bbbb-0000-7000-8000-000000000002";
+
+async function main() {
+  const claudeWork = folder("claude-work"),
+    claudeGone = folder("claude-gone"),
+    codexWork = folder("codex-work"),
+    cwd = t.work;
+  await t.start();
+  const first = await ev("active.id");
+  await t.prompt(first);
+  let work, gone, codex, plain, sid;
+
+  await step("accounts", async () => {
+    work = await launch({ name: "Work", folder: cwd, kind: "claude", cmd: "", account: claudeWork });
+    ok("claude gets the account folder", await sees(work, "FAKECLAUDE account=claude-work new "), await t.screen(work));
+    sid = /new ([0-9a-f-]{36})/.exec((await t.screen(work)).replace(/\n/g, ""))?.[1];
+    ok(
+      "the session shows its account",
+      await until(`$('#cAccount')?.title===${J("Account folder: " + claudeWork)}`),
+      await ev("$('#chips').textContent"),
+    );
+    const other = await launch({ name: "Mine", folder: cwd, kind: "claude", cmd: "" });
+    ok("a session without one keeps the usual account", await sees(other, "FAKECLAUDE account=- new "));
+    ok(
+      "account and conversation are saved",
+      await t.waitFor(() => entry(work).account === claudeWork && entry(work).sid === sid, 30000),
+      entry(work),
+    );
+    gone = await launch({ name: "Old", folder: cwd, kind: "claude", cmd: "", account: claudeGone });
+    ok("a second account beside it", await sees(gone, "FAKECLAUDE account=claude-gone new "));
+    await t.waitFor(() => entry(gone).sid, 30000);
+    const none = await launch({
+      name: "None",
+      folder: cwd,
+      kind: "claude",
+      cmd: "",
+      account: path.join(t.root, "not-there"),
+    });
+    ok("a folder that is not there is said", await sees(none, "is not there, so this session was not started"));
+    ok("and nothing is started with another account", !(await t.screen(none)).includes("FAKECLAUDE"));
+  });
+
+  await step("codex", async () => {
+    codex = await launch({ name: "Codex work", folder: cwd, kind: "command", cmd: "codex", account: codexWork });
+    ok("codex gets its account folder", await sees(codex, "FAKECODEX account=codex-work new"), await t.screen(codex));
+    plain = await t.newShell(cwd);
+    await put(plain, `FAKE_ID=${OWN_ID} codex\r`);
+    ok("a codex typed by hand runs", await sees(plain, "FAKECODEX account=- new"), await t.screen(plain));
+    ok("its conversation is saved", await t.waitFor(() => entry(plain).codex === OWN_ID, 40000), entry(plain));
+    ok(
+      "the one of the account too",
+      await t.waitFor(() => entry(codex).codex === WORK_ID && entry(codex).account === codexWork, 40000),
+      entry(codex),
+    );
+  });
+
+  await step("they come back after a restart", async () => {
+    await t.close();
+    for (const pid of t.hostPids()) process.kill(pid);
+    await t.waitFor(async () => !t.hostPids().length);
+    fs.rmSync(claudeGone, { recursive: true });
+    await t.start([]);
+    ok(
+      "claude resumes in its own account",
+      await sees(work, "FAKECLAUDE account=claude-work resumed " + sid.slice(0, 8), 30000),
+      await t.screen(work),
+    );
+    ok(
+      "codex resumes the exact conversation, typed by hand",
+      await sees(plain, "FAKECODEX account=- resumed " + OWN_ID.slice(0, 8), 30000),
+      await t.screen(plain),
+    );
+    ok(
+      "codex resumes in its account",
+      await sees(codex, "FAKECODEX account=codex-work resumed " + WORK_ID.slice(0, 8), 30000),
+      await t.screen(codex),
+    );
+    ok("an account folder that is gone is said", await sees(gone, "is not there", 30000), await t.screen(gone));
+    ok("and the other account is not used", !(await t.screen(gone)).includes("FAKECLAUDE"));
+    ok("its account and conversation are kept", entry(gone).account === claudeGone && !!entry(gone).sid, entry(gone));
+  });
+
+  await step("how long claude keeps conversations", async () => {
+    const file = path.join(t.home, ".claude", "settings.json"),
+      before = '{\n    "model": "x",\n    "permissions": { "allow": [] }\n}\n';
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, before);
+    await ev("(openSettings('launch'),true)");
+    ok(
+      "the value is shown",
+      await until("$('#claudeKeep .note')?.textContent.includes('30 days (the default)')"),
+      await ev("$('#claudeKeep')?.textContent"),
+    );
+    const change = "[...document.querySelectorAll('#claudeKeep button')].find(b=>b.textContent==='Change…')";
+    await click(change);
+    ok(
+      "the exact change is shown first",
+      await until("$('#cfm textarea')?.value==='+ \"cleanupPeriodDays\": 365'"),
+      await ev("$('#cfm')?.textContent"),
+    );
+    ok("nothing is written yet", read(file) === before);
+    const yes = t.button("#cfm", "Change");
+    await ev(`(${yes}.click(),true)`);
+    await t.sleep(1000);
+    ok("a click made by a script writes nothing", read(file) === before);
+    await click(change);
+    await until(`!!${yes}`);
+    await click(yes);
+    const after = '{\n    "cleanupPeriodDays": 365,\n    "model": "x",\n    "permissions": { "allow": [] }\n}\n';
+    ok("your click writes only that key", await t.waitFor(() => read(file) === after), read(file));
+    ok("with a copy of the old file", read(file + ".chilli-backup") === before);
+    ok("the new value is shown", await until("$('#claudeKeep .note')?.textContent.includes('365 days')"));
+  });
+}
+t.cleanups.push(() => fs.rmSync(bin, { recursive: true, force: true }));
+t.run(main);

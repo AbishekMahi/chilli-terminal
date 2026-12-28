@@ -181,6 +181,22 @@ Where: + menu; Settings > Launchers
 In the command palette: Claude in *, Shell in *
 Setting: projects, launchers
 
+=== account-folder | A second account for Claude Code or Codex | Sessions
+A launcher can keep an agent's sign-in, settings and conversations in a folder of its own, so two accounts run side by side.
+- Make an empty folder, for example "~/.claude-work".
+- Settings > Launchers: put it in Account folder of a Claude launcher, or of a command launcher that starts claude or codex.
+- Start the launcher and sign in there once with the agent itself. Chilli never reads or copies sign-in files.
+- The session shows the folder on its card and in the status bar, and comes back with the same account. When the folder is gone the session is not started; another account is never used instead.
+- A saved workspace keeps only the folder of such a session, not its conversation.
+Where: Settings > Launchers
+
+=== codex-resume | Codex conversations come back | Sessions
+After a restart of the computer, a tab that ran Codex continues the same conversation.
+- Nothing to do. While Codex runs, Chilli notes which conversation file it has open, and starts the tab with codex resume and that id.
+- When it cannot tell which conversation is meant, the tab comes back as a plain shell. It never takes the most recent one.
+- OpenCode conversations do not come back by themselves.
+Where: Sessions
+
 === snippets | Snippets and quick actions | Sessions
 Text you send to the current session from the palette, defined in config.json.
 - Add "snippets": [{"name": "Review", "text": "Review my changes\r"}] to config.json (\r = Enter).
@@ -243,6 +259,13 @@ While an agent works, your Mac does not go to sleep. When all are finished or wa
 - Closing the laptop lid can still put the Mac to sleep.
 Where: Status bar; Settings > Keep awake
 Setting: keepAwake.on, keepAwake.battery
+
+=== claude-keep | How long Claude conversations are kept | Claude
+Claude Code deletes old conversations, after 30 days unless its settings say otherwise. See the value and change it.
+- Settings > Launchers, at the bottom: pick the days and press Change…
+- The exact change is shown first. Only that one setting of Claude Code is written, and a copy of the file is kept beside it.
+- Claude Code decides whether it follows it. Account folders have their own setting.
+Where: Settings > Launchers
 
 === task-queue | Task queue | Claude
 Write a list of tasks for a session. Each one is sent when the session is idle at an empty input. It waits when you type or the session asks something, and pauses on an error, a limit or anything unclear.

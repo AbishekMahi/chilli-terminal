@@ -87,7 +87,7 @@ partial class MainForm
                 ActivityFailed(id, agent, "folder");
                 return;
             }
-            string dir = ProjectDir(cwd);
+            string dir = ProjectDir(id, cwd);
             if (!Directory.Exists(dir))
             {
                 ActivityFailed(id, agent, "none");
@@ -203,7 +203,7 @@ partial class MainForm
 
         try
         {
-            if (path.Length == 0 && SafePath.IsLocalDrivePath(cwd) && SafePath.IsLocalDrivePath(file) && InDir(file, ProjectsRoot))
+            if (path.Length == 0 && SafePath.IsLocalDrivePath(cwd) && SafePath.IsLocalDrivePath(file) && InDir(file, ProjectsOf(id)))
                 path =
                     ActivityTail.LiveFile(
                         OutputTemp(),

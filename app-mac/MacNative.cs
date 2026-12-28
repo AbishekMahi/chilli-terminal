@@ -57,6 +57,17 @@ static class MacNative
     static extern int chilli_path(int pid, byte[] buf, int cap);
 
     [DllImport(Lib)]
+    static extern int chilli_open_records(int pid, byte[] buf, int cap);
+
+    // the .jsonl files a process has open
+    public static string[] OpenRecords(int pid)
+    {
+        var buf = new byte[64 * 1024];
+        int n = chilli_open_records(pid, buf, buf.Length);
+        return n <= 0 ? new string[0] : System.Text.Encoding.UTF8.GetString(buf, 0, n).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+    }
+
+    [DllImport(Lib)]
     static extern unsafe int chilli_procs(Proc* list, int cap);
 
     [DllImport(Lib)]

@@ -181,6 +181,7 @@ partial class MainForm
         }
         catch { } // not readable: no tab, but the marks below still count
         UiMarkMade(id);
+        ForgetTabAgent(id); // a number used before: what was known about it is not this session's
         OnUi(() =>
         {
             try
@@ -379,6 +380,7 @@ partial class MainForm
                 if (MemInfo.Alone(session.Value, programs[at].Id, all))
                     solo.Add(session.Key);
             }
+            bool resave = FindCodex(all); // the page sends its tabs again when a conversation changed
             PostLater(
                 new
                 {
@@ -387,6 +389,7 @@ partial class MainForm
                     solo,
                     rid,
                     agents,
+                    resave,
                 }
             );
         });

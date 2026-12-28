@@ -179,6 +179,34 @@ API int chilli_procs(struct chilli_p *out, int cap)
     return n;
 }
 
+// The .jsonl files this process has open, one path per line; the bytes written, 0 = none or the process cannot be read.
+API int chilli_open_records(int pid, char *out, int cap)
+{
+    int bytes = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, NULL, 0), used = 0;
+    if (bytes <= 0)
+        return 0;
+    struct proc_fdinfo *fds = malloc(bytes);
+    if (!fds)
+        return 0;
+    bytes = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, fds, bytes);
+    for (int i = 0; i < bytes / (int)sizeof *fds; i++)
+    {
+        struct vnode_fdinfowithpath v;
+        if (fds[i].proc_fdtype != PROX_FDTYPE_VNODE
+            || proc_pidfdinfo(pid, fds[i].proc_fd, PROC_PIDFDVNODEPATHINFO, &v, sizeof v) != sizeof v)
+            continue;
+        const char *path = v.pvip.vip_path;
+        int len = (int)strnlen(path, sizeof v.pvip.vip_path);
+        if (len < 6 || strcmp(path + len - 6, ".jsonl") || used + len + 1 > cap)
+            continue;
+        memcpy(out + used, path, len);
+        used += len;
+        out[used++] = '\n';
+    }
+    free(fds);
+    return used;
+}
+
 // Every process and its parent, also of other users. parent -1 = it is there but cannot be read. Returns how many there
 // are, -1 = the processes could not be listed or do not fit.
 API int chilli_parents(int *pids, int *parents, int cap)

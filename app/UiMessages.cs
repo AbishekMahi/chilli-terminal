@@ -386,6 +386,9 @@ partial class MainForm
             case "remote":
                 OnRemote(r);
                 break;
+            case "claudeKeep":
+                OnClaudeKeep(r);
+                break;
             case "preview":
                 OnPreview(r);
                 break;

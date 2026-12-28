@@ -20,9 +20,10 @@ partial class MainForm
     }
 
     // Claude Code names the folder of a project after its path
-    static string ProjectDir(string cwd)
+    // in the account folder of this tab when it has one
+    string ProjectDir(int id, string cwd)
     {
-        return Path.Combine(ProjectsRoot, Regex.Replace(cwd ?? "", "[^A-Za-z0-9]", "-"));
+        return Path.Combine(ProjectsOf(id), Regex.Replace(cwd ?? "", "[^A-Za-z0-9]", "-"));
     }
 
     static string TitleOf(FileInfo file)
@@ -38,6 +39,7 @@ partial class MainForm
 
     void ForgetTranscript(int id)
     {
+        ForgetTabAgent(id);
         lock (ttl)
             ttl.Remove(id);
         lock (resolved)
@@ -95,7 +97,7 @@ partial class MainForm
         bool reset = false;
         try
         {
-            string dir = ProjectDir(cwd);
+            string dir = ProjectDir(id, cwd);
             if (!SafePath.IsLocalDrivePath(file))
                 file = "";
             var record = Directory.Exists(dir) ? ChatRecord(id, dir, file) : null;
@@ -155,7 +157,7 @@ partial class MainForm
         {
             string sid = SidOf(id);
             if (sid != null)
-                answer = StatusUsage(id, sid) ?? RecordUsage(id, sid, cwd) ?? answer;
+                answer = StatusUsage(id, sid) ?? RecordUsage(id, sid, ProjectDir(id, cwd)) ?? answer;
         }
         catch { }
         PostLater(answer);
@@ -177,9 +179,9 @@ partial class MainForm
         };
     }
 
-    static object RecordUsage(int id, string sid, string cwd)
+    static object RecordUsage(int id, string sid, string dir)
     {
-        var record = new FileInfo(Path.Combine(ProjectDir(cwd), sid + ".jsonl"));
+        var record = new FileInfo(Path.Combine(dir, sid + ".jsonl"));
         var use = record.Exists ? Transcript.LastUse(record.FullName) : null;
         if (use == null)
             return null;

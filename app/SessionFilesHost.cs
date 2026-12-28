@@ -154,14 +154,14 @@ partial class MainForm
     string RecordOf(int id, string cwd, string title)
     {
         string file = null,
-            dir = SafePath.IsLocalDrivePath(cwd) ? ProjectDir(cwd) : null;
+            dir = SafePath.IsLocalDrivePath(cwd) ? ProjectDir(id, cwd) : null;
         string sid;
         lock (sids)
             sids.TryGetValue(id, out sid);
         if (sid != null && Guid.TryParse(sid, out _))
         {
             // Claude keeps it under the folder it was started in, which may not be the current one
-            foreach (var d in new[] { dir, uiSess.StartOf(id) is string s0 ? ProjectDir(s0) : null })
+            foreach (var d in new[] { dir, uiSess.StartOf(id) is string s0 ? ProjectDir(id, s0) : null })
                 if (file == null && d != null && File.Exists(Path.Combine(d, sid + ".jsonl")))
                     file = Path.Combine(d, sid + ".jsonl");
         }

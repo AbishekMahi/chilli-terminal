@@ -198,14 +198,14 @@ partial class MainForm
         var agent = AgentStart.ById(Str(r, "agent"));
         if (local != null)
             agent = AgentStart.ById(local.Agent);
-        string program = agent != null && agent.Id != "claude" ? agent.Exe : null,
+        string program = CodexResumeOf(r, id) ?? (agent != null && agent.Id != "claude" ? agent.Exe : null),
             typed = Str(r, "typed").Trim();
         if (program == null && typed.Length == 0)
             return null;
         string note = uiOn && id > 0 && local == null ? AgentHint.WithPowerShell(CliPath(), NoteFile()) : "";
         string script =
             (id > 0 ? SessionEnv.PowerShell(id) : "")
-            + StartPrefix("claude", agent != null ? agent.Exe : typed)
+            + StartPrefix("claude", agent != null ? agent.Exe : program ?? typed)
             + LocalVariables(id)
             + PromptHook
             + "; "
