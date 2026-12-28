@@ -416,7 +416,7 @@ Turn it on for one session: when the usage limit resets, Chilli sends your conti
 
 How to use:
 
-1. Open Task queue in that session and tick "Continue this session after the reset". You can change the text. After a restart of the window the screen is checked again before anything is typed; after a restart of the computer or of the background part the switch is off.
+1. Open Task queue in that session and tick "Continue this session after the reset". You can change the text. After a restart of the window the switch waits: a notice shows your text, and you press Go on once. It goes off when the agent ends or another one takes its place, and after a restart of the computer or of the background part.
 2. One tick is one send. What was sent, and when, is shown in the Task queue.
 3. Claude Code can often continue by itself. When it says so on the screen, Chilli sends nothing.
 4. The reset time comes only from the agent. When it is unknown, Chilli says so and sends nothing.

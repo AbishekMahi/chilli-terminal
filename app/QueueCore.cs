@@ -49,6 +49,13 @@ static class QueueCore
     // typed, because it could be a bare shell.
     public static string AgentOf(int root, IList<UiProcTree.P> all, Func<int, string> commandLine)
     {
+        return AgentOf(root, all, commandLine, out _);
+    }
+
+    // process = the id of that agent's program; 0 when two of them run side by side, so it cannot be named
+    public static string AgentOf(int root, IList<UiProcTree.P> all, Func<int, string> commandLine, out int process)
+    {
+        process = 0;
         if (root <= 0 || all == null)
             return "";
         var kids = new Dictionary<int, List<UiProcTree.P>>();
@@ -64,6 +71,8 @@ static class QueueCore
         {
             string found = "";
             var next = new List<int>();
+            int first = 0,
+                count = 0;
             foreach (int id in level)
                 if (kids.TryGetValue(id, out var l))
                     foreach (var p in l)
@@ -77,9 +86,14 @@ static class QueueCore
                         if (found.Length > 0 && found != k)
                             return "";
                         found = k;
+                        first = p.Id;
+                        count++;
                     }
             if (found.Length > 0)
+            {
+                process = count == 1 ? first : 0;
                 return found;
+            }
             level = next;
         }
         return "";

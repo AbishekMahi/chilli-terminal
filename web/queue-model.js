@@ -397,7 +397,7 @@
     phase: "idle",
     cur: 0,
     next: 1,
-    cont: { on: false, text: DEFAULT_TEXT, sentFor: [], why: "" }, // later also: ses, kept, flying, sent {at, text, unseen}
+    cont: { on: false, text: DEFAULT_TEXT, sentFor: [], why: "" }, // later also: ses, kept, flying, held, confirmed, sent {at, text, unseen}
     lim: null,
     seen: {},
   });
@@ -470,6 +470,18 @@
     s.cont.ses = "";
     s.cont.kept = null;
     s.cont.flying = false;
+    s.cont.held = false;
+  }
+  // after a restart the user lets the switch go on with one click
+  function release(s) {
+    s.cont.held = false;
+    s.seen = {};
+  }
+  // the text of a notice: how long it is, and both ends of it
+  function ends(text) {
+    const t = String(text).replace(/\s*\n\s*/g, " ⏎ "),
+      n = text.length + " characters";
+    return t.length <= 120 ? n + ": “" + t + "”" : n + ": “" + t.slice(0, 60) + "” … “" + t.slice(-60) + "”";
   }
   // saved on disk. After a restart of the window the queue waits for the user; "continue after the reset" stays on, but only for
   // the same run of the session (cont.ses), and everything on the screen is checked again before a text goes out
@@ -510,6 +522,7 @@
         // without a known run of the session, or with a text that does not pass, it stays off
         if (textOk && typeof c.ses === "string" && c.ses) {
           s.cont.on = true;
+          s.cont.held = true; // the file is not the user's click
           s.cont.why = "";
           s.cont.ses = c.ses;
           if (c.lim && typeof c.lim.key === "string" && num(c.lim.at) !== null)
@@ -550,6 +563,13 @@
       }
       return had ? out : { act: null, note: null };
     }
+    // obs.gone: the newest answer says no agent runs here any more
+    if (s.cont.on && obs.gone) {
+      s.cont.on = false;
+      s.cont.why = "gone";
+      s.cont.kept = null;
+      out.note = { kind: "ask", text: "Continue after the reset is off: the agent no longer runs in this session." };
+    }
     if (!obs.known) {
       seen.ok = 0;
       seen.blind = seen.blind || now;
@@ -562,7 +582,8 @@
     // obs.ses names the running session and its agent; "" = not known yet
     if (s.cont.on && obs.ses !== undefined) {
       if (obs.ses && !s.cont.ses) s.cont.ses = obs.ses;
-      else if (obs.ses && obs.ses !== s.cont.ses) {
+      if (s.cont.held && obs.ses === s.cont.ses) s.cont.confirmed = true;
+      if (obs.ses && obs.ses !== s.cont.ses) {
         s.cont.on = false;
         s.cont.why = "other";
         s.cont.kept = null;
@@ -671,6 +692,10 @@
         s.cont.why = "";
         return out;
       }
+      if (s.cont.held) {
+        seen.ok = 0;
+        return out;
+      }
       // a restored switch never goes by a screen whose run it could not name
       seen.ok = idle && (obs.ses === undefined || (obs.ses && obs.ses === s.cont.ses)) ? (seen.ok || 0) + 1 : 0;
       if (seen.ok < 3) return out;
@@ -770,9 +795,10 @@
   // the send, in three marks: started (saved before anything is typed), then what came of it
   function sending(s, act, sig) {
     if (act.kind === "continue") {
+      if (s.cont.held) return null;
       s.cont.sentFor.push(act.key);
       s.cont.flying = true;
-      return s.cont.text;
+      return (act.text = s.cont.text); // what was sent, also when the text is changed while it is typed
     }
     const t = s.tasks.find(x => x.id === act.id && x.st === "waiting");
     if (!t || !s.on) return null;
@@ -786,7 +812,7 @@
     if (act.kind === "continue") {
       s.cont.flying = false;
       if (r === "ok") {
-        s.cont.sent = { at: now, text: s.cont.text, unseen: true };
+        s.cont.sent = { at: now, text: act.text, unseen: true };
         s.cont.sentAt = now;
         s.cont.on = false;
         s.cont.why = "sent";
@@ -842,6 +868,8 @@
     DEFAULT_TEXT,
     WHO_FRESH_MS,
     freshWho,
+    release,
+    ends,
     MAX_TASKS,
     MAX_TEXT,
     GRACE_MS,

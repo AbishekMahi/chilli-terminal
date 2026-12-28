@@ -73,7 +73,6 @@
         return;
       }
       let n = 0;
-      const armed = [];
       for (const k of Object.keys(o || {})) {
         const id = +k;
         // opened before this answer came: the entry is still empty and takes what was saved, so the dialog shows it
@@ -85,20 +84,20 @@
             s = of(byId[id]);
           }
           if (M.waiting(s).length || (s.cont.why && s.cont.why !== "sent")) n++;
-          if (s.cont.on) armed.push(tabTitle(byId[id]) + " " + short(s.cont.text));
         }
       }
       ready = true;
       save();
       timer();
       draw();
-      const many = x => x + " session" + (x > 1 ? "s" : "");
-      const words = [
-        n ? "Task queue: " + many(n) + " paused after the restart. Resume in Task queue." : "",
-        // the text is named here: it came from the saved file, and the user should see what may be typed
-        armed.length ? "Continue after the usage limit is still on: " + armed.join(", ") + "." : "",
-      ].filter(Boolean);
-      if (words.length) toast(words.join(" "));
+      if (n)
+        toast(
+          "Task queue: " +
+            n +
+            " session" +
+            (n > 1 ? "s are" : " is") +
+            " paused after the restart. Resume in Task queue.",
+        );
     };
     go();
   }
@@ -149,6 +148,7 @@
   }
   window.screenCells = screen; // also read by the phone code (ui-agent.js)
   const readable = t => !!(t.term && !t.hq && !t.replay && !(t._pend > 0) && !t.attnErr);
+  const answered = w => !!(w && w.got && w.answered >= (w.asked || 0));
   function look(t) {
     const w = WHO.get(t.id),
       agent = w ? w.agent : "";
@@ -159,7 +159,9 @@
       quiet: performance.now() - (t.lastOut || 0),
       usage: t.usage && t.usage.exact ? t.usage : null,
       agent,
-      ses: agent && w.ses ? w.ses + "/" + agent : "",
+      // only the answer to the newest question names the run, or says that no agent is there
+      ses: agent && answered(w) && w.ses ? w.ses + "/" + agent : "",
+      gone: !agent && answered(w),
       zone,
       st: "unclear",
       limit: null,
@@ -192,10 +194,14 @@
     return Object.assign(o, { known: false, box: false, st: "unclear" });
   }
   // every question about the agent, whoever asks it, makes the answer that was there too old
+  // each question gets a number, and only the answer with the newest one is taken
+  let asks = 0;
   const request0 = MPath.request;
   MPath.request = function (o) {
-    if (o && o.t === "queueWho")
-      WHO.set(o.id, Object.assign({ agent: "", at: 0 }, WHO.get(o.id), { asked: performance.now() }));
+    if (o && o.t === "queueWho") {
+      o.seq = ++asks;
+      WHO.set(o.id, Object.assign({ agent: "", at: 0 }, WHO.get(o.id), { asked: performance.now(), seq: o.seq }));
+    }
     return request0.apply(this, arguments);
   };
   window.SessionLook = { look: lookToType, holds: M.holdsTask };
@@ -305,7 +311,8 @@
     else if (k.act.kind === "continue" && k.stage === 2 && t) {
       const words = "Sent after the usage limit, at " + clockOf(s.cont.sent.at) + ": " + short(s.cont.sent.text);
       toast(tabTitle(t) + ": " + words);
-      notify("done", t, words);
+      // the desktop notification is seen by anyone at the screen and kept by the system: no text of the user in it
+      notify("done", t, "Sent your continue text after the usage limit.");
     }
     save();
     draw();
@@ -323,7 +330,8 @@
     if (cont ? !s.cont.on : !(s.on && task && task.st === "sending" && task.text === k.text))
       return no("it was paused or changed");
     const o = look(t);
-    if (cont && s.cont.ses && o.ses !== s.cont.ses) return no("another run or agent is in this session");
+    if (cont && (s.cont.held || (s.cont.ses && o.ses !== s.cont.ses)))
+      return no("another run or agent is in this session");
     // the user's "unsent text" mark stays on after a menu was answered with one key. The box itself says it: seen empty = nothing unsent
     if (
       op === "type" &&
@@ -409,6 +417,7 @@
   const CWHY = {
     sent: "The continue text was sent once. Tick it again for the next limit.",
     other: "Off: another run or agent is in this session now.",
+    gone: "Off: the agent no longer runs in this session.",
     unknown: "Reset time unknown, so Chilli will not continue by itself.",
     cancelled: "Off: the agent's own waiting was stopped.",
     restart: "Off after the restart. Turn it on again if you still want it.",
@@ -423,6 +432,66 @@
     done: "sent, agent went idle",
     unsure: "maybe sent",
   };
+
+  /* ---------- a switch that came from the saved file waits for one click ---------- */
+  const HIDDEN = new Set(); // notices the user closed; their switch stays paused
+  let box = null,
+    boxSig = "";
+  function goOn(s) {
+    M.release(s);
+    timer();
+    draw();
+  }
+  function notice() {
+    const held = tabs.filter(t => {
+      const s = Q.get(t.id);
+      return s && s.cont.on && s.cont.held && s.cont.confirmed && !HIDDEN.has(t.id);
+    });
+    const sig = JSON.stringify(held.map(t => [t.id, tabTitle(t), Q.get(t.id).cont.text]));
+    if (sig === boxSig) return;
+    boxSig = sig;
+    if (box) box.remove();
+    box = null;
+    if (!held.length) return;
+    box = el("div");
+    box.id = "qhold";
+    box.setAttribute("role", "region");
+    box.setAttribute("aria-label", "Continue after the usage limit is paused");
+    const button = (words, cls, fn) => {
+      const x = el("button", cls, words);
+      x.onclick = e => {
+        if (e.isTrusted) fn();
+      };
+      return x;
+    };
+    box.append(
+      el("b", "", "Continue after the usage limit is paused since the restart"),
+      el("p", "", "Nothing is typed until you say so."),
+    );
+    for (const t of held) {
+      const s = Q.get(t.id),
+        row = el("div", "qr");
+      row.append(
+        el("b", "", tabTitle(t)),
+        el("p", "", M.ends(s.cont.text)),
+        button("Go on", "pill go", () => goOn(s)),
+        button("Turn off", "pill", () => {
+          M.setCont(s, false);
+          save();
+          timer();
+          draw();
+        }),
+      );
+      box.append(row);
+    }
+    box.append(
+      button("Close", "pill", () => {
+        held.forEach(t => HIDDEN.add(t.id));
+        draw();
+      }),
+    );
+    document.body.append(box);
+  }
 
   /* ---------- chip in the status bar (only when used) ---------- */
   const css = el("style");
@@ -439,6 +508,8 @@
 #qov li .tx{flex:1;min-width:0}#qov li .tt{white-space:pre-wrap;overflow-wrap:anywhere;max-height:4.5em;overflow:hidden}#qov li.full .tt{max-height:none}#qov li small{color:var(--muted);font-size:11px}#qov li.past .tt{color:var(--muted)}#qov li .bs{display:flex;flex:none}
 #qov .sec{border-top:1px solid var(--line2);margin-top:12px;padding-top:12px}#qov h5{margin:0 0 4px;font:600 13px Inter,sans-serif}#qov p{margin:0 0 8px;color:var(--muted);font-size:12px}#qov label.sw{display:flex;gap:8px;align-items:center;margin:8px 0;cursor:pointer}#qov label.sw input{width:16px;height:16px;accent-color:var(--accent)}
 #qov .none{display:none}
+#qhold{position:fixed;right:8px;bottom:40px;z-index:55;width:min(420px,calc(100vw - 16px));max-height:60vh;overflow:auto;box-sizing:border-box;padding:12px;background:var(--panel);color:var(--fg);border:1px solid var(--line2);border-radius:10px;box-shadow:0 12px 36px rgba(0,0,0,.4);font:13px/1.5 Inter,sans-serif}
+#qhold p{margin:2px 0 6px;color:var(--muted);font-size:12px;overflow-wrap:anywhere}#qhold .qr{border-top:1px solid var(--line);padding:8px 0}#qhold .qr .pill{margin-right:8px}#qhold button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 @media (max-width:600px){#qov li:not(.past){flex-wrap:wrap}#qov li:not(.past) .bs{width:100%;justify-content:flex-end}}`;
   document.head.appendChild(css);
   const chip = el("button", "chip none");
@@ -464,6 +535,7 @@
       stop = 0,
       wait = null,
       armed = 0,
+      held = 0,
       sentAt = 0;
     for (const t of tabs) {
       const s = Q.get(t.id);
@@ -472,8 +544,10 @@
       n += w;
       if (s.on) on++;
       if ((!s.on && w) || (s.hold && s.on)) stop++;
-      if (s.cont.on && s.lim && s.lim.at > Date.now() && (wait === null || s.lim.at < wait)) wait = s.lim.at;
+      if (s.cont.on && !s.cont.held && s.lim && s.lim.at > Date.now() && (wait === null || s.lim.at < wait))
+        wait = s.lim.at;
       if (s.cont.on) armed++;
+      if (s.cont.on && s.cont.held) held++;
       if (s.cont.sent && s.cont.sent.unseen) sentAt = Math.max(sentAt, s.cont.sent.at);
     }
     const show = n > 0 || on > 0 || armed > 0 || sentAt > 0;
@@ -481,7 +555,8 @@
     if (show) {
       const tx = [
         n || on ? "Queue " + n + (stop ? " waits" : "") : "",
-        wait !== null ? "continues in " + M.left(wait - Date.now()) : armed ? "continue on" : "",
+        wait !== null ? "continues in " + M.left(wait - Date.now()) : held ? "" : armed ? "continue on" : "",
+        held ? "continue paused" : "",
         sentAt ? "continued " + clockOf(sentAt) : "",
       ]
         .filter(Boolean)
@@ -490,6 +565,7 @@
       chip.classList.toggle("hot", stop > 0);
       chip.title = "Task queue: " + n + " to send" + (stop ? ", paused or waiting for you" : "");
     }
+    notice();
     if (dlg) dlg.draw();
   }
 
@@ -566,14 +642,18 @@
       cwhy = el("p"),
       crw = el("div", "rw"),
       cer = el("span", "er"),
-      cs = el("button", "pill none", "Save text");
+      cs = el("button", "pill none", "Save text"),
+      on = el("button", "pill go none", "Go on");
     cb.type = "checkbox";
     ct.setAttribute("aria-label", "Text that is sent after the reset");
     ct.value = s.cont.text;
     ct.style.minHeight = "36px";
     ct.rows = 1;
     lab.append(cb, el("span", "", "Continue this session after the reset"));
-    crw.append(cer, cs);
+    crw.append(cer, on, cs);
+    on.onclick = e => {
+      if (e.isTrusted) goOn(s);
+    };
     sec.append(el("h5", "", "Usage limit"), lt, lab, cwhy, ct, crw, hint);
     sc.append(ta, rw, note, ol, sec);
     b.append(h, st, sc);
@@ -651,6 +731,7 @@
         s.cont.text = ct.value.trim();
       }
       M.setCont(s, cb.checked, !!(s.lim && s.lim.ended));
+      J({ t: "queueWho", id: t.id }); // the switch belongs to what runs there now
       save();
       timer();
       draw();
@@ -694,12 +775,15 @@
         : "Works with Claude Code. Codex and OpenCode are prepared but not checked with the real programs yet.";
       cb.checked = s.cont.on;
       const last = s.cont.sent;
+      on.classList.toggle("none", !(s.cont.on && s.cont.held));
       cwhy.textContent =
-        s.cont.on && !s.cont.why
-          ? "Sent once, shortly after the reset, and only if the session still stands at the limit with an empty input."
-          : s.cont.why === "sent" && last
-            ? "Sent once at " + clockOf(last.at) + ": " + short(last.text) + ". Tick it again for the next limit."
-            : CWHY[s.cont.why] || "";
+        s.cont.held && s.cont.on
+          ? "Paused since the restart. Read the text below, then press Go on."
+          : s.cont.on && !s.cont.why
+            ? "Sent once, shortly after the reset, and only if the session still stands at the limit with an empty input."
+            : s.cont.why === "sent" && last
+              ? "Sent once at " + clockOf(last.at) + ": " + short(last.text) + ". Tick it again for the next limit."
+              : CWHY[s.cont.why] || "";
       cwhy.classList.toggle("none", !cwhy.textContent);
       const ns = editing + (s.restored ? "r" : "") + JSON.stringify(s.tasks);
       if (ns === sig) return;
@@ -840,14 +924,15 @@
         return;
       case "queueWho": {
         const id = +o.id;
-        if (byId[id]) {
+        if (byId[id] && WHO.has(id) && o.seq === WHO.get(id).seq) {
           WHO.set(id, {
             agent:
               typeof o.agent === "string" && Object.prototype.hasOwnProperty.call(M.AGENTS, o.agent) ? o.agent : "",
             ses: typeof o.ses === "string" ? o.ses : "",
             at: Date.now(),
             got: true,
-            asked: (WHO.get(id) || {}).asked,
+            seq: o.seq,
+            asked: WHO.get(id).asked,
             answered: performance.now(),
           });
           if (dlg) dlg.draw();

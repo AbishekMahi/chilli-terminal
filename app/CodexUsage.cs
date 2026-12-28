@@ -74,7 +74,8 @@ static class CodexUsage
             if (all.Count >= MaxNames)
                 break;
         }
-        return all.Where(f => f.Length > 0).OrderByDescending(f => f.LastWriteTimeUtc).Take(MaxFiles).ToList();
+        // a link could lead anywhere, also to a file that never ends
+        return all.Where(f => f.LinkTarget == null && f.Length > 0).OrderByDescending(f => f.LastWriteTimeUtc).Take(MaxFiles).ToList();
     }
 
     static string[] Tail(FileInfo file)
@@ -127,9 +128,9 @@ static class CodexUsage
             }
             return reading;
         }
-        catch (JsonException)
+        catch (Exception e) when (e is JsonException or InvalidOperationException)
         {
-            return null; // a line that is still being written
+            return null; // a line that is still being written, or a broken \u escape in a text
         }
     }
 

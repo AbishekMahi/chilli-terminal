@@ -650,6 +650,7 @@ function restarted(o) {
   a.over = { ses: RUN };
   a.show(o.screen || [LIM]).tick(3);
   const b = sim({ s: M.load(JSON.parse(JSON.stringify(M.save(a.s)))), now: o.now || at(15, 50) });
+  if (!o.held) M.release(b.s); // the user pressed Go on
   b.over = { ses: o.ses === undefined ? RUN : o.ses };
   return b.show(o.screen || [LIM]);
 }
@@ -710,6 +711,7 @@ T("after a send, a restart does not send again and keeps the note", () => {
   const z = restarted();
   z.tick(5);
   const l = M.load(M.save(z.s));
+  M.release(l);
   const y = sim({ s: l, now: at(16) });
   y.over = { ses: RUN };
   y.show([LIM]).tick(3000);
@@ -739,12 +741,63 @@ T("Codex: a restart after the reset still knows the time; hours later it does no
     a.scr = cx(screen, 2);
     a.tick(3);
     const b = sim({ s: M.load(M.save(a.s)), now });
+    M.release(b.s);
     b.agent = "codex";
     b.over = { ses: "1.2/codex" };
     b.scr = cx(screen, 2);
     return b.tick(60).sent.length;
   };
   return run(at(16)) === 1 && run(at(23)) === 0;
+});
+
+/* The switch from the file waits for one click; the agent must still be the same */
+T("restart: held until the user says go on, then sent once", () => {
+  const z = restarted({ held: true });
+  z.tick(3000);
+  if (z.sent.length || !z.s.cont.on || !z.s.cont.held || !z.s.cont.confirmed) return false;
+  if (M.sending(z.s, { kind: "continue", key: "session:x" }, "") !== null) return false;
+  M.release(z.s);
+  z.tick(10);
+  return z.sent.length === 1;
+});
+T("restart: a held switch of another run is off before anyone is asked about it", () => {
+  const z = restarted({ held: true, ses: "9.9.9.9/claude" });
+  z.tick(10);
+  return !z.s.cont.on && !z.s.cont.confirmed && z.s.cont.why === "other";
+});
+T("held again after a second restart", () => {
+  const z = restarted({ held: true });
+  return M.load(M.save(z.s)).cont.held === true;
+});
+T("no agent any more: off at once, told, and not on again by itself", () => {
+  const z = armed(at(15, 50));
+  z.over = { ses: RUN };
+  z.show([LIM]).tick(1);
+  z.over = { known: false, gone: true, ses: "" };
+  z.tick(1);
+  if (z.s.cont.on || z.s.cont.why !== "gone" || z.notes.length !== 1) return false;
+  z.over = { ses: RUN };
+  z.tick(600);
+  return !z.sent.length;
+});
+T("what was sent is recorded, also when the text is changed while it is typed", () => {
+  const s = M.fresh();
+  M.setCont(s, true);
+  s.cont.text = "first";
+  const act = { kind: "continue", key: "session:1" };
+  M.sending(s, act, "");
+  s.cont.text = "second";
+  M.sent(s, act, "ok", at(16));
+  return s.cont.sent.text === "first";
+});
+T("the notice shows the length and both ends of a long text", () => {
+  const long = "start " + "x".repeat(400) + " the end";
+  return (
+    M.ends("go on") === "5 characters: “go on”" &&
+    M.ends(long).startsWith("414 characters: “start ") &&
+    M.ends(long).endsWith(" the end”") &&
+    M.ends(long).length < 180
+  );
 });
 
 /* An old answer about which agent runs in a session is not typed on */
