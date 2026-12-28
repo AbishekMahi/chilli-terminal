@@ -13,29 +13,41 @@ partial class MainForm
         PostNow(new { t = "report", text = CrashLog.Report(ReportFacts()) });
     }
 
-#if !MAC
     long errorShown = -ErrorEveryMs;
     const int ErrorEveryMs = 60000;
 
     // An error of the window that nothing caught: it is logged and the window goes on. Until the page is there to say so,
-    // the window of .NET shows the error.
+    // Windows shows the error itself.
     void WatchErrors()
     {
+#if MAC
+        MacLog.Failed = () => OnUi(SayError);
+#else
         System.Windows.Forms.Application.ThreadException += (s, e) =>
         {
             CrashLog.Write("window", e.Exception);
-            if (Environment.TickCount64 - errorShown < ErrorEveryMs)
-                return;
-            errorShown = Environment.TickCount64;
-            PostToast("Something in Chilli went wrong. Your sessions keep running. Settings > About has a problem report.");
+            SayError();
         };
-    }
 #endif
+    }
+
+    // at most once a minute: a timer that fails every second must not fill the screen
+    void SayError()
+    {
+        if (Environment.TickCount64 - errorShown < ErrorEveryMs)
+            return;
+        errorShown = Environment.TickCount64;
+        PostToast("Something in Chilli went wrong. Your sessions keep running. Settings > About has a problem report.");
+    }
 
     string PageEngine()
     {
 #if MAC
-        return "WebKit";
+        using (var key = new Foundation.NSString("CFBundleShortVersionString"))
+        {
+            var web = Foundation.NSBundle.FromClass(new ObjCRuntime.Class(typeof(WebKit.WKWebView)));
+            return ("WebKit " + web?.ObjectForInfoDictionary(key)).TrimEnd();
+        }
 #else
         return "WebView2 " + (core?.Environment.BrowserVersionString ?? "not started");
 #endif
@@ -53,6 +65,7 @@ partial class MainForm
             + (Environment.WorkingSet / (1024 * 1024)).ToString(c)
             + " MB";
         yield return "Open for " + (DateTime.UtcNow - windowStart).TotalHours.ToString("0.0", c) + " hours, " + sessPid.Count + " sessions";
-        yield return "Graphics card for pages: " + (CfgBool("engine.gpu", false) ? "on" : "off");
+        if (!Os.Mac) // a Mac always draws with it
+            yield return "Graphics card for pages: " + (CfgBool("engine.gpu", false) ? "on" : "off");
     }
 }

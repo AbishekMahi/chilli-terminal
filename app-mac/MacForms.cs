@@ -83,7 +83,7 @@ namespace System.Windows.Forms
         {
             if (t != null)
                 return;
-            t = NSTimer.CreateRepeatingTimer(ms / 1000.0, _ => Tick?.Invoke(this, EventArgs.Empty));
+            t = NSTimer.CreateRepeatingTimer(ms / 1000.0, _ => MacLog.Run("timer", () => Tick?.Invoke(this, EventArgs.Empty)));
             NSRunLoop.Main.AddTimer(t, NSRunLoopMode.Common);
         }
 
@@ -301,7 +301,7 @@ namespace System.Windows.Forms
                 }
                 catch (Exception e)
                 {
-                    MacLog.Write("window call", e.InnerException ?? e);
+                    MacLog.Uncaught("window call", e.InnerException ?? e);
                 }
                 finally
                 {
@@ -324,7 +324,7 @@ namespace System.Windows.Forms
                 }
                 catch (Exception e)
                 {
-                    MacLog.Write("window call", e.InnerException ?? e);
+                    MacLog.Uncaught("window call", e.InnerException ?? e);
                 }
             });
             return r;
@@ -471,8 +471,65 @@ namespace Microsoft.Web.WebView2.Core
 // Unexpected errors of the window (app/CrashLog.cs).
 static class MacLog
 {
+    // Set by the window: it says on the screen that something went wrong (app/ReportHost.cs).
+    public static Action Failed;
+
     public static void Write(string where, Exception e)
     {
         CrashLog.Write(where, e);
+    }
+
+    // An error that nothing caught.
+    public static void Uncaught(string where, Exception e)
+    {
+        Write(where, e);
+        Failed?.Invoke();
+    }
+
+    // Runs code that macOS calls. An error that left it would end the program.
+    public static void Run(string where, Action code)
+    {
+        try
+        {
+            code();
+        }
+        catch (Exception e)
+        {
+            Uncaught(where, e);
+        }
+    }
+}
+
+// Code that goes on after "await" on the window thread, and "async void" handlers: their errors are logged and the window
+// goes on, as with Windows Forms. Without this macOS ends the program.
+sealed class GuardedContext : SynchronizationContext
+{
+    readonly SynchronizationContext inner;
+
+    GuardedContext(SynchronizationContext system)
+    {
+        inner = system;
+    }
+
+    // on the window thread, once
+    public static void Install()
+    {
+        if (Current != null && Current is not GuardedContext)
+            SetSynchronizationContext(new GuardedContext(Current));
+    }
+
+    public override void Post(SendOrPostCallback d, object state)
+    {
+        inner.Post(s => MacLog.Run("window", () => d(s)), state);
+    }
+
+    public override void Send(SendOrPostCallback d, object state)
+    {
+        inner.Send(d, state);
+    }
+
+    public override SynchronizationContext CreateCopy()
+    {
+        return this;
     }
 }

@@ -4,7 +4,6 @@
 // The app takes page scripts from a folder (app-mac/MacTest.cs). It never reaches an installed Chilli (app/Profile.cs).
 "use strict";
 const fs = require("fs"),
-  os = require("os"),
   path = require("path"),
   cp = require("child_process");
 const app = process.argv[2];
@@ -13,16 +12,20 @@ if (process.platform !== "darwin" || !app) {
   process.exit(0);
 }
 
-const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "chilli-mac-"))),
+// short: the sockets of the profile are below it, and a longer path would put them into the home folder
+const root = fs.realpathSync(fs.mkdtempSync("/tmp/cm-")),
   drive = path.join(root, "drive"),
   work = path.join(root, "work"),
   cookies = path.join(root, "cookies.txt"),
   PORT = 9584,
   SITE = "http://localhost:" + PORT,
+  // where the test itself asks the site: it listens on 127.0.0.1 only, and Node 18 takes "localhost" for ::1
+  API = "http://127.0.0.1:" + PORT,
   CLI = path.join(app, "Contents/Resources/bin/chilli-cli");
 for (const d of [drive, work]) fs.mkdirSync(d);
+// nothing of a Chilli that the test is started from
 const env = {
-  ...process.env,
+  ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("CHILLI_"))),
   CHILLI_PROFILE: "macwindow",
   CHILLI_DATA_DIR: path.join(root, "data"),
   CHILLI_TEST_HIDDEN: "1",
@@ -61,9 +64,9 @@ async function until(js, ms = 15000) {
   }
   return null;
 }
-const seen = async () => (await fetch(SITE + "/seen")).json();
+const seen = async () => (await fetch(API + "/seen")).json();
 async function go(at) {
-  await fetch(SITE + "/reset");
+  await fetch(API + "/reset");
   await ev(`(openPreview(${JSON.stringify(SITE + at)},{typed:true}),true)`);
   for (let i = 0; i < 60; i++) {
     const s = await seen();
@@ -145,7 +148,7 @@ async function main() {
     await choose();
     return until("pvHost.imported&&pvHost.open", 12000);
   };
-  await fetch(SITE + "/reset");
+  await fetch(API + "/reset");
   ok("import from a file", await load(), await ev("[document.querySelector('#cfm')?.textContent,pvHost]"));
   for (let i = 0; i < 40 && !(await seen()).last.n; i++) await sleep(200);
   s = await seen();
@@ -199,7 +202,7 @@ async function main() {
   await ev("(withSignin().then(S=>S.askKeep(false)),true)");
   await sleep(500);
   // the page loads again by itself, and only this first load tells what was left: it writes a new mark of its own
-  await fetch(SITE + "/reset");
+  await fetch(API + "/reset");
   await press("/Turn off and delete/");
   await until("!pvHost.keep&&!pvHost.busy&&pvHost.open", 20000);
   for (let i = 0; i < 50 && !(await seen()).ls; i++) await sleep(200);

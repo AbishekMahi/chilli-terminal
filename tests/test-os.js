@@ -384,6 +384,20 @@ t("preview: a plain sentence only when the program says it has none", () =>
       read("web/preview.js").split(/\w\.none=(?!=)/).length === 2,
   ),
 );
+// Copy and Paste of the menu bar: the terminal only while it has the keyboard
+const at = (tagName, more = {}) => ({ tagName, closest: () => null, ...more });
+const where = (activeElement, selected = "") => ({ activeElement, getSelection: () => ({ toString: () => selected }) });
+const inTerminal = at("TEXTAREA", { closest: s => (s === ".term" ? {} : null) });
+for (const [name, doc, copy, paste] of [
+  ["a terminal", where(inTerminal), false, false],
+  ["a terminal, with text selected elsewhere", where(inTerminal, "x"), false, false],
+  ["a text field", where(at("INPUT")), true, true],
+  ["a message box", where(at("TEXTAREA")), true, true],
+  ["an editable part", where(at("DIV", { isContentEditable: true })), true, true],
+  ["selected text of the page", where(at("BODY"), "words"), true, false],
+  ["nothing", where(at("BODY")), false, false],
+])
+  eq("menu bar: " + name, [Os.nativeEdit("copy", doc), Os.nativeEdit("paste", doc)], [copy, paste]);
 Os.set("");
 console.log(`${n - bad}/${n} passed`);
 process.exit(bad ? 1 : 0);
