@@ -113,6 +113,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      # only for packaging/make-packages.js; before the downloads, because a checkout empties the folder
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: packaging
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: files
@@ -132,6 +137,14 @@ jobs:
           sha256sum "Chilli-$version-Setup.exe" "Chilli-$version-win-x64.zip" "Chilli-$version-mac-arm64.zip" \
             Chilli-Windows-Setup.exe Chilli-Windows-portable.zip Chilli-Mac.zip > SHA256SUMS.txt
           cat SHA256SUMS.txt
+      # For Homebrew and winget. Only attached to the draft; the owner publishes them by hand (docs/PACKAGING.md).
+      - name: Package manager files
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=${TAG#v}
+          node packaging/make-packages.js "$version" files/SHA256SUMS.txt --out packages
+          (cd packages && zip -qr "../files/Chilli-$version-packages.zip" .)
       - name: Create the draft
         env:
           GH_TOKEN: ${{ github.token }}
