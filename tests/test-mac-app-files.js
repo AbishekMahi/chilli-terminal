@@ -31,7 +31,7 @@ const viewText = () => ev("$('#vb').textContent");
 const where = word =>
   `(()=>{const t=active.term,s=t.element.querySelector('.xterm-screen').getBoundingClientRect(),b=t.buffer.active,w=s.width/t.cols,h=s.height/t.rows;` +
   `for(let y=b.viewportY+t.rows-1;y>=b.viewportY;y--){const x=b.getLine(y)?.translateToString(true).indexOf(${J(word)});` +
-  `if(x>=0)return{x:s.left+(x+2.5)*w,y:s.top+(y-b.viewportY+.5)*h}}return null})()`;
+  `if(x>=0)return{x:s.left+(x+2.5)*w,y:s.top+(y-b.viewportY+.5)*h,h}}return null})()`;
 // rests the pointer on a word until it is a link, then clicks it
 async function clickWord(word) {
   const p = await until(where(word));
@@ -47,6 +47,7 @@ async function clickWord(word) {
   let link = null;
   for (let tries = 0; !link && tries < 5; tries++) {
     await hover(p.x + 40, p.y > 300 ? p.y - 80 : p.y + 80);
+    await hover(p.x + 40, p.y + p.h); // after "clear" there is no row above the text, only the prompt below it
     await hover(p.x + 40, p.y);
     await hover(p.x, p.y);
     link = await until("!!document.querySelector('.xterm-cursor-pointer')", 2000);
