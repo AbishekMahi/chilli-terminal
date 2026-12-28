@@ -201,7 +201,7 @@ Yes, with OpenCode or Codex and a model program such as Ollama, LM Studio or lla
 No. The agents you use may have their own prices.
 
 **How much memory does it need?**
-More than a plain native terminal, because the interface runs in a web view. The memory panel in the status bar shows what Chilli and each session use.
+More than a plain native terminal, because the interface runs in a web view. The memory panel in the status bar shows what Chilli and each session use, and the processor, memory, disks and battery of this computer. `chilli-cli system` and `chilli-cli info` show the same in a terminal.
 
 ## Build from source
 

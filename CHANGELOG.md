@@ -6,6 +6,9 @@ What changed for you in each version, newest first. Versions before 1.6.0 were n
 
 - **Open with Chilli on a Mac:** right-click a folder in Finder and choose "Open with Chilli" (under Services). It opens a shell in that folder, also when Chilli is closed.
 - **Windows, installed apps:** after a repair, Windows shows the plain version number. A quiet uninstall always refuses while sessions run.
+- **This computer in the memory panel:** processor, memory, swap, local disks and battery, and how much processor each session uses.
+- **Low memory:** one notice when the computer is nearly out of memory, naming the session that uses the most. The switch is in Settings > Notifications.
+- **`chilli-cli system`** gives agents and scripts the same numbers, with its own switch under Agent access. **`chilli-cli info`** prints a card about this computer.
 - **Style page:** Settings > Appearance has a sample terminal that changes at once with every choice. Undo goes back step by step, and "Back to normal" restores the defaults.
 - **Ready-made looks:** one click sets theme, accent, text and cursor together. "Surprise me" mixes a new readable one.
 - **Day and night:** a light and a dark theme that follow the system. Off until you choose it.

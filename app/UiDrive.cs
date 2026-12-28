@@ -371,6 +371,10 @@ partial class MainForm
                 was = uiRead;
                 uiRead = on;
                 break;
+            case "system":
+                was = uiSystem;
+                uiSystem = on;
+                break;
             default:
                 return;
         }

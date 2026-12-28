@@ -8,13 +8,15 @@ using System.Threading;
 
 // chilli-cli: uses the sessions and the window of Chilli from a console or a script (docs/CLI.md).
 // Exit codes: 0 ok, 1 error, 2 timeout (wait). With --json one line: {"ok":bool,"error":null|"code","data":...}
-static class Cli
+static partial class Cli
 {
     const string Usage =
         @"chilli-cli - control sessions in the running Chilli Terminal session host (docs\CLI.md)
 
   chilli-cli guide    [TOPIC or WORDS]             how to use Chilli: every feature, shortcut and setting
   chilli-cli status   [--json]                     host profile, pid, number of sessions
+  chilli-cli system   [--json]                     processor, memory, disks, battery and what each session uses
+  chilli-cli info     [--name]                     a card about this computer (--name adds user and computer name)
   chilli-cli list     [--json]                     sessions: id, name, kind, cwd, alive, pid, size, exit code
   chilli-cli new      [--kind shell|claude] [--cwd DIR] [--name NAME] [--cols N --rows N] [--json]
   chilli-cli send     ID [TEXT] [--keys k1,k2] [--enter] [--json]
@@ -63,6 +65,10 @@ The profile comes from CHILLI_PROFILE (same as the app). The CLI never starts Ch
             return Ui(a);
         if (cmd == "preview")
             return Preview(a);
+        if (cmd == "system")
+            return ShowSystem(a);
+        if (cmd == "info")
+            return ShowInfo(a);
         try
         {
             var request = Request(cmd, a);

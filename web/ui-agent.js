@@ -17,7 +17,8 @@
     SHOT = false,
     TYPE = false,
     ANSWER = false,
-    READ = false; // + the manager switches (each only while ON)
+    READ = false, // + the manager switches (each only while ON)
+    SYSTEM = false;
 
   /* ---------- fence facts ---------- */
   const sent = new Map(); // id -> last pushed signature
@@ -206,6 +207,7 @@
       (TYPE ? ", typing into sessions" : "") +
       (ANSWER ? ", answering permission questions" : "") +
       (READ ? ", reading session text" : "") +
+      (SYSTEM ? ", system usage" : "") +
       "). Click to change it or turn it off.";
     chip.setAttribute("aria-label", label() + ". Click to change it or turn it off.");
     const tb = $("#title");
@@ -238,6 +240,7 @@
     sw("Type into sessions", TYPE, () => setCap("type", !TYPE), "pencil");
     sw("Answer permission questions", ANSWER, () => setCap("answer", !ANSWER), "chat");
     sw("Read sessions", READ, () => setCap("read", !READ), "term");
+    sw("See system usage", SYSTEM, () => setCap("system", !SYSTEM), "gauge");
     m.appendChild(el("div", "msep"));
     add("Turn all agent access off", () => setSwitch(false), "danger uaoff", "x");
     add("Agent settings", () => openSettings("system"), "", "gear");
@@ -304,6 +307,11 @@
       "An agent can read the text on screen and the recent history of your sessions. Terminal text can contain secrets (keys, tokens, passwords you typed or printed); Chilli hides common ones but cannot catch everything. Limit: 120 reads an hour. Every read is logged without the text.",
       "Allow reading",
     ],
+    system: [
+      "Let an agent see system usage?",
+      "An agent can read how busy this computer is: processor, memory, disks, battery, and how much each session uses. No names, titles or folders.",
+      "Allow",
+    ],
   };
   function setCap(cap, on) {
     if (!on) {
@@ -323,7 +331,7 @@
       ),
     );
   }
-  window.uiAgentState = () => ({ on: ON, shot: SHOT, type: TYPE, answer: ANSWER, read: READ });
+  window.uiAgentState = () => ({ on: ON, shot: SHOT, type: TYPE, answer: ANSWER, read: READ, system: SYSTEM });
   window.uiAgentTicket = withTicket; // the watcher dialog's consent ticket (web\watcher-ui.js)
   function row(title, id, text, on, fn) {
     const r = el("div", "sr"),
@@ -387,6 +395,15 @@
         "An agent can read the screen and recent history of your sessions. Terminal text can contain secrets; common ones are hidden but not all. Needs the first switch.",
         READ,
         () => setCap("read", !READ),
+      ),
+    );
+    w.append(
+      row(
+        "Let an agent see system usage",
+        "uiaSystem",
+        "An agent can read processor, memory, disk and battery numbers, and what each session uses (chilli-cli system). No names or folders. Needs the first switch.",
+        SYSTEM,
+        () => setCap("system", !SYSTEM),
       ),
     );
     w.append(
@@ -458,6 +475,7 @@
       TYPE = !!o.type;
       ANSWER = !!o.answer;
       READ = !!o.read;
+      SYSTEM = !!o.system;
       draw();
       return;
     } // + type / answer / read

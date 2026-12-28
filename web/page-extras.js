@@ -233,8 +233,38 @@
     x.onclick = () => run("notify-test");
     r.append(tx, x);
     b.append(r);
+    b.append(el("h3", "", "Memory"));
+    b.append(
+      row(
+        "Warn when memory is nearly full",
+        "One notice, naming the session that uses the most. Chilli never closes anything by itself.",
+        "memWarn",
+      ),
+    );
     return b;
   };
+  // a switch row whose value the page keeps (store), on until switched off
+  function row(title, hint, key) {
+    const r = el("div", "sr"),
+      tx = el("div", "stx"),
+      sw = el("button", "tg");
+    tx.append(el("b", "", title), el("small", "", hint));
+    const show = () => {
+      const on = store.get(key, true);
+      sw.classList.toggle("on", on);
+      sw.setAttribute("aria-checked", String(on));
+    };
+    sw.setAttribute("role", "switch");
+    sw.setAttribute("aria-label", title);
+    sw.append(el("i"));
+    sw.onclick = () => {
+      store.set(key, !store.get(key, true));
+      show();
+    };
+    show();
+    r.append(tx, sw);
+    return r;
+  }
   window.PageExtras = { notifyPage, el };
 
   /* ---------- palette: entries that other scripts put in PageExtras.palette ---------- */

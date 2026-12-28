@@ -34,6 +34,9 @@
     <Compile Include="..\..\app\MachineHub.cs" Link="app\MachineHub.cs" />
     <Compile Include="..\..\app\Machines.cs" Link="app\Machines.cs" />
     <Compile Include="..\..\app\Mem.cs" Link="app\Mem.cs" />
+    <Compile Include="..\..\app\SystemStats.cs" Link="app\SystemStats.cs" />
+    <Compile Include="..\..\app\SystemReader.cs" Link="app\SystemReader.cs" />
+    <Compile Include="..\..\app\InfoCard.cs" Link="app\InfoCard.cs" />
     <Compile Include="..\..\app\Os.cs" Link="app\Os.cs" />
     <Compile Include="..\..\app\Panes.cs" Link="app\Panes.cs" />
     <Compile Include="..\..\app\PhoneChat.cs" Link="app\PhoneChat.cs" />
