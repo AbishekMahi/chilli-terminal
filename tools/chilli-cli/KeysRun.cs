@@ -6,6 +6,12 @@ using System.Linq;
 // chilli-cli keys: reads the arguments and finds the program to start, without starting or asking anything.
 static class KeysRun
 {
+    // app/VaultServices.cs has them; a test compares
+    public const string Known =
+        "GITHUB_TOKEN GITLAB_TOKEN STRIPE_SECRET_KEY SENTRY_AUTH_TOKEN VERCEL_TOKEN NETLIFY_AUTH_TOKEN RENDER_API_KEY\n"
+        + "  CLOUDFLARE_API_TOKEN DIGITALOCEAN_TOKEN HETZNER_TOKEN SUPABASE_ACCESS_TOKEN OPENAI_API_KEY OPENROUTER_API_KEY\n"
+        + "  GROQ_API_KEY MISTRAL_API_KEY ELEVENLABS_API_KEY HUGGINGFACE_TOKEN FIGMA_TOKEN AIRTABLE_TOKEN HUBSPOT_TOKEN\n"
+        + "  SENDGRID_API_KEY BREVO_API_KEY POSTHOG_KEY";
     public const string Usage =
         @"chilli-cli keys - use API keys that the owner saved in Chilli, without seeing them (Settings > API keys)
 
@@ -15,15 +21,28 @@ static class KeysRun
                      PATH starts with / and comes after that address. BODY is JSON; - reads it from the input
   chilli-cli keys run NAME[,NAME2] -- PROGRAM [ARGUMENTS]
                      starts one program with the keys as environment variables and hides them in what it prints
-  chilli-cli keys setup NAME --url ADDRESS [--header NAME] [--run] [--note TEXT]
-                     prepares a new key: the owner sees it, opens the settings and pastes the key there. You never get it.
-                     ADDRESS is the start of the service's API; NAME, for example UMAMI_API_KEY
+  chilli-cli keys setup NAME [--url ADDRESS] [--header NAME | --login] [--run] [--test PATH] [--note TEXT] [--also NAME2 ...]
+                     opens a box in the window, filled in, where the owner only pastes the key. You never get it.
+                     Chilli saves and tests it, and this command tells you when it is there
+                     --url     the start of the service's API. Not needed for the known services below
                      --header  for a service that does not take ""Authorization: Bearer"", for example X-Api-Key
+                     --login   for a service with user name and password
                      --run     commands may use the key (keys run); without --url this is needed
-                     --note    where the owner finds or creates the key, in a few words
+                     --test    a path that only reads and needs the key, for example /me. Known services have one
+                     --note    where the owner creates the key, in a few words
+                     --also    one more key in the same box, with options of its own, up to 5 keys
+  chilli-cli keys replace NAME [--note TEXT]
+                     the same box for a key that is old or refused; its address stays
 
-When a service has no key yet: look up its API address and how it takes a key, run keys setup, then wait until the owner says
-that the key is saved. If you do not know the address of their own server, ask them first.
+Known services: with exactly these names the address, the header and the test are filled in, so no option is needed.
+  " + Known + @"
+For your own server these need only --url: COOLIFY_TOKEN, UMAMI_API_KEY, GRAFANA_TOKEN, N8N_API_KEY, JIRA_API_TOKEN.
+
+Before keys setup: the owner often does not know the address, so find out everything except the key yourself.
+  - Look up in the documentation of the service: the API address, how it takes a key, where the key is created.
+  - For the owner's own server look in the project first: .env files (names and addresses only), docker-compose, the script tag
+    of a website, the README, or the domains of the apps in Coolify (keys call). Ask the owner only if nothing is found.
+  - Check the address without a key: the --test path should answer 401 or 403, not 404 or a web page.
 
 The owner allows each key once or for the project in the Chilli window; a request that changes something is asked every time.
 A question waits up to 100 seconds. Works only inside a Chilli session.
@@ -32,7 +51,8 @@ Examples:
   chilli-cli keys call COOLIFY_TOKEN GET /api/v1/applications
   chilli-cli keys call POSTHOG_KEY GET /api/projects/
   chilli-cli keys run STRIPE_TEST_KEY -- npm test
-  chilli-cli keys setup UMAMI_API_KEY --url https://umami.example.com/api --note ""Umami > Settings > API keys > Create key""";
+  chilli-cli keys setup UMAMI_API_KEY --url https://umami.example.com/api
+  chilli-cli keys setup GITHUB_TOKEN --also SHOP_KEY --url https://api.example.com --header X-Api-Key --test /me";
 
     // null = show the help; ArgumentException = wrong use. program: what "run" starts
     public static Dictionary<string, object> Parse(List<string> a, Func<string> input, out List<string> program)
@@ -68,32 +88,44 @@ Examples:
                 q["command"] = program;
                 return q;
             case "setup":
-                return Setup(a, q);
+            case "replace":
+                q["what"] = "setup";
+                q["items"] = Setup(a, a[0] == "replace");
+                return q;
             default:
-                throw new ArgumentException("keys needs list, call, run or setup (chilli-cli keys help)");
+                throw new ArgumentException("keys needs list, call, run, setup or replace (chilli-cli keys help)");
         }
     }
 
-    static Dictionary<string, object> Setup(List<string> a, Dictionary<string, object> q)
+    static List<Dictionary<string, object>> Setup(List<string> a, bool replace)
     {
-        if (a.Count < 2 || a[1].StartsWith('-'))
-            throw new ArgumentException("setup needs a NAME, for example UMAMI_API_KEY");
-        q["name"] = a[1];
-        for (int i = 2; i < a.Count; i++)
+        var items = new List<Dictionary<string, object>>();
+        for (int i = 0; i < a.Count; i++)
         {
             string option = a[i];
-            if (option == "--run")
+            // the first word is the command itself: a name follows it, as after --also
+            if (i == 0 || option == "--also" && !replace)
             {
-                q["run"] = true;
-                continue;
+                if (++i >= a.Count || a[i].StartsWith('-'))
+                    throw new ArgumentException(a[0] + " needs a NAME, for example UMAMI_API_KEY");
+                items.Add(new Dictionary<string, object> { ["name"] = a[i] });
+                if (replace)
+                    items[^1]["replace"] = true;
             }
-            if (option != "--url" && option != "--header" && option != "--note")
-                throw new ArgumentException("setup takes --url, --header, --run and --note. The owner pastes the key in the window");
-            if (++i >= a.Count)
-                throw new ArgumentException(option + " needs a value");
-            q[option.Substring(2)] = a[i];
+            else if (!replace && (option == "--run" || option == "--login"))
+                items[^1][option.Substring(2)] = true;
+            else if (option == "--note" || !replace && (option == "--url" || option == "--header" || option == "--test"))
+            {
+                if (++i >= a.Count)
+                    throw new ArgumentException(option + " needs a value");
+                items[^1][option.Substring(2)] = a[i];
+            }
+            else
+                throw new ArgumentException(
+                    replace ? "replace takes a NAME and --note; the address stays" : "setup takes --url, --header, --login, --run, --test, --note and --also. The owner pastes the key in the window"
+                );
         }
-        return q;
+        return items;
     }
 
     // The full path of a program: as given with a folder, else from PATH. Never from the current folder by itself. null = not found

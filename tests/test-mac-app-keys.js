@@ -10,12 +10,19 @@ const { ok, step, ev, until, click, sees, put, type, key } = t;
 const J = JSON.stringify,
   SECRET = "test-value-4711-0815";
 
-const got = [];
+const got = [],
+  first = []; // the one request that Chilli sends by itself after a key is saved
 const service = http.createServer((q, a) => {
   let body = "";
   q.on("data", d => (body += d));
   q.on("end", () => {
+    if (q.url === "/") {
+      first.push({ method: q.method, key: q.headers.authorization, body });
+      return a.end("{}");
+    }
     got.push({ method: q.method, url: q.url, key: q.headers.authorization, body });
+    if (q.headers.authorization === "Bearer bad-key") return a.writeHead(401).end();
+    if (q.url === "/api/me" && !q.headers.authorization) return a.writeHead(401).end();
     if (q.url === "/api/away") return a.writeHead(302, { Location: "http://localhost:1/steal" }).end();
     a.setHeader("Content-Type", "application/json");
     a.end(J({ hello: "SERVICE-" + got.length, echo: q.headers.authorization }));
@@ -54,6 +61,11 @@ async function main() {
     );
     await save({ name: "SHOP_TOKEN", url, run: true });
     ok("a key is saved", await until("__v.some(o=>o.t==='vault'&&o.keys.length===1)"), await ev("__v"));
+    ok(
+      "it is tested with one request that only reads",
+      (await t.waitFor(async () => first.length === 1, 10000)) && first[0].method === "GET" && !first[0].body,
+      first,
+    );
     ok("the page never gets its value", !(await ev("JSON.stringify(__v)")).includes(SECRET));
     const held = files(t.root).filter(f => fs.readFileSync(f).includes(SECRET));
     ok("no file holds it in plain text", held.length === 0, held);
@@ -134,51 +146,75 @@ async function main() {
 
   await step("a key that the session prepares", async () => {
     const NEW = "pasted-by-the-user-99";
-    await put(
-      second,
-      `clear; chilli-cli keys setup UMAMI_API_KEY --url ${url}/api --note 'Umami > Settings > API keys'\r`,
-    );
-    ok("the user is asked", await until("!!" + word("Open settings"), 15000), await t.screen(second));
-    ok("with the address", (await ev("$('#cfm').textContent")).includes(url + "/api"));
-    ok("the session is told to wait", await sees(second, "Wait until they say it is saved"), await t.screen(second));
-    await answer("Open settings");
-    const field = f => `document.querySelector('.vk [data-f="${f}"]')`;
-    ok("the settings open with the form", await until(`!!${field("Key")}`, 10000));
-    ok(
-      "filled in, without a key",
-      (await ev(`JSON.stringify([${field("Name")}.value,${field("Address")}.value,${field("Key")}.value])`)) ===
-        J(["UMAMI_API_KEY", url + "/api", ""]),
-    );
+    const field = f => `document.querySelector('#cfm [aria-label="${f}"]')`;
+    const paste = async text => {
+      await t.sleep(900);
+      await click(field("Key"));
+      await type(text);
+      await click(word("Save and test"));
+    };
+    await put(second, `clear; chilli-cli keys setup UMAMI_API_KEY --url ${url}/api --test /me\r`);
+    ok("a box opens", await until("!!" + field("Key"), 15000), await t.screen(second));
+    ok("it shows the server", (await ev("document.querySelector('#cfm .vgoes b').textContent")) === new URL(url).host);
     ok("the key has the keyboard", await until(`document.activeElement===${field("Key")}`));
+    await t.shot?.("keys-box");
+    await paste("bad-key");
     ok(
-      "the server that gets the key is shown",
-      (await ev("document.querySelector('.vk .vgoes b').textContent")) === new URL(url).host,
+      "a wrong key is said at once",
+      await until("/refused this key/.test($('#cfm').textContent)", 15000),
+      await ev("$('#cfm').textContent"),
     );
-    const drafts = await ev("document.querySelectorAll('.vk .vgr button').length");
-    if (drafts) await click("document.querySelector('.vk .vgr button')");
-    await t.sleep(600);
-    ok("changing another key keeps the form", drafts > 0 && (await ev(`!!${field("Key")}`)), drafts);
-    await click(field("Key"));
-    await type(NEW);
-    await click("[...document.querySelectorAll('.vk button')].find(b=>b.textContent==='Save key')");
+    ok("the session still waits", !/saved,/.test(await t.screen(second)));
+    await paste(NEW);
+    ok("the right one closes the box", await until("!$('#cfm')", 15000), await ev("$('#cfm')?.textContent"));
+    ok("the session goes on by itself", await sees(second, "and the service takes it", 15000), await t.screen(second));
     ok(
-      "it is saved",
-      await until("/Key saved. Tell session/.test(document.querySelector('.vk').textContent)", 10000),
-      await ev("document.querySelector('.vk').textContent"),
+      "the test used the key",
+      got.some(g => g.url === "/api/me" && g.key === "Bearer " + NEW),
+      got,
     );
-    ok("and not in plain text", !files(t.root).some(f => fs.readFileSync(f).includes(NEW)));
-    await key("escape");
-    await until("!$('#set')||!$('#set').classList.contains('on')");
+    ok("the key is in no file", !files(t.root).some(f => fs.readFileSync(f).includes(NEW)));
     await put(second, "clear; chilli-cli keys call UMAMI_API_KEY GET /websites\r");
     await answer("Allow this time");
-    ok(
-      "the session can use it",
-      await t.waitFor(async () => got.at(-1).url === "/api/websites" && got.at(-1).key === "Bearer " + NEW, 15000),
-      got.at(-1),
-    );
+    ok("the session can use it", await t.waitFor(async () => got.at(-1).url === "/api/websites", 15000), got.at(-1));
     ok("and never saw it", !(await t.screen(second)).includes(NEW));
-    await put(second, `clear; chilli-cli keys setup UMAMI_API_KEY --url http://localhost:1/x\r`);
-    ok("it cannot be sent elsewhere later", await sees(second, "already a key", 15000), await t.screen(second));
+    await put(second, "clear; chilli-cli keys setup UMAMI_API_KEY --url http://localhost:1/x\r");
+    ok("a saved key cannot get another address", await sees(second, "already a key", 15000), await t.screen(second));
+    await put(second, "clear; chilli-cli keys replace UMAMI_API_KEY\r");
+    ok("it can be replaced", await until("!!" + field("Key"), 15000), await t.screen(second));
+    ok("without an address to change", !(await ev("!!" + field("Address"))));
+    await t.sleep(900);
+    await click(word("Not now"));
+    ok("Not now is told to the session", await sees(second, "Not now", 15000), await t.screen(second));
+  });
+
+  await step("the settings", async () => {
+    const press = text => click(`[...document.querySelectorAll('.vk button')].find(b=>b.textContent===${J(text)})`);
+    const words = () => ev("document.querySelector('.vk').textContent");
+    await ev("(openSettings('apikeys'),true)");
+    ok(
+      "each key is one row",
+      await until("document.querySelectorAll('.vk details.lc').length===3", 10000),
+      await words(),
+    );
+    ok("with its state", /Works/.test(await words()), await words());
+    await press("Add key");
+    ok("the services are listed", await until("document.querySelectorAll('.vk .vpick button').length===29"));
+    await type("git");
+    ok(
+      "and can be searched",
+      (await ev("[...document.querySelectorAll('.vk .vpick button')].filter(b=>!b.hidden).length")) === 3,
+    );
+    await press("GitHub");
+    ok(
+      "the address is filled in and the key has the keyboard",
+      await until(
+        "document.querySelector('.vgoes b')?.textContent==='api.github.com'&&document.activeElement.dataset.f==='Key'",
+      ),
+      await words(),
+    );
+    await press("Cancel");
+    await key("escape");
   });
 
   await step("another project", async () => {

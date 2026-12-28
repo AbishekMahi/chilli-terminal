@@ -443,9 +443,11 @@ Setting: preview.allowAgent
 
 === api-keys | API keys for your projects | Claude
 Save keys for Coolify, PostHog or any service once. Claude and other agents use them by name and do not see them.
-- Settings > API keys: add a key for one project or for all, or import a .env file. Chilli keeps them encrypted for your user account.
+- Easiest: ask Claude, for example "Set up the API key for Umami". It finds the address and everything else. A box opens, you paste the key, Chilli saves it and tests it, and Claude goes on. Claude does not see the key.
+- Or Settings > API keys > Add key: choose one of 28 ready services, such as GitHub, Stripe, OpenAI or Figma, and paste the key. You can also import a .env file. Chilli keeps the keys encrypted for your user account.
 - Then ask, for example: "Look at my Coolify applications". The agent uses chilli-cli keys.
-- Or let Claude prepare a new key: "Set up the API key for Umami". It fills in the name and address, you click "Open settings", check the address and paste the key. Claude does not see it.
+- Check the server that the box shows in large letters: your key goes there. Claude cannot change a saved key or where it goes.
+- A key that is old or refused: ask Claude to replace it, or use Edit. The settings show for each key if the service takes it.
 - With an address, Chilli sends the request itself, only to that address, and gives the agent the answer.
 - For tests and scripts turn on "Commands may use it": one command gets the key as a variable. Chilli hides it in what the command prints, but the command itself can read it.
 - Chilli asks you before a key is used: this time, always for this project, or not. A request that looks like a change, such as a deploy, is asked every time.
@@ -1410,7 +1412,8 @@ Version Unreleased
 - Settings for each chat: thinking on, short or off, longest answer, creativity, your own instructions, seed, stop words, answers in JSON and more. Save them as presets. The context size shows the memory it needs.
 - Chats beside your sessions: open chats have their own cards and come back after a restart.
 - API keys for your projects: save keys for Coolify, PostHog or any service in Settings > API keys, or import a .env file. Claude and other agents use them by name with chilli-cli keys and do not see them. Chilli asks you before a key is used, and every time a request can change something.
-- Claude prepares a new API key: ask, for example, "set up the API key for Umami". Claude fills in the name and the address, Chilli opens the settings, and you paste the key there. Claude does not see it.
+- Claude sets up API keys, you only paste: ask, for example, "set up the API key for Umami". Claude finds the address and everything else, a box opens, you paste the key, Chilli saves and tests it, and Claude goes on by itself. It works for several keys at once, for user name and password, and to replace an old key. Claude does not see the key.
+- A clearer page for API keys: 28 services are ready, such as GitHub, GitLab, Stripe, Sentry, Vercel, Cloudflare, Supabase, OpenAI and Figma. Choose one and paste the key. Keys are grouped by project and show if the service takes them.
 - More for the chat: attach text files, change a question and ask again, search in all chats, save a chat to a file and import it.
 - Stay awake, now also the screen and the lid: two new switches in Settings > Keep awake. "Keep the screen on too" stops the screen from turning off and locking while an agent works. "Also with the lid closed" lets agents go on when you close the laptop; Chilli puts the setting back when they are finished.
 - Web search in the chat: a globe for each chat, off by default. Use your own key of Tavily or Brave Search, or your own SearXNG. The pages found stand below the answer.

@@ -24,6 +24,11 @@
     if (ctx.busy() || pairing || inDialog() || $("#wov")) return fail("window_busy", "a dialog is open");
     if (ctx.typing()) return fail("window_busy", "the user is typing: try again in a moment");
     if (typeof a.id !== "string" || !Array.isArray(a.names)) return fail("bad_request", "not a question");
+    if (a.use === "setup") {
+      if (window.VaultSetup) return VaultSetup.show(a, ctx);
+      // asked again after loading: something may have opened meanwhile
+      return loadScript("vault-setup.js").then(() => show(a, ctx));
+    }
     const q = VaultCore.question(a),
       back = el("div", "cfm"),
       box = el("div", "cfb vq"),
@@ -69,13 +74,6 @@
     const send = decision => {
       if (sent) return;
       sent = true;
-      if (a.use === "setup") {
-        end();
-        // nobody waits for this answer: the key is saved in the settings or not at all
-        if (decision === "once") window.vaultPrepare(a);
-        else J({ t: "vault", op: "notNow", id: a.id });
-        return;
-      }
       J({ t: "vault", op: "answer", id: a.id, decision });
     };
     const button = (text, cls, decision) => {
@@ -100,7 +98,7 @@
       more.hidden = !unread.size;
       for (const b of buttons) if (b !== no) b.disabled = !!unread.size;
     };
-    const no = el("button", "pill", q.no || "Don't allow");
+    const no = el("button", "pill", "Don't allow");
     no.onclick = () => send("no");
     const buttons = [no];
     if (a.always) buttons.push(button(q.always, "pill", "always"));
@@ -152,8 +150,7 @@
         note.textContent = text;
       },
     };
-    if (t && !document.hasFocus() && window.notify)
-      notify("ask", t, a.use === "setup" ? "wants to set up an API key" : "wants to use a saved API key");
+    if (t && !document.hasFocus() && window.notify) notify("ask", t, "wants to use a saved API key");
     return { ok: true, data: { shown: true } };
   }
 

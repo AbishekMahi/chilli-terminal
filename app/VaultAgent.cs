@@ -10,11 +10,11 @@ using System.Threading.Tasks;
 //   list    names and addresses, never a value
 //   call    Chilli sends the request, the agent gets the answer
 //   run     the values, for chilli-cli itself, which starts one command with them
-//   setup   a new key, prepared: the user sees it, opens the settings and pastes the key there. Nothing is saved here
+//   setup   new keys, prepared by the agent and pasted by the user (VaultSetup.cs)
 //   result  the answer to a call or run that had to wait
 // A request that needs the user's click gets a ticket at once and asks for its result, so no pipe is held while they think.
 // The ticket belongs to the process that asked. When that process stops asking, a late click starts nothing.
-sealed class VaultAgent
+sealed partial class VaultAgent
 {
     public const int AskSeconds = 100, // below the two minutes a coding agent gives a command
         LostSeconds = 10,
@@ -25,9 +25,7 @@ sealed class VaultAgent
         UsesPerMinute = 60,
         MaxTickets = 20,
         MaxNames = 20,
-        MaxCommand = 8000,
-        SetupsPerWindow = 3,
-        MaxNote = 300;
+        MaxCommand = 8000;
 
     sealed class Ticket
     {
@@ -48,10 +46,8 @@ sealed class VaultAgent
     readonly VaultStore store;
     readonly object gate = new object();
     readonly List<Ticket> tickets = new List<Ticket>();
-    (string Id, string No) setup;
     readonly Dictionary<string, DateTime> refused = new Dictionary<string, DateTime>();
     readonly RateLimiter questions = new RateLimiter(QuestionsPerWindow, TimeSpan.FromMinutes(WindowMinutes)),
-        setups = new RateLimiter(SetupsPerWindow, TimeSpan.FromMinutes(WindowMinutes)),
         uses = new RateLimiter(UsesPerMinute, TimeSpan.FromMinutes(1));
 
     // is this process the chilli-cli that belongs to this window? Only it gets values, because it hides them in the output
@@ -129,7 +125,7 @@ sealed class VaultAgent
             return No(why);
         string what = What(r);
         if (what == "result")
-            return Result(Text(r, "ticket"), pid, start);
+            return SetupResult(Text(r, "ticket"), pid, start) ?? Result(Text(r, "ticket"), pid, start);
         string folder = h.StartCwd(session);
         if (string.IsNullOrEmpty(folder) || !SafePath.IsLocalDrivePath(folder))
             return No("the window does not know the folder this session started in");
@@ -144,7 +140,8 @@ sealed class VaultAgent
                     keys = keys.Select(k => new
                     {
                         name = k.Name,
-                        service = k.Service,
+                        service = k.Kind,
+                        check = k.State,
                         address = k.Url,
                         call = k.Url.Length > 0,
                         run = k.Run,
@@ -155,81 +152,8 @@ sealed class VaultAgent
             return UiAgentCore.Fail("rate_limited", "at most " + UsesPerMinute + " uses of keys a minute");
         return what == "call" ? Call(r, pid, start, session, folder, data, keys)
             : what == "run" ? Run(r, pid, start, session, folder, data, keys)
-            : what == "setup" ? Setup(r, session, folder, data, keys)
+            : what == "setup" ? Setup(r, pid, start, session, folder, data, keys)
             : Bad("keys needs list, call, run or setup");
-    }
-
-    // Where a key goes decides who gets it, so the user sees the server twice: in this question and above the fields of the form
-    string Setup(JsonElement r, int session, string folder, VaultData data, List<VaultKey> keys)
-    {
-        var k = new VaultKey
-        {
-            Name = Text(r, "name"),
-            Value = "x", // only for the check; the real one comes from the user
-            Url = Text(r, "url"),
-            Header = Text(r, "header"),
-            Folder = folder,
-            Run = r.TryGetProperty("run", out var run) && run.ValueKind == JsonValueKind.True,
-        };
-        // the form shows the header only for this service, and nothing may be set that the user does not see
-        k.Service = k.Header.Length > 0 ? "other" : VaultCore.Guess(k.Name);
-        string problem = VaultCore.Problem(k);
-        if (problem != null)
-            return Bad(
-                problem == "name" ? "the name needs letters, digits and _, and cannot be one that the system uses"
-                : problem == "url" ? "the address starts with https:// or http:// and has no user name, ? or #"
-                : problem == "header" ? "this header name cannot be used"
-                : problem == "use" ? "give the address of the service (--url), or --run for a key that only commands use"
-                : "this key cannot be set up"
-            );
-        // letters of another alphabet can look like a known address
-        if (k.Url.Any(c => c <= ' ' || c > '~') || new Uri(k.Url.Length > 0 ? k.Url : "http://x").IdnHost.Contains("xn--", StringComparison.OrdinalIgnoreCase))
-            return Bad("the address can have only plain letters");
-        if (keys.Any(x => string.Equals(x.Name, k.Name, StringComparison.OrdinalIgnoreCase)))
-            return No("there is already a key with this name for this project. Only the owner changes it, in Settings > API keys");
-        if (data.Keys.Count >= VaultCore.MaxKeys)
-            return No("there are already " + VaultCore.MaxKeys + " keys");
-        string no = session + " setup",
-            id = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
-        lock (gate)
-        {
-            Tidy();
-            if (refused.ContainsKey(no))
-                return No("the owner chose Not now a few minutes ago. Ask them in your answer instead of trying again");
-        }
-        if (setups.Full(h.Now()))
-            return UiAgentCore.Fail("rate_limited", "at most " + SetupsPerWindow + " key setups in " + WindowMinutes + " minutes");
-        bool shown = Show(
-            new JsonObject
-            {
-                ["id"] = id,
-                ["use"] = "setup",
-                ["names"] = new JsonArray(k.Name),
-                ["service"] = k.Service,
-                ["folder"] = folder,
-                ["address"] = k.Url,
-                ["header"] = k.Header,
-                ["run"] = k.Run,
-                ["note"] = TextClean.Clean(Text(r, "note"), MaxNote),
-                ["always"] = false,
-            },
-            session
-        );
-        if (!shown)
-            return UiAgentCore.Fail("window_busy", CannotAsk);
-        setups.Take(h.Now());
-        lock (gate)
-            setup = (id, no);
-        h.Audit("keys setup shown s=" + session);
-        return UiAgentCore.Ok(new { state = "done", shown = true });
-    }
-
-    // The user's "Not now" for the last setup that was shown
-    public void NotNow(string id)
-    {
-        lock (gate)
-            if (id.Length > 0 && id == setup.Id)
-                refused[setup.No] = h.Now().AddSeconds(NoSeconds);
     }
 
     const string CannotAsk = "the window cannot ask the owner now: something else is open, or they are typing";
@@ -271,7 +195,7 @@ sealed class VaultAgent
             return Bad("the body is longer than " + VaultCore.MaxBody / 1024 + " KB");
         if (body.Length > 0 && (method == "GET" || method == "HEAD"))
             return Bad("a " + method + " request has no body");
-        bool changes = VaultCore.Changes(key.Service, method, path);
+        bool changes = VaultCore.Changes(key.Kind, method, path);
         async Task<string> Work()
         {
             var now = Still(key);
@@ -281,6 +205,11 @@ sealed class VaultAgent
                 .ConfigureAwait(false);
             if (a.Problem != null)
                 return UiAgentCore.Fail("internal", a.Problem == "timeout" ? "the service did not answer in time" : "the service cannot be reached");
+            // the list in the settings shows a key that stopped working
+            if (a.Status == 401)
+                Remember(now, "refused");
+            else if (a.Status >= 200 && a.Status < 300)
+                Remember(now, "works");
             return UiAgentCore.Ok(
                 new
                 {
@@ -377,7 +306,10 @@ sealed class VaultAgent
     IEnumerable<KeyValuePair<string, string>> Masked(VaultKey used)
     {
         var others = store.Read()?.Keys.Where(k => k.Id != used.Id) ?? Enumerable.Empty<VaultKey>();
-        return new[] { used }.Concat(others).Select(k => KeyValuePair.Create(k.Name, k.Value));
+        // user name and password travel as one text
+        return new[] { used }
+            .Concat(others)
+            .SelectMany(k => new[] { KeyValuePair.Create(k.Name, k.Value) }.Concat(k.User.Length > 0 ? new[] { KeyValuePair.Create(k.Name, k.User + ":" + k.Value) } : []));
     }
 
     VaultKey Still(VaultKey asked)

@@ -3,29 +3,29 @@
 (function () {
   "use strict";
   const C = VaultCore,
+    { el } = C,
     USES = { read: "Read through Chilli", run: "Commands" };
-  const el = (t, c, x) => {
-    const e = document.createElement(t);
-    if (c) e.className = c;
-    if (x !== undefined) e.textContent = x;
-    return e;
-  };
   const css = el("style");
-  css.textContent = `.vk .lc{margin-bottom:8px}.vk .lc small{color:var(--muted);overflow-wrap:anywhere}
-.vk .vhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.vk .vhead>span{flex:1 1 200px;min-width:0;display:flex;flex-direction:column}
+  css.textContent = `.vk small{color:var(--muted);overflow-wrap:anywhere}.vk .vgroup{margin:16px 0 6px;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+#set .vk details.lc{padding:0;margin-bottom:6px}.vk details.lc>summary{display:flex;gap:10px;align-items:center;padding:10px 14px;cursor:pointer;list-style:none}
+.vk summary::-webkit-details-marker{display:none}.vk details.lc>summary>span:first-child{flex:1;min-width:0}.vk summary b,.vk summary small{display:block}
+.vk .vbody{padding:0 14px 12px}.vk .vbody>small{display:block;margin-bottom:4px}.vk .vstate{flex:none;font-size:12px;color:var(--muted)}.vk .vstate.good{color:var(--ok)}.vk .vstate.bad{color:var(--bad)}
 .vk .vgr{display:flex;gap:8px;align-items:center;margin-top:6px;font-size:12px}.vk .vgr span{flex:1;min-width:0;overflow-wrap:anywhere}
-.vk .vbar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.vk .vchk{display:flex;gap:8px;align-items:flex-start;margin:6px 0;font-size:13px}
-.vk .vgoes{margin:6px 0 10px;overflow-wrap:anywhere}.vk .vgoes b{display:block;font-size:15px}.vk .vgoes:empty{display:none}
+.vk .vbar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}.vk .vchk{display:flex;gap:8px;align-items:flex-start;margin:8px 0;font-size:13px}
+.vk .vpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:10px}.vk .vpick button{height:36px;justify-content:flex-start}
+.vk .vgoes{margin:10px 0;overflow-wrap:anywhere}.vk .vgoes b{display:block;font-size:15px}.vk .vgoes small{display:block}.vk .vgoes:empty{display:none}
+.vk .vmore{margin-top:10px}.vk .vmore>summary{cursor:pointer;font-size:12px;color:var(--muted);margin-bottom:8px}
 .vk .lerr{color:var(--bad);font-size:12px;margin:6px 0}.vk .lerr:empty{display:none}
 .vk textarea{width:100%;min-height:90px;box-sizing:border-box;background:var(--bg);color:var(--fg);border:1px solid var(--line2);border-radius:6px;padding:8px;font:12px ui-monospace,Consolas,monospace}
 @media(max-width:560px){#set .vk .lg{grid-template-columns:1fr}}`;
   document.head.append(css);
 
   const root = el("div", "vk");
-  let data = null, // {broken, keys}
+  const opened = new Set(), // keys whose details are open
+    testing = new Set();
+  let data = null, // {broken, keys, services}
     draft = null, // the key in the form
-    from = null, // {by, note} when a session prepared it
-    said = "",
+    picking = false, // the list of services is open
     env = null, // {paste, names, chosen, folder, error}
     error = "",
     busy = false,
@@ -105,79 +105,98 @@
   }
 
   /* ---------- one key ---------- */
-  const fresh = service => ({
-    id: "",
-    service,
-    name: C.SERVICES[service].name,
-    value: "",
-    url: service === "posthog" ? C.SERVICES.posthog.url : "", // the same for everyone; Coolify runs on the user's own server
-    header: "",
-    folder: here(),
-    run: false,
-  });
+  const serviceOf = id => data.services.find(s => s.id === id) || data.services[data.services.length - 1];
+  function edit(k) {
+    env = null;
+    picking = false;
+    draft = { value: "", ...k };
+    say("");
+    root.querySelector(`[data-f="${k.user ? "Password" : "Key"}"]`)?.focus();
+  }
+  const fresh = s =>
+    edit({ id: "", service: s.id, name: s.name, url: s.url, header: s.header, user: "", folder: here(), run: false });
+  // Service first, then only the key: the rest is known or stands under More
+  function picker() {
+    const box = el("div", "lc"),
+      list = el("div", "vpick"),
+      rows = data.services.map(s => {
+        const b = button(s.label, () => fresh(s));
+        b.dataset.q = s.label.toLowerCase();
+        return b;
+      });
+    const find = field("Service", "", v => {
+      const q = v.trim().toLowerCase();
+      // "Another service" always stays: it fits whatever is not in the list
+      rows.forEach((b, n) => (b.hidden = n < rows.length - 1 && !b.dataset.q.includes(q)));
+    });
+    find.querySelector("input").placeholder = "Search";
+    list.append(...rows);
+    const bar = el("div", "vbar");
+    bar.append(
+      button("Cancel", () => {
+        picking = false;
+        say("");
+      }),
+    );
+    box.append(
+      el("b", "", "Add a key"),
+      el("p", "lhint", 'Or ask Claude: "Set up the API key for Umami". It finds the address, you only paste the key.'),
+      find,
+      list,
+      bar,
+    );
+    return box;
+  }
   function form() {
     const d = draft,
-      s = C.serviceOf(d.service),
+      s = serviceOf(d.service),
+      login = !!(s.login || d.user),
+      own = !s.url, // everyone has an address of their own
       box = el("div", "lc"),
-      grid = el("div", "lg");
+      grid = el("div", "lg"),
+      more = el("details", "vmore"),
+      rest = el("div", "lg"),
+      goes = el("div", "vgoes");
+    const route = () => C.goesTo(goes, d.url);
+    route();
+    const address = field(
+      "Address",
+      d.url,
+      v => {
+        d.url = v;
+        route();
+      },
+      { wide: true, hint: s.example },
+    );
+    if (own) grid.append(address);
+    if (login) grid.append(field("User name", d.user, v => (d.user = v)));
     grid.append(
-      choice(
-        "Service",
-        Object.entries(C.SERVICES).map(([k, x]) => [k, x.label]),
-        d.service,
-        v => {
-          if (d.name === s.name) d.name = C.SERVICES[v].name;
-          if (!d.url || d.url === s.url) d.url = v === "posthog" ? C.SERVICES.posthog.url : "";
-          d.service = v;
-          if (v !== "other") d.header = ""; // its field is gone, so it must not count
-          draw();
-        },
-      ),
-      project(d.folder, v => (d.folder = v)),
-      field("Name", d.name, v => (d.name = v), { hint: s.name }),
-      field("Key", d.value, v => (d.value = v), {
+      field(login ? "Password" : "Key", d.value, v => (d.value = v), {
         secret: true,
+        wide: !login,
         hint: d.id ? "Saved. Type to replace it" : "Paste it here",
       }),
-      field(
-        "Address",
-        d.url,
-        v => {
-          d.url = v;
-          route();
-        },
-        { wide: true, hint: s.url },
-      ),
     );
-    if (d.service === "other")
-      grid.append(
+    rest.append(
+      field("Name", d.name, v => (d.name = v), { hint: s.name }),
+      project(d.folder, v => (d.folder = v)),
+    );
+    if (!own) rest.append(address);
+    // a value that counts always has its field
+    if (!login || d.header)
+      rest.append(
         field("Header (empty: Authorization with Bearer)", d.header, v => (d.header = v), {
           wide: true,
           hint: "X-Api-Key",
         }),
       );
-    box.append(el("b", "", d.id ? "Edit key" : "Add a key"));
-    if (from)
-      box.append(el("p", "lhint", "Session " + from.by + " filled this in. Check it before you paste the key."));
-    // a long address hides its end in the field below
-    const goes = el("div", "vgoes");
-    const route = () => {
-      goes.textContent = "";
-      const server = C.serverOf(d.url);
-      if (server)
-        goes.append(
-          el("small", "", "Your key is sent to this server"),
-          el("b", "", C.plain(server)),
-          el("small", "", C.plain(d.url)),
-        );
-      if (C.openAddress(d.url))
-        goes.append(el("small", "", "This address starts with http://, so others in the network can read the key."));
-    };
-    route();
-    box.append(goes);
-    box.append(
-      el("p", "lhint", s.hint),
-      grid,
+    if (!login)
+      rest.append(field("User name (only when the service has one)", d.user, v => (d.user = v), { wide: true }));
+    more.open = !!d.id || !!d.more;
+    more.ontoggle = () => (d.more = more.open);
+    more.append(
+      el("summary", "", "More: name, project, header, commands"),
+      rest,
       check(
         "Commands may use it",
         "For tests and scripts that need the key as a variable. The command itself can read it.",
@@ -185,17 +204,17 @@
         v => (d.run = v),
       ),
     );
-    if (from && from.note)
-      box.append(el("p", "lhint", "Note of session " + from.by + ', not of Chilli: "' + C.plain(from.note) + '"'));
     const err = el("div", "lerr", error);
     err.setAttribute("role", "alert");
     const save = button(
-      "Save key",
+      "Save and test",
       () => {
         if (!d.id && !d.value.trim()) return say("value");
+        if (login && !d.user.trim()) return say("user");
         busy = true;
         save.disabled = true;
-        J({ t: "vault", op: "save", ...d });
+        const { id, service, name, value, url, header, user, folder, run } = d;
+        J({ t: "vault", op: "save", id, service, name, value, url, header, user, folder, run });
       },
       "pill go",
     );
@@ -204,15 +223,22 @@
     bar.append(
       save,
       button("Cancel", () => {
-        draft = from = null;
+        draft = null;
         say("");
       }),
     );
-    box.append(err, bar);
+    box.append(
+      el("b", "", (d.id ? "Edit key: " : "Add a key: ") + s.label),
+      el("p", "lhint", s.where),
+      grid,
+      goes,
+      more,
+      err,
+      bar,
+    );
     return box;
   }
   const say = why => {
-    said = "";
     error = why ? C.problemText(why) : "";
     draw();
   };
@@ -248,9 +274,17 @@
       );
       return box;
     }
-    box.append(el("p", "lhint", "Commands can use these keys. For Coolify or PostHog add the address after this."));
-    for (const n of env.names)
-      box.append(check(cleanText(n, 80), "", env.chosen.has(n), on => (on ? env.chosen.add(n) : env.chosen.delete(n))));
+    box.append(
+      el("p", "lhint", "Commands can use these keys. For services that Chilli knows it adds the address too."),
+    );
+    env.names.forEach((n, i) => {
+      const server = C.serverOf(env.urls[i] || "");
+      box.append(
+        check(cleanText(n, 80), server && "Also for requests to " + C.plain(server), env.chosen.has(n), on =>
+          on ? env.chosen.add(n) : env.chosen.delete(n),
+        ),
+      );
+    });
     const add = button(
       "Save the ticked keys",
       () => {
@@ -278,18 +312,46 @@
 
   /* ---------- the list ---------- */
   function card(k) {
-    const box = el("div", "lc"),
-      head = el("div", "vhead"),
+    const box = el("details", "lc"),
+      top = el("summary"),
       words = el("span"),
-      ways = [k.url ? "Chilli sends requests to " + k.url : "", k.run ? "Commands may use it" : ""]
-        .filter(Boolean)
-        .join(". ");
+      body = el("div", "vbody"),
+      state = C.stateOf(k.state),
+      s = serviceOf(k.service),
+      mark = el(
+        "span",
+        "vstate" + (k.url && k.state ? (state.good ? " good" : " bad") : ""),
+        testing.has(k.id) ? "Testing…" : k.url ? state.short : "Commands only",
+      );
     words.append(
       el("b", "", cleanText(k.name, 80)),
-      el("small", "", C.serviceOf(k.service).label + ", " + (k.folder ? cleanText(k.folder, 300) : "all projects")),
-      el("small", "", cleanText(ways, 700)),
+      el("small", "", [s.id === "other" ? "" : s.label, C.plain(C.serverOf(k.url))].filter(Boolean).join(", ")),
     );
-    const del = button(
+    top.append(words, mark);
+    box.open = opened.has(k.id);
+    box.ontoggle = () => (box.open ? opened.add(k.id) : opened.delete(k.id));
+    const line = text => text && body.append(el("small", "", text));
+    line(k.url && k.state ? state.long : "");
+    line(k.url && "Chilli sends requests to " + C.plain(k.url));
+    line(k.user && "Signs in as " + C.plain(k.user));
+    line(k.header && "Sent in the header " + C.plain(k.header));
+    line(k.test && "Tested with GET " + C.plain(k.url.replace(/\/$/, "") + k.test));
+    line(k.run && "Commands may use it");
+    const bar = el("div", "vbar"),
+      act = (text, fn, cls) => {
+        const b = button(text, fn, cls);
+        b.setAttribute("aria-label", text + " " + k.name);
+        bar.append(b);
+        return b;
+      };
+    if (k.url)
+      act("Test", () => {
+        testing.add(k.id);
+        J({ t: "vault", op: "test", id: k.id });
+        draw();
+      });
+    act("Edit", () => edit(k));
+    const del = act(
       "Delete",
       () => {
         if (del.dataset.sure) return J({ t: "vault", op: "delete", id: k.id });
@@ -302,31 +364,15 @@
       },
       "pill danger",
     );
-    const edit = button("Edit", () => {
-      env = from = null;
-      draft = {
-        id: k.id,
-        service: k.service,
-        name: k.name,
-        value: "",
-        url: k.url,
-        header: k.header,
-        folder: k.folder,
-        run: k.run,
-      };
-      say("");
-    });
-    edit.setAttribute("aria-label", "Edit " + k.name);
-    del.setAttribute("aria-label", "Delete " + k.name);
-    head.append(words, edit, del);
-    box.append(head);
     for (const g of k.grants || []) {
       const r = el("div", "vgr"),
         b = button("Ask again", () => J({ t: "vault", op: "ungrant", id: k.id, folder: g.folder, use: g.use }));
       b.setAttribute("aria-label", "Ask again for " + k.name);
       r.append(el("span", "", "Always allowed: " + (USES[g.use] || g.use) + " in " + cleanText(g.folder, 300)), b);
-      box.append(r);
+      body.append(r);
     }
+    body.append(bar);
+    box.append(top, body);
     return box;
   }
   function draw() {
@@ -337,11 +383,6 @@
         "p",
         "note",
         "Save the keys of your services here instead of pasting them into a chat. Claude and other agents see the names. Chilli sends the requests, and asks you first.",
-      ),
-      el(
-        "p",
-        "note",
-        "This stops a key from getting into a chat by accident. It does not stop a program on this computer that really tries. Use keys with few rights, and replace keys you already pasted in a chat.",
       ),
     );
     if (!data) return void root.append(el("p", "note", "Loading…"));
@@ -367,22 +408,19 @@
     }
     if (draft) root.append(form());
     else if (env) root.append(importBox());
+    else if (picking) root.append(picker());
     else {
       const bar = el("div", "vbar");
-      const add = (label, service, cls) =>
-        button(
-          label,
-          () => {
-            draft = fresh(service);
-            from = null;
-            say("");
-          },
-          cls,
-        );
       bar.append(
-        add("Add Coolify", "coolify"),
-        add("Add PostHog", "posthog"),
-        add("Add another key", "other"),
+        button(
+          "Add key",
+          () => {
+            picking = true;
+            say("");
+            root.querySelector('[data-f="Service"]')?.focus();
+          },
+          "pill go",
+        ),
         button("Import .env…", () => {
           env = { folder: here(), chosen: new Set() };
           say("");
@@ -390,22 +428,25 @@
       );
       root.append(bar);
       if (error) root.append(el("div", "lerr", error));
-      if (said) {
-        const p = el("p", "note", said);
-        p.setAttribute("role", "status");
-        root.append(p);
-      }
     }
-    if (!data.keys.length && !draft && !env)
-      root.append(
-        el("p", "note", 'No keys yet. After you add one, ask Claude for example: "Look at my Coolify applications."'),
-      );
-    for (const k of data.keys) if (!draft || draft.id !== k.id) root.append(card(k));
+    if (!data.keys.length && !draft && !env && !picking)
+      root.append(el("p", "note", 'No keys yet. Add one, or ask Claude: "Set up the API key for Umami."'));
+    const groups = new Map();
+    for (const k of data.keys)
+      if (!draft || draft.id !== k.id) groups.set(k.folder, [...(groups.get(k.folder) || []), k]);
+    for (const [folder, keys] of [...groups].sort((a, b) => (a[0] < b[0] ? -1 : 1)))
+      root.append(el("div", "vgroup", folder ? cleanText(folder, 300) : "All projects"), ...keys.map(card));
+    root.append(
+      el(
+        "p",
+        "note",
+        "This stops a key from getting into a chat by accident. It does not stop a program on this computer that really tries. Use keys with few rights, and replace keys you already pasted in a chat.",
+      ),
+    );
     if (f) root.querySelector(`[data-f="${CSS.escape(f)}"]`)?.focus();
   }
 
   function show(box) {
-    said = "";
     box.append(root);
     if (!data) draw();
     J({ t: "vault", op: "list" });
@@ -425,42 +466,23 @@
           ? "No NAME=value lines found."
           : "";
       env.names = o.ok && o.names.length ? o.names.map(String) : null;
+      env.urls = o.urls || [];
       env.chosen = new Set(env.names || []);
       return draw();
     }
     if (o.t === "vaultSaved") {
       // deleting a key or its "always" is answered in the same way; a form that is open stays
-      const by = busy && !o.why && draft && from ? from.by : 0;
-      if (busy && !o.why) draft = env = from = null;
+      if (busy && !o.why) draft = env = null;
       busy = false;
-      say(o.why || "");
-      if (by) {
-        said = "Key saved. Tell session " + by + " that it can go on.";
-        draw();
-      }
-      return;
+      return say(o.why || "");
+    }
+    if (o.t === "vaultTested") {
+      testing.delete(o.id);
+      return draw();
     }
     // typing goes on while a list arrives: the form is drawn from the draft
-    data = { broken: !!o.broken, keys: Array.isArray(o.keys) ? o.keys : [] };
+    data = { broken: !!o.broken, keys: Array.isArray(o.keys) ? o.keys : [], services: o.services || [] };
     draw();
   }
-  // a: what a session asked for, checked by app/VaultAgent.cs. The key itself is never in it
-  function prepare(a) {
-    env = null;
-    busy = false;
-    from = { by: a.by, note: String(a.note || "") };
-    draft = {
-      id: "",
-      service: a.service,
-      name: a.names[0],
-      value: "",
-      url: a.address || "",
-      header: a.header || "",
-      folder: a.folder,
-      run: a.run === true,
-    };
-    say("");
-    setTimeout(() => root.querySelector('[data-f="Key"]')?.focus(), 0);
-  }
-  window.VaultUI = { show, message, prepare };
+  window.VaultUI = { show, message };
 })();

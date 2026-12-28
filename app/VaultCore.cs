@@ -13,11 +13,35 @@ sealed class VaultKey
     public string Id { get; set; }
     public string Name { get; set; } // as an environment variable
     public string Value { get; set; }
-    public string Service { get; set; } = "other"; // "coolify", "posthog", "other"
+
+    // "coolify", "posthog" or "other": an older version opens the file only with these. Kind has them all (VaultServices.cs)
+    public string Service { get; set; } = "other";
+    string kind = "";
+    public string Kind
+    {
+        get => string.IsNullOrEmpty(kind) ? Service : kind;
+        set => kind = value;
+    }
     public string Url { get; set; } = ""; // where "call" may send it, "" = nowhere
     public string Header { get; set; } = ""; // "" = Authorization: Bearer
     public string Folder { get; set; } = ""; // "" = every project
     public bool Run { get; set; } // commands may get the value
+    public string User { get; set; } = ""; // with it, Value is a password: Authorization: Basic
+    public string Test { get; set; } = ""; // a path that only reads, "" = the one of the service
+    public string State { get; set; } = ""; // what the service last said about the key (VaultServices.State)
+
+    public void SetKind(string id)
+    {
+        Kind = id;
+        Service = VaultCore.Services.Contains(id) ? id : VaultServices.Other;
+    }
+
+    public VaultKey With(string value)
+    {
+        var k = (VaultKey)MemberwiseClone();
+        k.Value = value;
+        return k;
+    }
 }
 
 // The user's "always" for one key in one project
@@ -203,8 +227,31 @@ static class VaultCore
         // a line break would end the header it is sent in
         if (k.Url.Length > 0 && k.Value.Any(c => c < ' ' || c > '~'))
             return "value";
+        if (k.User.Length > 200 || k.User.Any(c => c < ' ' || c > '~' || c == ':'))
+            return "user";
         if (k.Url.Length == 0 && !k.Run)
             return "use";
+        return null;
+    }
+
+    // For new and changed keys only: a file from before stays readable
+    public static string NewProblem(VaultKey k)
+    {
+        if (!VaultServices.Known(k.Kind))
+            return "service";
+        if (k.Url.Length > 0 && !UsualAddress(k.Url))
+            return "url";
+        if (
+            k.Header.Length > 0
+            && (
+                k.User.Length > 0
+                || k.Header.StartsWith("Proxy-", StringComparison.OrdinalIgnoreCase)
+                || new[] { "TE", "Trailer", "Expect", "Referer", "Origin", "User-Agent", "Accept" }.Contains(k.Header, StringComparer.OrdinalIgnoreCase)
+            )
+        )
+            return "header";
+        if (k.Test.Length > 0 && (Target(k.Url, k.Test) == null || Changes(k.Kind, "GET", k.Test)))
+            return "test";
         return null;
     }
 
@@ -229,11 +276,19 @@ static class VaultCore
             : null;
     }
 
+    // Written the usual way, so that the page and this program see the same server in it. .NET also takes https:\\x and more
+    static readonly Regex Usual = new Regex(@"^https?://([A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(:[0-9]{1,5})?(/[^\\\s]*)?\z", RegexOptions.IgnoreCase);
+
+    public static bool UsualAddress(string url)
+    {
+        return Address(url) != null && Usual.IsMatch(url);
+    }
+
     // The full address of a call: always below the saved one. null = refused
     public static Uri Target(string url, string path)
     {
         var root = Address(url);
-        if (root == null || string.IsNullOrEmpty(path) || path.Length > MaxPath || path[0] != '/' || path.StartsWith("//"))
+        if (root == null || !UsualAddress(url) || string.IsNullOrEmpty(path) || path.Length > MaxPath || path[0] != '/' || path.StartsWith("//"))
             return null;
         if (path.Any(c => c <= ' ' || c > '~' || c == '\\' || c == '#'))
             return null;
@@ -296,7 +351,7 @@ static class VaultCore
     // is it still the key the user was asked about?
     public static bool Same(VaultKey a, VaultKey b)
     {
-        return a.Id == b.Id && a.Name == b.Name && a.Url == b.Url && a.Header == b.Header && a.Folder == b.Folder && a.Run == b.Run;
+        return a.Id == b.Id && a.Name == b.Name && a.Url == b.Url && a.Header == b.Header && a.User == b.User && a.Folder == b.Folder && a.Run == b.Run;
     }
 
     // Adds a key or changes one. An empty value keeps the saved one. null = done, else what is wrong
@@ -307,9 +362,13 @@ static class VaultCore
             return "gone";
         if (string.IsNullOrEmpty(k.Value) && old != null)
             k.Value = old.Value;
-        string problem = Problem(k);
+        if (old != null && old.Url == k.Url && k.Test.Length == 0)
+            k.Test = old.Test;
+        string problem = Problem(k) ?? (old != null && Same(old, k) ? null : NewProblem(k));
         if (problem != null)
             return problem;
+        bool same = old != null && old.Value == k.Value && old.Url == k.Url && old.Header == k.Header && old.User == k.User;
+        k.State = same ? old.State : "";
         if (d.Keys.Any(x => x != old && string.Equals(x.Name, k.Name, Os.Names) && string.Equals(x.Folder, k.Folder, Os.Names)))
             return "exists";
         if (old == null)
@@ -335,7 +394,7 @@ static class VaultCore
             var d = JsonSerializer.Deserialize<VaultData>(json);
             if (d?.Keys == null || d.Grants == null || d.Keys.Count > MaxKeys)
                 return null;
-            return d.Keys.Any(k => k == null || !IdOk(k.Id) || k.Url == null || k.Header == null || k.Folder == null || Problem(k) != null)
+            return d.Keys.Any(k => k == null || !IdOk(k.Id) || k.Url == null || k.Header == null || k.Folder == null || k.User == null || k.Test == null || k.State == null || Problem(k) != null)
                 || d.Grants.Any(g => g?.Key == null || g.Folder == null)
                 ? null
                 : d;
@@ -344,6 +403,23 @@ static class VaultCore
         {
             return null;
         }
+    }
+
+    // A key out of a .env file: for commands, and with the address when its name leaves no doubt
+    public static VaultKey FromEnv(string name, string value, string folder)
+    {
+        var service = value.All(c => c >= ' ' && c <= '~') ? VaultServices.Exactly(name) : null;
+        var k = new VaultKey
+        {
+            Name = name,
+            Value = value,
+            Url = service?.Url ?? "",
+            Header = service?.Header ?? "",
+            Folder = folder,
+            Run = true,
+        };
+        k.SetKind(VaultServices.Guess(name, "").Id);
+        return k;
     }
 
     // NAME=value lines of a .env file. Lines it cannot read are left out
@@ -373,14 +449,5 @@ static class VaultCore
                 list.Add(new KeyValuePair<string, string>(name, value));
         }
         return list;
-    }
-
-    // what a new key most likely belongs to
-    public static string Guess(string name)
-    {
-        foreach (string s in Services)
-            if (s != "other" && name.Contains(s, StringComparison.OrdinalIgnoreCase))
-                return s;
-        return "other";
     }
 }

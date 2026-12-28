@@ -101,8 +101,14 @@ partial class MainForm
             case "envAdd":
                 VaultSaved(VaultGate() ?? VaultImport(r));
                 break;
-            case "notNow":
-                vaultAgent?.NotNow(id);
+            case "test":
+                _ = VaultTest(id);
+                break;
+            case "setupSave":
+                _ = VaultSetupSave(r, id);
+                break;
+            case "setupClosed":
+                vaultAgent?.SetupClosed(id);
                 break;
             case "answer":
                 string why = VaultGate() ?? vaultAgent?.Decide(id, Str(r, "decision"));
@@ -133,12 +139,26 @@ partial class MainForm
             {
                 t = "vault",
                 broken = d == null,
+                services = VaultServices.All.Select(s => new
+                {
+                    id = s.Id,
+                    label = s.Label,
+                    name = s.Name,
+                    url = s.Url,
+                    example = s.Example,
+                    where = s.Where,
+                    header = s.Header,
+                    login = s.Login,
+                }),
                 keys = d?.Keys.OrderBy(k => k.Name, StringComparer.OrdinalIgnoreCase)
                     .Select(k => new
                     {
                         id = k.Id,
                         name = k.Name,
-                        service = k.Service,
+                        service = VaultServices.Get(k.Kind).Id,
+                        state = k.State,
+                        user = k.User,
+                        test = k.Test,
                         url = k.Url,
                         header = k.Header,
                         folder = k.Folder,
@@ -158,15 +178,77 @@ partial class MainForm
             Id = id.Length > 0 ? id : null,
             Name = Str(r, "name").Trim(),
             Value = Str(r, "value").Trim(),
-            Service = Str(r, "service"),
             Url = Str(r, "url").Trim(),
             Header = Str(r, "header").Trim(),
+            User = Str(r, "user").Trim(),
             Folder = Str(r, "folder").Trim(),
             Run = IsTrue(r, "run"),
         };
+        key.SetKind(Str(r, "service"));
         bool saved = Vault.Change(d => (problem = VaultCore.Put(d, key)) == null);
         UiAudit("keys " + (saved ? "saved (owner)" : "not saved"));
+        if (saved)
+            _ = VaultTest(key.Id);
         return saved ? null : problem ?? "unsaved";
+    }
+
+    // one request that only reads, to the key's own address
+    async Task VaultTest(string id)
+    {
+        if (vaultAgent == null)
+            return;
+        string state = await vaultAgent.Check(id);
+        PostLater(
+            new
+            {
+                t = "vaultTested",
+                id,
+                state,
+            }
+        );
+        VaultList();
+    }
+
+    // The box for keys that an agent prepared (web/vault-setup.js)
+    async Task VaultSetupSave(JsonElement r, string id)
+    {
+        var typed = new List<VaultAgent.Typed>();
+        if (r.TryGetProperty("items", out var items) && items.ValueKind == JsonValueKind.Array)
+            foreach (var x in items.EnumerateArray().Take(VaultAgent.MaxSetup))
+                typed.Add(
+                    new VaultAgent.Typed
+                    {
+                        Value = Str(x, "value"),
+                        Url = Str(x, "url"),
+                        User = Str(x, "user"),
+                        Run = IsTrue(x, "run"),
+                        All = IsTrue(x, "all"),
+                    }
+                );
+        int at = 0;
+        string why = VaultGate() ?? (vaultAgent == null ? "gone" : vaultAgent.SetupSave(id, typed, out at));
+        PostLater(
+            new
+            {
+                t = "vaultSetup",
+                id,
+                why,
+                at,
+            }
+        );
+        if (why != null)
+            return;
+        VaultList();
+        var states = await vaultAgent.SetupTest(id);
+        PostLater(
+            new
+            {
+                t = "vaultSetup",
+                id,
+                states,
+            }
+        );
+        VaultList();
     }
 
     void VaultEnvFile()
@@ -198,6 +280,7 @@ partial class MainForm
                 t = "vaultFound",
                 ok = text != null,
                 names = vaultFound?.Select(x => x.Key),
+                urls = vaultFound?.Select(x => VaultCore.FromEnv(x.Key, x.Value, "").Url),
             }
         );
     }
@@ -215,20 +298,8 @@ partial class MainForm
             foreach (var x in found)
             {
                 var old = d.Keys.FirstOrDefault(k => string.Equals(k.Name, x.Key, Os.Names) && string.Equals(k.Folder, folder, Os.Names));
-                problem = VaultCore.Put(
-                    d,
-                    new VaultKey
-                    {
-                        Id = old?.Id,
-                        Name = old?.Name ?? x.Key,
-                        Value = x.Value,
-                        Service = old?.Service ?? VaultCore.Guess(x.Key),
-                        Url = old?.Url ?? "",
-                        Header = old?.Header ?? "",
-                        Folder = folder,
-                        Run = old?.Run ?? true, // without an address only a command can use it
-                    }
-                );
+                var k = old?.With(x.Value) ?? VaultCore.FromEnv(x.Key, x.Value, folder);
+                problem = VaultCore.Put(d, k);
                 if (problem != null)
                     return false;
             }

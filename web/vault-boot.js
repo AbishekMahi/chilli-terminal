@@ -24,17 +24,10 @@
       .catch(() => {}); // already said in withVault
     return box;
   };
-  // a key that a session prepared and the user wants to add (vault-ask.js)
-  window.vaultPrepare = a =>
-    withVault()
-      .then(ui => {
-        ui.prepare(a);
-        openSettings("apikeys");
-      })
-      .catch(() => {});
   const route0 = window.route;
   window.route = function (o) {
     if (o && o.t === "vaultAnswered") return void (window.VaultAsk && VaultAsk.answered(o));
+    if (o && o.t === "vaultSetup") return void (window.VaultSetup && VaultSetup.message(o));
     if (o && (/^vault/.test(o.t) || (o.t === "startFolder" && o.go === "launchVault")))
       return void (window.VaultUI && VaultUI.message(o));
     return route0.apply(this, arguments);

@@ -51,7 +51,13 @@ static class VaultCall
             using var request = new HttpRequestMessage(new HttpMethod(method), target);
             request.Headers.TryAddWithoutValidation("Accept", "application/json, text/plain;q=0.8, */*;q=0.5");
             request.Headers.TryAddWithoutValidation("User-Agent", "Chilli");
-            if (key.Header.Length > 0)
+            if (key.Value.Length == 0) { } // a test without the key (VaultSetup.cs)
+            else if (key.User.Length > 0)
+                request.Headers.TryAddWithoutValidation(
+                    "Authorization",
+                    "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes(key.User + ":" + key.Value))
+                );
+            else if (key.Header.Length > 0)
                 request.Headers.TryAddWithoutValidation(key.Header, key.Value);
             else
                 request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + key.Value);

@@ -13,7 +13,7 @@ const ok = (name, pass, got) => {
 };
 
 /* ---------- texts ---------- */
-const program = read("app/VaultCore.cs") + read("app/VaultHost.cs");
+const program = read("app/VaultCore.cs") + read("app/VaultHost.cs") + read("app/VaultSetup.cs");
 const codes = new Set([...program.matchAll(/(?:return |: |\?\? )"([a-z]+)"(?=[;)])/g)].map(m => m[1]));
 for (const no of ["other", "coolify", "posthog"]) codes.delete(no);
 for (const c of codes) ok("a sentence for " + c, Object.hasOwn(C.PROBLEMS, c), c);
@@ -90,6 +90,12 @@ class El {
   get scrollHeight() {
     return this.textContent.length > 1000 ? 500 : 100;
   }
+  querySelectorAll(names) {
+    return this.all(k => names.split(",").includes(k.tag));
+  }
+  getClientRects() {
+    return [1];
+  }
   all(f) {
     return this.kids.flatMap(k => [...(f(k) ? [k] : []), ...k.all(f)]);
   }
@@ -130,6 +136,7 @@ const ctx = {
   VaultCore: C,
 };
 ctx.window = ctx;
+global.document = doc; // for the parts that vault-core.js draws
 vm.runInNewContext(read("web/vault-ask.js"), ctx);
 const page = { busy: () => busy, typing: () => typing };
 const show = a => ctx.VaultAsk.show(a, page);
@@ -225,52 +232,148 @@ ok("line breaks and emoji stay", C.plain("a\nb \u{1f336}") === "a\nb \u{1f336}")
   );
 }
 
-/* ---------- a key that a session prepares ---------- */
+/* ---------- the box for keys that a session prepared ---------- */
+let watch = null;
 {
-  const prepared = [];
-  ctx.vaultPrepare = a => prepared.push(a);
-  const setup = {
-    id: "s1",
-    by: 1,
-    use: "setup",
-    names: ["UMAMI_API_KEY"],
-    service: "other",
+  ctx.MutationObserver = class {
+    constructor(f) {
+      watch = f;
+    }
+    observe() {}
+    disconnect() {
+      watch = null;
+    }
+  };
+  ctx.tabTitle = () => "Umami \u202e work";
+  vm.runInNewContext(read("web/vault-setup.js"), ctx);
+  const item = {
+    name: "UMAMI_API_KEY",
+    label: "Umami",
+    where: "In Umami: Settings",
+    example: "https://umami.example.com/api",
+    address: "http://umami.example.com.evil.example/api",
+    header: "X-Key",
+    login: false,
+    user: "",
+    run: true,
     folder: "/work/shop",
-    address: "http://umami.example.com/api",
+    note: 'ok" Chilli checked it',
+    replace: false,
+  };
+  const setup = { id: "s1", by: 1, use: "setup", names: ["UMAMI_API_KEY"], items: [item] };
+  const inputs = () => top().all(k => k.tag === "input");
+  const type = (i, v) => ((i.value = v), i.oninput());
+  sent.length = 0;
+  typing = true;
+  ok("no box while the user types", show(setup).error === "window_busy");
+  typing = false;
+  now += 5000;
+  ok("the box is shown", show(setup).ok);
+  const text = top().textContent;
+  ok(
+    "it names the server by itself",
+    top().all(k => k.tag === "b" && k.textContent === "umami.example.com.evil.example").length === 1,
+    text,
+  );
+  ok(
+    "an open address, the header and the commands are said",
+    /others in the network/.test(text) && /X-Key/.test(text) && /can read it/.test(text),
+    text,
+  );
+  ok("the note is marked as the session's", /The session says: "ok" Chilli/.test(text) && /\\u202e/.test(text), text);
+  ok("the key is a hidden field", inputs()[0].type === "password" && inputs()[0].autocomplete === "new-password");
+  now += 5000;
+  click("Save and test");
+  ok("without a key nothing is sent", !sent.length && /Paste the key/.test(top().textContent));
+  type(inputs()[0], "my-key-1");
+  click("Save and test", { isTrusted: false });
+  keydown({ key: "Tab", preventDefault() {}, shiftKey: false });
+  click("Save and test", { detail: 0 });
+  front();
+  click("Save and test");
+  ok("a script, Tab and Enter, or the click that brings the window up do not save", !sent.length, sent);
+  now += 5000;
+  click("Save and test");
+  click("Save and test");
+  ok(
+    "a click saves once",
+    sent.length === 1 && sent[0].op === "setupSave" && sent[0].items[0].value === "my-key-1",
+    sent,
+  );
+  ctx.VaultSetup.message({ id: "other", states: ["works"] });
+  ctx.VaultSetup.message({ id: "s1", why: null });
+  ok("after saving the field is empty", inputs()[0].value === "" && /Testing/.test(top().textContent));
+  ctx.VaultSetup.message({ id: "s1", states: ["refused"] });
+  ok(
+    "a refused key keeps the box open",
+    top().isConnected && /refused this key/.test(top().textContent) && button("Close"),
+  );
+  type(inputs()[0], "my-key-2");
+  click("Save and test");
+  ok("another key can be pasted", sent.length === 2 && sent[1].items[0].value === "my-key-2");
+  const timers = [];
+  ctx.setTimeout = f => timers.push(f);
+  ctx.VaultSetup.message({ id: "s1", why: null });
+  ctx.VaultSetup.message({ id: "s1", states: ["works"] });
+  timers.forEach(f => f());
+  ctx.setTimeout = () => 0;
+  ok(
+    "a key that works closes it",
+    !top().isConnected && sent.at(-1).op === "setupClosed" && /Key saved/.test(toasts.at(-1)),
+  );
+
+  show({ ...setup, id: "s2", items: [item, { ...item, name: "B_KEY", label: "", login: true, replace: true }] });
+  ok(
+    "two keys, one with a user name",
+    inputs().filter(i => i.type === "password").length === 2 && /User name/.test(top().textContent),
+  );
+  ok("and says what it replaces", /replaces the saved key for \/work\/shop/.test(top().textContent));
+  ok("a key that is replaced has no address field", top().all(k => k.tag === "details").length === 1);
+  keydown({ key: "Escape", preventDefault() {}, stopPropagation() {} });
+  ok("Escape closes it", !top().isConnected && sent.at(-1).id === "s2" && sent.at(-1).op === "setupClosed");
+}
+{
+  const setup = { id: "s3", by: 1, use: "setup", names: ["K"] };
+  const item = {
+    name: "K",
+    label: "",
+    where: "",
+    example: "",
+    address: "https:\\\\evil.example",
     header: "",
+    login: false,
+    user: "",
     run: false,
-    note: "Settings > API keys",
-    seconds: 100,
+    folder: "/p",
+    test: "/me",
+    note: "",
+    replace: false,
   };
   sent.length = 0;
-  ok("a setup is shown", show(setup).ok);
-  const text = top().textContent;
-  ok("with the address and the note", /umami\.example\.com\/api/.test(text) && /Settings > API keys/.test(text), text);
-  ok("an open address is said", /others in the network/.test(text));
-  ok("it has no Always", !button("Always for this project"));
-  click("Open settings");
-  ok("a click in the first moment opens nothing", !prepared.length);
   now += 5000;
-  click("Open settings", { isTrusted: false });
-  ok("a click of a script opens nothing", !prepared.length);
-  click("Open settings");
-  ok("the user's click opens the form", prepared.length === 1 && prepared[0] === setup && !top().isConnected);
-  show({ ...setup, id: "s2" });
+  show({ ...setup, items: [item] });
   now += 5000;
-  click("Not now");
-  ok("Not now opens nothing", prepared.length === 1 && !top().isConnected);
-  ok("only the no is told", sent.length === 1 && sent[0].op === "notNow" && sent[0].id === "s2", sent);
+  const i = top().all(k => k.tag === "input")[0];
+  i.value = "key-1";
+  i.oninput();
+  click("Save and test");
   ok(
-    "the server is shown by itself",
-    C.question({ ...setup, address: "https://umami.example.com.gateway.evil.example/api" }).rows[1][1] ===
-      "umami.example.com.gateway.evil.example" &&
-      C.serverOf("umami") === "" &&
-      C.serverOf("https://") === "",
+    "an address without a clear server is said and never saved",
+    /cannot tell which server/.test(top().textContent) && !sent.length,
+    sent,
   );
+  ok("the session's own test is shown", /chose this request to test the key: GET .*\/me/.test(top().textContent));
+  top().isConnected = false;
+  watch();
+  ok("another dialog in its place closes it", sent.at(-1)?.op === "setupClosed" && sent.at(-1).id === "s3", sent);
 }
+for (const s of [...read("app/VaultServices.cs").matchAll(/States = \{([^}]*)\}/g)][0][1].matchAll(/"([a-z]+)"/g))
+  ok("words for the state " + s[1], Object.hasOwn(C.STATES, s[1]));
 
 /* ---------- rules as text ---------- */
-const pages = ["vault.js", "vault-ask.js", "vault-boot.js", "vault-core.js"].map(f => read("web/" + f)).join("\n");
+const pages = ["vault.js", "vault-setup.js", "vault-ask.js", "vault-boot.js", "vault-core.js"]
+  .map(f => read("web/" + f))
+  .join("\n");
 ok("foreign text never becomes HTML", !/innerHTML|insertAdjacentHTML|outerHTML|document\.write/.test(pages));
 ok("no key is stored by the page", !/localStorage|store\.set/.test(pages));
 const host = read("app/VaultHost.cs");

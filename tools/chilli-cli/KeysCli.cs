@@ -78,12 +78,7 @@ static partial class Cli
             return 0;
         }
         if ((string)request["what"] == "setup")
-        {
-            Console.WriteLine(
-                "The owner sees the setup in the Chilli window, opens the settings there and pastes the key. Wait until they say it is saved; then chilli-cli keys list shows it."
-            );
-            return 0;
-        }
+            return KeysSaved(data);
         int status = data.GetProperty("status").GetInt32();
         Console.WriteLine(KeysRun.Plain(data.GetProperty("text").GetString()));
         if (data.GetProperty("cut").GetBoolean())
@@ -91,8 +86,40 @@ static partial class Cli
         if (status < 400 && status >= 200 && status < 300)
             return 0;
         Console.Error.WriteLine("chilli-cli: the service answered with status " + status);
+        if (status == 401)
+            Console.Error.WriteLine("chilli-cli: the service refused the key. If it is old or wrong: chilli-cli keys replace " + request["name"]);
         return 1;
     }
+
+    // what the owner did in the box; the words behind each name are the ones of VaultServices.State
+    static int KeysSaved(JsonElement data)
+    {
+        if (data.TryGetProperty("waiting", out _))
+        {
+            Console.WriteLine("The box is still open in the Chilli window. Tell the owner to paste the key there and to say when it is saved.");
+            return 0;
+        }
+        foreach (var k in data.GetProperty("keys").EnumerateArray())
+            Console.WriteLine(
+                UiCli.Clean(k.GetProperty("name").GetString(), 100)
+                    + "  saved, "
+                    + KeysState(k) switch
+                    {
+                        "works" => "and the service takes it",
+                        "refused" => "but the service refused it (401)",
+                        "limited" => "the service knows the address but did not allow the test (403); the key may have few rights",
+                        "answers" => "the server answers; the first real use shows if the key is right",
+                        "address" => "but the address seems wrong (not found, or it leads elsewhere)",
+                        "offline" => "but the server could not be reached",
+                        "trouble" => "but the server answered with an error",
+                        _ => "not tested",
+                    }
+            );
+        return 0;
+    }
+
+    // "" from a window that does not know it yet
+    static string KeysState(JsonElement k) => k.TryGetProperty("check", out var c) ? c.GetString() : "";
 
     static void KeysPrint(JsonElement data)
     {
@@ -114,6 +141,7 @@ static partial class Cli
                     + "  "
                     + string.Join("+", how)
                     + (address.Length > 0 ? "  " + UiCli.Clean(address, 500) : "")
+                    + (KeysState(k) == "refused" ? "  (refused by the service: keys replace)" : "")
             );
         }
     }

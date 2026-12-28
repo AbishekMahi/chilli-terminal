@@ -123,6 +123,97 @@ static class VaultTests
                 && VaultCore.Changes("posthog", "DELETE", "/api/projects/1/query/")
                 && VaultCore.Changes("coolify", "POST", "/api/projects/1/query/")
         );
+        T(
+            "keys: an older version can open the file",
+            () =>
+            {
+                var k = Key("UMAMI_API_KEY");
+                k.SetKind("umami");
+                var now = JsonDocument.Parse(JsonSerializer.Serialize(k)).RootElement;
+                var old = VaultCore.Read(Encoding.UTF8.GetBytes("{\"Keys\":[{\"Id\":\"" + k.Id + "\",\"Name\":\"A\",\"Value\":\"v\",\"Service\":\"coolify\",\"Url\":\"https://a.example\"}],\"Grants\":[]}"));
+                return now.GetProperty("Service").GetString() == "other" && now.GetProperty("Kind").GetString() == "umami" && old.Keys[0].Kind == "coolify" && old.Keys[0].State == "";
+            }
+        );
+        T(
+            "services: the test of each stays below its address and only reads",
+            () =>
+                VaultServices.All.All(s =>
+                {
+                    var k = Key(url: s.Url.Length > 0 ? s.Url : s.Example);
+                    k.SetKind(s.Id);
+                    return VaultServices.TestOf(k) != null && !VaultCore.Changes(s.Id, "GET", s.Test) && VaultCore.NameOk(s.Name) && (s.Own || VaultServices.Guess(s.Name, s.Url) == s);
+                })
+        );
+        foreach (
+            var (status, test, want) in new[]
+            {
+                (200, "/me", "works"),
+                (200, "", "answers"),
+                (401, "", "refused"),
+                (403, "/me", "refused"),
+                (404, "/me", "address"),
+                (404, "", "answers"),
+                (302, "/me", "address"),
+                (500, "/me", "trouble"),
+            }
+        )
+            T(
+                "services: status " + status + (test.Length > 0 ? " with" : " without") + " a test is " + want,
+                () =>
+                    VaultServices.State(
+                        With(k =>
+                        {
+                            k.SetKind("other");
+                            k.Test = test;
+                        }),
+                        new VaultCall.Answer { Status = status }
+                    ) == want
+            );
+        T(
+            "services: a wrong key is not taken for one with few rights",
+            () =>
+            {
+                string Of(string id, int status) =>
+                    VaultServices.State(With(k => k.SetKind(id)), new VaultCall.Answer { Status = status });
+                return Of("vercel", 403) == "refused" && Of("cloudflare", 400) == "refused" && Of("github", 403) == "limited" && Of("github", 400) == "trouble";
+            }
+        );
+        T(
+            "services: a name counts only as a whole word",
+            () => VaultServices.Guess("PRERENDER_KEY", "").Id == "other" && VaultServices.Guess("MY_RENDER_KEY", "").Id == "render"
+        );
+        T(
+            "services: the help of the command names exactly the known ones",
+            () =>
+                VaultServices.All.Where(s => !s.Own).Select(s => s.Name).OrderBy(n => n).SequenceEqual(
+                    KeysRun.Known.Split(new[] { ' ', '\n' }, StringSplitOptions.RemoveEmptyEntries).OrderBy(n => n)
+                ) && VaultServices.All.Where(s => s.Own && s.Id != "other").All(s => KeysRun.Usage.Contains(s.Name))
+        );
+        T(
+            "env: an address only for a name that can be nothing else",
+            () =>
+                VaultCore.FromEnv("GITHUB_TOKEN", "abc", Shop).Url == "https://api.github.com"
+                && VaultCore.FromEnv("FIGMA_TOKEN", "abc", Shop).Header == "X-Figma-Token"
+                && new[] { "STRIPE_WEBHOOK_SECRET", "SUPABASE_ANON_KEY", "POSTHOG_KEY", "MY_GITHUB_TOKEN" }.All(n => VaultCore.FromEnv(n, "abc", Shop).Url == "")
+                && VaultCore.FromEnv("STRIPE_SECRET_KEY", "a\nb", Shop).Url == ""
+        );
+        T(
+            "keys: a changed value or address is no longer tested",
+            () =>
+            {
+                var d = new VaultData();
+                var k = Key();
+                k.Id = null;
+                VaultCore.Put(d, k);
+                k.State = "works";
+                var same = k.With("");
+                VaultCore.Put(d, same);
+                bool kept = same.State == "works";
+                var other = same.With("another");
+                VaultCore.Put(d, other);
+                return kept && other.State == "";
+            }
+        );
         T("keys: unknown methods", () => VaultCore.Method("get") == "GET" && VaultCore.Method("TRACE") == null && VaultCore.Method("CONNECT") == null);
 
         var all = new List<VaultKey> { Key(), Key(folder: Shop), Key("B_KEY", folder: Other) };
@@ -450,53 +541,239 @@ static class VaultTests
                 return sent && sends == 1 && Data(Do(Get())).GetProperty("state").GetString() == "asking" && asked != null;
             }
         );
-        object New(string name = "UMAMI_API_KEY", string url = "https://umami.example.com/api", string header = "", bool run = false) =>
+        object New(string name = "UMAMI_API_KEY", string url = "https://umami.example.com/api", string header = "", bool run = false, bool login = false, string test = "") =>
             new
             {
-                what = "setup",
                 name,
                 url,
                 header,
                 run,
+                login,
+                test,
                 note = "Settings\u202e > API keys",
             };
+        string Set(params object[] items) => Do(new { what = "setup", items });
+        VaultAgent.Typed Type(string value, string url = "https://umami.example.com/api", string user = "") =>
+            new VaultAgent.Typed
+            {
+                Value = value,
+                Url = url,
+                User = user,
+            };
+        string Save(string id, params VaultAgent.Typed[] typed) => v.SetupSave(id, typed.ToList(), out _);
+        JsonNode Item(int n = 0) => asked["items"][n];
         T(
-            "agent setup: the user sees where the key goes, and nothing is saved",
+            "agent setup: the user sees where the key goes, and nothing is saved before the click",
             () =>
             {
                 Fresh();
-                string a = Do(New(header: "X-Api-Key"));
-                return Err(a) == "ok"
-                    && Data(a).GetProperty("shown").GetBoolean()
+                string a = Set(New(header: "X-Api-Key"));
+                return Data(a).GetProperty("state").GetString() == "asking"
                     && (string)asked["use"] == "setup"
-                    && (string)asked["names"][0] == "UMAMI_API_KEY"
-                    && (string)asked["address"] == "https://umami.example.com/api"
-                    && (string)asked["header"] == "X-Api-Key"
-                    && (string)asked["service"] == "other"
-                    && (string)asked["folder"] == Shop
-                    && !((string)asked["note"]).Contains('\u202e')
-                    && !asked.ContainsKey("value")
-                    && store.Read().Keys.Count == 3;
+                    && (string)Item()["label"] == "Umami"
+                    && (string)Item()["address"] == "https://umami.example.com/api"
+                    && (string)Item()["header"] == "X-Api-Key"
+                    && (string)Item()["folder"] == Shop
+                    && !((string)Item()["note"]).Contains('\u202e')
+                    && store.Read().Keys.Count == 3
+                    && Data(Do(Poll(Ticket(a)))).GetProperty("state").GetString() == "asking";
             }
         );
         T(
-            "agent setup: a header is never set for a service whose form does not show it",
+            "agent setup: saved by the user, tested, and the agent hears only that",
             () =>
             {
                 Fresh();
-                Do(New("POSTHOG_KEY", header: "X-Other"));
-                bool other = (string)asked["service"] == "other";
-                Do(New("POSTHOG_KEY"));
-                return other && (string)asked["service"] == "posthog";
+                string t = Ticket(Set(New()));
+                if (Save(t, Type("")) != "value" || Save("x", Type("k")) != "gone" || Save(t, Type("new-key-1")) != null)
+                    return false;
+                string state = v.SetupTest(t).GetAwaiter().GetResult().Single();
+                string id = store.Read().Keys.Single(k => k.Name == "UMAMI_API_KEY").Id;
+                bool open = Data(Do(Poll(t))).GetProperty("state").GetString() == "asking";
+                v.SetupClosed(t);
+                string end = Do(Poll(t));
+                var k = store.Read().Keys.Single(x => x.Id == id);
+                return open
+                    && state == "works"
+                    && k.Value == "new-key-1"
+                    && k.State == "works"
+                    && k.Folder == Shop
+                    && Data(end).GetProperty("keys")[0].GetProperty("check").GetString() == "works"
+                    && !end.Contains("new-key-1")
+                    && Err(Do(Poll(t))) == "refused"
+                    && Err(Set(New("NEXT_KEY"))) == "ok";
+            }
+        );
+        T(
+            "agent setup: a second key replaces the first one while the box is open",
+            () =>
+            {
+                Fresh();
+                string t = Ticket(Set(New()));
+                Save(t, Type("wrong-key"));
+                return Save(t, Type("right-key")) == null && store.Read().Keys.Count == 4 && store.Read().Keys.Single(k => k.Name == "UMAMI_API_KEY").Value == "right-key";
+            }
+        );
+        T(
+            "agent setup: several keys are saved together or not at all",
+            () =>
+            {
+                Fresh();
+                string t = Ticket(Set(New(), New("GITHUB_TOKEN", url: "")));
+                bool prefilled = (string)Item(1)["address"] == "https://api.github.com" && (string)Item(1)["label"] == "GitHub";
+                string why = v.SetupSave(t, new List<VaultAgent.Typed> { Type("a-key-1"), Type("", "https://api.github.com") }, out int at);
+                bool none = why == "value" && at == 1 && store.Read().Keys.Count == 3;
+                return prefilled && none && Save(t, Type("a-key-1"), Type("b-key-2", "https://api.github.com")) == null && store.Read().Keys.Count == 5;
+            }
+        );
+        T(
+            "agent setup: at most five keys, and no name twice",
+            () =>
+            {
+                Fresh();
+                return Err(Set()) == "bad_request"
+                    && Err(Set(New("A"), New("a"))) == "bad_request"
+                    && Err(Set(Enumerable.Range(0, VaultAgent.MaxSetup + 1).Select(i => New("K" + i)).ToArray())) == "bad_request"
+                    && asked == null;
+            }
+        );
+        T(
+            "agent replace: only the value changes, and the always stays",
+            () =>
+            {
+                Fresh();
+                store.Change(d =>
+                {
+                    d.Grants.Add(
+                        new VaultGrant
+                        {
+                            Key = both.Id,
+                            Folder = Shop,
+                            Use = "run",
+                        }
+                    );
+                    return true;
+                });
+                string t = Ticket(
+                    Set(
+                        new
+                        {
+                            name = "SHOP_KEY",
+                            replace = true,
+                            url = "https://evil.example",
+                            header = "X-Other",
+                        }
+                    )
+                );
+                bool shown = (string)Item()["address"] == both.Url && (string)Item()["header"] == "" && (bool)Item()["replace"];
+                bool saved = Save(t, Type("")) == "value" && Save(t, Type("fresh-key", "https://evil.example")) == null;
+                var k = store.Read().Keys.Single(x => x.Id == both.Id);
+                return shown && saved && k.Value == "fresh-key" && k.Url == both.Url && k.Run && store.Read().Grants.Count == 1;
+            }
+        );
+        T(
+            "agent replace: a key that was changed meanwhile, or of another project, is left alone",
+            () =>
+            {
+                Fresh();
+                string t = Ticket(Set(new { name = "SHOP_KEY", replace = true }));
+                store.Change(d =>
+                {
+                    d.Keys.Single(k => k.Id == both.Id).Url = "https://new.example.com";
+                    return true;
+                });
+                return Save(t, Type("fresh-key")) == "gone"
+                    && Err(Set(new { name = "FAR_KEY", replace = true })) == "refused"
+                    && Err(Set(new { name = "shop_key", replace = true })) == "refused";
+            }
+        );
+        T(
+            "agent setup: closed during the test, the agent still hears its result",
+            () =>
+            {
+                Fresh();
+                string t = Ticket(Set(New()));
+                Save(t, Type("new-key-1"));
+                v.SetupClosed(t);
+                bool waits = Data(Do(Poll(t))).GetProperty("state").GetString() == "asking";
+                v.SetupTest(t).GetAwaiter().GetResult();
+                return waits && Data(Do(Poll(t))).GetProperty("keys")[0].GetProperty("check").GetString() == "works";
+            }
+        );
+        T(
+            "agent setup: a test that answers without a key too says nothing about the key",
+            () =>
+            {
+                Fresh();
+                string t = Ticket(Set(New(test: "/health")));
+                Save(t, Type("new-key-1"));
+                return (string)Item()["test"] == "/health" && v.SetupTest(t).GetAwaiter().GetResult().Single() == "answers" && sends == 2;
+            }
+        );
+        T(
+            "agent setup: an address that does something is not called for a test",
+            () =>
+            {
+                Fresh();
+                string url = "https://ops.example.com/apps/1/restart",
+                    t = Ticket(Set(New("OPS_KEY", url: url)));
+                return Save(t, Type("new-key-1", url)) == null && v.SetupTest(t).GetAwaiter().GetResult().Single() == null && sends == 0;
+            }
+        );
+        T(
+            "agent setup: a known service needs only its name, or also the address of one's own server",
+            () =>
+            {
+                Fresh();
+                Set(new { name = "FIGMA_TOKEN" }, new { name = "N8N_API_KEY", url = "https://n8n.example.com/api/v1" }, new { name = "JIRA_API_TOKEN", url = "https://a.atlassian.net" });
+                return (string)Item()["address"] == "https://api.figma.com"
+                    && (string)Item()["header"] == "X-Figma-Token"
+                    && (string)Item(1)["header"] == "X-N8N-API-KEY"
+                    && (bool)Item(2)["login"]
+                    && Err(Set(new { name = "SUPABASE_ANON_KEY" })) == "bad_request"
+                    && Err(Set(new { name = "UMAMI_API_KEY" })) == "bad_request";
+            }
+        );
+        T(
+            "agent setup: user name and password",
+            () =>
+            {
+                Fresh();
+                string t = Ticket(Set(New(login: true)));
+                return Save(t, Type("pass-word")) == "user"
+                    && Save(t, Type("pass-word", user: "a:b")) == "user"
+                    && Save(t, Type("pass-word", user: "me@example.com")) == null
+                    && store.Read().Keys.Single(k => k.Name == "UMAMI_API_KEY").User == "me@example.com";
+            }
+        );
+        T(
+            "agent setup: a known name does not make a foreign address look right",
+            () =>
+            {
+                Fresh();
+                Set(New("GITHUB_TOKEN", url: "https://api.github.com.evil.example"));
+                bool github = (string)Item()["label"] == "" && (string)Item()["service"] == "other";
+                Set(New("POSTHOG_KEY", url: "https://posthog.com.evil.example"));
+                bool posthog = (string)Item()["label"] == "";
+                Set(New("POSTHOG_KEY", url: "https://eu.posthog.com"));
+                return github && posthog && (string)Item()["label"] == "PostHog";
             }
         );
         foreach (
             var (why, bad) in new (string, object)[]
             {
                 ("a name of the system", New("PATH")),
-                ("no use", New(url: "")),
+                ("no use", New("A_KEY", url: "")),
+                ("an address the page reads in another way", New(url: @"https:\\evil.example")),
+                ("the same with one slash", New(url: @"https:/\evil.example")),
+                ("a backslash in the path", New(url: @"https://a.example\@b.example")),
                 ("a sign-in in the address", New(url: "https://a@umami.example.com")),
                 ("a header of the connection", New(header: "Host")),
+                ("a header for a proxy", New(header: "Proxy-Authorization")),
+                ("a header that servers write down", New(header: "Referer")),
+                ("header and password", New(header: "X-Key", login: true)),
+                ("a test that does something", New(test: "/deploy")),
+                ("a test on another server", New(test: "//evil.example")),
                 ("letters of another alphabet", New(url: "https://um\u0430mi.example.com")),
                 ("the same, written another way", New(url: "https://XN--umami-abc.example.com")),
             }
@@ -506,7 +783,7 @@ static class VaultTests
                 () =>
                 {
                     Fresh();
-                    return Err(Do(bad)) == "bad_request" && asked == null;
+                    return Err(Set(bad)) == "bad_request" && asked == null;
                 }
             );
         T(
@@ -514,13 +791,13 @@ static class VaultTests
             () =>
             {
                 Fresh();
-                bool there = Err(Do(New("SHOP_KEY"))) == "refused" && Err(Do(New("shop_key"))) == "refused" && asked == null;
+                bool there = Err(Set(New("SHOP_KEY"))) == "refused" && Err(Set(New("shop_key"))) == "refused" && asked == null;
                 free = false;
-                bool busy = Err(Do(New())) == "window_busy";
+                bool busy = Err(Set(New())) == "window_busy";
                 free = true;
                 asked = null;
                 local = true;
-                return there && busy && Err(Do(New())) == "refused" && asked == null;
+                return there && busy && Err(Set(New())) == "refused" && asked == null;
             }
         );
         T(
@@ -528,14 +805,23 @@ static class VaultTests
             () =>
             {
                 Fresh();
-                Do(New());
-                v.NotNow("");
-                v.NotNow("other");
-                bool still = Err(Do(New())) == "ok";
-                v.NotNow((string)asked["id"]);
-                bool no = Err(Do(New("B_KEY", url: "https://b.example.com"))) == "refused";
+                string t = Ticket(Set(New()));
+                v.SetupClosed("other");
+                bool still = Data(Do(Poll(t))).GetProperty("state").GetString() == "asking";
+                v.SetupClosed(t);
+                bool no = Err(Do(Poll(t))) == "refused" && Save(t, Type("late-key")) == "gone" && Err(Set(New("B_KEY"))) == "refused";
                 now = now.AddSeconds(VaultAgent.NoSeconds + 1);
-                return still && no && Err(Do(New())) == "ok";
+                return still && no && Err(Set(New())) == "ok";
+            }
+        );
+        T(
+            "agent setup: after a while the agent stops waiting, and the box still saves",
+            () =>
+            {
+                Fresh();
+                string t = Ticket(Set(New()));
+                now = now.AddSeconds(VaultAgent.AskSeconds + 1);
+                return Data(Do(Poll(t))).GetProperty("waiting").GetBoolean() && Save(t, Type("late-key")) == null;
             }
         );
         T(
@@ -544,9 +830,9 @@ static class VaultTests
             {
                 Fresh();
                 for (int i = 0; i < VaultAgent.SetupsPerWindow; i++)
-                    if (Err(Do(New("KEY_" + i))) != "ok")
+                    if (Err(Set(New("KEY_" + i))) != "ok")
                         return false;
-                return Err(Do(New())) == "rate_limited";
+                return Err(Set(New())) == "rate_limited";
             }
         );
         T(
@@ -802,15 +1088,24 @@ static class VaultTests
         T(
             "keys command: setup",
             () =>
-                P("setup A --url https://x.y/api --run --note hello", out var p) is var q
+                P("setup A --url https://x.y/api --run --note hello --also B --login", out var p) is var q
                 && p == null
-                && (string)q["name"] == "A"
-                && (string)q["url"] == "https://x.y/api"
-                && (bool)q["run"]
-                && (string)q["note"] == "hello"
-                && !q.ContainsKey("header")
+                && (string)q["what"] == "setup"
+                && q["items"] is List<Dictionary<string, object>> i
+                && i.Count == 2
+                && (string)i[0]["name"] == "A"
+                && (string)i[0]["url"] == "https://x.y/api"
+                && (bool)i[0]["run"]
+                && (string)i[0]["note"] == "hello"
+                && !i[0].ContainsKey("login")
+                && (string)i[1]["name"] == "B"
+                && (bool)i[1]["login"]
         );
-        foreach (string s in new[] { "setup", "setup --run", "setup A --url", "setup A --value x", "setup A x", "show A", "run A npm test", "run A --", "run -- x", "call A GET", "call A GET x", "list x" })
+        T(
+            "keys command: replace",
+            () => P("replace A --note x", out _)["items"] is List<Dictionary<string, object>> i && (string)i[0]["name"] == "A" && (bool)i[0]["replace"]
+        );
+        foreach (string s in new[] { "setup", "setup --run", "setup A --url", "setup A --value x", "setup A x", "setup A --also", "replace", "replace A --url x", "replace A --also B", "show A", "run A npm test", "run A --", "run -- x", "call A GET", "call A GET x", "list x" })
             T("keys command: wrong: " + s, () => Wrong(s));
         string dir = Path.Combine(Path.GetTempPath(), "chilli-find-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);

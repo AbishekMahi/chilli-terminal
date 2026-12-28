@@ -57,7 +57,7 @@ async function prompt(p, id, name) {
 const needs = async p => {
   await prompt(p, 3, "bash-fullscreen");
   await p.ev(
-    `(()=>{const t=byId[2];t.done=true;agentFinished(t);t.doneAt=Date.now()-240000;NeedsYou.put({key:"w",session:0,title:"Watcher tickets",where:"Works on its own",text:"2 questions were left for you",note:"They were answered No, or are still open. ",command:"Dev server: git push origin main\\n  on the never-allowed list: git-push",buttons:[{label:"Watcher panel",main:true,fn(){}},{label:"Mark as read",fn(){}}]})})()`,
+    `(()=>{const t=byId[2];t.done=true;agentFinished(t);t.doneAt=Date.now()-240000;NeedsYou.put({key:"w",session:0,title:"Watcher tickets",header:"",login:false,where:"Works on its own",text:"2 questions were left for you",note:"They were answered No, or are still open. ",command:"Dev server: git push origin main\\n  on the never-allowed list: git-push",buttons:[{label:"Watcher panel",main:true,fn(){}},{label:"Mark as read",fn(){}}]})})()`,
   );
 };
 const MACH = [
@@ -1428,21 +1428,28 @@ const SCENES = [
     },
   },
   { name: "git-settings-empty", go: open("git") },
-  { name: "api-keys-empty", before: `__reply.vault=()=>({t:"vault",broken:false,keys:[]})`, go: open("apikeys") },
+  {
+    name: "api-keys-empty",
+    before: `__reply.vault=()=>({t:"vault",broken:false,services:[{id:"coolify",label:"Coolify",name:"COOLIFY_TOKEN",url:"",example:"https://coolify.example.com",header:"",login:false,where:"In Coolify: Keys & Tokens > API tokens."},{id:"github",label:"GitHub",name:"GITHUB_TOKEN",url:"https://api.github.com",example:"https://api.github.com",header:"",login:false,where:"In GitHub: Settings > Developer settings > Fine-grained tokens."},{id:"other",label:"Another service",name:"MY_SERVICE_KEY",url:"",example:"https://api.example.com",header:"",login:false,where:"Make a key only for this."}],keys:[]})`,
+    go: open("apikeys"),
+  },
   {
     name: "api-keys",
-    before: `__reply.vault=()=>({t:"vault",broken:false,keys:[
-      {id:"a",name:"COOLIFY_TOKEN",service:"coolify",url:"https://coolify.example.com",header:"",folder:"",run:false,grants:[{folder:"C:\\\\work\\\\shop-app",use:"read"}]},
-      {id:"b",name:"STRIPE_TEST_KEY",service:"other",url:"",header:"",folder:"C:\\\\work\\\\a-very-long-folder-name-for-a-customer-project\\\\frontend",run:true,grants:[]}]})`,
+    before: `__reply.vault=()=>({t:"vault",broken:false,services:[{id:"coolify",label:"Coolify",name:"COOLIFY_TOKEN",url:"",example:"https://coolify.example.com",header:"",login:false,where:"In Coolify: Keys & Tokens > API tokens."},{id:"github",label:"GitHub",name:"GITHUB_TOKEN",url:"https://api.github.com",example:"https://api.github.com",header:"",login:false,where:"In GitHub: Settings > Developer settings > Fine-grained tokens."},{id:"other",label:"Another service",name:"MY_SERVICE_KEY",url:"",example:"https://api.example.com",header:"",login:false,where:"Make a key only for this."}],keys:[
+      {id:"a",name:"COOLIFY_TOKEN",service:"coolify",url:"https://coolify.example.com",header:"",user:"",state:"works",folder:"",run:false,grants:[{folder:"C:\\\\work\\\\shop-app",use:"read"}]},
+      {id:"b",name:"STRIPE_TEST_KEY",service:"other",url:"",header:"",user:"",state:"",folder:"C:\\\\work\\\\a-very-long-folder-name-for-a-customer-project\\\\frontend",run:true,grants:[]}]})`,
     go: open("apikeys"),
   },
   {
     name: "api-keys-form",
-    before: `__reply.vault=()=>({t:"vault",broken:false,keys:[]})`,
+    before: `__reply.vault=()=>({t:"vault",broken:false,services:[{id:"coolify",label:"Coolify",name:"COOLIFY_TOKEN",url:"",example:"https://coolify.example.com",header:"",login:false,where:"In Coolify: Keys & Tokens > API tokens."},{id:"github",label:"GitHub",name:"GITHUB_TOKEN",url:"https://api.github.com",example:"https://api.github.com",header:"",login:false,where:"In GitHub: Settings > Developer settings > Fine-grained tokens."},{id:"other",label:"Another service",name:"MY_SERVICE_KEY",url:"",example:"https://api.example.com",header:"",login:false,where:"Make a key only for this."}],keys:[]})`,
     go: async p => {
       await p.ev(`openSettings("apikeys")`);
       await p.wait(400);
-      await p.ev(`[...document.querySelectorAll(".vk button")].find(b=>b.textContent==="Add Coolify").click()`);
+      for (const b of ["Add key", "GitHub"])
+        await p.ev(
+          `[...document.querySelectorAll(".vk button")].find(b=>b.textContent===${JSON.stringify(b)}).click()`,
+        );
     },
   },
   {
@@ -1468,25 +1475,40 @@ const SCENES = [
       await p.wait(400);
     },
   },
-  ...["ask", "form"].map(part => ({
-    name: "api-keys-setup-" + part,
-    before: `__reply.vault=()=>({t:"vault",broken:false,keys:[]})`,
+  ...[1, 2].map(many => ({
+    name: "api-keys-setup-" + many,
     go: async p => {
-      const a = {
-        id: "x",
-        by: 1,
-        use: "setup",
-        names: ["UMAMI_API_KEY"],
-        service: "other",
-        folder: "C:\\work\\shop-app",
+      const item = {
+        name: "UMAMI_API_KEY",
+        service: "umami",
+        label: "Umami",
+        where: "In Umami: your profile > Settings > API keys > Create key.",
+        example: "https://umami.example.com/api",
         address: "https://umami.example.com/api",
         header: "",
+        login: false,
+        user: "",
         run: false,
-        note: "Umami > Settings > API keys > Create key",
-        seconds: 100,
+        folder: "C:\\work\\shop-app",
+        test: "/websites",
+        note: "",
+        replace: false,
       };
-      if (part === "ask") await p.host({ t: "uiAgent", rid: 1, op: "keys-ask", args: a });
-      else await p.ev(`(vaultPrepare(${JSON.stringify(a)}),true)`);
+      const shop = {
+        ...item,
+        name: "SHOP_KEY",
+        label: "",
+        address: "https://api.example.com",
+        header: "X-Api-Key",
+        run: true,
+        note: "Shop admin > Integrations > New key",
+      };
+      await p.host({
+        t: "uiAgent",
+        rid: 1,
+        op: "keys-ask",
+        args: { id: "x", by: 1, use: "setup", names: [], items: [item, shop].slice(0, many), folder: item.folder },
+      });
       await p.wait(600);
     },
   })),
