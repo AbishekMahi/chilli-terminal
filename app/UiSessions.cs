@@ -25,6 +25,28 @@ partial class MainForm
         reconnecting;
     int lostCount;
     DateTime lostSince = DateTime.MinValue;
+    readonly ReloadLimit reloads = new ReloadLimit();
+    string reloadNote; // said once the loaded page has its tabs again
+    const string PageStuck =
+        "The part of Chilli that draws the window stops again and again. Close Chilli and open it again. Your sessions keep running.";
+
+    // ---------------- the page's process ended ----------------
+    // True = load the page again: the sessions are in the session host and come back by themselves. False = it ended too often.
+    bool PageGone()
+    {
+        uiAsk.MarkAllUnknown();
+        if (dirtyN > 0)
+            reloadNote = "The window had to be loaded again. Changes in the editor that were not saved are lost.";
+        dirtyN = 0;
+        if (!reloads.Allow(Environment.TickCount64))
+        {
+            CrashLog.Note("page engine: not loaded again, it ended too often");
+            quitOk = true; // a dead page cannot ask before the window closes
+            return false;
+        }
+        ready = restored = reconnecting = false;
+        return true;
+    }
 
     // ---------------- connecting ----------------
     // Called once the page is loaded: the session host sends its list, the page brings the saved tabs back.
@@ -216,6 +238,9 @@ partial class MainForm
             );
             reconnecting = false;
             TakePending();
+            if (reloadNote != null)
+                PostToast(reloadNote);
+            reloadNote = null;
         });
     }
 
@@ -241,8 +266,8 @@ partial class MainForm
                             fromCli.Add(id);
                         if (TextOrNull(s, "inst") is string instance)
                             instances[id] = instance;
+                        SetShell(id, s); // the number of an ended shell may belong to another program by now
                     }
-                    SetShell(id, s);
                 }
             using (var d = JsonDocument.Parse(SavedTabsJson()))
                 foreach (var tab in d.RootElement.EnumerateArray())
@@ -349,6 +374,7 @@ partial class MainForm
         UiSessionClosed(id);
         client?.Send('K', id, "");
         ForgetTranscript(id);
+        ForgetSid(id);
     }
 
     // In which sessions does Claude, or another known agent, run now? A shell where the user typed `claude` is then shown as a

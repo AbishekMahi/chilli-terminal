@@ -92,6 +92,12 @@ partial class MainForm
         Process.Start(p);
     }
 
+    void SayPageStuck()
+    {
+        if (!TestHidden)
+            MessageBox.Show(this, PageStuck, "Chilli");
+    }
+
     DialogResult AskDialog(CommonDialog d)
     {
         return TestHidden ? DialogResult.Cancel : d.ShowDialog(this);

@@ -556,9 +556,14 @@ function handle(m) {
       flushHold(t);
       t.replay = false;
       t.term.scrollToBottom();
+      if (t.overCode !== undefined) {
+        // it ended while no page showed it: now that the history is in, say so as for one that ends now
+        route({ t: "exit", id: t.id, code: t.overCode, quiet: true });
+        delete t.overCode;
+      }
       t.term.write("", () => {
         t._replaying = false;
-        checkAttention(t); // it may have been waiting for an answer all along
+        if (!t.ended) checkAttention(t); // it may have been waiting for an answer all along
       });
     }
     return;
@@ -578,16 +583,25 @@ function handle(m) {
 // first so the replayed history is not shown twice). Sessions it no longer has (the host had stopped) are started again
 // in the same tab and folder, the way Chilli restores tabs at start-up; Claude sessions resume their conversation.
 function onHostBack(list, saved) {
-  const alive = new Set(list.filter(s => s.alive).map(s => s.id));
+  const alive = new Set(list.filter(s => s.alive).map(s => s.id)),
+    over = new Map(list.filter(s => !s.alive).map(s => [s.id, s.code]));
   let again = 0,
     back = 0;
-  for (const s of list) if (!s.alive || !byId[s.id]) J({ t: "close", id: s.id });
-  for (const t of tabs) {
+  for (const s of list) if (!byId[s.id]) J({ t: "close", id: s.id });
+  for (const t of [...tabs]) {
     if (t.machine) continue;
-    if (alive.has(t.id))
+    // its end was not heard of: the host still has what it printed, so it is shown, not started again
+    const missed = over.has(t.id) && !t.ended;
+    if (missed && CFG.closeOnExit && over.get(t.id) === 0) {
+      closeTab(t);
+      continue;
+    }
+    if (missed) markOver(t, over.get(t.id));
+    const attach = alive.has(t.id) || missed;
+    if (attach)
       t.hq = null; // held output comes again with the history
     else flushHold(t, true);
-    if (alive.has(t.id)) {
+    if (attach) {
       try {
         t.term.reset();
       } catch (e) {
@@ -628,6 +642,11 @@ function onHostBack(list, saved) {
       : "Reconnected. Your sessions kept running.",
   );
 }
+// a session that ended without this page hearing of it; its history is on the way, the line about the end follows it
+function markOver(t, code) {
+  t.ended = true;
+  t.code = t.overCode = code;
+}
 function showReport(text) {
   const box = make("textarea", "report");
   box.readOnly = true;
@@ -665,18 +684,20 @@ function route(o) {
       // the window connects to sessions that kept running while the window was closed
       const list = (o.list || []).sort((a, b) => a.id - b.id);
       let any = false;
-      if (o.reconnect) {
+      // a page that was loaded again while reconnecting has no tabs yet: it takes the list like a new window
+      if (o.reconnect && tabs.length) {
         onHostBack(list, o.saved || []);
         break;
       }
       for (const s of list) {
         if (byId[s.id]) continue;
-        if (!s.alive) {
+        // one that ended well is not kept; one that failed, or every one without "closeOnExit", is shown with its output
+        if (!s.alive && CFG.closeOnExit && s.code === 0) {
           J({ t: "close", id: s.id });
           continue;
         }
         any = true;
-        newTab(s.kind, {
+        const t = newTab(s.kind, {
           id: s.id,
           cwd: isLocalDrivePath(s.cwd) ? s.cwd : "",
           name: s.name,
@@ -686,6 +707,7 @@ function route(o) {
           local: (o.saved || []).some(x => x.id === s.id && x.local === true),
           skipInfo: s.skip || (s.dirs && s.dirs.length) ? { skip: s.skip === true, dirs: s.dirs } : null,
         });
+        if (!s.alive) markOver(t, s.code);
       }
       if (!tabs.length && Array.isArray(o.saved) && o.saved.length) {
         // the session host was restarted (update, crash, reboot): reopen the saved tabs, Claude ones resume their conversation
@@ -740,7 +762,7 @@ function route(o) {
         t.asking = t.busy = false;
         if (window.agentEnded) agentEnded(t);
         t.term.write("\r\n\x1b[2m[process exited with code " + o.code + " - press Enter to close]\x1b[0m");
-        notify("exit", t, "Exit code " + o.code);
+        if (!o.quiet) notify("exit", t, "Exit code " + o.code);
       }
       break;
     }

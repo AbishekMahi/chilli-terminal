@@ -62,6 +62,7 @@ Send the text and `--enter` in one call. After an Enter, the next `send` waits u
 ## How wait and capture work
 
 - `wait --match TEXT` searches the saved output for plain text, not a pattern. Older output and the typed command itself count too. Add `--new-only` to look only at output that arrives after the wait starts.
+- At most 8 `wait` commands can run at once. One more is refused with `busy`.
 - `wait --idle N` returns after N seconds without output. A slow command that pauses can look finished.
 - `capture` gives the text a person would see, without colours. `--screen` returns only the visible rows, `--lines N` the newest N lines. Unusual terminal sequences are ignored, and older output is laid out at the current width.
 

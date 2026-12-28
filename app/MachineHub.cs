@@ -1311,6 +1311,7 @@ sealed class MachineHub : IDisposable
                         x.Ack(o.Length);
                 };
                 p.Exited += (x, code) => Ended(s, x, code);
+                p.Start();
                 if (p.HasPending)
                 {
                     string o = p.Take();

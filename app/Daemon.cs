@@ -50,8 +50,9 @@ sealed partial class SessionDaemon
                         LogRefused(why);
                 }
             }
-            catch
+            catch (Exception ex)
             {
+                CrashLog.Write("session host, window pipe", ex);
                 Thread.Sleep(RetryMs);
             }
     }
@@ -131,10 +132,17 @@ sealed partial class SessionDaemon
                 {
                     Handle((char)type, id, payload);
                 }
-                catch { } // one bad frame, or a session that is just ending
+                catch (Exception ex) // one bad frame, or a session that is just ending
+                {
+                    CrashLog.Write("session host, frame " + (char.IsAsciiLetter((char)type) ? (char)type : '?'), ex);
+                }
             }
         }
-        catch { } // the window ended
+        catch (IOException) { } // the window ended
+        catch (Exception ex)
+        {
+            CrashLog.Write("session host, serving the window", ex);
+        }
         finally
         {
             hasClient = false;
@@ -311,25 +319,31 @@ sealed partial class SessionDaemon
         s.Pty = new Pty(s.Id, command, s.Cwd, s.Cols, s.Rows, env);
         s.Pty.HasOutput += _ => OnOutput(s);
         s.Pty.Exited += (_, code) => OnExit(s, code);
+        s.Pty.Start();
     }
 
     // the history first, then the window gets everything new
     void Attach(Session s, byte[] payload)
     {
         (int cols, int rows) = SizeOf(payload);
-        byte[] history;
-        lock (s.Lock)
+        lock (s.Out) // live output of this session waits until its history is through; other sessions run on
         {
-            history = s.History.Copy();
-            s.Attached = true;
+            byte[] history;
+            lock (s.Lock)
+            {
+                history = s.History.Copy();
+                s.Attached = true;
+                // what a page before this one did not confirm will never be confirmed, and reading must not wait for it
+                s.Pty?.Ack((int)Math.Min(int.MaxValue, s.Pty.Inflight));
+            }
+            for (int at = 0; at < history.Length; )
+            {
+                int length = SessionHistory.PieceLength(history, at, ReplayBytes);
+                Send('Y', s.Id, history.AsSpan(at, length));
+                at += length;
+            }
+            Send('Z', s.Id, default);
         }
-        for (int at = 0; at < history.Length; )
-        {
-            int length = SessionHistory.PieceLength(history, at, ReplayBytes);
-            Send('Y', s.Id, history.AsSpan(at, length));
-            at += length;
-        }
-        Send('Z', s.Id, default);
         s.Cols = cols;
         s.Rows = rows;
         if (s.Alive && s.Pty != null)
@@ -360,23 +374,26 @@ sealed partial class SessionDaemon
     // ---------------- from the terminals (their reader threads) ----------------
     void OnOutput(Session s)
     {
-        string text = s.Pty.Take();
-        if (text.Length == 0)
-            return;
-        Interlocked.Increment(ref worked);
-        var buffer = ArrayPool<byte>.Shared.Rent(Encoding.UTF8.GetMaxByteCount(text.Length));
-        try
+        lock (s.Out)
         {
-            var utf8 = buffer.AsSpan(0, Encoding.UTF8.GetBytes(text, buffer));
-            s.AddOutput(utf8, text.Length, out bool attached);
-            if (attached && hasClient)
-                Send('O', s.Id, utf8);
-            else
-                s.Pty.Ack(text.Length);
-        }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(buffer);
+            string text = s.Pty.Take();
+            if (text.Length == 0)
+                return;
+            Interlocked.Increment(ref worked);
+            var buffer = ArrayPool<byte>.Shared.Rent(Encoding.UTF8.GetMaxByteCount(text.Length));
+            try
+            {
+                var utf8 = buffer.AsSpan(0, Encoding.UTF8.GetBytes(text, buffer));
+                s.AddOutput(utf8, text.Length, out bool attached);
+                if (attached && hasClient)
+                    Send('O', s.Id, utf8);
+                else
+                    s.Pty.Ack(text.Length);
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(buffer);
+            }
         }
     }
 
@@ -387,10 +404,13 @@ sealed partial class SessionDaemon
             OnOutput(s);
         }
         catch { }
-        s.Alive = false;
-        s.ExitCode = code;
-        if (hasClient)
-            SendJson('E', s.Id, new { code });
+        lock (s.Out) // not in the middle of a replay
+        {
+            s.ExitCode = code;
+            s.Alive = false;
+            if (hasClient)
+                SendJson('E', s.Id, new { code });
+        }
         try
         {
             s.Pty.Dispose();

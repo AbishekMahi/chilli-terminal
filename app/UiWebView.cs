@@ -82,6 +82,22 @@ partial class MainForm
         {
             uiAsk.MarkAllUnknown();
             CrashLog.Note("page engine: " + e.ProcessFailedKind + ", " + e.Reason + ", exit code " + e.ExitCode);
+            var kind = e.ProcessFailedKind;
+            if (kind == CoreWebView2ProcessFailedKind.RenderProcessExited)
+                OnUi(() =>
+                {
+                    if (PageGone())
+                        core.Reload();
+                    else
+                        SayPageStuck();
+                });
+            else if (kind == CoreWebView2ProcessFailedKind.BrowserProcessExited)
+                OnUi(() => // the whole engine is gone: this window cannot draw a page again
+                {
+                    dirtyN = 0;
+                    quitOk = true;
+                    SayPageStuck();
+                });
         };
         // the frame of the viewer shows the one file that was opened; a link in a PDF goes to the browser
         core.FrameNavigationStarting += (s, e) =>

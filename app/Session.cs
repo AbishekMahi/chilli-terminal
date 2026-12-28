@@ -25,6 +25,9 @@ sealed class Session
     public int Cols = 120,
         Rows = 30;
 
+    // held while output is stored and sent, and while the history is replayed: the window gets everything once and in order.
+    // Taken before Lock, never while Lock is held.
+    public readonly object Out = new object();
     public readonly object Lock = new object(); // guards the fields below
     public readonly SessionHistory History = new SessionHistory();
     public long OutTotal; // characters of output so far

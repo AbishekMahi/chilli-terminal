@@ -58,7 +58,11 @@ sealed class DaemonClient
                     return client;
                 }
             }
-            catch { } // not there yet
+            catch (TimeoutException) { } // not there yet
+            catch (Exception ex)
+            {
+                CrashLog.Write("connect to the session host", ex);
+            }
             p.Dispose();
             Thread.Sleep(RetryMs);
         }

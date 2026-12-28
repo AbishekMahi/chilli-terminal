@@ -308,7 +308,7 @@ The profile comes from CHILLI_PROFILE (same as the app). The CLI never starts Ch
                 break;
             case PipeCall.Fail.Busy:
                 err = "host_busy";
-                errMsg = "the session host is busy with 4 other command-line requests: try again shortly";
+                errMsg = "the session host is busy with other command-line requests: try again shortly";
                 break;
             case PipeCall.Fail.NotMine:
             case PipeCall.Fail.Untrusted:

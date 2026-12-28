@@ -115,7 +115,6 @@ sealed class Pty : IDisposable
         }
         ProcessId = pid;
         io = new FileStream(new SafeFileHandle((IntPtr)master, true), FileAccess.ReadWrite, 0, false);
-        new Thread(ReadLoop, SmallStack) { IsBackground = true, Name = "pty-read-" + id }.Start();
         if (err[0] >= 0)
             new Thread(() =>
             {
@@ -141,6 +140,13 @@ sealed class Pty : IDisposable
                 IsBackground = true,
                 Name = "pty-err-" + id,
             }.Start();
+    }
+
+    // Once, after HasOutput and Exited are listened to: output and an early end are not reported a second time.
+    public void Start()
+    {
+        int pid = ProcessId;
+        new Thread(ReadLoop, SmallStack) { IsBackground = true, Name = "pty-read-" + Id }.Start();
         new Thread(
             () =>
             {
@@ -156,7 +162,7 @@ sealed class Pty : IDisposable
         )
         {
             IsBackground = true,
-            Name = "pty-wait-" + id,
+            Name = "pty-wait-" + Id,
         }.Start();
     }
 
@@ -251,9 +257,16 @@ sealed class Pty : IDisposable
         }
     }
 
+    // never below zero: an ack can still come from a page that is gone, for output that was already written off
     public void Ack(int n)
     {
-        if (Interlocked.Add(ref inflight, -n) <= MaxInflight)
+        long now, left;
+        do
+        {
+            now = Interlocked.Read(ref inflight);
+            left = Math.Max(0, now - n);
+        } while (Interlocked.CompareExchange(ref inflight, left, now) != now);
+        if (left <= MaxInflight)
             room.Set();
     }
 

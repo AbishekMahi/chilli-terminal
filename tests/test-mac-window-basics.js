@@ -17,7 +17,10 @@ if (process.platform !== "darwin" || !app) {
 const root = fs.realpathSync(fs.mkdtempSync("/tmp/cm-")),
   drive = path.join(root, "drive"),
   work = path.join(root, "work");
-for (const d of [drive, work]) fs.mkdirSync(d);
+const roaming = path.join(root, "data", "roaming");
+for (const d of [drive, work, roaming]) fs.mkdirSync(d, { recursive: true });
+// no real Claude: a Claude tab of this test starts a program that does nothing
+fs.writeFileSync(path.join(roaming, "config.json"), JSON.stringify({ claude: { command: "/usr/bin/true" } }));
 // nothing of a Chilli that the test is started from
 const env = {
   ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("CHILLI_"))),
@@ -57,12 +60,14 @@ async function until(js, ms = 20000) {
   }
   return null;
 }
-const errors = () => {
-  const f = path.join(root, "data", "local", "logs", "errors.log");
-  return fs.existsSync(f) ? fs.readFileSync(f, "utf8") : "";
+const SCREEN =
+  "(()=>{const b=active.term.buffer.active;let s='';for(let i=0;i<b.length;i++)s+=b.getLine(i).translateToString(true)+'\\n';return s})()";
+const type = (id, line) => ev(`(post('I'+${id}+'\\n'+${JSON.stringify(line + "\r")}),1)`);
+const sids = () => {
+  const f = path.join(roaming, "sids.json");
+  return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) : {};
 };
-
-async function main() {
+async function start() {
   win = cp.spawn(path.join(app, "Contents/MacOS/Chilli"), ["--cwd", work], {
     env,
     stdio: "inherit",
@@ -70,6 +75,27 @@ async function main() {
   });
   if (!(await until("tabs.length&&active&&active.id", 60000))) throw new Error("the window did not start");
   await sleep(2000);
+}
+async function stop() {
+  if (!win || win.exitCode !== null) return;
+  const ended = new Promise(r => win.once("exit", r));
+  await ev("CLOSE").catch(() => {});
+  await Promise.race([ended, sleep(8000)]);
+  if (win.exitCode === null) win.kill();
+}
+const errors = () => {
+  const f = path.join(root, "data", "local", "logs", "errors.log");
+  return fs.existsSync(f) ? fs.readFileSync(f, "utf8") : "";
+};
+
+const end = async () => {
+  const pid = await ev("WEBPID");
+  await ev("(window.before=1,1)");
+  process.kill(pid, "SIGKILL");
+};
+const back = () => until("!window.before&&tabs.length&&active&&active.id", 20000);
+async function main() {
+  await start();
 
   // ---- a text field has Undo, which macOS only offers through the menu bar ----
   await ev(
@@ -119,23 +145,106 @@ async function main() {
   await sleep(1000);
   ok("an error of the page is logged with its place", /page: TypeError\n\s+keys\.js:\d+:\d+/.test(errors()), errors());
 
+  // ---- a page loaded again while much output was not confirmed: the terminal goes on ----
+  await ev("(active.term.write=()=>{},1)"); // this page confirms nothing any more
+  await type("active.id", "head -c 1500000 /dev/zero | tr '\\0' a; echo; echo END-$((1+1))");
+  await sleep(2500);
+  await end();
+  await back();
+  ok(
+    "after the page was loaded again the output goes on",
+    await until(SCREEN + ".includes('END-2')"),
+    (await ev(SCREEN)).slice(-200),
+  );
+
+  // ---- the id of a conversation goes with its tab ----
+  const first = await ev("active.id");
+  const claude = await ev("newTab('claude').id");
+  for (let i = 0; i < 50 && !sids()[claude]; i++) await sleep(200);
+  ok("a Claude tab has a conversation id", !!sids()[claude], sids());
+  await ev(`(closeTab(byId[${claude}]),1)`);
+  await sleep(1000);
+  ok("closing it forgets the id", !sids()[claude], sids());
+
+  // ---- tabs that cannot be saved ----
+  const saved = path.join(roaming, "tabs.json");
+  fs.rmSync(saved, { force: true });
+  fs.mkdirSync(path.join(saved, "in-the-way"), { recursive: true });
+  await ev(`(J({t:'savetabs',list:[{id:${first},kind:'shell',cwd:'',name:'other'}]}),1)`);
+  ok(
+    "it says that the tabs were not saved",
+    await until("/Could not save your open tabs/.test($('#toast').textContent)", 5000),
+  );
+  ok("and logs it", /save tabs: /.test(errors()), errors());
+  fs.rmSync(saved, { recursive: true });
+
+  // ---- sessions that end while no window is open ----
+  const failed = await ev("newTab('shell').id"),
+    fine = await ev("newTab('shell').id");
+  await sleep(2000);
+  await type(failed, "echo GONE-$((40+2)); sleep 3; exit 3");
+  await type(fine, "sleep 3; exit 0");
+  await sleep(500);
+  await stop();
+  await sleep(5000);
+  await start();
+  ok(
+    "one that failed has its tab, marked as ended",
+    await until(`byId[${failed}]&&byId[${failed}].ended&&byId[${failed}].code===3`),
+  );
+  await ev(`(activate(byId[${failed}]),1)`);
+  ok(
+    "with what it printed and its end",
+    await until(`(s=>s.includes('GONE-42')&&s.includes('exited with code 3'))(${SCREEN})`, 5000),
+    await ev(SCREEN),
+  );
+  // (its number may be the one of the tab that this start opens for --cwd)
+  ok(
+    "one that ended well is gone",
+    await ev(`!tabs.some(t=>t.ended&&t.id!==${failed})`),
+    await ev("tabs.map(t=>[t.id,t.ended,t.code])"),
+  );
+
+  // ---- the same when the window only lost the host for a while ----
+  const lost = await ev("newTab('shell').id");
+  await sleep(1500);
+  // it lives on in the host here, so it must not draw its prompt again over the line that the test looks for
+  await type(lost, "sleep 600");
+  await sleep(500);
+  await ev(
+    `(route({t:'sessions',reconnect:true,saved:[],list:tabs.map(t=>({id:t.id,alive:t.id!==${lost}&&!t.ended,code:t.id===${lost}?7:3}))}),1)`,
+  );
+  ok("its end is shown and it is not started again", await until(`byId[${lost}].ended&&byId[${lost}].code===7`, 5000));
+  await ev(`(activate(byId[${lost}]),1)`);
+  ok("with the line about the end", await until(SCREEN + ".includes('exited with code 7')", 5000), await ev(SCREEN));
+  await ev(`(closeTab(byId[${lost}]),closeTab(byId[${failed}]),activate(byId[${first}]),1)`);
+  await sleep(1000);
+
   // ---- the page's own process ends ----
-  const pid = await ev("WEBPID");
-  await ev("(window.before=1,1)");
-  process.kill(pid, "SIGKILL");
-  ok("the page comes back with its session", await until("!window.before&&tabs.length&&active&&active.id"));
+  await ev("(J({t:'dirty',n:1}),1)");
+  await end();
+  ok("the page comes back with its session", await back());
   ok("and it is logged", /page engine: ended/.test(errors()), errors());
+  ok(
+    "lost editor changes are said",
+    await until("/not saved are lost/.test($('#toast').textContent)", 5000),
+    await ev("$('#toast').textContent"),
+  );
+  for (let i = 0; i < 2; i++) {
+    await sleep(1500);
+    await end();
+    await back();
+  }
+  await sleep(1500);
+  await end();
+  await sleep(4000);
+  ok("a page that ends again and again is not loaded for ever", /not loaded again/.test(errors()), errors());
 }
 
 main()
   .catch(e => ok("the test ran to its end", false, String(e.stack || e)))
   .finally(async () => {
-    if (win && win.exitCode === null) {
-      const ended = new Promise(r => win.once("exit", r));
-      await ev("CLOSE").catch(() => {});
-      await Promise.race([ended, sleep(8000)]);
-      if (win.exitCode === null) win.kill();
-    }
+    await stop();
     // the session host of this test, and nothing else: it runs from the build under test or from a copy in the data of this test
     for (const place of [app + "/Contents/MacOS/Chilli", path.join(root, "data") + "/.*/Chilli"]) {
       const found = cp.spawnSync("pgrep", ["-f", place + " --daemon"], { windowsHide: true }).stdout.toString();

@@ -1172,6 +1172,13 @@ All take --json and --out FILE. Exit codes: 0 ok, 1 error, 2 timeout, 3 refused.
 Version Unreleased
 
 - Open with Chilli on a Mac: right-click a folder in Finder and choose "Open with Chilli" (under Services). It opens a shell in that folder, also when Chilli is closed.
+- Busy sessions do not get stuck: a terminal could stop showing output for good after the window's page had to load again. Output while a tab comes back stays in order, and the first output of a new session is no longer missed.
+- A session that failed while the window was closed keeps its tab and its last output, marked as ended.
+- After a crash of the page: the window loads again by itself and says when unsaved changes in the editor were lost.
+- Tabs: Chilli says when your open tabs cannot be saved. A new tab can no longer pick up the Claude conversation of a closed one.
+- chilli-cli wait: waiting no longer holds up other commands. At most 8 can wait at once.
+- Problem report: more of Chilli's own errors are in it, also those of the part that keeps your sessions running.
+- Mac, chilli-cli: a command could rarely end without an answer.
 - Settings file: a config.json with a comma too many, which many editors leave behind, works. It used to be refused.
 - Mac, chilli-cli: it says at once that Chilli is not running. It used to wait and report a timeout.
 - Closing with the keyboard: Cmd+W (Ctrl+Shift+W) closes Settings, Help or the command list when one is open, and never the session behind it.
