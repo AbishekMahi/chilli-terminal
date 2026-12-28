@@ -417,7 +417,7 @@ function addGl(t) {
 const glShown = () => {
   if (CFG.engine && CFG.engine.renderer === "webgl") for (const t of tabs) if (t.el.classList.contains("on")) addGl(t);
 };
-// A window out of sight draws nothing: without surfaces it needs about 130 MB less. They come back before it is seen again.
+// A window out of sight draws nothing: without surfaces it needs about 80 MB less. They come back before it is seen again.
 document.addEventListener("visibilitychange", () => {
   clearTimeout(glRestTimer);
   if (document.hidden) {
