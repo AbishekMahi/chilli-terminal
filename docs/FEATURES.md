@@ -4,7 +4,7 @@ Every feature of Chilli 1.6.0 (Chilli Terminal): what it is, how to use it, its 
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
-129 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
+130 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
 
 ## Contents
 
@@ -14,7 +14,7 @@ Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-fe
 - [Splits](#splits) (8)
 - [Tab strip & layout](#tab-strip--layout) (7)
 - [Search & palette](#search--palette) (4)
-- [Terminal](#terminal) (18)
+- [Terminal](#terminal) (19)
 - [Safety & privacy](#safety--privacy) (13)
 - [Settings](#settings) (5)
 - [Shortcuts](#shortcuts) (2)
@@ -1346,6 +1346,18 @@ How to use:
 **Where:** Settings > Terminal  
 **Setting:** `cursor.style`, `cursor.blink`, `scrollback`, `closeOnExit`  
 **Help link:** `help:terminal-options`
+
+### Icons in styled prompts
+
+Prompts such as Oh My Posh, Starship and Powerlevel10k show their icons without installing a Nerd Font. Your letters stay in your own font.
+
+How to use:
+
+1. Nothing to do. The symbols come with Chilli (Symbols Nerd Font) and are used only where your font has none.
+2. A session without such a symbol never loads them.
+
+**Where:** Every terminal  
+**Help link:** `help:prompt-symbols`
 
 ### Themes and accent colour
 

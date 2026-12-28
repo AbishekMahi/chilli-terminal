@@ -1,5 +1,6 @@
 // Settings > System: the page itself (ui-agent.js and watcher-ui.js add their rows to it) and "Open with Chilli": on
-// Windows the switch for the right-click menu of Explorer, on a Mac where the entry of Finder is found and switched.
+// Windows the switch for the right-click menu of Explorer, on a Mac where the entry of Finder is found and switched,
+// and there also "Default terminal".
 (function () {
   "use strict";
   let on = null; // null = the window was not asked yet
@@ -17,6 +18,51 @@
   window.onShellMenu = o => {
     on = !!o.on;
     if (window.settingsRefresh) settingsRefresh();
+  };
+  let term = null; // Mac: what the program said about the default terminal
+  window.onDefaultTerminal = o => {
+    term = o;
+    if (window.settingsRefresh) settingsRefresh();
+  };
+  const defaultTerminal = w => {
+    if (term === null) J({ t: "defTerm", do: "state" });
+    if (term && term.state === "unavailable") return;
+    const r = el("div", "sr"),
+      t = el("div", "stx"),
+      yes = term && term.state === "yes";
+    const now = !term
+      ? "Looking…"
+      : yes
+        ? "Chilli is the default terminal."
+        : term.state === "part"
+          ? "Chilli opens only some of these now."
+          : "Another app opens these now.";
+    t.append(
+      el("b", "", "Default terminal"),
+      el(
+        "small",
+        "",
+        now +
+          " This is for .command and .tool files, programs without a file ending, and ssh links. Chilli asks before it runs or connects.",
+      ),
+    );
+    r.append(t);
+    const action = (label, what) => {
+      const b = el("button", "pill", label);
+      b.onclick = () => J({ t: "defTerm", do: what });
+      r.append(b);
+    };
+    if (term && !yes) action("Make Chilli the default", "make");
+    if (term && term.state !== "no") action("Go back to " + term.before, "back");
+    w.append(el("h3", "", "Terminal of this Mac"), r);
+    if (term && term.error) w.append(el("p", "note", "macOS did not change it: " + term.error));
+    w.append(
+      el(
+        "p",
+        "note",
+        "Programs that call Apple's Terminal by name, such as some installers and editors, still open that one. Shell scripts (.sh) keep opening in your editor.",
+      ),
+    );
   };
   // macOS keeps the switch of a service in System Settings and lets no app read or set it: say where, offer no switch
   const finder = () => {
@@ -40,6 +86,7 @@
         "To turn it off or on: System Settings > Keyboard > Keyboard Shortcuts > Services > Files and Folders.",
       ),
     );
+    defaultTerminal(w);
     return w;
   };
   if (Os.mac) {

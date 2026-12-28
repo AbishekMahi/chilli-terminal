@@ -198,6 +198,9 @@ partial class MainForm
                     SetShellMenu(IsTrue(r, "on"));
                 Post("{\"t\":\"shellmenu\",\"on\":" + (ShellMenuOn() ? "true" : "false") + "}");
                 break;
+            case "defTerm":
+                OnDefaultTerminal(r);
+                break;
             case "update":
                 OnUpdate(r);
                 break;
@@ -408,6 +411,9 @@ partial class MainForm
                 break;
         }
     }
+
+    // Mac: Settings > System > Default terminal (app-mac/MacDefault.cs)
+    partial void OnDefaultTerminal(JsonElement r);
 
     void SetTheme(string background, bool dark, bool system)
     {

@@ -251,6 +251,23 @@
         );
   };
   const list = l => l.map(say).filter(Boolean);
+  // features that only a Mac has
+  const ADD = [
+    {
+      id: "default-terminal",
+      cat: "settings",
+      name: "Default terminal",
+      what: "Opens .command and .tool files, programs without a file ending and ssh:// links in Chilli. It asks before it runs or connects.",
+      how: [
+        'Settings > System > "Make Chilli the default". "Go back to …" gives them to the app that had them before.',
+        "Downloaded files are not run by Chilli: read them, then run them yourself in a session.",
+        "Programs that call Apple's Terminal by name still open that one. Shell scripts (.sh) keep opening in your editor.",
+      ],
+      where: "Settings > System",
+      settings: [["system", ""]],
+      tryIt: { k: "settings", sec: "system", row: "" },
+    },
+  ];
   function apply(H) {
     for (let i = H.ENTRIES.length; i--;) {
       const e = H.ENTRIES[i];
@@ -270,6 +287,7 @@
       r[0] = r[0] === "Ctrl+V" ? "⌘V" : say(r[0]);
       r[1] = say(r[1]);
     }
+    H.ENTRIES.push(...ADD);
     H.FIXED_KEYS.push(...FIXED);
     for (const w of H.WHATS_NEW) w.items = list(w.items);
     for (const t of H.TOUR) {

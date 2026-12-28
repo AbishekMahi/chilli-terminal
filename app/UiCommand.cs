@@ -43,6 +43,7 @@ partial class MainForm
         string extras = LauncherExtrasFor(r, id, out bool skip, out List<string> dirs),
             sid = null;
         string command = AgentCommand(r, id) ?? BuildCommand(Str(r, "kind"), Str(r, "cmd"), args, out sid, extras, id);
+        HandedCommand(r, id, ref command);
         if (sid != null)
             SetSid(id, sid);
         if (!Os.Mac)
@@ -95,6 +96,9 @@ partial class MainForm
         if (firstMessage != null)
             QueueFirstMessage(id, firstMessage);
     }
+
+    // Mac: a file or ssh link that the user said yes to (app-mac/MacDefault.cs)
+    partial void HandedCommand(JsonElement r, int id, ref string command);
 
     // The first message is typed once Claude runs; it never goes on a command line. Returns it, and leaves the options in args.
     string TakeFirstMessage(ref string args)

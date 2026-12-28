@@ -7,6 +7,8 @@ What changed for you in each version, newest first. Versions before 1.6.0 were n
 - **Open with Chilli on a Mac:** right-click a folder in Finder and choose "Open with Chilli" (under Services). It opens a shell in that folder, also when Chilli is closed.
 - **Windows, installed apps:** after a repair, Windows shows the plain version number. A quiet uninstall always refuses while sessions run.
 - **Updates are ready when you are:** a new version is downloaded and checked in the background, and one click on **Restart to update** installs it. Your sessions keep running. Nothing is downloaded on a metered connection, and Settings > Updates has the switch.
+- **Mac, default terminal:** Chilli can open script files, programs without a file ending and `ssh://` links (Settings > System). It asks before it runs or connects, never runs a downloaded file, and can give everything back.
+- **Icons in styled prompts** (Oh My Posh, Starship, Powerlevel10k) show without installing a special font.
 - **This computer in the memory panel:** processor, memory, swap, local disks and battery, and how much processor each session uses.
 - **Low memory:** one notice when the computer is nearly out of memory, naming the session that uses the most. The switch is in Settings > Notifications.
 - **`chilli-cli system`** gives agents and scripts the same numbers, with its own switch under Agent access. **`chilli-cli info`** prints a card about this computer.

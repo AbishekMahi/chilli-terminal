@@ -1,5 +1,6 @@
 #if TESTDRIVE
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -128,6 +129,29 @@ partial class MainForm
                                 det = MacNative.Ask(web.Handle, "_windowOcclusionDetectionEnabled"),
                             }
                         );
+                    // as macOS hands over a file or a link; the question that is open; and its answer
+                    else if (js.StartsWith("OPEN "))
+                    {
+                        using (var u = new NSUrl(js.Substring(5).Trim()))
+                            NSApplication.SharedApplication.Delegate.OpenUrls(NSApplication.SharedApplication, new[] { u });
+                        r = "true";
+                    }
+                    else if (js.StartsWith("ASKED"))
+                        r = JsonSerializer.Serialize(
+                            asked == null
+                                ? null
+                                : new
+                                {
+                                    title = asked.Title,
+                                    text = asked.Text,
+                                    yes = asked.Yes,
+                                }
+                        );
+                    else if (js.StartsWith("REPLY "))
+                    {
+                        Reply(js.Substring(6).Trim() == "yes");
+                        r = "true";
+                    }
                     // as a click on the item in the menu bar
                     else if (js.StartsWith("MENU "))
                     {
@@ -161,14 +185,13 @@ partial class MainForm
                         return;
                     }
                     else
-                        r =
-                            (
-                                await web.EvaluateJavaScriptAsync(
-                                    "(()=>{try{return JSON.stringify(("
-                                        + js
-                                        + "\n)??null)}catch(e){return JSON.stringify({error:String(e)})}})()"
-                                )
-                            )?.ToString() ?? "null";
+                        r = (
+                            await web.EvaluateJavaScriptAsync(
+                                "(()=>{try{return JSON.stringify(("
+                                    + js
+                                    + "\n)??null)}catch(e){return JSON.stringify({error:String(e)})}})()"
+                            )
+                        )?.ToString() ?? "null";
                 }
                 catch (Exception ex)
                 {
@@ -205,6 +228,30 @@ partial class MainForm
             once.Start();
         }
     }
+}
+
+// For tests only: a stand-in for the default apps of macOS, in a file of the test profile. A test build has no other one,
+// so it can never change which app opens what on this Mac.
+sealed class TestDefaultApps : IDefaultApps
+{
+    readonly string file = Path.Combine(Profile.RoamingDir, "test-default-apps.json");
+
+    System.Collections.Generic.Dictionary<string, string> All() =>
+        File.Exists(file)
+            ? JsonSerializer.Deserialize<System.Collections.Generic.Dictionary<string, string>>(File.ReadAllText(file))
+            : new System.Collections.Generic.Dictionary<string, string>();
+
+    public string Get(string what) => All().GetValueOrDefault(what) ?? DefaultTerminal.Terminal;
+
+    public Task<string> Set(string what, string app)
+    {
+        var all = All();
+        all[what] = app;
+        File.WriteAllText(file, JsonSerializer.Serialize(all));
+        return Task.FromResult<string>(null);
+    }
+
+    public string Name(string app) => app == DefaultTerminal.Terminal ? "Terminal" : app;
 }
 
 // For tests only: with CHILLI_TEST_UPDATES=<folder> and a test profile, the releases come from that folder instead of GitHub:

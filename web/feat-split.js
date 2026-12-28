@@ -72,7 +72,7 @@
   // from chilli.cmd
   const route0 = window.route;
   window.route = function (o) {
-    if (o && o.t === "newTab") {
+    if (o && o.t === "newTab" && !o.handed) {
       if (o.initial && tabs.length) return;
       openNew(o.kind === "claude" ? "claude" : "shell", { cwd: o.cwd, name: o.name, args: o.args }, o.split);
       return;

@@ -23,6 +23,19 @@
         font-weight: 100 900;
         font-display: swap;
       }
+      /* Symbols Nerd Font Mono (THIRD-PARTY-NOTICES.md), only for the private-use characters. The icons are drawn a
+         full em wide, a terminal cell is 0.6 em; the powerline shapes are made for a cell already. */
+      @font-face {
+        font-family: "Chilli Symbols";
+        src: url("lib/ui/nerd-symbols.woff2") format("woff2");
+        unicode-range: U+E000-E09F, U+E0D8-F8FF, U+F0000-F1AFF;
+        size-adjust: 60%;
+      }
+      @font-face {
+        font-family: "Chilli Symbols";
+        src: url("lib/ui/nerd-symbols.woff2") format("woff2");
+        unicode-range: U+E0A0-E0D7;
+      }
       :root {
         --sw: 250px;
         --ew: 250px;
