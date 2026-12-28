@@ -886,7 +886,8 @@ function page(opts) {
     const hostBack = source.dense(fnSrc("onHostBack"));
     ok(
       "hold: onHostBack never acknowledges held output (alive: dropped quietly; restarted: flushHold(t,true))",
-      /alive\.has\((\w+)\.id\)\)\1\.hq=null;else flushHold\(\1,true\)/.test(hostBack) && !/dropHold/.test(hostBack),
+      /attach=alive\.has\((\w+)\.id\)\|\|missed;if\(attach\)\1\.hq=null;else flushHold\(\1,true\)/.test(hostBack) &&
+        !/dropHold/.test(hostBack),
     );
     sb.closeTab(h);
   }

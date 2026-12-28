@@ -85,6 +85,7 @@ static class Program
                 return 0;
             MacHostCopy.WindowExe = MacHostCopy.WindowFrom(args, MacNative.PathOf(Environment.ProcessId));
             CleanEnvironment();
+            AppDomain.CurrentDomain.UnhandledException += (s, e) => CrashLog.Write("session host", e.ExceptionObject as Exception);
             ProgPath.LeaveStartFolder();
             var trim = new System.Threading.Timer(
                 _ => GC.Collect(2, GCCollectionMode.Forced, true, true),

@@ -20,7 +20,8 @@ sealed partial class SessionDaemon
     public const int CliMaxRequest = 256 * 1024,
         CliMaxSend = 64 * 1024,
         CliIdBase = 1000000; // also in MainForm.PvKeyed
-    const int CliConnections = 4,
+    const int CliConnections = 4, // calls read or answered at once
+        MaxWaits = 8, // "wait" calls running beside them
         CliReadMs = 10000,
         FenceMs = 500,
         FenceCols = 120, // at least: a narrow pane would break a question into pieces that are not recognised
@@ -34,6 +35,7 @@ sealed partial class SessionDaemon
     int cliNext = CliIdBase; // number of the next session started here; under lock(sessions), never used twice
     readonly HashSet<int> cliReserved = new HashSet<int>(); // numbers whose session is just starting; under lock(sessions)
     readonly Queue<DateTime> kills = new Queue<DateTime>();
+    int waiting; // "wait" calls running now
     static readonly DateTime started = DateTime.UtcNow;
 
     // ---------------- the pipe ----------------
@@ -96,9 +98,10 @@ sealed partial class SessionDaemon
         return NamedPipeServerStreamAcl.Create(
             Profile.CliPipe,
             PipeDirection.InOut,
-            CliConnections,
+            CliConnections + MaxWaits,
             PipeTransmissionMode.Byte,
-            firstInstance ? PipeOptions.FirstPipeInstance : PipeOptions.None,
+            // asynchronous: while a "wait" runs, a read is pending that tells when the caller is gone
+            PipeOptions.Asynchronous | (firstInstance ? PipeOptions.FirstPipeInstance : PipeOptions.None),
             0,
             0,
             rules
@@ -110,24 +113,99 @@ sealed partial class SessionDaemon
         while (true)
             try
             {
-                using (var pipe = ready ?? CliServer())
+                var pipe = ready ?? CliServer();
+                ready = null;
+                try
                 {
-                    ready = null;
                     pipe.WaitForConnection();
-                    var answer = Encoding.UTF8.GetBytes(CliAnswer(ReadLine(pipe, CliMaxRequest, CliReadMs)) + "\n");
-                    pipe.Write(answer, 0, answer.Length);
-                    pipe.Flush();
-                    try
-                    {
-                        pipe.WaitForPipeDrain();
-                    }
-                    catch { } // it did not wait for the answer
                 }
+                catch
+                {
+                    pipe.Dispose();
+                    throw;
+                }
+                CliConnection(pipe);
             }
             catch
             {
                 Thread.Sleep(RetryMs);
             }
+    }
+
+    // Reads one request and answers it, then closes the pipe. A "wait" can take an hour: it runs on a thread of its own, so
+    // it never keeps the next call out, and only so many run at once.
+    void CliConnection(NamedPipeServerStream pipe)
+    {
+        bool handedOver = false;
+        try
+        {
+            string line = ReadLine(pipe, CliMaxRequest, CliReadMs);
+            if (!IsWait(line))
+                CliReply(pipe, CliAnswer(line, null));
+            else if (Interlocked.Increment(ref waiting) > MaxWaits)
+            {
+                Interlocked.Decrement(ref waiting);
+                CliReply(pipe, Err("busy", MaxWaits + " \"wait\" calls are running already: end one or try again later"));
+            }
+            else
+            {
+                new Thread(() =>
+                {
+                    try
+                    {
+                        using (pipe)
+                            CliReply(pipe, CliAnswer(line, CallerGone(pipe)));
+                    }
+                    catch { } // the caller is gone
+                    finally
+                    {
+                        Interlocked.Decrement(ref waiting);
+                    }
+                })
+                {
+                    IsBackground = true,
+                    Name = "cli-wait",
+                }.Start();
+                handedOver = true;
+            }
+        }
+        finally
+        {
+            if (!handedOver)
+                pipe.Dispose();
+        }
+    }
+
+    static void CliReply(NamedPipeServerStream pipe, string text)
+    {
+        var answer = Encoding.UTF8.GetBytes(text + "\n");
+        pipe.Write(answer, 0, answer.Length);
+        pipe.Flush();
+        try
+        {
+            pipe.WaitForPipeDrain();
+        }
+        catch { } // it did not wait for the answer
+    }
+
+    static bool IsWait(string line)
+    {
+        try
+        {
+            var r = JsonSerializer.Deserialize<JsonElement>(line ?? "");
+            return r.ValueKind == JsonValueKind.Object && Str(r, "op") == "wait";
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    // a caller sends nothing after its request, so a read that ends without data means that it has closed the pipe
+    static Func<bool> CallerGone(Stream pipe)
+    {
+        var read = pipe.ReadAsync(new byte[1], 0, 1);
+        return () => read.IsCompleted && (!read.IsCompletedSuccessfully || read.Result == 0);
     }
 
     static string ReadLine(Stream stream, int max, int timeoutMs)
@@ -153,13 +231,13 @@ sealed partial class SessionDaemon
         return line.Length > 0 ? Encoding.UTF8.GetString(line.ToArray()) : null;
     }
 
-    string CliAnswer(string line)
+    string CliAnswer(string line, Func<bool> callerGone)
     {
         if (line == null)
             return Err("bad_request", "no request line (or longer than 256 KiB)");
         try
         {
-            return CliHandle(line);
+            return CliHandle(line, callerGone);
         }
         catch (Exception ex)
         {
@@ -212,7 +290,7 @@ sealed partial class SessionDaemon
         return r.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.True;
     }
 
-    string CliHandle(string line)
+    string CliHandle(string line, Func<bool> callerGone)
     {
         Interlocked.Increment(ref worked);
         var r = JsonSerializer.Deserialize<JsonElement>(line);
@@ -239,7 +317,7 @@ sealed partial class SessionDaemon
             case "capture":
                 return CliCapture(s, r);
             case "wait":
-                return CliWait(s, r);
+                return CliWait(s, r, callerGone);
             case "resize":
                 return CliResize(s, r);
             case "kill":
@@ -402,7 +480,7 @@ sealed partial class SessionDaemon
     }
 
     // ---------------- wait ----------------
-    static string CliWait(Session s, JsonElement r)
+    string CliWait(Session s, JsonElement r, Func<bool> callerGone)
     {
         string match = Str(r, "match");
         double idle = Seconds(r, "idle", 0),
@@ -430,7 +508,9 @@ sealed partial class SessionDaemon
         }
         while (true)
         {
-            bool alive = s.Alive; // read first, so the last output of a session that ends is still searched
+            if (callerGone?.Invoke() == true)
+                return Err("bad_request", "the caller is gone"); // nobody reads this; the place is free again
+            bool alive = s.Alive && Get(s.Id) == s; // read first, so the last output of a session that ends is still searched
             if (!string.IsNullOrEmpty(match))
             {
                 string text = NewText(s, from, ref searched);

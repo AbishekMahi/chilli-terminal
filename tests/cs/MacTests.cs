@@ -133,9 +133,41 @@ static class MacTests
                 }
             );
             T(
+                "pipe: a caller between two instances is answered by the next one",
+                () =>
+                {
+                    string gap = Path.Combine(pd, "g.ui");
+                    Func<System.IO.Pipes.NamedPipeServerStream> make = () =>
+                        MacPipeServer.Create(
+                            gap,
+                            System.IO.Pipes.PipeDirection.InOut,
+                            1,
+                            System.IO.Pipes.PipeTransmissionMode.Byte,
+                            System.IO.Pipes.PipeOptions.Asynchronous,
+                            0,
+                            0,
+                            null
+                        );
+                    var only = make();
+                    using (var caller = new System.IO.Pipes.NamedPipeClientStream(".", gap, System.IO.Pipes.PipeDirection.InOut))
+                    {
+                        caller.Connect(3000); // in the queue: nobody has taken it yet
+                        only.Dispose();
+                        using (var next = make())
+                        {
+                            if (!next.WaitForConnectionAsync().Wait(3000))
+                                return false;
+                            next.WriteByte(7);
+                            return caller.ReadByte() == 7;
+                        }
+                    }
+                }
+            );
+            T(
                 "pipe: a normal file of that name stays",
                 () =>
                 {
+                    File.Delete(pn); // the socket stays while the program that made it runs
                     File.WriteAllText(pn, "mine");
                     return !MacPipeServer.DropLeftover(pn) && File.ReadAllText(pn) == "mine";
                 }

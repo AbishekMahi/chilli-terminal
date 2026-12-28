@@ -230,9 +230,14 @@ sealed class Pty : IDisposable
         {
             errorsWrite?.Dispose();
         }
-        new Thread(ReadLoop) { IsBackground = true, Name = "pty-read-" + id }.Start();
         if (errorsRead != null)
             new Thread(() => ReadErrors(errorsRead, errors)) { IsBackground = true, Name = "pty-err-" + id }.Start();
+    }
+
+    // Once, after HasOutput and Exited are listened to: output and an early end are not reported a second time.
+    public void Start()
+    {
+        new Thread(ReadLoop) { IsBackground = true, Name = "pty-read-" + Id }.Start();
         WatchForEnd();
     }
 
@@ -449,9 +454,16 @@ sealed class Pty : IDisposable
         }
     }
 
+    // never below zero: an ack can still come from a page that is gone, for output that was already written off
     public void Ack(int chars)
     {
-        if (Interlocked.Add(ref inflight, -chars) <= MaxInflight)
+        long now, left;
+        do
+        {
+            now = Interlocked.Read(ref inflight);
+            left = Math.Max(0, now - chars);
+        } while (Interlocked.CompareExchange(ref inflight, left, now) != now);
+        if (left <= MaxInflight)
             room.Set();
     }
 
