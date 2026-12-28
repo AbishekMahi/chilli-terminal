@@ -22,6 +22,21 @@ const ctx = {
   },
   saved: () => 0,
   themes: () => ["warm", "light"],
+  style: {
+    looks: () => ["clean", "paper"],
+    look: () => "",
+    setLook: () => {},
+    follows: () => false,
+    follow: () => {},
+    colour: v => (v === "foreground=#000000" ? { error: "refused: unreadable" } : undefined),
+    save: () => {},
+    ownThemes: () => [],
+    remove: () => {},
+    folders: () => "",
+    folder: () => {},
+    surprise: () => calls.push(["surprise"]),
+    undo: () => ({ error: "nothing to undo" }),
+  },
   theme: () => CFG.theme || "warm",
   setTheme: v => {
     CFG.theme = v;
@@ -53,6 +68,14 @@ const ctx = {
 };
 const X = (op, a) => C.exec(op, a || {}, ctx);
 (async () => {
+  T(
+    "style: a refusal of a setter is a refusal",
+    (await X("set", { key: "theme.colour", value: "foreground=#000000" })).error === "refused",
+  );
+  T("style: another colour is taken", (await X("set", { key: "theme.colour", value: "red=#ff0000" })).ok);
+  T("style: a long text is not taken", !(await X("set", { key: "theme.save", value: "x".repeat(101) })).ok);
+  T("style: only a ready-made look can be chosen", !(await X("set", { key: "look", value: "/etc/passwd" })).ok);
+  T("style: undo with nothing to take back says so", (await X("action", { name: "styleUndo" })).error === "refused");
   const L = (await X("settings")).data.settings;
   T(
     "settings: each has a key, a name, a value and a type",
