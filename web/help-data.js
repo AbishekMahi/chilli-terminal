@@ -1499,6 +1499,17 @@
       tryIt: { k: "settings", sec: "terminal", row: "Cursor shape" },
     },
     {
+      id: "prompt-symbols",
+      cat: "terminal",
+      name: "Icons in styled prompts",
+      what: "Prompts such as Oh My Posh, Starship and Powerlevel10k show their icons without installing a Nerd Font. Your letters stay in your own font.",
+      how: [
+        "Nothing to do. The symbols come with Chilli (Symbols Nerd Font) and are used only where your font has none.",
+        "A session without such a symbol never loads them.",
+      ],
+      where: "Every terminal",
+    },
+    {
       id: "themes",
       cat: "terminal",
       name: "Themes and accent colour",

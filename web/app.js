@@ -1,8 +1,24 @@
 // The sessions: opening, showing, sizing and closing a terminal, and the messages the program sends to the page.
 // Loaded last of the core scripts.
 "use strict";
+// The symbols of styled prompts (Nerd Fonts) come with Chilli, behind your own font. They join the list when the first one is
+// written: a session without them never loads the font, and the change makes every terminal draw them again.
+const SYMBOL = /[\uE000-\uF8FF\uDB80-\uDB86]/;
+let symbols = "",
+  symbolsAsked = false;
+function seeSymbols(data) {
+  if (symbolsAsked || !SYMBOL.test(data)) return;
+  symbolsAsked = true;
+  document.fonts.load('14px "Chilli Symbols"', "\ue0b0\uf07b").then(
+    () => {
+      symbols = '"Chilli Symbols",';
+      for (const t of tabs) t.term.options.fontFamily = fontFamily();
+    },
+    () => (symbolsAsked = false),
+  );
+}
 const fontFamily = () =>
-  `"${CFG.font.family}","JetBrains Mono",${Os.mac ? "Menlo" : "Consolas"},"Cascadia Mono",monospace`;
+  `"${CFG.font.family}",${symbols}"JetBrains Mono",${Os.mac ? "Menlo" : "Consolas"},"Cascadia Mono",monospace`;
 // A name the user typed wins, then the title Claude gives its session, then the name from a launcher. Programs choose titles, so
 // hidden characters are removed.
 const tabTitle = t =>
@@ -531,6 +547,7 @@ function handle(m) {
       t = byId[id];
     if (!t) return;
     const data = m.slice(nl + 1);
+    seeSymbols(data);
     if (c === "O" && SCROLLFIX.hold && ScrollHold.shouldHold(performance.now(), wheelAt, t.hq, holdPass(t))) {
       // the wheel moves: holdTick writes it later
       const first = !t.hq;

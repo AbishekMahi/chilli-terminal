@@ -12,7 +12,10 @@ Chilli's own code is MIT (see [LICENSE](LICENSE)). The parts below are shipped w
 | highlight.js 11.13.0 | `web/lib/hljs.js` | BSD-3-Clause | [highlight.js](licenses/highlight.js-BSD-3-Clause.txt) |
 | Inter (variable, latin) | `web/lib/ui/` | SIL Open Font License 1.1 | [Inter](licenses/Inter-OFL-1.1.txt) |
 | JetBrains Mono (variable, latin) | `web/lib/ui/` | SIL Open Font License 1.1 | [JetBrains Mono](licenses/JetBrainsMono-OFL-1.1.txt) |
+| Symbols Nerd Font Mono 3.5.1 (icons of styled prompts) | `web/lib/ui/nerd-symbols.woff2` | Fonts: SIL OFL 1.1 and MIT; icon sets: MIT, SIL OFL 1.1, Apache-2.0, CC BY 4.0, Unlicense | [all notices](licenses/SymbolsNerdFont.txt) |
 | QR Code encoder: Chilli's own code, structure follows Project Nayuki's QR Code generator | `web/qr.js` | MIT | [QR](licenses/QR-Code-generator-MIT.txt) |
+
+The symbols font is `SymbolsNerdFontMono-Regular.ttf` (SHA-256 `fe471e538392f51910faab985fa8e192a39dd3426125edd15b71b3680df0e749`) from `NerdFontsSymbolsOnly.tar.xz` (SHA-256 `01172f37db8543edb102e5cb5c64101c9f4686630804d49b419aa07b23a69996`) of the [Nerd Fonts 3.5.1 release](https://github.com/ryanoasis/nerd-fonts/releases/tag/v3.5.1), packed with `scripts/make-symbols-font.js` (WOFF2, no table changed; SHA-256 `6df5921650015777b0f9fc91f6b5da7de5d102616d38d3afd267c8b75d037392`). It holds Codicons (Microsoft), Devicons, Font Awesome Free (Fonticons), Font Awesome Extension, Font Logos, IEC Power Symbols, Material Design Icons (Pictogrammers), Octicons (GitHub), Seti UI, Pomicons, Powerline and Powerline Extra symbols, Weather Icons and glyphs of Hack. Logos in it are trademarks of their owners.
 
 ## Only in the Windows downloads
 
