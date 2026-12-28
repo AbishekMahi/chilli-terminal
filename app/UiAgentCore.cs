@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.IO.Pipes;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.Text;
@@ -398,6 +399,8 @@ static class UiAgentCore
             case "tasks":
             case "task-add":
             case "task-set":
+            case UiSuggest.Launcher:
+            case UiSuggest.WatcherForm:
                 why = UiDrive.Validate(op, r, a, ids, ref auditExtra);
                 break;
             default:
@@ -599,6 +602,12 @@ sealed class RateLimiter
     {
         this.max = max;
         this.per = per;
+    }
+
+    public bool Full(DateTime now)
+    {
+        lock (gate)
+            return q.Count(t => now - t < per) >= max;
     }
 
     public bool Take(DateTime now)

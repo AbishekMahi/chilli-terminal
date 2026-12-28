@@ -977,6 +977,7 @@
         'Claude sessions started by Chilli know the command chilli-cli. Ask in plain words: "show me what runs in the other sessions", "put the tests in a split on the right", "make the text bigger".',
         '"Agent access" in the status bar shows what agents may do. Click it to switch single parts, or turn everything off. Off stays off, also after a restart.',
         '"agent": {"uiControl": false} in config.json keeps it off for good.',
+        "Ask a Claude session for a launcher or a watcher: it shows you the launcher, or opens the watcher form filled in. Nothing is added or started until you click. What a watcher may decide, its sessions, hours and never-allowed list are set by you only. At most 3 suggestions in 10 minutes; a watcher cannot make one.",
         "Settings: chilli-cli ui settings lists every one with its value and the steps to change it by hand. chilli-cli ui set KEY VALUE changes it. chilli-cli ui action settings KEY opens the page at that setting, also for those only you may change.",
         "Only you: the agent switches themselves, the phone link, other machines, closing a running session, the questions before closing and pasting. Limits: 30 actions a minute, 20 new sessions an hour. Every call is logged without names, paths or content (logs\\ui-agent-audit.log).",
       ],
@@ -2114,6 +2115,7 @@
         "Another account in one step: Settings > Launchers > Use another account.",
         "Launchers have a Choose… button for folders.",
         "Agents can change more settings for you, and tell you the steps to do it by hand.",
+        "Agents can suggest a launcher or a watcher. You see it in the window, and nothing is added or started until you click.",
       ],
     },
     {

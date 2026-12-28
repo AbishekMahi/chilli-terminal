@@ -4,6 +4,7 @@ What changed for you in each version, newest first. Versions before 1.7.0 were n
 
 ## Unreleased
 
+- **Agents can suggest a launcher or a watcher:** `chilli-cli ui suggest-launcher` and `chilli-cli ui suggest-watcher` show it in the window. A launcher is added only when you click Add launcher, and is never started. A watcher opens in the usual form, filled in; what it may decide, its sessions, hours and never-allowed list stay yours, and nothing starts until you confirm.
 - **A nicer prompt from the start:** new shells show folder, git branch and the last result as coloured arrows. The new style Blocks adds Node version and time. A prompt you set up yourself stays as it is. Settings > Appearance > Prompt style has the others and "Off".
 - **Another account in one step:** Settings > Launchers > Use another account. Type a name, sign in once, and it is in the + menu. Works for Claude Code and Codex.
 - **Ask an agent to change settings:** it can now also reach updates, stay awake, the memory warning, the background picture and where localhost links open. It knows the steps by hand for every setting and can open the page at the right place. What protects you, such as the agent switches, is still changed only by you.

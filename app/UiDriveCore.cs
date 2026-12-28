@@ -34,6 +34,8 @@ static class UiDrive
         "tasks",
         "task-add",
         "task-set",
+        UiSuggest.Launcher,
+        UiSuggest.WatcherForm,
     };
     public static readonly string[] KeyNames = { "Enter", "Tab", "Up", "Down", "Left", "Right", "Esc", "Ctrl+C" };
     public const int MaxText = 4096,
@@ -131,6 +133,8 @@ static class UiDrive
                 return "\"from\" must be a session id";
             a["from"] = from;
         }
+        if (UiSuggest.Is(op))
+            return UiSuggest.Validate(op, r, a, ref extra);
         switch (op)
         {
             case "type":
@@ -1148,6 +1152,8 @@ partial class UiAgentServer
         // a normal session could send the work to a cloud model
         if (op == "new" && h.IsLocal(caller))
             return No("a session with a local model cannot start other sessions");
+        if (UiSuggest.Is(op) && h.IsLocal(caller))
+            return No("a session with a local model cannot suggest launchers or watchers");
         Watcher w = null;
         if (h.Hub != null)
         {
@@ -1163,6 +1169,8 @@ partial class UiAgentServer
             if (w == null && target > 0 && target != caller && h.Hub.ForCaller(target) != null && op == "type")
                 return No("session " + target + " is a watcher: only the owner steers it");
         }
+        if (w != null && UiSuggest.Is(op))
+            return No(w, "a watcher cannot suggest launchers or watchers: it must not widen its own powers");
         if (w != null)
         {
             string done = WatcherRules(w, op, a, caller, target, now, ref extra);
@@ -1184,6 +1192,9 @@ partial class UiAgentServer
                 return Wait(a, now);
             case "new":
                 return New(a, w, caller, now);
+            case UiSuggest.Launcher:
+            case UiSuggest.WatcherForm:
+                return Suggest(op, a, caller, now);
             default:
                 return UiAgentCore.Fail("bad_request", "unknown op");
         }

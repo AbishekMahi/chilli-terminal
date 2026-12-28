@@ -75,6 +75,26 @@ chilli-cli ui answer ID yes|no --prompt-hash H                the plain Yes, or 
 
 Typing is refused while the session asks something, works, or while you are typing. A session cannot type back into one that typed into it. `answer yes` needs a watcher that you started.
 
+## Suggest a launcher or a watcher
+
+An agent can propose one; you decide in the window. These run only from inside a Chilli session and need "Let an agent control the window".
+
+```text
+chilli-cli ui suggest-launcher --name NAME --kind claude|shell|command [--cwd DIR] [--command TEXT]
+              [--account DIR] [--group NAME] [--message TEXT] [--options TEXT]
+chilli-cli ui suggest-watcher --name NAME --goal TEXT [--done TEXT] [--dont TEXT] [--rules TEXT]
+              [--escalate TEXT] [--report TEXT] [--cadence TEXT] [--extra TEXT] [--tasks TEXT]
+              [--folder DIR ...] [--template 1|2|3]
+```
+
+The command answers at once: the suggestion is on screen and waits for you. There is no result to wait for.
+
+- **Launcher:** the dialog shows every field in full and which session asks. "Add launcher" adds it to your launchers; it is not started. `--options` takes what a launcher allows, except skipping permission questions; "I understand" is never ticked for you. A missing folder or account folder is named and not created.
+- **Watcher:** the usual start form opens, filled in, with a line saying which session suggested it. What it may decide, which sessions, the never-allowed list, hours and the other limits keep their defaults and cannot be suggested. A template gives its texts only. A folder reached through a link is shown as where it really leads (Mac) or refused (Windows).
+- **Refused in both:** hidden characters, and a command or option that names a way to skip permission questions. A command is otherwise not checked: read it in the dialog.
+
+Refused while a dialog or Settings is open or you are typing (`window_busy`), for a watcher, for a session a watcher steers or an agent started and you have not opened, and for a session with a local model.
+
 ## Exit codes and errors
 
 | Exit code | Meaning | Codes |
@@ -93,6 +113,7 @@ Typing is refused while the session asks something, works, or while you are typi
 | `type` | 10 a minute, 60 an hour |
 | `read` | 120 an hour |
 | `answer` | 20 an hour |
+| `suggest-launcher`, `suggest-watcher` | 3 in 10 minutes, one on screen |
 | `prompt`, `wait` | 60 a minute each, 2 waits at once |
 
 ## What agents cannot reach

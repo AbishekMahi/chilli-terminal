@@ -72,6 +72,7 @@
     <Compile Include="..\..\app\TestWindowRule.cs" Link="app\TestWindowRule.cs" />
     <Compile Include="..\..\app\UiAgentCore.cs" Link="app\UiAgentCore.cs" />
     <Compile Include="..\..\app\UiDriveCore.cs" Link="app\UiDriveCore.cs" />
+    <Compile Include="..\..\app\UiSuggestCore.cs" Link="app\UiSuggestCore.cs" />
     <Compile Include="..\..\app\UiFence.cs" Link="app\UiFence.cs" />
     <Compile Include="..\..\app\UpdateCore.cs" Link="app\UpdateCore.cs" />
     <Compile Include="..\..\app\UpdateAhead.cs" Link="app\UpdateAhead.cs" />

@@ -28,6 +28,11 @@ static partial class UiCli
             case "state":
                 State(o, d);
                 break;
+            case "suggest-launcher":
+            case "suggest-watcher":
+                o.Append("Shown to the user, waiting for their decision.\n")
+                    .Append("Nothing is added or started unless they confirm it in the window; do not send it again.");
+                break;
             case "split":
                 o.Append(N(d, "newSession"));
                 break;

@@ -164,6 +164,7 @@ static class Tests
         G("KeyAndLogTests", () => KeyAndLogTests.Run(T));
         G("UiAgentTests", () => UiAgentTests.Run(T));
         G("UiDriveTests", () => UiDriveTests.Run(T));
+        G("UiSuggestTests", () => UiSuggestTests.Run(T));
         G("WatcherTests", () => WatcherTests.Run(T));
         G("WatcherRunTests", () => WatcherRunTests.Run(T));
         G("WatchPolicyTests", () => WatchPolicyTests.Run(T));

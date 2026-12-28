@@ -821,6 +821,15 @@
       reply(o.rid, r);
       return;
     }
+    if (o.op === "suggest-launcher" || o.op === "suggest-watcher") {
+      (window.Suggest ? Promise.resolve() : loadScript("suggest.js"))
+        .then(() => Suggest.show(o.op, o.args || {}, suggestCtx))
+        .then(
+          r => reply(o.rid, r),
+          e => reply(o.rid, { ok: false, error: "internal", message: String((e && e.message) || e).slice(0, 200) }),
+        );
+      return;
+    }
     model()
       .then(m => m.exec(o.op, o.args || {}, ctx))
       .then(
@@ -829,6 +838,12 @@
       );
   }
 
+  const suggestCtx = {
+    enabled: () => ON,
+    busy: () => busy(),
+    // a real key in the last 2 s: a dialog now would take the keys meant for a session
+    typing: () => performance.now() - lastOwnerKey < 2000,
+  };
   // a dialog, prompt or inline editor the user is using: control ops wait (window_busy); fence never does
   function busy() {
     if (document.querySelector(".b5dlg")) return "a dialog is open";

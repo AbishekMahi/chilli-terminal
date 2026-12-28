@@ -82,6 +82,13 @@ WORKING WITH OTHER SESSIONS (each with its own switch)
     typed into each other.
   wait {session, until:"idle|asking|any", timeout}   up to 120 s
   new {kind, cwd, name?, message?}         a session in the background. The message is typed once Claude Code is ready.
+  suggest-launcher {name, kind, cwd?, command?, options?, message?, group?, account?}
+    Shows the launcher in the window; only the user's click adds it, and it is never started. options cannot skip
+    permission questions.
+  suggest-watcher {name, goal, done?, dont?, rules?, escalate?, report?, cadence?, extra?, tasks?, folders?, template?}
+    Opens the watcher form filled in. No other field is accepted: what the watcher may decide is the user's alone.
+    Both answer {shown:true} at once. At most 3 shown in 10 minutes and one at a time. Refused for a watcher, and with
+    window_busy while a dialog is open or the user types.
 
   Limits: type 10 a minute and 60 an hour, answer 20 an hour, read 120 an hour, prompt and wait 60 a minute, 2 waits at once,
   12 open sessions made by agents.

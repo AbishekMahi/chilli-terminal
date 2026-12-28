@@ -45,6 +45,16 @@ Other sessions (from inside a Chilli session; each has its own switch in Setting
   chilli-cli ui prompt ID                             the permission question a session shows (+ its promptHash)
   chilli-cli ui answer ID yes|no --prompt-hash H      the plain Yes (never ""don't ask again"") or No; never your own session
 
+Suggest (only from a Chilli session; the window shows it and the user decides, nothing is added or started before that):
+  chilli-cli ui suggest-launcher --name NAME --kind claude|shell|command [--cwd DIR] [--command TEXT]
+                [--account DIR] [--group NAME] [--message TEXT] [--options TEXT]
+                                                      command: only for --kind command; message, options: only claude;
+                                                      options can never skip permissions; DIR may start with ~/
+  chilli-cli ui suggest-watcher --name NAME --goal TEXT [--done TEXT] [--dont TEXT] [--rules TEXT] [--escalate TEXT]
+                [--report TEXT] [--cadence TEXT] [--extra TEXT] [--tasks TEXT] [--folder DIR ...] [--template 1|2|3]
+                                                      opens the watcher form filled in; what it may decide, its sessions,
+                                                      the never-allowed list and the hours are set by the user only
+
 Watcher mode (only inside a watcher tab the user started: Settings > System > Start watcher):
   chilli-cli ui watcher-info                          your limits, autonomy, scope, the event cursor
   chilli-cli ui watch [--cursor C] [--timeout S]      blocks until a session in your scope changes (idle / busy /
@@ -76,7 +86,9 @@ Your own session id is in $env:CHILLI_SESSION_ID (sessions started by Chilli 1.4
             || sub == "watcher-done"
             || sub == "tasks"
             || sub == "task-add"
-            || sub == "task-set";
+            || sub == "task-set"
+            || sub == "suggest-launcher"
+            || sub == "suggest-watcher";
     }
 
     // the exit code of every command: 0 ok, 1 error, 2 timeout, 3 refused by a safety rule
@@ -455,12 +467,83 @@ Your own session id is in $env:CHILLI_SESSION_ID (sessions started by Chilli 1.4
                 }
                 break;
             }
+            case "suggest-launcher":
+                SuggestLauncher(a, r);
+                break;
+            case "suggest-watcher":
+                SuggestWatcher(a, r);
+                break;
             default:
                 throw new ArgumentException("unknown ui command: " + sub + " (chilli-cli ui help)");
         }
         if (a.Count > 0)
             throw new ArgumentException("unexpected argument: " + a[0]);
         return r;
+    }
+
+    static void SuggestLauncher(List<string> a, Dictionary<string, object> r)
+    {
+        r["op"] = "suggest-launcher";
+        foreach (string key in new[] { "name", "kind", "cwd", "command", "account", "group", "message", "options" })
+        {
+            string v = Opt(a, "--" + key);
+            if (v != null)
+                r[key] = key == "cwd" || key == "account" ? HomeOrLocal(v, "--" + key) : v.Replace("\r\n", "\n");
+        }
+        if (a.Contains("--dangerously-skip-permissions"))
+            throw new ArgumentException("a suggestion cannot skip permission questions: only the user adds that");
+        if (!r.ContainsKey("name") || !r.ContainsKey("kind"))
+            throw new ArgumentException("suggest-launcher needs --name NAME --kind claude|shell|command");
+    }
+
+    static readonly string[] WatcherUserOnly =
+    {
+        "--autonomy",
+        "--scope",
+        "--sessions",
+        "--group",
+        "--unticked",
+        "--untick",
+        "--allow",
+        "--hours",
+        "--max-ops",
+        "--quiet",
+        "--dry-run",
+        "--workers",
+        "--share",
+        "--ack",
+    };
+
+    static void SuggestWatcher(List<string> a, Dictionary<string, object> r)
+    {
+        r["op"] = "suggest-watcher";
+        foreach (string key in new[] { "name", "goal", "done", "dont", "rules", "escalate", "report", "cadence", "extra", "tasks" })
+        {
+            string v = Opt(a, "--" + key);
+            if (v != null)
+                r[key] = v.Replace("\r\n", "\n");
+        }
+        var folders = new List<string>();
+        for (string f = Opt(a, "--folder"); f != null; f = Opt(a, "--folder"))
+            folders.Add(LocalPath(f, "--folder"));
+        if (folders.Count > 0)
+            r["folders"] = folders;
+        string template = Opt(a, "--template");
+        if (template != null)
+            r["template"] = Num(template, "--template");
+        foreach (string x in a)
+            if (Array.IndexOf(WatcherUserOnly, x) >= 0)
+                throw new ArgumentException(x + " cannot be suggested: only the user sets it, in the watcher form");
+        if (!r.ContainsKey("name") || !r.ContainsKey("goal"))
+            throw new ArgumentException("suggest-watcher needs --name NAME --goal TEXT");
+    }
+
+    // "~/..." is left as it is: the window reads it as the user's home folder
+    static string HomeOrLocal(string s, string what)
+    {
+        return s == "~" || s.StartsWith("~/", StringComparison.Ordinal) || s.StartsWith(@"~\", StringComparison.Ordinal)
+            ? s
+            : LocalPath(s, what);
     }
 
     static string Opt(List<string> a, string name)

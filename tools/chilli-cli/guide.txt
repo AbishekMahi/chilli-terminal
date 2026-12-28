@@ -16,6 +16,7 @@ What you can do yourself (only what the user asks for)
 - Web page of this PC, beside your session: chilli-cli preview open URL, then text, screenshot --width phone, console, click. Use it to check
   what you build before you say it works. Exact words: chilli-cli preview help.
 - Other sessions: chilli-cli ui manage-status, type, wait, read.
+- A launcher or watcher for the user: chilli-cli ui suggest-launcher, suggest-watcher. The window shows it and the user decides.
 - Settings: chilli-cli ui settings, chilli-cli ui set KEY VALUE. Buttons and menus: chilli-cli ui actions, chilli-cli ui action NAME.
 - Exact words and options: chilli-cli ui help.
 
@@ -914,6 +915,7 @@ Claude and other agents in Chilli can see the window (sessions, tabs, splits, pa
 - Claude sessions started by Chilli know the command chilli-cli. Ask in plain words: "show me what runs in the other sessions", "put the tests in a split on the right", "make the text bigger".
 - "Agent access" in the status bar shows what agents may do. Click it to switch single parts, or turn everything off. Off stays off, also after a restart.
 - "agent": {"uiControl": false} in config.json keeps it off for good.
+- Ask a Claude session for a launcher or a watcher: it shows you the launcher, or opens the watcher form filled in. Nothing is added or started until you click. What a watcher may decide, its sessions, hours and never-allowed list are set by you only. At most 3 suggestions in 10 minutes; a watcher cannot make one.
 - Settings: chilli-cli ui settings lists every one with its value and the steps to change it by hand. chilli-cli ui set KEY VALUE changes it. chilli-cli ui action settings KEY opens the page at that setting, also for those only you may change.
 - Only you: the agent switches themselves, the phone link, other machines, closing a running session, the questions before closing and pasting. Limits: 30 actions a minute, 20 new sessions an hour. Every call is logged without names, paths or content (logs\ui-agent-audit.log).
 Where: Settings > System; status bar chip
@@ -1230,6 +1232,16 @@ Other sessions (from inside a Chilli session; each has its own switch in Setting
   chilli-cli ui prompt ID                             the permission question a session shows (+ its promptHash)
   chilli-cli ui answer ID yes|no --prompt-hash H      the plain Yes (never "don't ask again") or No; never your own session
 
+Suggest (only from a Chilli session; the window shows it and the user decides, nothing is added or started before that):
+  chilli-cli ui suggest-launcher --name NAME --kind claude|shell|command [--cwd DIR] [--command TEXT]
+                [--account DIR] [--group NAME] [--message TEXT] [--options TEXT]
+                                                      command: only for --kind command; message, options: only claude;
+                                                      options can never skip permissions; DIR may start with ~/
+  chilli-cli ui suggest-watcher --name NAME --goal TEXT [--done TEXT] [--dont TEXT] [--rules TEXT] [--escalate TEXT]
+                [--report TEXT] [--cadence TEXT] [--extra TEXT] [--tasks TEXT] [--folder DIR ...] [--template 1|2|3]
+                                                      opens the watcher form filled in; what it may decide, its sessions,
+                                                      the never-allowed list and the hours are set by the user only
+
 Watcher mode (only inside a watcher tab the user started: Settings > System > Start watcher):
   chilli-cli ui watcher-info                          your limits, autonomy, scope, the event cursor
   chilli-cli ui watch [--cursor C] [--timeout S]      blocks until a session in your scope changes (idle / busy /
@@ -1308,6 +1320,7 @@ All take --json and --out FILE. Exit codes: 0 ok, 1 error, 2 timeout, 3 refused.
 === whats-new | What is new (this is version 1.7.0) | Start
 Version Unreleased
 
+- Agents can suggest a launcher or a watcher: chilli-cli ui suggest-launcher and chilli-cli ui suggest-watcher show it in the window. A launcher is added only when you click Add launcher, and is never started. A watcher opens in the usual form, filled in; what it may decide, its sessions, hours and never-allowed list stay yours, and nothing starts until you confirm.
 - A nicer prompt from the start: new shells show folder, git branch and the last result as coloured arrows. The new style Blocks adds Node version and time. A prompt you set up yourself stays as it is. Settings > Appearance > Prompt style has the others and "Off".
 - Another account in one step: Settings > Launchers > Use another account. Type a name, sign in once, and it is in the + menu. Works for Claude Code and Codex.
 - Ask an agent to change settings: it can now also reach updates, stay awake, the memory warning, the background picture and where localhost links open. It knows the steps by hand for every setting and can open the page at the right place. What protects you, such as the agent switches, is still changed only by you.
