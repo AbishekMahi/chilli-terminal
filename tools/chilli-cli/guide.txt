@@ -813,12 +813,22 @@ Where: Settings > Appearance
 Setting: font.family, font.size, font.lineHeight, font.letterSpacing, font.weight
 
 === memory | Memory panel | Terminal
-What uses RAM: Chilli's parts and each session (with every program it started). Free memory and clear background history.
+This computer (processor, memory, swap, disks, battery) and what uses it: Chilli's parts and each session with every program it started. Free memory and clear background history.
 - Click the memory chip in the status bar. Click a session row to go to it.
+- While the panel is open the numbers are read again every 2 seconds. A session's processor number is its share of the whole computer. Network drives are never looked at.
+- When the computer is nearly out of memory, one notice names the session that uses the most. Chilli never closes anything by itself. Switch: Settings > Notifications.
 - "Free memory" moves idle memory out of RAM (nothing is closed). "Clear background history" drops the scrollback of other sessions.
 - If GPU rendering is on and heavy, a button turns it off.
 Where: Status bar memory chip
 Setting: engine.gpu
+
+=== system-info | System numbers and info card | Terminal
+chilli-cli system gives agents and scripts the numbers of the memory panel. chilli-cli info prints a card about this computer.
+- chilli-cli system [--json]: processor, memory, swap, disks, battery, and memory and processor use of each session by its number. No names, titles or folders.
+- It works only while "Let an agent control the window" and "Let an agent see system usage" are on. Both are on from the start.
+- chilli-cli info: system, processor, graphics, memory and disks, uptime, shell and theme. Add --name to show your user and computer name. NO_COLOR turns the colours off.
+Where: Command line; Settings > System
+Setting: agent.uiSystem
 
 === size-chip | Terminal size chip | Terminal
 The status bar shows the columns x rows of the focused pane, so you know what a program sees.
@@ -1091,6 +1101,8 @@ chilli-cli - control sessions in the running Chilli Terminal session host (docs\
 
   chilli-cli guide    [TOPIC or WORDS]             how to use Chilli: every feature, shortcut and setting
   chilli-cli status   [--json]                     host profile, pid, number of sessions
+  chilli-cli system   [--json]                     processor, memory, disks, battery and what each session uses
+  chilli-cli info     [--name]                     a card about this computer (--name adds user and computer name)
   chilli-cli list     [--json]                     sessions: id, name, kind, cwd, alive, pid, size, exit code
   chilli-cli new      [--kind shell|claude] [--cwd DIR] [--name NAME] [--cols N --rows N] [--json]
   chilli-cli send     ID [TEXT] [--keys k1,k2] [--enter] [--json]

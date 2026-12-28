@@ -4,7 +4,7 @@ Every feature of Chilli 1.6.0 (Chilli Terminal): what it is, how to use it, its 
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
-123 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
+124 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
 
 ## Contents
 
@@ -14,7 +14,7 @@ Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-fe
 - [Splits](#splits) (8)
 - [Tab strip & layout](#tab-strip--layout) (7)
 - [Search & palette](#search--palette) (4)
-- [Terminal](#terminal) (12)
+- [Terminal](#terminal) (13)
 - [Safety & privacy](#safety--privacy) (13)
 - [Settings](#settings) (5)
 - [Shortcuts](#shortcuts) (2)
@@ -1376,17 +1376,33 @@ How to use:
 
 ### Memory panel
 
-What uses RAM: Chilli's parts and each session (with every program it started). Free memory and clear background history.
+This computer (processor, memory, swap, disks, battery) and what uses it: Chilli's parts and each session with every program it started. Free memory and clear background history.
 
 How to use:
 
 1. Click the memory chip in the status bar. Click a session row to go to it.
-2. "Free memory" moves idle memory out of RAM (nothing is closed). "Clear background history" drops the scrollback of other sessions.
-3. If GPU rendering is on and heavy, a button turns it off.
+2. While the panel is open the numbers are read again every 2 seconds. A session's processor number is its share of the whole computer. Network drives are never looked at.
+3. When the computer is nearly out of memory, one notice names the session that uses the most. Chilli never closes anything by itself. Switch: Settings > Notifications.
+4. "Free memory" moves idle memory out of RAM (nothing is closed). "Clear background history" drops the scrollback of other sessions.
+5. If GPU rendering is on and heavy, a button turns it off.
 
 **Where:** Status bar memory chip  
 **Setting:** `engine.gpu`  
 **Help link:** `help:memory`
+
+### System numbers and info card
+
+chilli-cli system gives agents and scripts the numbers of the memory panel. chilli-cli info prints a card about this computer.
+
+How to use:
+
+1. chilli-cli system [--json]: processor, memory, swap, disks, battery, and memory and processor use of each session by its number. No names, titles or folders.
+2. It works only while "Let an agent control the window" and "Let an agent see system usage" are on. Both are on from the start.
+3. chilli-cli info: system, processor, graphics, memory and disks, uptime, shell and theme. Add --name to show your user and computer name. NO_COLOR turns the colours off.
+
+**Where:** Command line; Settings > System  
+**Setting:** `agent.uiSystem`  
+**Help link:** `help:system-info`
 
 ### Terminal size chip
 
