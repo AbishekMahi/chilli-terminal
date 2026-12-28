@@ -42,6 +42,7 @@ With one coding agent, any terminal will do. With four, you keep switching betwe
 | **The same on Windows and Mac** | One program with the same features. The few things macOS does not allow are [listed](docs/BROWSER.md). |
 | **You decide what agents may do** | A switch for each part of agent access, and a sign in the status bar. Answering permission questions is off. |
 | **Work and personal, side by side** | Click + and "Claude with another account…", type a name, sign in once. Both accounts run at the same time and stay signed in. Codex works too. |
+| **All your git projects at once** | Open a folder with several projects inside. Each shows its branch and changes, even when the main folder has no git. |
 | **Your conversations stay** | Claude Code deletes conversations after 30 days. In the sessions Chilli starts, it keeps them for a year. |
 | **Private and free** | No account, no analytics, no tracking. Open source under the MIT license. |
 

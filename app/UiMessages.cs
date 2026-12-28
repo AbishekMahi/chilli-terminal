@@ -269,7 +269,8 @@ partial class MainForm
             {
                 int rid = N("rid");
                 string cwd = S("cwd");
-                Task.Run(() => GitStatus(rid, cwd));
+                bool fresh = r.TryGetProperty("fresh", out var fr) && fr.ValueKind == JsonValueKind.True;
+                Task.Run(() => GitStatus(rid, cwd, fresh));
                 break;
             }
             case "gitView":

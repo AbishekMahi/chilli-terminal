@@ -547,7 +547,7 @@ g.MachUI = { changed() {}, ask() {} };
     ui = windowSource();
   T(
     "git and file search stay away from machine folders",
-    /function exGit\(\)\{if\(MPath\.is\(EX\.root\)\)return;/.test(app) &&
+    /function exGit\(fresh\)\{if\(MPath\.is\(EX\.root\)\)return;/.test(app) &&
       app.includes("exRoot()&&!MPath.is(exRoot())") &&
       /t == "git" \|\| t == "search"\) && [^;{]*StartsWith\("ssh:", StringComparison\.Ordinal\)\) return;/.test(ui),
   );

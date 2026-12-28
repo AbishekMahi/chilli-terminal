@@ -410,6 +410,7 @@ Shows the commits of the repository with a graph of its branches, what each comm
 - Click a commit to see its message and files; click a file to see its changed lines.
 - Click a changed file in the Changes tab to compare it with the last commit.
 - Right-click a file and choose File history (git) or Who changed each line (git).
+- With several projects in the folder, choose the project at the top left.
 - Pick a branch or type in "Find a commit" at the top.
 Where: File explorer > Changes > History; right-click a file
 In the command palette: Git history, Git: history of this file, Git: who changed each line
@@ -418,6 +419,8 @@ In the command palette: Git history, Git: history of this file, Git: who changed
 The file explorer's Changes tab lists modified, added, deleted and untracked files of the repository.
 - Open the file explorer and click the git icon (Changes).
 - The first time in a repository Chilli asks: "Show changes in this folder?". Git runs there only after you press the button.
+- A folder with several projects inside: each one has its own section with branch and changes, also when the folder itself has no git. Chilli looks two folders deep, for up to 30 projects.
+- For several projects there is one question. Take the tick away from a project you do not trust.
 - The Files tab then shows a letter behind changed files (M changed, A added, U new) and a dot on their folders.
 - Settings > Git folders lists the folders you allowed; Remove makes Chilli ask again.
 Where: File explorer > Changes; Settings > Git folders
@@ -1324,6 +1327,7 @@ All take --json and --out FILE. Exit codes: 0 ok, 1 error, 2 timeout, 3 refused.
 === whats-new | What is new (this is version 1.7.0) | Start
 Version Unreleased
 
+- All git projects in a folder: open a folder that holds several projects, and Changes shows each with its branch and changes, also when the folder itself has no git. One question allows git in all of them, and the Git view has a project picker.
 - Agents can suggest a launcher or a watcher: chilli-cli ui suggest-launcher and chilli-cli ui suggest-watcher show it in the window. A launcher is added only when you click Add launcher, and is never started. A watcher opens in the usual form, filled in; what it may decide, its sessions, hours and never-allowed list stay yours, and nothing starts until you confirm.
 - A nicer prompt from the start: new shells show folder, git branch and the last result as coloured arrows. The new style Blocks adds Node version and time. A prompt you set up yourself stays as it is. Settings > Appearance > Prompt style has the others and "Off".
 - Another account in one step: click + and choose "Claude with another account…", type a name and sign in once. From then on it is in the + menu. No folders or shell settings to edit. For Codex: Settings > Launchers > Use another account.

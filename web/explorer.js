@@ -161,12 +161,29 @@ function exReload() {
   if (!EX.root) return exRender();
   exLoad(EX.root);
   EX.open.forEach(p => exLoad(p));
-  if (EX.panel !== "search") exGit();
+  if (EX.panel !== "search") exGit(true);
   exRender();
 }
-function exGit() {
+// One question at a time for a folder: with many projects an answer can take longer than the next change on the disk.
+const GIT_WAIT_MS = 30000;
+let exAsked = null;
+function exGit(fresh) {
   if (MPath.is(EX.root)) return;
-  J({ t: "git", rid: EX.rid++, cwd: EX.root });
+  if (exAsked && exAsked.cwd === EX.root && performance.now() - exAsked.at < GIT_WAIT_MS) {
+    exAsked.again = true;
+    exAsked.fresh = exAsked.fresh || !!fresh;
+    return;
+  }
+  exAsked = { cwd: EX.root, rid: EX.rid++, at: performance.now() };
+  J({ t: "git", rid: exAsked.rid, cwd: EX.root, fresh: !!fresh });
+}
+function onGitState(o) {
+  const a = exAsked && exAsked.rid === o.rid ? exAsked : null;
+  if (a) exAsked = null;
+  if (o.cwd !== EX.root) return; // for a folder that is no longer shown
+  EX.git = o;
+  if (EX.panel === "changes") exRender();
+  if (a && a.again) exGit(a.fresh);
 }
 $$("#eh [data-p]").forEach(
   b =>
@@ -273,6 +290,7 @@ const EXWHY = {
   unclear: "this folder's git settings could not be checked",
 };
 function exGitWhy(w) {
+  if (w === "late") return "Git took too long here. Press refresh to try again.";
   return w === "big"
     ? "Too many changes to list here. Use git in the terminal."
     : EXWHY[w]
@@ -280,6 +298,87 @@ function exGitWhy(w) {
       : w === "failed"
         ? "Git could not list the changes here. Try git status in the terminal."
         : "Not a git folder";
+}
+function exHistory(go) {
+  const hb = document.createElement("button");
+  hb.className = "pill gitHist";
+  hb.textContent = "History";
+  hb.title = "All commits and branches";
+  hb.onclick = e => {
+    e.stopPropagation();
+    openGit(go);
+  };
+  return hb;
+}
+function exChanged(b, items, dir, count) {
+  if (!items.length) exNote(b, "No changes");
+  for (const it of items) {
+    const r = mkRow();
+    const g = document.createElement("span");
+    const c = it.s === "??" ? "Q" : it.s[0];
+    g.className = "gs " + c;
+    g.textContent = it.s === "??" ? "U" : c;
+    r.appendChild(g);
+    nm(r, it.p);
+    const full = joinP(dir, Os.native(it.p));
+    r.title = it.p + (it.s === "??" ? "" : "  (click: what changed)");
+    r.onclick = () => (it.s === "??" ? openFile(full) : openGit({ page: "diff", path: full }));
+    r.oncontextmenu = e => {
+      e.preventDefault();
+      fileMenu(e, full);
+    };
+    atBtn(r, full);
+    b.appendChild(r);
+  }
+  if (count > items.length) exNote(b, "Only the first " + items.length + " of " + count + " are shown");
+}
+// The open folder holds more than its own repository: one section for each project, the folder itself first.
+const exFold = new Map(); // folder of the project > open or closed by the user
+function exProjects(b) {
+  const all = gitRepos(EX.root) || [],
+    ready = all.filter(r => !r.ask);
+  ready.sort((x, y) => !!y.main - !!x.main || !!y.count - !!x.count);
+  for (const p of ready) {
+    const open = exFold.has(p.top) ? exFold.get(p.top) : p.count > 0 || !p.ok,
+      h = mkRow("gproj"),
+      name = cleanText(p.name, 200);
+    addIcon(h, open ? "down" : "right");
+    nm(h, name);
+    const br = document.createElement("span");
+    br.className = "gbr";
+    br.textContent = cleanText(p.branch || "", 100);
+    const n = document.createElement("span");
+    n.className = "gcount";
+    n.textContent = p.count || "";
+    n.title = p.count + (p.count === 1 ? " change" : " changes");
+    h.append(br, n);
+    if (p.ok) h.append(exHistory({ page: "log", repo: p.top }));
+    h.title = cleanText(p.top, 600) + (p.branch ? "\n" + br.textContent : "");
+    h.tabIndex = 0;
+    h.setAttribute("role", "button");
+    h.setAttribute("aria-expanded", String(open));
+    h.setAttribute("aria-label", [name, br.textContent, p.ok ? n.title : ""].filter(Boolean).join(", "));
+    h.onclick = () => {
+      exFold.set(p.top, !open);
+      exRender();
+      const again = [...$$("#eb .gproj")].find(x => x.dataset.top === p.top);
+      if (again) again.focus();
+    };
+    h.dataset.top = p.top;
+    h.onkeydown = e => {
+      if (e.target !== h || (e.key !== "Enter" && e.key !== " ")) return;
+      e.preventDefault();
+      h.onclick();
+    };
+    b.appendChild(h);
+    if (!open) continue;
+    if (p.ok) exChanged(b, p.items, p.dir, p.count);
+    else exNote(b, exGitWhy(p.why));
+  }
+  const asks = all.filter(r => r.ask);
+  if (asks.length === 1) gitTrustAsk(b, asks[0].ask);
+  else if (asks.length) gitTrustMany(b, asks);
+  if (EX.git.more) exNote(b, "There may be more projects here. Open a folder further inside to see them.");
 }
 function exRender() {
   exWatch();
@@ -443,6 +542,11 @@ function exRender() {
       b.appendChild(g);
       return;
     }
+    if (EX.git.repos && EX.git.repos.length) {
+      exProjects(b);
+      b.scrollTop = keep;
+      return;
+    }
     if (EX.git.ask) {
       gitTrustAsk(b, EX.git.ask); // nothing ran, the user decides (git-trust.js)
       return;
@@ -454,33 +558,10 @@ function exRender() {
     const h = mkRow("root");
     addIcon(h, "git");
     nm(h, EX.git.branch || "HEAD");
-    const hb = document.createElement("button");
-    hb.className = "pill";
-    hb.id = "gitHist";
-    hb.textContent = "History";
-    hb.title = "All commits and branches";
-    hb.onclick = () => openGit({ page: "log" });
-    h.appendChild(hb);
+    h.appendChild(exHistory({ page: "log" }));
+    h.lastChild.id = "gitHist";
     b.appendChild(h);
-    if (!EX.git.items.length) exNote(b, "No changes");
-    for (const it of EX.git.items) {
-      const r = mkRow();
-      const g = document.createElement("span");
-      const c = it.s === "??" ? "Q" : it.s[0];
-      g.className = "gs " + c;
-      g.textContent = it.s === "??" ? "U" : c;
-      r.appendChild(g);
-      nm(r, it.p);
-      const full = joinP(EX.git.top || EX.root, Os.native(it.p));
-      r.title = it.p + (it.s === "??" ? "" : "  (click: what changed)");
-      r.onclick = () => (it.s === "??" ? openFile(full) : openGit({ page: "diff", path: full }));
-      r.oncontextmenu = e => {
-        e.preventDefault();
-        fileMenu(e, joinP(EX.git.top || EX.root, Os.native(it.p)));
-      };
-      atBtn(r, joinP(EX.git.top || EX.root, Os.native(it.p)));
-      b.appendChild(r);
-    }
+    exChanged(b, EX.git.items, EX.git.top || EX.root);
   } else {
     if (MPath.is(EX.root) || !EX.root) {
       exNote(b, osT("Finding files works for folders on this PC."));

@@ -243,6 +243,91 @@ async function main() {
     await key("escape");
   });
 
+  await step("a folder with several git projects", async () => {
+    const main = path.join(path.dirname(repo), "all projects"),
+      git = (dir, ...a) => cp.execFileSync("/usr/bin/git", a, { cwd: dir, env: t.env, windowsHide: true }),
+      text = () => ev("$('#eb').textContent"),
+      header = n => `[...document.querySelectorAll('#eb .gproj')].find(r=>r.textContent.includes(${J(n)}))`;
+    for (const [name, branch] of [
+      ["api", "main"],
+      ["clients/site", "design"],
+      ["shop", "main"],
+    ]) {
+      const dir = path.join(main, name);
+      fs.mkdirSync(dir, { recursive: true });
+      git(dir, "init", "-q", "-b", branch);
+      fs.writeFileSync(path.join(dir, "read.txt"), "one\n");
+      git(dir, "add", ".");
+      git(dir, "commit", "-q", "-m", "First of " + name);
+    }
+    fs.writeFileSync(path.join(main, "shop", "read.txt"), "one\ntwo changed\n");
+    await put(sh, `clear; cd "${main}"\r`);
+    ok("the session is in the main folder", await until(`active.cwd===${J(main)}`), await ev("active.cwd"));
+    await click(`document.querySelector('#eh [data-p="changes"]')`);
+    ok(
+      "one question names all three",
+      (await until("document.querySelectorAll('#eb .gtrow').length===3")) &&
+        (await text()).includes("Allow git in these 3 projects?"),
+      await text(),
+    );
+    ok("nothing about the projects shows before", !(await text()).includes("read.txt"));
+    await click("[...document.querySelectorAll('#eb .gtrow')].find(r=>r.textContent.includes('api')).firstChild");
+    await t.sleep(700);
+    await click("$('#eb .gta button')");
+    ok(
+      "the ticked ones show with branch and changes, the changed one first",
+      await until(
+        `document.querySelectorAll('#eb .gproj').length===2&&$('#eb .gproj').textContent.includes('shop')&&$('#eb').textContent.includes('read.txt')&&${header("site")}.textContent.includes('design')`,
+      ),
+      await text(),
+    );
+    ok("the one without a tick still asks", (await ev("$('#eb .gtp')?.textContent||''")).endsWith("api"), await text());
+    await ev(`(${header("site")}.focus(),true)`);
+    await key("enter");
+    ok(
+      "Enter opens a section",
+      await until(
+        `${header("site")}.getAttribute('aria-expanded')==='true'&&$('#eb').textContent.includes('No changes')`,
+      ),
+      await text(),
+    );
+    const st = await ev("JSON.stringify(UiAgentCtx.snapshot().panels.explorer)");
+    ok(
+      "agents see the projects, not more than that",
+      st.includes('"branch":"design"') && st.includes('"allowed":false'),
+      st,
+    );
+    await click(`${header("site")}.querySelector('.gitHist')`);
+    ok(
+      "History is that of the project",
+      await until("$('#vb').textContent.includes('First of clients/site')"),
+      await viewText(),
+    );
+    ok("the picker names it", (await ev("$('.gvrepo')?.selectedOptions[0].textContent")) === "clients/site");
+    await ev(
+      "(()=>{const s=$('.gvrepo');s.selectedIndex=[...s.options].findIndex(o=>o.textContent==='shop');s.onchange();return true})()",
+    );
+    ok(
+      "another project is one choice away",
+      await until("$('#vb').textContent.includes('First of shop')"),
+      await viewText(),
+    );
+    await ev("(closeView(true),true)");
+    await click(row("read.txt"));
+    ok(
+      "a changed file shows its difference",
+      await until("$('#vb').textContent.includes('two changed')"),
+      await viewText(),
+    );
+    await ev("(closeView(true),true)");
+    await click(`document.querySelector('#eh [data-p="files"]')`);
+    ok(
+      "the file list shows the branch of a project and its changes",
+      await until(`!!${row("shop")}?.querySelector('.gs')&&${row("shop")}.querySelector('.gbr')?.textContent==='main'`),
+      await text(),
+    );
+  });
+
   await step("viewer header for a file that is gone", async () => {
     await ev(`(openFile(${J(doc + ".missing")}),true)`);
     ok(

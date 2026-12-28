@@ -311,6 +311,16 @@ static partial class UiCli
                 if (S(e, "url") is string url)
                     o.Append("  ").Append(Clean(url, 260));
                 o.Append('\n');
+                foreach (var g in Arr(e, "projects"))
+                    o.Append(Ind(2))
+                        .Append("git  ")
+                        .Append(Clean(S(g, "folder") ?? "?", 260))
+                        .Append(
+                            B(g, "allowed")
+                                ? "  " + Clean(S(g, "branch") ?? "-", 200) + "  changes: " + N(g, "changes")
+                                : "  not allowed yet"
+                        )
+                        .Append('\n');
                 int i = 0;
                 string act = N(e, "active");
                 foreach (var vt in Arr(e, "tabs"))

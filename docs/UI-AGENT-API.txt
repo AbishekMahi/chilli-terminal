@@ -55,6 +55,8 @@ WITH "LET AN AGENT CONTROL THE WINDOW"
   rename {session, name}, rename-group {group, name}, group {session, group|null}
   open-file {path, line?, mode?:"viewer|editor"}
   panel {name:"explorer|viewer|activity|help", open}
+    state > panels.explorer.projects: the git projects of the open folder [{folder, allowed, branch, changes}]. Only the user can allow
+    git in a project (Changes panel).
   screenshot {fullPage?}          also needs "Let an agent see the window". The file is private and deleted after 10 minutes.
 
   Limits: 30 changes a minute, 20 new sessions an hour, 240 reads a minute.

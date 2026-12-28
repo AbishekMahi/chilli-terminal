@@ -886,8 +886,7 @@ function route(o) {
       break;
     }
     case "git":
-      EX.git = o;
-      if (EX.panel === "changes") exRender();
+      onGitState(o);
       break;
     case "search":
       if (o.rid === palRid) {

@@ -7,7 +7,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 
 // The click that lets git run in one repository (rules and file: GitTrust.cs, page: web/git-trust.js).
-//   gitTrust {nonce}     The button in the Changes panel. The ticket was given out with the question, names the
+//   gitTrust {nonce} or {nonces}     The button in the Changes panel. The ticket was given out with the question, names the
 // repository and works once. The click counts only from Chilli's own page, with this window in front and the mouse or
 // keyboard just used, and never during remote debugging, when a program could press the button. Nothing else calls
 // GitTrust.Add.
@@ -18,7 +18,7 @@ partial class MainForm
     readonly Dictionary<string, (GitTrust.Repo r, DateTime at)> gitAsk = new Dictionary<string, (GitTrust.Repo, DateTime)>();
     bool remoteDebug; // set together with the browser flags in UiWebView.cs
 
-    const int MaxGitAsks = 40,
+    const int MaxGitAsks = 100,
         MaxAskFolders = 10,
         InputMs = 3000;
     static readonly TimeSpan GitAskLife = TimeSpan.FromMinutes(10);
@@ -30,6 +30,10 @@ partial class MainForm
         {
             foreach (var k in gitAsk.Where(x => DateTime.UtcNow - x.Value.at > GitAskLife).Select(x => x.Key).ToList())
                 gitAsk.Remove(k);
+            // the same question again keeps its ticket, or asking often would push out the tickets of other questions
+            var same = gitAsk.FirstOrDefault(x => GitTrust.Same(x.Value.r, r)).Key;
+            if (same != null)
+                return same;
             while (gitAsk.Count >= MaxGitAsks)
                 gitAsk.Remove(gitAsk.OrderBy(x => x.Value.at).First().Key);
             gitAsk[n] = (r, DateTime.UtcNow);
@@ -113,34 +117,21 @@ partial class MainForm
         }
         if (t == "gitTrust")
         {
-            (GitTrust.Repo r, DateTime at) a;
-            bool had;
-            lock (gitAsk)
-            {
-                had = gitAsk.TryGetValue(S("nonce"), out a);
-                gitAsk.Remove(S("nonce"));
-            }
-            string why =
-                !had || DateTime.UtcNow - a.at > GitAskLife ? "the question is too old, please press again"
-                : remoteDebug && !TestHidden ? "this is not possible while remote debugging is on (engine.extraFlags)"
+            var nonces =
+                r.TryGetProperty("nonces", out var ns) && ns.ValueKind == JsonValueKind.Array
+                    ? ns.EnumerateArray()
+                        .Where(x => x.ValueKind == JsonValueKind.String)
+                        .Select(x => x.GetString())
+                        .Take(GitProjects.MaxProjects)
+                        .ToList()
+                    : new List<string> { S("nonce") };
+            string gate =
+                remoteDebug && !TestHidden ? "this is not possible while remote debugging is on (engine.extraFlags)"
                 : !OwnerIsHere() ? "please click the button yourself, with the Chilli window in front"
                 : null;
-            // the folder must still be exactly the one the question was about
-            if (
-                why == null
-                && (
-                    GitTrust.Find(a.r.Top, out var now) != null
-                    || now == null
-                    || now.Top != a.r.Top
-                    || now.Git != a.r.Git
-                    || now.Common != a.r.Common
-                    || now.Id != a.r.Id
-                )
-            )
-                why = "the folder has changed, please press again";
-            if (why == null && !GitTrust.Add(a.r))
-                why = "it could not be saved";
-            UiAudit("git folder " + (why == null ? "allowed (owner)" : "refused: " + why));
+            string why = nonces.Count == 0 ? "nothing was chosen" : null;
+            foreach (string nonce in nonces)
+                why = GitAllow(nonce, gate) ?? why;
             PostLater(
                 new
                 {
@@ -152,5 +143,35 @@ partial class MainForm
             return;
         }
         PostLater(new { t = "gitTrustList", items = GitTrust.List().Select(x => new { top = x.Top, at = x.At }) });
+    }
+
+    // One ticket, used up in every case. gate = why this click does not count.
+    string GitAllow(string nonce, string gate)
+    {
+        (GitTrust.Repo r, DateTime at) a;
+        bool had;
+        lock (gitAsk)
+        {
+            had = gitAsk.TryGetValue(nonce, out a);
+            gitAsk.Remove(nonce);
+        }
+        string why = gate ?? (!had || DateTime.UtcNow - a.at > GitAskLife ? "the question is too old, please press again" : null);
+        // the folder must still be exactly the one the question was about
+        if (
+            why == null
+            && (
+                GitTrust.Find(a.r.Top, out var now) != null
+                || now == null
+                || now.Top != a.r.Top
+                || now.Git != a.r.Git
+                || now.Common != a.r.Common
+                || now.Id != a.r.Id
+            )
+        )
+            why = "the folder has changed, please press again";
+        if (why == null && !GitTrust.Add(a.r))
+            why = "it could not be saved";
+        UiAudit("git folder " + (why == null ? "allowed (owner)" : "refused: " + why));
+        return why;
     }
 }

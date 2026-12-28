@@ -4,6 +4,7 @@ What changed for you in each version, newest first. Versions before 1.7.0 were n
 
 ## Unreleased
 
+- **All git projects in a folder:** open a folder that holds several projects, and Changes shows each with its branch and changes, also when the folder itself has no git. One question allows git in all of them, and the Git view has a project picker.
 - **Agents can suggest a launcher or a watcher:** `chilli-cli ui suggest-launcher` and `chilli-cli ui suggest-watcher` show it in the window. A launcher is added only when you click Add launcher, and is never started. A watcher opens in the usual form, filled in; what it may decide, its sessions, hours and never-allowed list stay yours, and nothing starts until you confirm.
 - **A nicer prompt from the start:** new shells show folder, git branch and the last result as coloured arrows. The new style Blocks adds Node version and time. A prompt you set up yourself stays as it is. Settings > Appearance > Prompt style has the others and "Off".
 - **Another account in one step:** click + and choose "Claude with another account…", type a name and sign in once. From then on it is in the + menu. No folders or shell settings to edit. For Codex: Settings > Launchers > Use another account.

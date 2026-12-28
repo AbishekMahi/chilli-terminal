@@ -1023,7 +1023,16 @@
           tabStripPosition: CFG.tabs && CFG.tabs.position,
         },
         panels: {
-          explorer: { open: !!showExp, root: EX.root },
+          explorer: {
+            open: !!showExp,
+            root: EX.root,
+            projects: ((EX.git && gitRepos(EX.root)) || []).map(r => ({
+              folder: r.dir,
+              allowed: r.ok || r.why === "big" || r.why === "failed" || r.why === "late",
+              branch: r.ok ? cleanText(r.branch, 200) : null,
+              changes: r.ok ? r.count : null,
+            })),
+          },
           viewer: { open: $("#view").classList.contains("on"), path: V.path, tabs: V.tabs.slice() },
           activity: { open: V.path === window.ACTP && $("#view").classList.contains("on") },
           preview: { open: V.tabs.includes(window.PVP) },

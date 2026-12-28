@@ -710,6 +710,7 @@
         "Click a commit to see its message and files; click a file to see its changed lines.",
         "Click a changed file in the Changes tab to compare it with the last commit.",
         "Right-click a file and choose File history (git) or Who changed each line (git).",
+        "With several projects in the folder, choose the project at the top left.",
         'Pick a branch or type in "Find a commit" at the top.',
       ],
       where: "File explorer > Changes > History; right-click a file",
@@ -723,6 +724,8 @@
       how: [
         "Open the file explorer and click the git icon (Changes).",
         'The first time in a repository Chilli asks: "Show changes in this folder?". Git runs there only after you press the button.',
+        "A folder with several projects inside: each one has its own section with branch and changes, also when the folder itself has no git. Chilli looks two folders deep, for up to 30 projects.",
+        "For several projects there is one question. Take the tick away from a project you do not trust.",
         "The Files tab then shows a letter behind changed files (M changed, A added, U new) and a dot on their folders.",
         "Settings > Git folders lists the folders you allowed; Remove makes Chilli ask again.",
       ],

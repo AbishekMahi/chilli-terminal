@@ -667,7 +667,8 @@ How to use:
 2. Click a commit to see its message and files; click a file to see its changed lines.
 3. Click a changed file in the Changes tab to compare it with the last commit.
 4. Right-click a file and choose File history (git) or Who changed each line (git).
-5. Pick a branch or type in "Find a commit" at the top.
+5. With several projects in the folder, choose the project at the top left.
+6. Pick a branch or type in "Find a commit" at the top.
 
 **Where:** File explorer > Changes > History; right-click a file  
 **Palette:** *Git history*, *Git: history of this file*, *Git: who changed each line*  
@@ -681,8 +682,10 @@ How to use:
 
 1. Open the file explorer and click the git icon (Changes).
 2. The first time in a repository Chilli asks: "Show changes in this folder?". Git runs there only after you press the button.
-3. The Files tab then shows a letter behind changed files (M changed, A added, U new) and a dot on their folders.
-4. Settings > Git folders lists the folders you allowed; Remove makes Chilli ask again.
+3. A folder with several projects inside: each one has its own section with branch and changes, also when the folder itself has no git. Chilli looks two folders deep, for up to 30 projects.
+4. For several projects there is one question. Take the tick away from a project you do not trust.
+5. The Files tab then shows a letter behind changed files (M changed, A added, U new) and a dot on their folders.
+6. Settings > Git folders lists the folders you allowed; Remove makes Chilli ask again.
 
 **Where:** File explorer > Changes; Settings > Git folders  
 **Help link:** `help:changes`

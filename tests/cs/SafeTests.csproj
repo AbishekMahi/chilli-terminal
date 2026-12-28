@@ -25,6 +25,7 @@
     <Compile Include="..\..\app\Files.cs" Link="app\Files.cs" />
     <Compile Include="..\..\app\FirstMessage.cs" Link="app\FirstMessage.cs" />
     <Compile Include="..\..\app\GitHistory.cs" Link="app\GitHistory.cs" />
+    <Compile Include="..\..\app\GitProjects.cs" Link="app\GitProjects.cs" />
     <Compile Include="..\..\app\GitSafe.cs" Link="app\GitSafe.cs" />
     <Compile Include="..\..\app\GitTrust.cs" Link="app\GitTrust.cs" />
     <Compile Include="..\..\app\InstallPaths.cs" Link="app\InstallPaths.cs" />
