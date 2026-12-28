@@ -200,10 +200,10 @@ async function main() {
     ok("with its state", /Works/.test(await words()), await words());
     await press("Add key");
     ok("the services are listed", await until("document.querySelectorAll('.vk .vpick button').length===29"));
-    await type("git");
+    await type("github");
     ok(
       "and can be searched",
-      (await ev("[...document.querySelectorAll('.vk .vpick button')].filter(b=>!b.hidden).length")) === 3,
+      (await ev("[...document.querySelectorAll('.vk .vpick button')].filter(b=>!b.hidden).length")) === 2,
     );
     await press("GitHub");
     ok(
