@@ -25,10 +25,43 @@
     nottext: "Only text files can be attached, such as code, notes or tables saved as CSV.",
     unread: "A file could not be read. Check that it is still there and that you may open it.",
     import: "This file is not a chat saved with Chilli.",
+    svcgone: "The service of this chat was deleted. Choose another model.",
+    svckey: "The service refused your key. Check the key and what it may do.",
+    svckeytext: "This key has blanks or characters that no key has. Copy it again.",
+    svckeyagain: "The address is another one now. Paste the key again, so that it does not go to the wrong place.",
+    svclimit:
+      "The service says a limit is reached, or there is no credit left. Try again later, or look at your account there.",
+    svcmodel: "The service does not know this model or address. Check both.",
+    svcdown: "The service has a problem right now. Try again in a few minutes.",
+    svcconnect: "No connection to the service. Check the address and your network, and that the service runs.",
+    svcslow: "The service did not answer in time. Try again.",
+    svcrefused: "The service refused the question.",
+    svcmoved:
+      "The service sends Chilli to another address. Chilli does not follow with your key: enter the right address.",
+    svcanswer: "The service answered in a way Chilli does not understand. Check that its address is OpenAI-compatible.",
+    svccut: "The connection ended before the answer was complete. Try again.",
+    svcaddress:
+      "This address cannot be used. It starts with https://, or with http:// for this computer and your own network.",
+    svcmodels: "Enter at least one model name, and at most 30.",
+    svcmany: "You have 20 services. Delete one first.",
+    svcnolist: "The service gives no list of its models. Type the names as they stand in its manual.",
+    svcsave: "The key could not be sealed, so nothing was saved. Try again.",
+    webset: "Set up web search first.",
+    webkeytext: "Paste the key of the search service.",
+    webaddress:
+      "This address cannot be used. It starts with https://, or with http:// for this computer and your own network.",
+    webkey: "The search service refused your key. Nothing was sent to the model.",
+    weblimit: "The search service says your limit is reached. Turn off the search, or try again later.",
+    webconnect: "No connection to the search service. Check your network, or turn off the search.",
+    webanswer: "The search service did not give results. Try again, or turn off the search.",
+    webformat: "SearXNG gives no JSON. Add json to search: formats: in its settings.yml, and restart it.",
     disk: "The chat could not be saved. Check that your disk has free space.",
   };
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const problemText = (code, other) => (has(PROBLEMS, code) ? PROBLEMS[code] : other ? other(code) : "Try again.");
+
+  // what a service wrote about it, behind Chilli's own sentence
+  const saidText = detail => (detail ? " It says: “" + String(detail) + "”" : "");
 
   const ENDS = {
     length: "Stopped at the longest answer you set.",
@@ -37,6 +70,36 @@
     cut: "Not finished.",
   };
   const endText = end => (has(ENDS, end) ? ENDS[end] : "");
+
+  const SEARCHES = [
+    { id: "tavily", name: "Tavily", key: true, note: "From app.tavily.com. Kept sealed on this computer." },
+    {
+      id: "brave",
+      name: "Brave Search",
+      key: true,
+      note: "From api-dashboard.search.brave.com. Kept sealed on this computer.",
+    },
+    {
+      id: "searxng",
+      name: "SearXNG, your own",
+      note: "Your own server. It asks other search engines and needs json in its search formats.",
+    },
+  ];
+  // names, one on each line
+  const lines = text => [...new Set(text.split("\n").map(l => l.trim()))].filter(Boolean);
+  // What leaves this computer with the next message, "" = nothing. service: of this chat or null. search: id or ""
+  function goesTo(service, search) {
+    const found = SEARCHES.find(s => s.id === search),
+      name = found ? found.name.split(",")[0] : "",
+      where = service && !service.here ? service.name + " (" + service.host + ")" : "";
+    if (where && name)
+      return "This chat with its files goes to " + where + ". Your question also goes to " + name + ".";
+    if (where) return "This chat with its files goes to " + where + ".";
+    if (name) return "Your question goes to " + name + ". The rest of the chat stays on this computer.";
+    return "";
+  }
+  // a preset does not decide who gets the text
+  const atHome = s => ({ ...s, context: 0, service: "", model: "", web: false });
 
   const sizeName = tokens => Math.round(tokens / 1024) + "k";
   // the choices of the context size.
@@ -103,12 +166,16 @@
   ];
   // one on each line, as app/ChatCore.cs takes them
   const stops = text => [...new Set(text.split("\n").filter(l => l && l.length <= 100))].slice(0, 8);
-  // two settings that ask for the same, whatever the order; the context size belongs to the engine
+  const NOT_COMPARED = ["context", "service", "model", "web"];
+  // two settings that ask for the same, whatever the order. Who answers is not one of them
   function sameSettings(a, b) {
     const key = s =>
       JSON.stringify(
         Object.keys(s || {})
-          .filter(k => k !== "context" && s[k] != null && s[k] !== "" && s[k] !== false && (k !== "longest" || s[k]))
+          .filter(
+            k =>
+              !NOT_COMPARED.includes(k) && s[k] != null && s[k] !== "" && s[k] !== false && (k !== "longest" || s[k]),
+          )
           .filter(k => !(k === "thinking" && s[k] === "auto"))
           .sort()
           .map(k => [k, s[k]]),
@@ -144,8 +211,17 @@
     return "Older";
   }
 
+  // -2 and -3 as in app/ChatHost.cs
   const waitText = read =>
-    read < 0 ? "Loading the model…" : read < 100 ? "Reading the chat… " + read + "%" : "Thinking…";
+    read === -2
+      ? "Searching the web…"
+      : read === -3
+        ? "Waiting for the service…"
+        : read < 0
+          ? "Loading the model…"
+          : read < 100
+            ? "Reading the chat… " + read + "%"
+            : "Thinking…";
 
   return {
     MAX_MESSAGE,
@@ -154,6 +230,11 @@
     MAX_PRESETS,
     stops,
     sameSettings,
+    saidText,
+    SEARCHES,
+    lines,
+    goesTo,
+    atHome,
     PROBLEMS,
     THINKING,
     LONGEST,

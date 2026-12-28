@@ -105,36 +105,34 @@ static class EngineRun
                 .Value.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, limit.Token)
                 .ConfigureAwait(false);
             using var stream = await answer.Content.ReadAsStreamAsync(limit.Token).ConfigureAwait(false);
-            using var line = new MemoryStream();
-            var bytes = new byte[16384];
-            bool ended = false;
-            for (int n; (n = await stream.ReadAsync(bytes, limit.Token).ConfigureAwait(false)) > 0; )
+            if (!answer.IsSuccessStatusCode)
             {
-                limit.CancelAfter(SilentMs);
-                for (int i = 0; i < n; i++)
-                {
-                    if (bytes[i] != (byte)'\n' || !answer.IsSuccessStatusCode)
-                    {
-                        if (line.Length >= MaxAnswerBytes)
-                            throw new EngineException("engine");
-                        line.WriteByte(bytes[i]);
-                        continue;
-                    }
-                    var part = ChatCore.Part(Encoding.UTF8.GetString(line.GetBuffer(), 0, (int)line.Length).TrimEnd('\r'));
-                    line.SetLength(0);
-                    if (part == null)
-                        continue;
-                    if (part.Failed)
-                        throw new EngineException("engine");
-                    ended |= part.End != null;
-                    if (!got(part))
-                        return 0;
-                }
+                int tokens = ChatCore.TooLong(await LineStream.All(stream, MaxAnswerBytes, limit.Token).ConfigureAwait(false));
+                return tokens > 0 ? tokens : throw new EngineException("engine");
             }
-            if (answer.IsSuccessStatusCode)
-                return ended ? 0 : throw new EngineException("engine");
-            int tokens = ChatCore.TooLong(Encoding.UTF8.GetString(line.GetBuffer(), 0, (int)line.Length));
-            return tokens > 0 ? tokens : throw new EngineException("engine");
+            bool ended = false;
+            await LineStream
+                .Read(
+                    stream,
+                    MaxAnswerBytes,
+                    line =>
+                    {
+                        var part = ChatCore.Part(line);
+                        if (part == null)
+                            return true;
+                        if (part.Failed)
+                            throw new EngineException("engine");
+                        ended |= part.End != null;
+                        if (got(part))
+                            return true;
+                        ended = true;
+                        return false;
+                    },
+                    () => limit.CancelAfter(SilentMs),
+                    limit.Token
+                )
+                .ConfigureAwait(false);
+            return ended ? 0 : throw new EngineException("engine");
         }
         catch (Exception e)
             when (e is HttpRequestException || e is IOException || e is OperationCanceledException && !stop.IsCancellationRequested)

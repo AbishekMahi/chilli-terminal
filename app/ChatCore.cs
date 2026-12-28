@@ -21,6 +21,7 @@ sealed class ChatMessage
     public string Role { get; set; } // "user" or "assistant"
     public string Text { get; set; } = "";
     public List<ChatFile> Files { get; set; } // of a question, null = none
+    public List<ChatSource> Sources { get; set; } // of an answer after a web search, null = none
     public string Thought { get; set; }
     public string Model { get; set; }
     public string End { get; set; } // of an answer: "stop", "length" (longest answer reached), "full" (no room left), "limit" (the file is full), "cut" (not finished)
@@ -62,6 +63,9 @@ sealed class ChatSettings
     public int? Seed { get; set; }
     public string[] Stops { get; set; } // the answer ends before one of these
     public bool Json { get; set; } // answers are JSON
+    public string Service { get; set; } = ""; // id of the user's own service that answers, "" = the model on this computer
+    public string Model { get; set; } = ""; // its name there
+    public bool Web { get; set; } // search the web with each question
 }
 
 // One line of the answer while it is written
@@ -74,6 +78,7 @@ sealed class ChatPart
         Read = -1; // percent of the conversation the model has read, -1 = not said
     public double Speed;
     public bool Failed;
+    public string Said = ""; // what a service wrote about it
 }
 
 static class ChatCore
@@ -138,6 +143,11 @@ static class ChatCore
         s.Frequency = Number(o, "frequency", -2, 2);
         s.Seed = (int?)Number(o, "seed", 0, int.MaxValue);
         s.Json = o.TryGetProperty("json", out var json) && json.ValueKind == JsonValueKind.True;
+        string service = Text(o, "service"),
+            model = Text(o, "model");
+        if (ChatServices.IdOk(service) && ChatServices.ModelOk(model))
+            (s.Service, s.Model) = (service, model);
+        s.Web = o.TryGetProperty("web", out var web) && web.ValueKind == JsonValueKind.True;
         if (o.TryGetProperty("stops", out var stops) && stops.ValueKind == JsonValueKind.Array)
         {
             var list = stops
@@ -153,7 +163,15 @@ static class ChatCore
         return s;
     }
 
-    // As a chat or a preset keeps them
+    // For a preset and for a chat from a file: neither may decide that text leaves this computer
+    public static ChatSettings AtHome(ChatSettings s)
+    {
+        s.Service = s.Model = "";
+        s.Web = false;
+        return WithoutContext(s);
+    }
+
+    // As a chat keeps them
     public static ChatSettings WithoutContext(ChatSettings s)
     {
         s.Context = 0;
@@ -171,7 +189,7 @@ static class ChatCore
             if (name.Length == 0 || list.Count >= MaxPresets || list.Any(x => x.Name == name))
                 continue;
             list.Add(
-                new ChatPreset { Name = name, Settings = WithoutContext(Settings(p.TryGetProperty("settings", out var s) ? s : default)) }
+                new ChatPreset { Name = name, Settings = AtHome(Settings(p.TryGetProperty("settings", out var s) ? s : default)) }
             );
         }
         return list;
@@ -212,6 +230,18 @@ static class ChatCore
         }
     }
 
+    public static string Fence(string text)
+    {
+        int most = 2,
+            run = 0;
+        foreach (char c in text)
+        {
+            run = c == '`' ? run + 1 : 0;
+            most = Math.Max(most, run);
+        }
+        return new string('`', most + 1);
+    }
+
     // What the model reads: the files first, then the question. The fence is longer than any inside the file
     public static string Content(ChatMessage m)
     {
@@ -220,14 +250,7 @@ static class ChatCore
         var b = new System.Text.StringBuilder();
         foreach (var f in m.Files)
         {
-            int most = 2,
-                run = 0;
-            foreach (char c in f.Text)
-            {
-                run = c == '`' ? run + 1 : 0;
-                most = Math.Max(most, run);
-            }
-            string fence = new string('`', most + 1);
+            string fence = Fence(f.Text);
             b.Append("File: ").Append(f.Name).Append('\n').Append(fence).Append('\n').Append(f.Text).Append('\n').Append(fence).Append("\n\n");
         }
         return b.Append(m.Text).ToString().TrimEnd();
@@ -296,6 +319,8 @@ static class ChatCore
             if (c.Messages.Any(m => m.Files != null && (m.Files.Count > MaxFiles || m.Files.Sum(f => (long)f.Text.Length) > MaxFileText)))
                 return null;
             c.From = Math.Clamp(c.From, 0, c.Messages.Count);
+            foreach (var m in c.Messages.Where(m => m.Sources != null))
+                m.Sources = m.Sources.Where(s => s?.Title != null && ChatWeb.UrlOk(s.Url)).Take(ChatWeb.MostResults).ToList();
             // written by hand or by another version: the same limits as from the page
             c.Settings = c.Settings == null ? null : Settings(JsonSerializer.SerializeToElement(c.Settings, Json));
             return c;
@@ -317,6 +342,7 @@ static class ChatCore
                 return null;
             c.Id = Guid.NewGuid().ToString("D");
             c.Changed = now;
+            c.Settings = c.Settings == null ? null : AtHome(c.Settings);
             return c;
         }
         catch (Exception e) when (e is JsonException || e is InvalidOperationException) // the second: half a character as text
@@ -330,8 +356,15 @@ static class ChatCore
     {
         var b = new System.Text.StringBuilder("# " + chat.Title + "\n");
         foreach (var m in chat.Messages)
-            b.Append("\n## ").Append(m.Role == "user" ? "You" : TextClean.Clean(m.Model ?? "Model", MaxTitle)).Append("\n\n").Append(Content(m)).Append('\n');
+            b.Append("\n## ").Append(m.Role == "user" ? "You" : TextClean.Clean(m.Model ?? "Model", MaxTitle)).Append("\n\n").Append(Content(m)).Append('\n').Append(Sources(m));
         return b.ToString();
+    }
+
+    static string Sources(ChatMessage m)
+    {
+        return m.Sources == null || m.Sources.Count == 0
+            ? ""
+            : "\nSources:\n" + string.Concat(m.Sources.Select((s, i) => (i + 1) + ". " + TextClean.Clean(s.Title, MaxTitle) + " " + s.Url + "\n"));
     }
 
     public static string ExportName(string title, bool markdown)
@@ -347,18 +380,25 @@ static class ChatCore
     }
 
     // ---------------- the question ----------------
-    public static string Body(Chat chat, ChatSettings s)
+    // web: what a search found, stands before the last question
+    public static List<object> Messages(Chat chat, ChatSettings s, string web)
     {
         var messages = new List<object>();
         if (!string.IsNullOrWhiteSpace(s.Instructions))
             messages.Add(new { role = "system", content = s.Instructions });
         // an empty answer (stopped before its first word) would only confuse the model
+        var last = chat.Messages.LastOrDefault();
         foreach (var m in chat.Messages.Skip(chat.From).Where(m => Length(m) > 0))
-            messages.Add(new { role = m.Role, content = Content(m) });
+            messages.Add(new { role = m.Role, content = m == last && web != null ? web + "\n\n" + Content(m) : Content(m) });
+        return messages;
+    }
+
+    public static string Body(Chat chat, ChatSettings s, string web = null)
+    {
         var o = new Dictionary<string, object>
         {
             ["model"] = EngineCore.ModelName,
-            ["messages"] = messages,
+            ["messages"] = Messages(chat, s, web),
             ["stream"] = true,
             ["return_progress"] = true,
             ["stream_options"] = new { include_usage = true },
@@ -409,9 +449,10 @@ static class ChatCore
             if (o.ValueKind != JsonValueKind.Object)
                 return null;
             var part = new ChatPart();
-            if (o.TryGetProperty("error", out _))
+            if (o.TryGetProperty("error", out var error) && error.ValueKind != JsonValueKind.Null)
             {
                 part.Failed = true;
+                part.Said = ChatServices.Said(o);
                 return part;
             }
             if (Object(o, "prompt_progress", out var progress))
@@ -432,6 +473,8 @@ static class ChatCore
                     {
                         part.Text = Text(delta, "content");
                         part.Thought = Text(delta, "reasoning_content");
+                        if (part.Thought.Length == 0)
+                            part.Thought = Text(delta, "reasoning"); // the name other services use
                     }
                     string end = Text(c, "finish_reason");
                     if (end.Length > 0)

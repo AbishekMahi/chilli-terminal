@@ -60,7 +60,7 @@
       .catch(() => {}); // already said in withModels
   const models = () => useModels(ui => ui.open());
 
-  // the chat with the built-in model: chat-core.js, chat.js, chat.css. It uses the texts and the menu of the Models page
+  // the chat with the built-in model: chat-core.js, chat-services.js, chat.js, chat.css. It uses the texts and the menu of the Models page
   let chatReady = null;
   function withChat() {
     if (window.ChatUI) return Promise.resolve(window.ChatUI);
@@ -71,6 +71,7 @@
       document.head.append(css);
       chatReady = withModels()
         .then(() => loadScript("chat-core.js"))
+        .then(() => loadScript("chat-services.js"))
         .then(() => loadScript("chat.js"))
         .then(() => window.ChatUI)
         .catch(e => {
@@ -190,6 +191,7 @@
       case "chatFiles":
       case "chatFound":
       case "chatAdded":
+      case "chatService":
         if (window.ChatUI) ChatUI.message(o);
         return;
       case "startFolder":

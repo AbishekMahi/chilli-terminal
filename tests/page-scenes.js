@@ -1689,6 +1689,67 @@ const SCENES = [
     },
   },
   {
+    name: "chat-service",
+    go: async p => {
+      await p.ev("window.__service={web:true};1");
+      await chatPage(p);
+      const answer = JSON.parse(JSON.stringify(CHAT));
+      answer.chat.settings = { service: "0123456789abcdef", model: "big-model-1", web: true };
+      answer.chat.messages[3] = {
+        role: "assistant",
+        text: "You're welcome [1].",
+        end: "stop",
+        model: "big-model-1 (OpenRouter)",
+        sources: [
+          {
+            title: "Intl.Collator, a page with a long title that goes over more than one line on a phone",
+            url: "https://developer.mozilla.org/x",
+          },
+          { title: "not a web address", url: "javascript:alert(1)" },
+        ],
+      };
+      await openSaved(p, answer);
+    },
+  },
+  {
+    name: "chat-service-menu",
+    go: async p => {
+      await p.ev("window.__service={};1");
+      await chatPage(p);
+      await p.click("#chModel");
+      await p.wait(300);
+    },
+  },
+  {
+    name: "chat-service-form",
+    go: async p => {
+      await p.ev("window.__service={};1");
+      await chatPage(p);
+      await p.click('[aria-label="Chat settings"]');
+      await p.wait(200);
+      await p.ev("[...document.querySelectorAll('.chown button')].find(b=>/^OpenRouter/.test(b.textContent)).click()");
+      await p.wait(300);
+    },
+  },
+  {
+    name: "chat-web-form",
+    go: async p => {
+      await chatPage(p);
+      await p.click(".chweb");
+      await p.wait(300);
+    },
+  },
+  {
+    name: "chat-services-settings",
+    go: async p => {
+      await p.ev("window.__service={};1");
+      await chatPage(p);
+      await p.click('[aria-label="Chat settings"]');
+      await p.ev("document.querySelector('.chown').scrollIntoView();1");
+      await p.wait(200);
+    },
+  },
+  {
     name: "phone-page",
     page: "remote-phone/index.html",
     go: async p => {
@@ -1730,6 +1791,8 @@ async function openSaved(p, answer) {
 async function chatPage(p) {
   await p.ev(`__reply.localChat=o=>o.op==="list"?{t:"chatState",busy:null,chats:window.__noModel?[]:[{id:"${CHAT_ID}",title:"How do I sort a list of names in JavaScript when some of them have accents?",changed:Date.now()},{id:"1",title:"Ideas for a birthday",changed:Date.now()-9e7},{id:"2",title:"Recipe",changed:Date.now()-9e9}],
     settings:{thinking:"auto",context:0,longest:0,instructions:""},
+    services:window.__service?[{id:"0123456789abcdef",name:"OpenRouter",url:"https://openrouter.ai/api/v1",host:"openrouter.ai",here:false,hasKey:true,models:["big-model-1","maker/small-model"]},{id:"0123456789abcdee",name:"Ollama",url:"http://localhost:11434/v1",host:"localhost",here:true,hasKey:false,models:["qwen"]}]:[],
+    web:window.__service?{provider:"tavily",url:"",tavily:true,brave:false}:{provider:"",url:"",tavily:false,brave:false},lost:false,
     model:window.__noModel?null:{id:"a",label:"A-model-with-a-very-long-name-12B-instruct-Q4_K",thinks:true,auto:65536,context:65536,sizes:[{tokens:8192,bytes:6e9,fits:true},{tokens:65536,bytes:9e9,fits:true},{tokens:131072,bytes:2e10,fits:false}]}}:null`);
   await p.ev("localModels.chat()");
   await p.wait(400);

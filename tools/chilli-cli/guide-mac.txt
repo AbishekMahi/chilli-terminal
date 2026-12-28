@@ -63,7 +63,7 @@ Where: + > Local model…; palette "New session with a local model" and "Models:
 In the command palette: New session with a local model, Models: download, add or remove
 
 === local-chat | Chat with a local model | Sessions
-Ask a built-in model something without an agent. It is quicker than an agent, and nothing leaves this computer.
+Ask a built-in model something without an agent. It is quicker than an agent, and nothing leaves this computer unless you turn on web search or choose your own service.
 - + > Chat with a local model. Enter sends, ⇧↩ makes a new line, and the stop button ends an answer.
 - Click the model's name at the top to switch it. The chat stays. One built-in model is loaded at a time, so sessions with a local model change too.
 - Open chats have their own cards below your sessions, also after a restart. The x or ⌘W closes a card; the chat stays in your chats.
@@ -76,9 +76,21 @@ Ask a built-in model something without an agent. It is quicker than an agent, an
 - The model sees only what you write or attach, and runs no commands. For work in a folder, start a session with an agent.
 - Chats are saved on this computer, up to 500. Point at one in the list to rename or delete it.
 - When a chat gets longer than the model can hold, the oldest messages are left out. A line shows from where on the model still reads.
-- It works with built-in models, not with Ollama or LM Studio, and not from the phone yet.
+- Ollama, LM Studio and services on the internet work as your own service. The chat is not on the phone yet.
 Where: + > Chat with a local model; Home; palette "Chat with a local model"
 In the command palette: Chat with a local model
+
+=== chat-services | Web search and your own service in the chat | Sessions
+Let the chat search the web, or chat with a model of a service you have a key for. A line below the message says where your text goes.
+- The globe beside the message turns web search on for this chat; it is off in every new chat. Your question goes to the search service, never the chat or its files. The pages found stand below the answer.
+- The first click on the globe asks for a key of Tavily or Brave Search, or the address of your own SearXNG. SearXNG needs json in its search formats.
+- Your own service: click the model's name > Add your own service, then enter its address, your key and the model names. Any OpenAI-compatible address works, such as OpenRouter, or Ollama at http://localhost:11434.
+- With a service on the internet the whole chat with its files goes there, also what you wrote before to a local model. No local model has to be installed or loaded.
+- The model you choose counts for this chat and for new ones. Other chats keep theirs.
+- Keys are kept sealed for your user account and go only to the address they were saved for. An address without https works only on this computer and in your own network.
+- Thinking, context size, Top K, Min P and the repeat penalty are for local models. A setting that the service does not know is left out.
+- Web pages can hold wrong or hostile text. The model can only write text in the chat: it opens no page and runs no command. Check the sources.
+Where: Chat: the globe, the model's name, or the gear > Your own services
 
 === agent-not-installed | When an agent is not installed | Sessions
 Instead of an error you see the maker's own install command, with Copy and Try again.
@@ -1393,6 +1405,8 @@ Version Unreleased
 - API keys for your projects: save keys for Coolify, PostHog or any service in Settings > API keys, or import a .env file. Claude and other agents use them by name with chilli-cli keys and do not see them. Chilli asks you before a key is used, and every time a request can change something.
 - More for the chat: attach text files, change a question and ask again, search in all chats, save a chat to a file and import it.
 - Stay awake, now also the screen and the lid: two new switches in Settings > Keep awake. "Keep the screen on too" stops the screen from turning off and locking while an agent works. "Also with the lid closed" lets agents go on when you close the laptop; Chilli puts the setting back when they are finished.
+- Web search in the chat: a globe for each chat, off by default. Use your own key of Tavily or Brave Search, or your own SearXNG. The pages found stand below the answer.
+- Your own service in the chat: any OpenAI-compatible address with your key, such as OpenRouter, or Ollama on your computer. It works without a local model. A line below the message says where your text goes, and keys are kept sealed.
 Version 1.8.0 - 2026-12-28
 
 - Built-in local models: download a model from Hugging Face or add a .gguf file, and start Claude Code or OpenCode with it. The search shows the size of each model and if it runs well on your computer. Models you already have from LM Studio, Hugging Face, llama.cpp, Jan or GPT4All are found by themselves. No other program to install. Chilli says before the download whether it fits your computer.

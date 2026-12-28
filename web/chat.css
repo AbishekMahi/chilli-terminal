@@ -302,6 +302,23 @@ body.light #chat {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+.chsources {
+  margin-top: 10px;
+}
+.chsources ol {
+  margin: 4px 0 0;
+  padding-left: 20px;
+  font-size: 12.5px;
+}
+.chsources li {
+  overflow-wrap: anywhere;
+}
+.chsources a {
+  color: var(--accent);
+}
+.chsources li small {
+  margin-left: 6px;
+}
 .chacts {
   display: flex;
   align-items: center;
@@ -414,6 +431,19 @@ body.light #chat {
 #chat .chline .chattach {
   border-color: transparent;
 }
+#chat .chline .chweb {
+  border-color: transparent;
+}
+#chat .chline .chweb[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+#chat .chaway {
+  padding: 6px 4px 0;
+  color: var(--work);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
 #chat .chline .chgo {
   color: var(--accent);
 }
@@ -483,6 +513,16 @@ body.light #chat {
 }
 .chsettings details {
   margin-top: 16px;
+}
+.chown {
+  margin-top: 20px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+.chown h3 {
+  margin: 12px 0 4px;
+  font-size: 12.5px;
+  font-weight: 500;
 }
 .chid {
   display: grid;

@@ -97,7 +97,7 @@
     title.textContent = c.title;
     state.className = "st";
     line.className = "b";
-    line.textContent = works ? "answering…" : done.has(c.id) ? "answered" : "chat, local model";
+    line.textContent = works ? "answering…" : done.has(c.id) ? "answered" : "chat";
     name.append(title, state);
     text.append(name, line);
     x.type = "button";

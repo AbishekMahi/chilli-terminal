@@ -16,7 +16,9 @@ partial class MainForm
 {
     const int ChatPostMs = 50,
         ChatSaveMs = 5000,
-        ChatShorterTries = 4;
+        ChatShorterTries = 4,
+        ChatStageSearch = -2, // the page knows these two numbers (chat-core.js)
+        ChatStageService = -3;
 
     sealed class ChatJob
     {
@@ -26,9 +28,11 @@ partial class MainForm
         // what the page has got so far, for a page that opens this chat in the middle. Window's thread only
         public readonly StringBuilder Text = new StringBuilder(),
             Thought = new StringBuilder();
+        public int Read = -1; // percent, or one of the stages below
     }
 
     ChatStore chatStore;
+    ChatServiceStore chatServices;
     ChatJob chatJob;
     bool chatOpen;
     int chatEnds; // answers that ended: a chat read before one of them is out of date
@@ -36,6 +40,12 @@ partial class MainForm
     ChatStore Chats
     {
         get { return chatStore ??= new ChatStore(Path.Combine(Profile.LocalDir, "chats")); }
+    }
+
+    // Its own file beside the chats
+    ChatServiceStore ChatOwn
+    {
+        get { return chatServices ??= new ChatServiceStore(Path.Combine(Profile.LocalDir, "chats")); }
     }
 
     // The size chosen in the settings of the chat, 0 = none. For the engine when no session has a say
@@ -135,6 +145,12 @@ partial class MainForm
             case "import":
                 ChatImport();
                 break;
+            case "serviceSave":
+            case "serviceDelete":
+            case "serviceModels":
+            case "webSave":
+                OnChatService(Str(r, "op"), r);
+                break;
         }
     }
 
@@ -183,7 +199,7 @@ partial class MainForm
         });
     }
 
-    void ChatFailed(string id, string problem)
+    void ChatFailed(string id, string problem, string detail = "")
     {
         LocalPost(
             new
@@ -191,6 +207,7 @@ partial class MainForm
                 t = "chatFailed",
                 id,
                 problem,
+                detail,
             }
         );
     }
@@ -211,6 +228,7 @@ partial class MainForm
         if (!chatOpen)
             return;
         var store = Chats;
+        var services = ChatOwn;
         var entry = ChatModel();
         bool sessions = EngineInUse;
         Task.Run(() =>
@@ -218,12 +236,14 @@ partial class MainForm
             var list = new List<ChatStore.ChatRow>();
             var settings = new ChatSettings();
             var presets = new List<ChatPreset>();
+            var own = new ChatServiceData();
             string problem = null;
             try
             {
                 list = store.List();
                 settings = store.Settings();
                 presets = store.Presets();
+                own = services.Read();
             }
             catch (Exception e) when (IsFileTrouble(e))
             {
@@ -265,6 +285,9 @@ partial class MainForm
                             },
                         settings = JsonSerializer.SerializeToElement(settings, ChatCore.Json),
                         presets = JsonSerializer.SerializeToElement(presets, ChatCore.Json),
+                        services = own.Services.Select(ChatServiceView),
+                        web = ChatWebView(own.Web),
+                        lost = services.Lost,
                     }
                 )
             );
@@ -309,7 +332,7 @@ partial class MainForm
             {
                 t = "chatOne",
                 chat = JsonSerializer.SerializeToElement(chat, ChatCore.Json),
-                live = job == null ? null : new { text = job.Text.ToString(), thought = job.Thought.ToString() },
+                live = job == null ? null : new { text = job.Text.ToString(), thought = job.Thought.ToString(), read = job.Read },
             }
         );
     }
@@ -322,32 +345,42 @@ partial class MainForm
             ChatFailed(id, "busy");
             return;
         }
+        // sent along: a change made just before Enter counts for this answer
+        var settings = ChatCore.Settings(r.TryGetProperty("settings", out var s) ? s : default);
+        bool remote = settings.Service.Length > 0;
         // a switch is under way: which model would answer is not decided yet
-        if (engineState == "loading" || engineState == "downloading")
+        if (!remote && (engineState == "loading" || engineState == "downloading"))
         {
             ChatFailed(id, "loading");
             return;
         }
-        var entry = ChatModel();
-        if (entry == null)
+        var entry = remote ? null : ChatModel();
+        if (!remote && entry == null)
         {
             ChatFailed(id, "model");
             return;
         }
-        // sent along: a change made just before Enter counts for this answer
-        var settings = ChatCore.Settings(r.TryGetProperty("settings", out var s) ? s : default);
         var own = ChatCore.WithoutContext(ChatCore.Settings(r.TryGetProperty("settings", out s) ? s : default));
         var job = chatJob = new ChatJob { Id = id };
         var store = Chats;
+        var services = ChatOwn;
         var library = Library;
         bool inUse = EngineInUse;
         Task.Run(async () =>
         {
             Chat chat = null;
-            string problem;
+            string problem,
+                detail = "";
             try
             {
-                (chat, problem) = prepare(store, own);
+                // looked at first: without a service or a search that works the question stays in the field
+                var data = remote || settings.Web ? services.Read() : null;
+                var service = remote ? data.Services.FirstOrDefault(x => x.Id == settings.Service) : null;
+                string missing =
+                    remote && service == null ? "svcgone"
+                    : settings.Web ? ChatServices.WebProblem(data.Web)
+                    : null;
+                (chat, problem) = missing == null ? prepare(store, own) : (null, missing);
                 if (chat != null)
                 {
                     LocalOnWindow(() =>
@@ -356,7 +389,18 @@ partial class MainForm
                         ChatPost(chat);
                         ChatState();
                     });
-                    problem = await ChatAnswer(store, library, entry, inUse, settings, job, chat);
+                    problem = remote
+                        ? await ChatAnswer(
+                            store,
+                            settings.Model + " (" + service.Name + ")",
+                            settings,
+                            data.Web,
+                            job,
+                            chat,
+                            0,
+                            (found, got) => ChatAskService(service, settings, chat, found, got, job.Stop.Token)
+                        )
+                        : await ChatLocal(store, library, entry, inUse, settings, data?.Web, job, chat);
                 }
             }
             catch (Exception e) when (IsFileTrouble(e))
@@ -370,6 +414,10 @@ partial class MainForm
             catch (EngineException e)
             {
                 problem = e.Code;
+            }
+            catch (ChatServiceException e)
+            {
+                (problem, detail) = (e.Code, e.Detail);
             }
             finally
             {
@@ -392,7 +440,7 @@ partial class MainForm
             LocalOnWindow(() =>
             {
                 if (problem != null)
-                    ChatFailed(chat?.Id ?? id, problem);
+                    ChatFailed(chat?.Id ?? id, problem, detail);
                 LocalPost(
                     new
                     {
@@ -408,12 +456,13 @@ partial class MainForm
     }
 
     // null = done, else a short code. Runs beside the window's thread
-    async Task<string> ChatAnswer(
+    async Task<string> ChatLocal(
         ChatStore store,
         ModelLibrary library,
         ModelEntry entry,
         bool inUse,
         ChatSettings settings,
+        ChatWebChoice web,
         ChatJob job,
         Chat chat
     )
@@ -427,6 +476,34 @@ partial class MainForm
             return "engine";
         if (now.Model != entry.Id)
             return "loading"; // a session that started just now changed it
+        return await ChatAnswer(
+            store,
+            entry.Label,
+            settings,
+            web,
+            job,
+            chat,
+            now.Context,
+            (found, got) => EngineRun.Chat(now, ChatCore.Body(chat, settings, found), got, stop)
+        );
+    }
+
+    // null = done, else a short code. ask: what the search found and what to do with each part; it gives the tokens of a
+    // conversation that does not fit, else 0. context 0 = not known
+    async Task<string> ChatAnswer(
+        ChatStore store,
+        string label,
+        ChatSettings settings,
+        ChatWebChoice web,
+        ChatJob job,
+        Chat chat,
+        int context,
+        Func<string, Func<ChatPart, bool>, Task<int>> ask
+    )
+    {
+        var stop = job.Stop.Token;
+        string problem = null;
+        int stage = context == 0 ? ChatStageService : -1;
 
         int at = chat.Messages.Count;
         // the file may still hold the answer that is written again
@@ -437,24 +514,24 @@ partial class MainForm
             chat.From = from;
             return true;
         }
-        if (ChatCore.IsCrowded(chat, now.Context))
+        if (ChatCore.IsCrowded(chat, context))
         {
             int used = chat.Messages.Last(m => m.Used > 0).Used;
-            Shorten(ChatCore.Shorter(chat, used, now.Context));
+            Shorten(ChatCore.Shorter(chat, used, context));
         }
 
         long room = ChatStore.Room(chat);
         var answer = new ChatMessage
         {
             Role = "assistant",
-            Model = entry.Label,
+            Model = TextClean.Clean(label, ChatServices.MaxModel + ChatServices.MaxName + 3),
             End = "cut",
         };
         StringBuilder text = new StringBuilder(),
             thought = new StringBuilder();
         int sentText = 0,
             sentThought = 0,
-            read = -1;
+            read = stage;
         long posted = 0,
             saved = Environment.TickCount64;
 
@@ -486,6 +563,7 @@ partial class MainForm
             {
                 job.Text.Append(moreText);
                 job.Thought.Append(moreThought);
+                job.Read = percent;
                 if (chatOpen)
                     LocalPost(
                         new
@@ -527,19 +605,40 @@ partial class MainForm
 
         try
         {
+            string question = settings.Web ? ChatWeb.Question(chat.Messages[^1].Text) : "";
+            List<ChatFound> found = null;
+            int webRoom = ChatWeb.Room(context);
+            if (question.Length > 0)
+            {
+                read = ChatStageSearch;
+                Show();
+                found = await ChatRemote.Search(web, question, stop);
+                answer.Sources =
+                    found.Count == 0 ? null : found.Select(f => new ChatSource { Title = f.Title, Url = f.Url }).ToList();
+                room -= found.Sum(f => (long)ChatStore.Bytes(f.Title) + ChatStore.Bytes(f.Url) + 40);
+                read = stage;
+            }
+            if (read < -1 || found != null)
+                Show();
             for (int turn = 0; ; turn++)
             {
-                int tooLong = await EngineRun.Chat(now, ChatCore.Body(chat, settings), Got, stop);
+                int tooLong = await ask(found == null ? null : ChatWeb.Block(found, webRoom, DateTime.Now), Got);
                 if (tooLong == 0)
                     break;
-                int from = ChatCore.Shorter(chat, tooLong, now.Context);
-                if (from == chat.From || turn >= ChatShorterTries)
+                if (turn >= ChatShorterTries)
                     return "long";
-                if (!Shorten(from))
+                // a service does not say how much it holds: then a good part goes
+                int from = context > 0 ? ChatCore.Shorter(chat, tooLong, context) : ChatCore.Shorter(chat, 1, 1);
+                if (from == chat.From)
+                {
+                    if (found == null || !ChatWeb.Less(ref webRoom))
+                        return "long";
+                }
+                else if (!Shorten(from))
                     return "gone";
             }
             // the engine ends with the same word when the answer is as long as wished and when there is no room left
-            if (answer.End == "length" && answer.Used >= now.Context - 1)
+            if (context > 0 && answer.End == "length" && answer.Used >= context - 1)
                 answer.End = "full";
         }
         finally
@@ -753,6 +852,7 @@ partial class MainForm
             try
             {
                 bool resize = store.Settings().Context != settings.Context;
+                settings.Web = false; // each chat is asked for that by itself
                 store.SaveSettings(settings);
                 // an engine that runs gets the new size now, so that the next question does not wait for it
                 if (resize && runs && EngineRun.Alive(EngineNow()))

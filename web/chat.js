@@ -50,6 +50,8 @@
     unsaved = null, // { id, settings } of a chat, changed but not sent to the window yet
     fresh = null, // settings of a chat that has no message yet, null = the ones for new chats
     given = [], // text files for the next message, { name, text }
+    added = "", // id of a service just added: this chat uses it as soon as the window lists it
+    form = null, // the open form: { kind: "service" | "web", service }
     found = null, // ids of the chats with the words of the search, null = no search
     searchTimer = 0;
   const drafts = new Map(); // by the id of the chat: what was written there and not sent
@@ -143,6 +145,26 @@
       return d;
     });
   }
+  // the pages a search found: outside links, checked like those of the model
+  function sourcesPart(list) {
+    const box = el("div", "chsources"),
+      ol = el("ol");
+    for (const s of list) {
+      const li = el("li"),
+        a = el("a", "", cleanText(s.title, 150)),
+        check = linkCheck(s.url, "");
+      if (check.kind === "web") {
+        a.href = s.url;
+        a.target = "_blank";
+        a.rel = "noreferrer";
+        a.title = linkTip(s.url);
+      }
+      li.append(a, el("small", "", cleanText(check.host || "", 80)));
+      ol.append(li);
+    }
+    box.append(el("small", "", "Sources"), ol);
+    return box;
+  }
   function messageNode(m, last, at) {
     const row = el("article", "chmsg " + (m.role === "user" ? "chuser" : "chmodel"));
     row.setAttribute("aria-label", m.role === "user" ? "You" : "Model");
@@ -159,18 +181,22 @@
     const d = markdown(m.text);
     if (m.text) row.append(d);
     finish(d);
+    if (m.sources && m.sources.length) row.append(sourcesPart(m.sources));
     const note = C.endText(m.end);
     if (note) row.append(el("p", "chnote", note));
     const acts = el("div", "chacts");
     if (m.text) acts.append(iconButton("copy", "Copy the answer", () => copy(m.text)));
     if (last) {
       acts.append(iconButton("refresh", "Answer again", e => again(e)));
-      const facts = C.facts(m, st && st.model && st.model.context);
+      const facts = C.facts(m, held());
       if (facts) acts.append(el("small", "", facts));
+      else if (m.model) acts.append(el("small", "", cleanText(m.model, 250)));
     } else if (m.model) acts.append(el("small", "", cleanText(m.model, 80)));
     row.append(acts);
     return row;
   }
+  // the context of the model that answers, 0 = not known
+  const held = () => (!serviceNow() && st && st.model ? st.model.context : 0);
   // a message is built again only when it changed: a long chat stays quick
   function drawMessages() {
     const list = parts.list,
@@ -181,7 +207,7 @@
       if (i && i === chat.from)
         want.push(["from", () => el("p", "chcut", "The model no longer sees the messages above.")]);
       const last = i === lastAnswer,
-        context = last && st && st.model ? st.model.context : 0;
+        context = last ? held() : 0;
       want.push([
         [chat.id, i, m.role, m.end, last, context, m.used, (m.files || []).length, m.text.length, m.text].join("|"),
         () => messageNode(m, last, i),
@@ -221,7 +247,14 @@
   function startLive(id, from) {
     const node = el("article", "chmsg chmodel chlive");
     node.setAttribute("aria-label", "Model");
-    live = { id, text: from.text || "", thought: from.thought || "", read: -1, node, timer: 0 };
+    live = {
+      id,
+      text: from.text || "",
+      thought: from.thought || "",
+      read: from.read == null ? -1 : +from.read,
+      node,
+      timer: 0,
+    };
     drawLive();
   }
   function endLive() {
@@ -260,8 +293,18 @@
   // The settings that count for the chat on the screen. The context size is the one of the engine, for all chats
   function settingsNow() {
     const defaults = (st && st.settings) || {};
-    return { ...((chat ? chat.settings : fresh) || defaults), context: defaults.context || 0 };
+    // a chat without settings of its own is from before there were services
+    const own = chat ? chat.settings || { ...defaults, service: "", model: "", web: false } : fresh;
+    return { ...(own || defaults), context: defaults.context || 0 };
   }
+  // the user's own service that answers here. null = the model on this computer, or the service is gone
+  function serviceNow() {
+    const id = st && settingsNow().service;
+    return (id && (st.services || []).find(s => s.id === id)) || null;
+  }
+  // what goes with a question: a search that was removed since is not asked for
+  const toSend = () => ({ ...settingsNow(), web: !!searching() });
+  const searching = () => (st && st.web && settingsNow().web ? st.web.provider : "");
   function edit(row, m, at) {
     if (busy()) return problem("busy");
     const text = el("textarea", "chedit"),
@@ -282,7 +325,7 @@
         saveSettings();
         keepDraft();
         asked = "edit";
-        send("edit", { id: chat.id, at, text: t, settings: settingsNow() });
+        send("edit", { id: chat.id, at, text: t, settings: toSend() });
         drawBar();
       };
     text.value = m.text;
@@ -368,12 +411,12 @@
     const text = parts.input.value.trim();
     if (!trusted(e) || (!text && !given.length)) return;
     if (busy()) return problem("busy");
-    if (!st || !st.model) return problem("model");
+    if (!st || (!settingsNow().service && !st.model)) return problem("model");
     if (text.length > C.MAX_MESSAGE) return problem("message");
     problem("");
     asked = "send";
     saveSettings();
-    send("send", { id: chat ? chat.id : "", text, files: given, settings: settingsNow() });
+    send("send", { id: chat ? chat.id : "", text, files: given, settings: toSend() });
     drawBar();
   }
   function again(e) {
@@ -381,15 +424,19 @@
     if (busy()) return problem("busy");
     problem("");
     saveSettings();
-    send("again", { id: chat.id, settings: settingsNow() });
+    send("again", { id: chat.id, settings: toSend() });
   }
-  function problem(code) {
+  function problem(code, detail) {
     const p = parts.problem;
     p.textContent = "";
     p.hidden = !code;
     if (!code) return;
-    p.append(el("span", "", C.problemText(code, M.problemText)));
-    if (code === "model") p.append(button("Choose a model", () => pickModel()));
+    p.append(el("span", "", C.problemText(code, M.problemText) + C.saidText(detail && cleanText(detail, 300))));
+    const own = serviceNow();
+    if (/^svc(key|model|connect|moved|answer|limit)$/.test(code) && own)
+      p.append(button("Open the service", () => showForm("service", own)));
+    if (/^web/.test(code)) p.append(button("Web search", () => showForm("web")));
+    if (code === "model" || code === "svcgone") p.append(button("Choose a model", () => pickModel()));
     if (code === "long") p.append(button("Settings", () => showSettings(true)));
   }
   function grow() {
@@ -400,16 +447,62 @@
 
   /* ---------- the bar on top and the button to send ---------- */
   function drawBar() {
-    const m = st && st.model;
+    const m = st && st.model,
+      s = st && settingsNow(),
+      own = serviceNow();
     parts.title.textContent = chat ? cleanText(chat.title, 80) : "New chat";
-    parts.model.firstChild.textContent = m ? cleanText(m.label, 80) : st ? "Choose a model" : "Loading…";
-    parts.model.title = m ? cleanText(m.label, 200) + ". Click to switch the model." : "Choose the model that answers";
+    const name = own ? cleanText(s.model, 200) : s && s.service ? "" : m ? cleanText(m.label, 200) : "";
+    parts.model.firstChild.textContent = name || (st ? "Choose a model" : "Loading…");
+    parts.model.title = name
+      ? name + (own ? " from " + cleanText(own.name, 40) : "") + ". Click to switch the model."
+      : "Choose the model that answers";
+    // said before the message is sent: where it goes
+    const away = C.goesTo(own, searching());
+    parts.away.textContent = away;
+    parts.away.hidden = !away;
+    parts.web.setAttribute("aria-pressed", !!searching());
+    parts.web.title = searching() ? "Web search is on for this chat" : "Search the web with each question";
+    parts.empty.querySelector("h2").textContent = own ? "Ask " + name : "Ask the model on this computer";
+    parts.empty.querySelector("p").textContent =
+      (away ? away : "Nothing leaves your computer.") +
+      " The model sees only what you write or attach, and runs no commands.";
     const writing = busy();
     parts.go.hidden = writing;
     parts.stop.hidden = !writing;
-    parts.none.hidden = !st || !!m;
+    parts.none.hidden = !st || !!m || !!own;
   }
-  const pickModel = () => ModelsUI.menu(parts.model);
+  // The choice counts for this chat and for new ones
+  function answerWith(service, model) {
+    if (!st) return;
+    defaults({ ...st.settings, service, model });
+    own({ ...settingsNow(), service, model });
+    problem("");
+    drawAll();
+    drawSettings(true);
+  }
+  function pickModel() {
+    const s = st && settingsNow(),
+      items = [];
+    for (const x of (st && st.services) || [])
+      for (const model of x.models)
+        items.push({
+          name: model,
+          note: cleanText(x.name, 40) + (x.here ? ", on this computer" : ", over the network"),
+          on: s.service === x.id && s.model === model,
+          pick: () => answerWith(x.id, model),
+        });
+    ModelsUI.menu(parts.model, {
+      items,
+      add: () => showForm("service", null),
+      local: () => st && settingsNow().service && answerWith("", ""),
+    });
+  }
+  function toggleWeb(e) {
+    if (!trusted(e) || !st) return;
+    if (!st.web || !st.web.provider) return showForm("web", null, true);
+    change("web", !settingsNow().web);
+    drawBar();
+  }
 
   /* ---------- the list of chats ---------- */
   function drawList() {
@@ -579,7 +672,7 @@
     s.onchange = e => {
       const p = list[+s.value];
       if (!trusted(e) || !p) return;
-      own({ ...p.settings, context: now.context });
+      own({ ...p.settings, context: now.context, service: now.service, model: now.model, web: now.web });
       drawSettings(true);
     };
     const save = button("Save as preset…", () => namePreset());
@@ -592,7 +685,7 @@
       row.append(
         button("Use for new chats", e => {
           if (!trusted(e)) return;
-          defaults(now);
+          defaults({ ...now, web: false });
           drawPresets();
           toast("New chats start with these settings", "ok");
         }),
@@ -625,7 +718,7 @@
         if (i !== 1 || !name) return;
         const rest = (st.presets || []).filter(p => p.name !== name);
         if (rest.length >= C.MAX_PRESETS) return toast("You have " + C.MAX_PRESETS + " presets. Delete one first.");
-        presets([...rest, { name, settings: { ...settingsNow(), context: 0 } }]);
+        presets([...rest, { name, settings: C.atHome(settingsNow()) }]);
       },
     );
     input.focus();
@@ -670,13 +763,94 @@
     };
     return i;
   }
+  // the user's own services and the search, for all chats
+  function servicesPart() {
+    const box = el("section", "chown"),
+      rows = el("div", "chbuttons"),
+      w = C.SEARCHES.find(x => x.id === (st.web && st.web.provider));
+    for (const s of st.services || []) rows.append(button(cleanText(s.name, 40) + "…", () => showForm("service", s)));
+    rows.append(button("Add your own service…", () => showForm("service", null)));
+    box.append(
+      el("h3", "", "Your own services"),
+      el(
+        "p",
+        "chnote",
+        "Chat with a model on the internet or on another computer, with your key. The whole chat and its files go there.",
+      ),
+      rows,
+      el("h3", "", "Web search"),
+      el(
+        "p",
+        "chnote",
+        (w ? "Set up with " + w.name + ". " : "") +
+          "With the globe on, your question goes to the search service and the results to the model.",
+      ),
+      button(w ? "Change web search…" : "Set up web search…", () => showForm("web")),
+    );
+    if (st.lost)
+      box.prepend(el("p", "chnote", "Your saved services could not be opened on this computer. Add them again."));
+    return box;
+  }
+  // turnOn: this chat searches as soon as the form is saved
+  function showForm(kind, service, turnOn) {
+    if (!st) return;
+    form = { kind, service: service || null, turnOn };
+    settingsOpen = true;
+    parts.gear.setAttribute("aria-expanded", true);
+    drawSettings(true);
+    const first = parts.settings.querySelector("input, select");
+    if (first) first.focus();
+  }
+  function drawForm(p) {
+    const turnOn = form.turnOn,
+      isNew = !form.service;
+    const head = el("header"),
+      kind = form.kind,
+      back = done => {
+        form = null;
+        drawSettings(true);
+        if (done) toast(done.op === "serviceDelete" ? "Deleted" : "Saved", "ok");
+        if (done && done.op === "serviceSave" && isNew) added = done.id;
+        if (done && done.op === "webSave" && turnOn) change("web", true);
+        if (settingsOpen) parts.gear.focus();
+      };
+    head.append(
+      el("h2", "", kind === "web" ? "Web search" : form.service ? "Change service" : "Add your own service"),
+      iconButton("close", "Back to the settings", () => back()),
+    );
+    p.textContent = "";
+    p.append(head, kind === "web" ? ChatForms.web(st.web || {}, { back }) : ChatForms.service(form.service, { back }));
+    form.drawn = true;
+  }
+  // only the engine on this computer has these
+  const localFields = (s, m) => [
+    field(
+      "Thinking",
+      select("thinking", C.THINKING, s.thinking || "auto"),
+      m && m.thinks === false
+        ? "This model does not think before it answers."
+        : "The model thinks before it answers: better, but slower.",
+    ),
+    field(
+      "Context size",
+      select("context", C.sizeOptions(m, s.context || 0), s.context || 0),
+      m && m.shared
+        ? "For all chats. Sessions use this model now, so a change waits until they are closed."
+        : "For all chats: how much text the model holds at a time. Smaller needs less memory. A change loads the model again.",
+    ),
+  ];
   function drawSettings(anyway) {
     const p = parts.settings;
     p.hidden = !settingsOpen;
     if (!settingsOpen || !st) return;
+    if (form) {
+      if (anyway || !form.drawn) drawForm(p);
+      return;
+    }
     if (!anyway && p.contains(document.activeElement) && p.children.length) return; // never under the user's hands
     const s = settingsNow(),
       m = st.model,
+      away = !!s.service,
       more = p.querySelector("details[open]");
     p.textContent = "";
     const head = el("header");
@@ -706,7 +880,9 @@
     extra.open = !!more;
     extra.append(
       el("summary", "", "More"),
-      ...C.NUMBERS.map(f => field(f.name, numberInput(f, s[f.key]), f.tip)),
+      ...C.NUMBERS.filter(f => !away || !["topK", "minP", "repeat"].includes(f.key)).map(f =>
+        field(f.name, numberInput(f, s[f.key]), f.tip),
+      ),
       field("Stop at", stops, "The answer ends before one of these words. One on each line."),
       field(
         "Answer in JSON",
@@ -718,20 +894,15 @@
       head,
       parts.presets,
       el("p", "chnote", "For this chat, from the next message on."),
-      field(
-        "Thinking",
-        select("thinking", C.THINKING, s.thinking || "auto"),
-        m && m.thinks === false
-          ? "This model does not think before it answers."
-          : "The model thinks before it answers: better, but slower.",
-      ),
-      field(
-        "Context size",
-        select("context", C.sizeOptions(m, s.context || 0), s.context || 0),
-        m && m.shared
-          ? "For all chats. Sessions use this model now, so a change waits until they are closed."
-          : "For all chats: how much text the model holds at a time. Smaller needs less memory. A change loads the model again.",
-      ),
+      ...(away
+        ? [
+            el(
+              "p",
+              "chnote",
+              "How long the model thinks and how much it holds is up to the service. A setting it does not know is left out.",
+            ),
+          ]
+        : localFields(s, m)),
       field("Longest answer", select("longest", withValue(C.LONGEST, s.longest || 0), s.longest || 0)),
       field(
         "Creativity",
@@ -740,6 +911,7 @@
       ),
       field("Instructions", own, "The model reads this before every chat."),
       extra,
+      servicesPart(),
     );
     if (chat) {
       const line = el("div", "chid");
@@ -767,6 +939,7 @@
   function showSettings(on) {
     settingsOpen = on;
     if (!on) saveSettings();
+    form = null;
     parts.gear.setAttribute("aria-expanded", on);
     drawSettings();
     if (on) {
@@ -787,7 +960,7 @@
     box = el("div");
     box.id = "chat";
     box.setAttribute("role", "region");
-    box.setAttribute("aria-label", "Chat with a local model");
+    box.setAttribute("aria-label", "Chat");
     const attach = iconButton("clip", "Attach text files", () => send("attach"), "chattach"),
       bring = iconButton("folder", "Import a chat", () => send("import")),
       first = el("div", "chfirst"),
@@ -809,6 +982,8 @@
       search: el("input", "chsearch"),
       files: el("div", "chfiles"),
       go: iconButton("send", "Send (Enter)", ask, "chgo"),
+      web: iconButton("globe", "Search the web", toggleWeb, "chweb"),
+      away: el("p", "chaway"),
       stop: iconButton("stop", "Stop the answer", e => trusted(e) && send("stop"), "chstop"),
       settings: el("aside", "chsettings"),
     };
@@ -839,6 +1014,7 @@
       el("p", "", "You have no model chosen yet."),
       button("Choose a model", pickModel, "pill go"),
       button("Get a model…", () => localModels.models()),
+      button("Use your own service…", () => showForm("service", null)),
     );
     parts.none.hidden = true;
     parts.empty.append(parts.none);
@@ -856,8 +1032,9 @@
     };
     parts.scroll.append(parts.empty, parts.list);
     const line = el("div", "chline");
-    line.append(attach, parts.input, parts.go, parts.stop);
-    foot.append(parts.problem, parts.files, line);
+    parts.away.setAttribute("role", "status");
+    line.append(attach, parts.web, parts.input, parts.go, parts.stop);
+    foot.append(parts.problem, parts.files, line, parts.away);
     main.append(top, parts.scroll, foot);
     box.append(side, main, parts.settings);
     $("#main").append(box);
@@ -910,6 +1087,10 @@
     if (e.target !== document.body && !box.contains(e.target)) return;
     e.preventDefault();
     e.stopPropagation();
+    if (form) {
+      form = null;
+      return drawSettings(true);
+    }
     if (settingsOpen) return showSettings(false);
     if (narrow() && box.classList.contains("chlisted")) return void box.classList.remove("chlisted");
     close();
@@ -934,6 +1115,7 @@
       send("open", { id: wanted });
     } else if (opts && opts.fresh) newChat();
     else if (chat || wanted) send("open", { id: chat ? chat.id : wanted });
+    if (opts && opts.model && st && settingsNow().service) answerWith("", "");
     if (opts && opts.model && !(st && st.model && st.model.id === opts.model))
       J({ t: "models", op: "use", id: opts.model });
     drawAll();
@@ -991,6 +1173,11 @@
         // a change that is not saved yet is newer than what the window has
         st = defaultsChanged && st ? { ...o, settings: st.settings } : o;
         if (!o.problem) ChatTabs.known(o.chats);
+        if (added) {
+          const s = o.services.find(x => x.id === added);
+          added = "";
+          if (s) answerWith(s.id, s.models[0]);
+        }
         ChatTabs.working(o.busy || "");
         if (o.problem) problem(o.problem);
         if (chat) chat.title = (o.chats.find(c => c.id === chat.id) || chat).title;
@@ -1035,8 +1222,10 @@
           chat = null;
           wanted = "";
         }
-        if (isOpen()) problem(o.problem);
+        if (isOpen()) problem(o.problem, o.detail);
         break;
+      case "chatService":
+        return ChatForms.message(o);
       case "chatFiles":
         return addFiles(o.files, o.problem);
       case "chatFound":

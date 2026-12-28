@@ -718,6 +718,7 @@
   }
   function use(e, id) {
     if (!trusted(e) || switching) return;
+    if (pop.extra) pop.extra.local();
     store.set(TOLD, true);
     switching = id;
     outcome = null;
@@ -727,14 +728,17 @@
   }
   function choice(e, m) {
     if (!trusted(e) || switching || !C.usable(m)) return;
-    if (C.inUse(engine(), m.id)) return closeMenu(true);
+    if (C.inUse(engine(), m.id)) {
+      if (pop.extra) pop.extra.local();
+      return closeMenu(true);
+    }
     if (store.get(TOLD, false)) return use(e, m.id);
     pop.confirm = m.id;
     drawMenu();
   }
   function menuItem(m) {
     const b = el("button", "mdmi"),
-      on = C.inUse(engine(), m.id),
+      on = C.inUse(engine(), m.id) && !(pop.extra && pop.extra.items.some(x => x.on)),
       note = m.missing ? "File not found" : m.tools === false ? "No tools" : C.fitInfo(m.fit).text,
       text = el("span", "mdgrow");
     b.type = "button";
@@ -749,6 +753,26 @@
     b.append(check, text);
     b.onclick = e => choice(e, m);
     b.dataset.id = m.id;
+    return b;
+  }
+  // the models of the user's own services, in the chat only
+  function extraItem(x, i) {
+    const b = el("button", "mdmi"),
+      text = el("span", "mdgrow"),
+      check = el("span", "mdcheck", x.on ? "✓" : "");
+    b.type = "button";
+    b.setAttribute("role", "menuitemradio");
+    b.setAttribute("aria-checked", !!x.on);
+    b.tabIndex = -1;
+    b.dataset.id = "extra" + i;
+    text.append(el("span", "mdname", C.clean(x.name, 200)), el("small", "", C.clean(x.note, 200)));
+    check.setAttribute("aria-hidden", "true");
+    b.append(check, text);
+    b.onclick = e => {
+      if (!trusted(e) || !pop) return;
+      closeMenu(true);
+      x.pick();
+    };
     return b;
   }
   function drawMenu() {
@@ -797,6 +821,21 @@
         if (!data) items.append(el("p", "mdnote mdlater", "Loading…"));
         else if (!list.length) items.append(el("p", "mdnote", "No models yet. Choose Models… to get one."));
         items.append(...list.map(menuItem));
+        if (pop.extra) {
+          items.append(...pop.extra.items.map(extraItem));
+          const add = el("button", "mdmi mdmore", "Add your own service…");
+          add.type = "button";
+          add.tabIndex = -1;
+          add.setAttribute("role", "menuitem");
+          add.dataset.id = "add";
+          add.onclick = e => {
+            if (!trusted(e)) return;
+            const go = pop.extra.add;
+            closeMenu();
+            go();
+          };
+          items.append(add);
+        }
         const more = el("button", "mdmi mdmore", "Models…");
         more.type = "button";
         more.tabIndex = -1;
@@ -853,13 +892,14 @@
     e.preventDefault();
     all[n].focus();
   }
-  // anchor: the button of the status bar the menu belongs to; a second use closes it
-  function menu(anchor) {
+  // anchor: the button of the status bar the menu belongs to; a second use closes it. extra, from the chat: { items: [{ name, note,
+  // on, pick }], add, local } = the services beside the built-in models; local is called when one of those is chosen
+  function menu(anchor, extra) {
     if (pop) return closeMenu(true);
     const node = el("div");
     node.id = "mdmenu";
     node.tabIndex = -1;
-    pop = { node, anchor, anchorId: (anchor && anchor.id) || "", confirm: "" };
+    pop = { node, anchor, anchorId: (anchor && anchor.id) || "", confirm: "", extra: extra || null };
     node.addEventListener("keydown", menuKey);
     node.addEventListener("mousedown", e => e.stopPropagation());
     const r = anchor ? anchor.getBoundingClientRect() : { left: innerWidth, top: innerHeight - 32 };

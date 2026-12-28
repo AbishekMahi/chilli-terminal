@@ -110,6 +110,9 @@
     <Compile Include="..\..\app\VaultCall.cs" Link="app\VaultCall.cs" />
     <Compile Include="..\..\app\VaultAgent.cs" Link="app\VaultAgent.cs" />
     <Compile Include="..\..\tools\chilli-cli\KeysRun.cs" Link="chilli-cli\KeysRun.cs" />
+    <Compile Include="..\..\app\ChatServices.cs" Link="app\ChatServices.cs" />
+    <Compile Include="..\..\app\ChatWeb.cs" Link="app\ChatWeb.cs" />
+    <Compile Include="..\..\app\ChatRemote.cs" Link="app\ChatRemote.cs" />
     <Compile Include="..\..\app\EngineCore.cs" Link="app\EngineCore.cs" />
     <Compile Include="..\..\app\EngineFiles.cs" Link="app\EngineFiles.cs" />
     <Compile Include="..\..\app\EngineRun.cs" Link="app\EngineRun.cs" />

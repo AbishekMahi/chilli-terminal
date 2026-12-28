@@ -4,11 +4,11 @@ Every feature of Chilli 1.8.0 (Chilli Terminal): what it is, how to use it, its 
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
-139 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
+140 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
 
 ## Contents
 
-- [Sessions](#sessions) (30)
+- [Sessions](#sessions) (31)
 - [Claude](#claude) (14)
 - [Files & editor](#files--editor) (25)
 - [Splits](#splits) (8)
@@ -79,7 +79,7 @@ How to use:
 
 ### Chat with a local model
 
-Ask a built-in model something without an agent. It is quicker than an agent, and nothing leaves this computer.
+Ask a built-in model something without an agent. It is quicker than an agent, and nothing leaves this computer unless you turn on web search or choose your own service.
 
 How to use:
 
@@ -95,11 +95,29 @@ How to use:
 10. The model sees only what you write or attach, and runs no commands. For work in a folder, start a session with an agent.
 11. Chats are saved on this computer, up to 500. Point at one in the list to rename or delete it.
 12. When a chat gets longer than the model can hold, the oldest messages are left out. A line shows from where on the model still reads.
-13. It works with built-in models, not with Ollama or LM Studio, and not from the phone yet.
+13. Ollama, LM Studio and services on the internet work as your own service. The chat is not on the phone yet.
 
 **Where:** + > Chat with a local model; Home; palette "Chat with a local model"  
 **Palette:** *Chat with a local model*  
 **Help link:** `help:local-chat`
+
+### Web search and your own service in the chat
+
+Let the chat search the web, or chat with a model of a service you have a key for. A line below the message says where your text goes.
+
+How to use:
+
+1. The globe beside the message turns web search on for this chat; it is off in every new chat. Your question goes to the search service, never the chat or its files. The pages found stand below the answer.
+2. The first click on the globe asks for a key of Tavily or Brave Search, or the address of your own SearXNG. SearXNG needs json in its search formats.
+3. Your own service: click the model's name > Add your own service, then enter its address, your key and the model names. Any OpenAI-compatible address works, such as OpenRouter, or Ollama at http://localhost:11434.
+4. With a service on the internet the whole chat with its files goes there, also what you wrote before to a local model. No local model has to be installed or loaded.
+5. The model you choose counts for this chat and for new ones. Other chats keep theirs.
+6. Keys are kept sealed for your user account and go only to the address they were saved for. An address without https works only on this computer and in your own network.
+7. Thinking, context size, Top K, Min P and the repeat penalty are for local models. A setting that the service does not know is left out.
+8. Web pages can hold wrong or hostile text. The model can only write text in the chat: it opens no page and runs no command. Check the sources.
+
+**Where:** Chat: the globe, the model's name, or the gear > Your own services  
+**Help link:** `help:chat-services`
 
 ### When an agent is not installed
 
@@ -2115,6 +2133,7 @@ Pane focus, resize and zoom keys only act inside a split; elsewhere they reach y
 - Chats have cards below your sessions. Attach text files, change a question, search, export and import.
 - Settings > Keep awake: keep the screen on too, and let agents go on with the lid closed.
 - API keys: save the keys of Coolify, PostHog and others in Settings. Agents use them without seeing them, and you are asked first.
+- The chat can search the web with your own Tavily, Brave or SearXNG, and use your own service, such as OpenRouter or Ollama.
 
 ### 1.8.0 (2026-12-28)
 

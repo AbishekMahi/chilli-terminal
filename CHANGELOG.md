@@ -10,6 +10,8 @@ What changed for you in each version, newest first. Versions before 1.7.0 were n
 - **API keys for your projects:** save keys for Coolify, PostHog or any service in Settings > API keys, or import a `.env` file. Claude and other agents use them by name with `chilli-cli keys` and do not see them. Chilli asks you before a key is used, and every time a request can change something.
 - **More for the chat:** attach text files, change a question and ask again, search in all chats, save a chat to a file and import it.
 - **Stay awake, now also the screen and the lid:** two new switches in Settings > Keep awake. "Keep the screen on too" stops the screen from turning off and locking while an agent works. "Also with the lid closed" lets agents go on when you close the laptop; Chilli puts the setting back when they are finished.
+- **Web search in the chat:** a globe for each chat, off by default. Use your own key of Tavily or Brave Search, or your own SearXNG. The pages found stand below the answer.
+- **Your own service in the chat:** any OpenAI-compatible address with your key, such as OpenRouter, or Ollama on your computer. It works without a local model. A line below the message says where your text goes, and keys are kept sealed.
 
 ## 1.8.0 - 2026-12-28
 
