@@ -212,7 +212,6 @@ partial class MainForm
         bool pvCdpOn; // the panel is open or agents may read, as on Windows
         const bool pvLocalAnswer = false; // WebKit does not say which address answered
         bool pvWebChecked; // its names were looked up, because agents may use it
-        const int pvBlocked = 0; // WebKit blocks without telling
         int pvCssW,
             pvCssH,
             pvAgentUses;
@@ -249,6 +248,7 @@ partial class MainForm
         // A page that nobody looks at is drawn behind Chilli's own page until the call ends.
         void PvUseBegin()
         {
+            PvRememberKeyboard();
             pvAgentUses++;
             PvPlace();
         }
@@ -257,6 +257,14 @@ partial class MainForm
         {
             pvAgentUses--;
             PvPlace();
+#if TESTDRIVE
+            // for the live test: an agent must not take the keyboard
+            if (TestHidden && Environment.GetEnvironmentVariable("CHILLI_TEST_DRIVE") is string drive)
+                File.AppendAllText(
+                    Path.Combine(drive, "keyboard.txt"),
+                    f.win.FirstResponder is NSView v && pv != null && v.IsDescendantOf(pv) ? "page\n" : "kept\n"
+                );
+#endif
         }
 
         public (int W, int H, bool Shown) PvAgentSized(int w, int h)
@@ -316,24 +324,16 @@ partial class MainForm
 
         // ---- The calls ----
 
-        static readonly Dictionary<string, string> CannotDo = new Dictionary<string, string>
-        {
-            ["preview.route"] = "answering or stopping requests",
-            ["preview.request"] = "headers and content of a request",
-            ["preview.online"] = "working offline or with a slow network",
-            ["preview.permission"] = "permissions of a page (a made-up place needs none: emulate --place)",
-        };
-
-        // Null when this system can do it.
+        // Null when this system can do it. What only works in part says so in its answer (MacPreviewNet.cs).
         static string PvNotHere(string call)
         {
-            return CannotDo.TryGetValue(call, out string what) ? NotOnMac + what : null;
+            return null;
         }
 
         static readonly Dictionary<string, string> CannotEmulate = new Dictionary<string, string>
         {
-            ["Emulation.setLocaleOverride"] = "another language",
-            ["Emulation.setTimezoneOverride"] = "another time zone",
+            ["Emulation.setTimezoneOverride"] =
+                "another time zone (WebKit has no way for that, and Date would still count in the time zone of the Mac)",
         };
 
         async Task<string> PvEngine(CoreWebView2 c, string method, string json)
@@ -351,7 +351,6 @@ partial class MainForm
                     case "Overlay.enable":
                     case "Page.setInterceptFileChooserDialog": // Pick (MacPreviewPane.cs) does it always
                     case "Page.screencastFrameAck":
-                    case "Input.setInterceptDrags":
                     case "Runtime.terminateExecution": // WebKit cannot stop a script, it goes on without its answer
                         return "{}";
                     case "Page.handleJavaScriptDialog":
@@ -363,6 +362,20 @@ partial class MainForm
                     case "Page.stopScreencast":
                         pvCasting = false;
                         return "{}";
+                    case "Input.setInterceptDrags": // a drag is made inside the page, never with real events
+                        pvDragging = Tb(a, "enabled");
+                        return "{}";
+                    case "Input.dispatchMouseEvent":
+                        return await PvMouseEvent(c, json, a);
+                    case "Runtime.evaluate": // the script of another language (app/PreviewLab.cs)
+                        if (!pvLab)
+                            throw new ActFailed(LabOnly);
+                        await PvEvaluate(c.View, Js(a, "expression"));
+                        return "{}";
+                    case "Network.setBlockedURLs":
+                    case "Network.emulateNetworkConditions":
+                    case "Network.getResponseBody":
+                        return await PvNetCall(c, method, a);
                     case "DOM.setFileInputFiles":
                         await PvGiveFiles(c, Ji(a, "backendNodeId"), Tl(a, "files", MaxFiles));
                         return "{}";
@@ -679,7 +692,9 @@ partial class MainForm
             if (c == null)
                 throw new InvalidOperationException("no preview is open");
             if (how.Type == "webp")
-                throw new ActFailed(NotOnMac + "pictures of the type webp (png and jpeg are)");
+                throw new ActFailed(
+                    NotOnMac + "pictures of the type webp (ImageIO of macOS reads them but cannot write them). png and jpeg are"
+                );
             var w = c.View;
             var clear = new NSString("drawsBackground");
             PvUseBegin();
@@ -770,15 +785,60 @@ partial class MainForm
             }
         }
 
+        // Portrait is the whole page as one long sheet. Landscape is printed to the file, on sheets of the paper of the Mac.
         static async Task<bool> PvPrint(CoreWebView2 c, string file, bool landscape)
         {
             if (landscape)
-                throw new InvalidOperationException(NotOnMac + "a PDF in landscape (the page is saved as one long page)");
+                return await PvPrintSheets(c.View, file);
             var d = await c.View.CreatePdfAsync(new WKPdfConfiguration());
             if (d == null)
                 return false;
             File.WriteAllBytes(file, d.ToArray());
             return true;
+        }
+
+        const int PrintMs = 30000;
+
+        sealed class PvPrinted : NSObject
+        {
+            public readonly TaskCompletionSource<bool> Done = new TaskCompletionSource<bool>(
+                TaskCreationOptions.RunContinuationsAsynchronously
+            );
+
+            [Export("printOperationDidRun:success:contextInfo:")]
+            public void Ran(NSPrintOperation op, bool success, IntPtr context)
+            {
+                Done.TrySetResult(success);
+            }
+        }
+
+        // No panel and no window of its own: the pages go straight into the file.
+        static async Task<bool> PvPrintSheets(WKWebView w, string file)
+        {
+            var window = w.Window;
+            if (window == null)
+                return false;
+            using (var info = new NSPrintInfo())
+            using (var to = NSUrl.CreateFileUrl(file, false, null))
+            {
+                info.Orientation = NSPrintingOrientation.Landscape;
+                info.HorizontalPagination = NSPrintingPaginationMode.Fit;
+                info.VerticalPagination = NSPrintingPaginationMode.Auto;
+                info.JobDisposition = "NSPrintSaveJob";
+                info.Dictionary.SetValueForKey(to, new NSString("NSJobSavingURL"));
+                bool backgrounds = OperatingSystem.IsMacOSVersionAtLeast(13, 3);
+                if (backgrounds)
+                    w.Configuration.Preferences.ShouldPrintBackgrounds = true; // as on Windows
+                var op = w.GetPrintOperation(info);
+                op.ShowsPrintPanel = false;
+                op.ShowsProgressPanel = false;
+                op.View.Frame = w.Bounds; // without a size the pages are empty
+                var ran = new PvPrinted();
+                op.RunOperationModal(window, ran, new ObjCRuntime.Selector("printOperationDidRun:success:contextInfo:"), IntPtr.Zero);
+                bool ok = await Task.WhenAny(ran.Done.Task, Task.Delay(PrintMs)) == ran.Done.Task && ran.Done.Task.Result;
+                GC.KeepAlive(ran);
+                return ok && File.Exists(file);
+            }
         }
 
         // ---- Video: WebKit sends no pictures by itself, so one is taken after the other ----

@@ -58,6 +58,14 @@ static class PreviewTests
                 );
             }
         T("PreviewUrl.Check null", () => !PreviewUrl.Check(null, null).Ok);
+        // the pattern of a route for the block list of WebKit on a Mac
+        T("UrlFilter stars", () => PreviewWords.UrlFilter("**/api/*") == "^.*/api/[^/]*$");
+        T(
+            "UrlFilter signs are words",
+            () => PreviewWords.UrlFilter("http://a.test/x?(1)|[2]{3}+$") == "^http://a\\.test/x.\\(1\\)\\|\\[2\\]\\{3\\}\\+\\$$"
+        );
+        T("UrlFilter plain ASCII only", () => PreviewWords.UrlFilter("**/caf\u00e9") == null && PreviewWords.UrlFilter("a b") == null);
+        T("UrlFilter empty", () => PreviewWords.UrlFilter("") == null);
         T(
             "CleanAllow drops public IPs and junk",
             () =>

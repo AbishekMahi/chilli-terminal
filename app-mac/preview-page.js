@@ -1,7 +1,8 @@
 // What an agent sees and does in the preview of a Mac. The window (MacPreviewAgent.cs) runs this file in a world of its own
 // inside the page, only when an agent that the user allowed asks for something; the page's own code cannot reach it. The calls
 // and answers have the names and forms of the Windows web view, so the files in app/ that use them are the same on both systems.
-// Clicks and keys are events made here: a page can tell that they are not from a real mouse (isTrusted is false).
+// Clicks and keys are events made here: a page can tell that they are not from a real mouse (isTrusted is false). Only a left
+// click in an incognito tab of an agent is a real one (app-mac/MacPreviewInput.cs).
 if (!Object.hasOwn(globalThis, "chilliPage"))
   globalThis.chilliPage = (() => {
     "use strict";
@@ -723,6 +724,33 @@ if (!Object.hasOwn(globalThis, "chilliPage"))
       if (e.isConnected) press(e, a);
     };
 
+    // ---- A real click (app-mac/MacPreviewInput.cs) ----
+
+    // Not where a real click would open something of macOS over the user's work (a menu, a picker, a window of colours), and not
+    // where nobody can look: a frame of another site, or a part that the page has closed.
+    const opens = x =>
+      /^(SELECT|OPTION|VIDEO|AUDIO)$/.test(x.tagName) ||
+      (x.tagName === "INPUT" && (/^(color|date|month|week|time|datetime-local|password)$/.test(x.type) || !!x.list));
+    let seen = false;
+    const heard = new WeakSet();
+    const hear = e => {
+      if (e.isTrusted) seen = true;
+    };
+    const realAt = a => {
+      const h = hit(a.x, a.y);
+      seen = false;
+      if (!h || /^(IFRAME|FRAME|OBJECT|EMBED)$/.test(h.e.tagName) || (h.e.tagName.includes("-") && !h.e.shadowRoot))
+        return { real: false };
+      for (const x of parents(h.e))
+        if (opens(x) || (x.tagName === "LABEL" && x.control && opens(x.control))) return { real: false };
+      for (const w of [window, win(h.e)])
+        if (!heard.has(w)) {
+          heard.add(w);
+          w.addEventListener("mouseup", hear, true);
+        }
+      return { real: true };
+    };
+
     // ---- Files and words that are dropped ----
 
     const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -842,6 +870,8 @@ if (!Object.hasOwn(globalThis, "chilliPage"))
         };
       },
       "Input.dispatchMouseEvent": mouse,
+      realAt,
+      realSeen: () => ({ seen }),
       "Input.dispatchKeyEvent": key,
       "Input.insertText": a => insert(a.text),
       "Input.dispatchDragEvent": dropInto,

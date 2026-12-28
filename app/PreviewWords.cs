@@ -373,6 +373,30 @@ static class PreviewWords
         return Parts.Contains(x.type) && x.error.Length == 0 && !x.blocked && x.status < 400;
     }
 
+    // The same pattern for the block list of WebKit (app-mac/MacPreviewNet.cs), which knows only a part of the expressions and
+    // only plain ASCII. Null: it cannot be written so.
+    public static string UrlFilter(string s)
+    {
+        if (Glob(s) == null)
+            return null;
+        var b = new StringBuilder("^");
+        for (int i = 0; i < s.Length; i++)
+            if (s[i] <= ' ' || s[i] > '~')
+                return null;
+            else if (s[i] == '*' && i + 1 < s.Length && s[i + 1] == '*')
+            {
+                b.Append(".*");
+                i++;
+            }
+            else if (s[i] == '*')
+                b.Append("[^/]*");
+            else if (s[i] == '?')
+                b.Append('.');
+            else
+                b.Append("\\^$.|+()[]{}".IndexOf(s[i]) < 0 ? "" : "\\").Append(s[i]);
+        return b.Append('$').ToString();
+    }
+
     // ---- How an element can be named in a test ----
 
     // attributes: name, value, name, value ... as the web view gives them

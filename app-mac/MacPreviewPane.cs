@@ -139,8 +139,9 @@ partial class MainForm
                     fail = pvFail,
                     http = pvHttp,
                     cert = pvCert,
-                    blocked = 0,
-                    blockedHosts = new string[0],
+                    blocked = pvBlocked,
+                    blockedHosts = pvBlockedHosts.ToArray(),
+                    blockedSome = true, // only what the page itself notices is counted
                     external = f.PvSites,
                     web = pvWeb,
                     agent = PvAgentAllowed,
@@ -501,7 +502,8 @@ partial class MainForm
                     && p.pvWeb == pvWeb
                     && p.pvSecret == pvSecret
                     && (!pvSecret || pvContext.Length > 0 && pvContext == p.pvContext && pvLab == p.pvLab)
-                )?.pv.Configuration.WebsiteDataStore ?? WKWebsiteDataStore.NonPersistentDataStore;
+                )?.pv.Configuration.WebsiteDataStore
+                ?? WKWebsiteDataStore.NonPersistentDataStore;
         }
 
         // This tab gets the view: one of its own, or the one of a window that a page opened (MacPreviewLab.cs).
@@ -618,6 +620,10 @@ partial class MainForm
             PvMoreEnded();
             pvPageScripts.Clear();
             pvHeaders = null;
+            PvNetEnded();
+            pvBlocked = 0;
+            pvBlockedHosts.Clear();
+            pvRealDown = pvDragging = false;
             pvSentCons = pvCons.LastSeq;
             pvSentNet = pvNet.LastSeq;
             pvNavigated = false;
@@ -826,7 +832,7 @@ partial class MainForm
                 PvAgentAllowed && url != null && PvAgentCheck(url).Ok
                     ? new string[0]
                     : f.PvAllowHosts().Where(h => !h.StartsWith("*") && PreviewUrl.HostClass(h) != "name").Concat(pvNames);
-            return PvRuleText(hosts, f.PvSites, pvFileRoot, pvWeb);
+            return PvWithStops(PvRuleText(hosts, f.PvSites, pvFileRoot, pvWeb));
         }
 
         public void PvSitesNow() => PvRules(() => { });
@@ -890,6 +896,16 @@ partial class MainForm
             internal PreviewPane P
             {
                 set { p = value; }
+            }
+
+            public override bool BecomeFirstResponder()
+            {
+                if (p.PvKeepsKeyboard())
+                {
+                    p.PvGiveKeyboardBack();
+                    return false;
+                }
+                return base.BecomeFirstResponder();
             }
 
             // Chilli's own shortcuts work while the preview has the keyboard. Copy, paste, select all and undo stay with the page.
@@ -1165,6 +1181,11 @@ partial class MainForm
                 if (!r.IsForMainFrame || h == null)
                     return;
                 bool bad = h.StatusCode >= 400;
+                string headers = "";
+                if (p.pvLab)
+                    headers = JsonSerializer.Serialize(
+                        h.AllHeaderFields.Keys.ToDictionary(k => k.ToString(), k => h.AllHeaderFields[k].ToString())
+                    );
                 if (bad)
                     p.pvHttp = (int)h.StatusCode;
                 string url = h.Url?.AbsoluteString ?? "";
@@ -1175,6 +1196,7 @@ partial class MainForm
                         type = "Document",
                         url = p.pvLab ? url : PreviewRedact.Url(url),
                         status = (int)h.StatusCode,
+                        answered = headers.Length <= MaxHeadersKept ? headers : "",
                         agentOk = p.PvAgentMayTag && p.PvAgentCheck(url).Ok,
                     },
                     bad
@@ -1191,6 +1213,8 @@ partial class MainForm
                 p.pvNavNow = n;
                 p.pvNavSeq++;
                 p.PvMoreLeft();
+                p.pvBlocked = 0;
+                p.pvBlockedHosts.Clear();
                 p.pvAllFrom = p.pvAll.LastSeq;
                 p.pvRetry.Stop();
                 p.pvWaiting = p.pvWaiting || p.pvFail.Length > 0;
@@ -1419,7 +1443,8 @@ partial class MainForm
                 if (p == null || p.pvNav != this)
                     return;
                 string s = (m.Body as NSString)?.ToString();
-                if (s == null || s.Length > 20000)
+                // the content of a request is longer than a line of the console, and only incognito tabs of agents tell it
+                if (s == null || s.Length > (p.pvLab ? MaxToldRequest : MaxTold))
                     return;
                 if (m.Name == "pvstep")
                 {
@@ -1442,6 +1467,19 @@ partial class MainForm
                             return r.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out int i)
                                 ? i
                                 : 0;
+                        }
+                        if (T("k") == "req")
+                        {
+                            if (p.pvLab)
+                                p.PvNetTold(r, agentOk);
+                            return;
+                        }
+                        if (s.Length > MaxTold)
+                            return;
+                        if (T("k") == "blocked")
+                        {
+                            p.PvNoteBlocked(T("url"), T("type"), agentOk);
+                            return;
                         }
                         if (T("k") == "net")
                         {
@@ -1481,7 +1519,55 @@ partial class MainForm
             }
         }
 
-        const int SlowRequestMs = 1000;
+        const int SlowRequestMs = 1000,
+            MaxTold = 20000,
+            MaxToldRequest = 1000 * 1000,
+            MaxBlockedHosts = 20,
+            StateSoonMs = 250;
+
+        // WebKit blocks without telling. The page notices a picture, script or style that did not come; whether it was the block
+        // list is judged here by the same rules. So the number is what is certain, and there can be more.
+        int pvBlocked;
+        readonly List<string> pvBlockedHosts = new List<string>();
+        bool pvStateDue;
+
+        void PvNoteBlocked(string url, string type, bool agentOk)
+        {
+            var v = PreviewUrl.Request(url, f.PvAllowHosts(), f.PvSites, pvFileRoot, out string host, pvWeb);
+            if (v == PreviewUrl.Verdict.Allow || v == PreviewUrl.Verdict.Dns && pvNames.Contains(host))
+                return;
+            pvBlocked++;
+            string h = Uri.TryCreate(url, UriKind.Absolute, out var u)
+                ? u.Scheme == "file"
+                    ? "file"
+                    : u.Host
+                : PreviewRedact.Cap(url, 60);
+            if (!pvBlockedHosts.Contains(h) && pvBlockedHosts.Count < MaxBlockedHosts)
+                pvBlockedHosts.Add(TextClean.Clean(h, 200));
+            PvAddNet(
+                new NetEntry
+                {
+                    method = "",
+                    type = PreviewRedact.Cap(type, 30),
+                    url = pvLab ? PreviewRedact.Cap(url, 4000) : PreviewRedact.Url(url),
+                    blocked = true,
+                    agentOk = agentOk,
+                },
+                true
+            );
+            PvStateSoon();
+        }
+
+        // One message for many blocked files.
+        async void PvStateSoon()
+        {
+            if (pvStateDue)
+                return;
+            pvStateDue = true;
+            await Task.Delay(StateSoonMs);
+            pvStateDue = false;
+            PvState();
+        }
 
         // Agents can ask for all of them, the panel shows only those that were slow or went wrong.
         void PvAddNet(NetEntry e, bool notable)
@@ -1560,9 +1646,9 @@ const send=o=>{if(n++<200)try{post(S(o))}catch(e){}};
 const str=v=>{if(typeof v==='string')return v;if(v instanceof Error)return v.stack?v.name+': '+v.message+'\n'+v.stack:String(v);try{const s=S(v);return s===undefined?String(v):s}catch(e){return String(v)}};
 const log=(lv,a,url,line)=>{let t='';for(const x of a){if(t.length>2000)break;t+=(t?' ':'')+str(x)}send({k:'log',lv,text:t.slice(0,2200),url:url||'',line:line||0})};
 for(const[m,lv]of[['log','info'],['info','info'],['warn','warn'],['error','error'],['debug','debug']]){const o=console[m];console[m]=function(...a){log(lv,a);return o.apply(this,a)}}
-addEventListener('error',e=>{const t=e.target;if(t&&t!==window&&(t.src||t.href))log('error',['Could not load '+(t.src||t.href)]);else log('error',['Uncaught '+(e.error?str(e.error):e.message)],e.filename,e.lineno)},true);
+addEventListener('error',e=>{const t=e.target;if(t&&t!==window&&(t.src||t.href)){const u=String(t.currentSrc||t.src||t.href);log('error',['Could not load '+u]);send({k:'blocked',url:u.slice(0,4000),type:t.tagName.toLowerCase()})}else log('error',['Uncaught '+(e.error?str(e.error):e.message)],e.filename,e.lineno)},true);
 addEventListener('unhandledrejection',e=>log('error',['Uncaught (in promise) '+str(e.reason)]));
-try{new PerformanceObserver(l=>{for(const e of l.getEntries()){const s=e.responseStatus||0;send({k:'net',url:e.name,type:e.initiatorType,status:s,ms:Math.round(e.duration)})}}).observe({type:'resource',buffered:true})}catch(e){}
+try{new PerformanceObserver(l=>{for(const e of l.getEntries()){if(window.__chilliNet&&(e.initiatorType==='fetch'||e.initiatorType==='xmlhttprequest'))continue;const s=e.responseStatus||0;send({k:'net',url:e.name,type:e.initiatorType,status:s,ms:Math.round(e.duration)})}}).observe({type:'resource',buffered:true})}catch(e){}
 })()
 """;
 

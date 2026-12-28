@@ -177,6 +177,9 @@ partial class MainForm
             return id;
         }
 
+        // What a system adds to the answer of a call: what of it only works in part there (app-mac/MacPreviewInput.cs).
+        partial void PvOnThisSystem(string call, JsonElement r, Dictionary<string, object> answer);
+
         async Task<string> PvAct(string t, JsonElement r)
         {
             string S(string k)
@@ -315,6 +318,7 @@ partial class MainForm
             if (pvPopup > 0)
                 more["newTab"] = pvPopup;
             more["error"] = PvAgentError();
+            PvOnThisSystem(t, r, more);
             return JsonSerializer.Serialize(more);
         }
 

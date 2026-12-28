@@ -155,6 +155,14 @@ function drive() {
     pad.remove();
     return ask("DOM.focus", { backendNodeId: id });
   });
+  // where a click of an incognito tab of an agent is a real one (app-mac/MacPreviewInput.cs)
+  step("real", () => {
+    const at = css => {
+      const [x, y] = place(idOf(css));
+      return ask("realAt", { x, y }).real;
+    };
+    return [at("#under"), at("#news"), at("#color"), at("#pw"), at("#day"), at("#frame")];
+  });
   const pre = document.createElement("pre");
   pre.id = "result";
   pre.textContent =
@@ -237,6 +245,7 @@ is("wheel on the page", result.scroll, 300);
 is("a password stays dots", result.part, "Secret •••");
 is("entries", result.options, 3);
 is("a bad selector", /^threw/.test(result.selector), true);
+is("real clicks: not on what opens a window of macOS", result.real, [true, true, false, false, false, true]);
 is("an element that is gone", result.gone, "threw: this element is gone");
 console.log(n - bad + " of " + n + " passed");
 process.exit(bad ? 1 : 0);

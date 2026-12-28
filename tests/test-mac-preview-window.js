@@ -1,0 +1,287 @@
+// What agents can do in the preview of the real Mac app: real clicks, requests, another language, PDF, what is refused. In a
+// window that nobody sees and with data of its own.
+//   CHILLI_TEST_BUILD=1 scripts/build-mac.sh <folder>
+//   node tests/test-mac-preview-window.js "<folder>/Chilli Terminal.app"
+// The app takes page scripts from a folder (app-mac/MacTest.cs). It never reaches an installed Chilli (app/Profile.cs).
+"use strict";
+const fs = require("fs"),
+  os = require("os"),
+  path = require("path"),
+  http = require("http"),
+  cp = require("child_process");
+const app = process.argv[2];
+if (process.platform !== "darwin" || !app) {
+  console.log("skipped: needs a Mac and the test build of the app");
+  process.exit(0);
+}
+
+const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "chilli-macpv-"))),
+  drive = path.join(root, "drive"),
+  work = path.join(root, "work"),
+  PORT = 9586,
+  SITE = "http://localhost:" + PORT,
+  CLI = path.join(app, "Contents/Resources/bin/chilli-cli");
+for (const d of [drive, work]) fs.mkdirSync(d);
+const env = {
+  ...process.env,
+  CHILLI_PROFILE: "macpreview",
+  CHILLI_DATA_DIR: path.join(root, "data"),
+  CHILLI_TEST_HIDDEN: "1",
+  CHILLI_TEST_DRIVE: drive,
+};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let bad = 0,
+  count = 0,
+  win;
+function ok(name, good, more) {
+  count++;
+  if (!good) bad++;
+  console.log((good ? "PASS " : "FAIL ") + name + (good || more === undefined ? "" : "  " + JSON.stringify(more)));
+}
+
+let calls = 0;
+async function ev(js) {
+  const f = path.join(drive, String(++calls).padStart(5, "0"));
+  fs.writeFileSync(f + ".tmp", js);
+  fs.renameSync(f + ".tmp", f + ".js");
+  for (let i = 0; i < 400; i++) {
+    if (fs.existsSync(f + ".json")) {
+      const r = JSON.parse(fs.readFileSync(f + ".json", "utf8"));
+      if (r && r.error) throw new Error(js.slice(0, 80) + ": " + r.error);
+      return r;
+    }
+    await sleep(50);
+  }
+  throw new Error("no answer from the window: " + js.slice(0, 80));
+}
+async function until(js, ms = 15000) {
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(200)) {
+    const r = await ev(js).catch(() => null);
+    if (r) return r;
+  }
+  return null;
+}
+// a command of an agent, typed into the session, because only a program inside it has its key
+async function agent(words) {
+  const out = path.join(root, "out-" + ++calls);
+  const line = `'${CLI}' preview ${words} > '${out}.tmp' 2>&1; mv '${out}.tmp' '${out}'`;
+  await ev(`(post('I'+active.id+'\\n'+${JSON.stringify(line)}+'\\r'),true)`);
+  for (let i = 0; i < 200; i++) {
+    if (fs.existsSync(out)) return fs.readFileSync(out, "utf8");
+    await sleep(100);
+  }
+  return "no answer";
+}
+async function start() {
+  win = cp.spawn(path.join(app, "Contents/MacOS/Chilli"), ["--cwd", work], {
+    env,
+    stdio: "inherit",
+    windowsHide: true,
+  });
+  if (!(await until("tabs.length&&active&&active.id", 60000))) throw new Error("the window did not start");
+  await sleep(2000);
+}
+async function stop() {
+  const ended = new Promise(r => win.once("exit", r));
+  await ev("CLOSE").catch(() => {});
+  await Promise.race([ended, sleep(8000)]);
+  if (win.exitCode === null) win.kill();
+}
+
+const PAGE =
+  `<!doctype html><meta charset=utf-8><title>Probe</title>
+<button id=b onclick="out.textContent='clicked trusted='+event.isTrusted+' active='+navigator.userActivation.isActive">Press</button>
+<button id=pop onclick="window.open('/other','w','width=300,height=200')">Pop</button>
+<button id=clip onclick="navigator.clipboard.writeText('from the page').then(()=>out.textContent='wrote',e=>out.textContent='clipboard '+e.name)">Copy</button>
+<label>Name <input id=i onkeydown="keys.textContent+=event.key+' '"></label>
+<select id=s onmousedown="out.textContent='select trusted='+event.isTrusted" aria-label=Colour><option>Red<option>Green</select>
+<p id=out>nothing</p><p id=keys></p>
+<img src="http://10.255.0.1/blocked.png" alt=""><img id=pic src="/pic.png" alt="">` + "<p>line</p>".repeat(120);
+const GIF = Buffer.from("R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==", "base64");
+let hits = [];
+const site = http.createServer((q, r) => {
+  hits.push(q.url);
+  if (q.url.startsWith("/api")) {
+    r.writeHead(200, { "Content-Type": "application/json", "X-From": "server" });
+    return r.end(JSON.stringify({ real: true, mine: q.headers["x-mine"] || "" }));
+  }
+  if (q.url === "/pic.png")
+    return (r.writeHead(200, { "Content-Type": "image/gif", "Cache-Control": "no-store" }), r.end(GIF));
+  r.writeHead(200, { "Content-Type": "text/html", "Cache-Control": "no-store" });
+  r.end(PAGE);
+});
+// the value of a script that the agent runs in its own tab
+const value = async code => (await agent(`eval ${quote(code)}`)).trim();
+const quote = s => "'" + s.replace(/'/g, "'\\''") + "'";
+const out = () => value("document.getElementById('out').textContent");
+
+async function main() {
+  await new Promise(r => site.listen(PORT, "127.0.0.1", r));
+  await start();
+  await ev(`(openPreview(${JSON.stringify(SITE + "/")},{typed:true}),true)`);
+  await until("pvHost.open&&!pvHost.loading&&!pvHost.fail");
+  await ev("(J({t:'preview',op:'agent',sid:active.id,on:true,act:true,web:true}),true)");
+  await sleep(1500);
+
+  // ---- the tab of the user: clicks as before, and the count of blocked files ----
+  ok("blocked files are counted", await until("pvHost.blocked===1&&pvHost.blockedSome", 8000), await ev("pvHost"));
+  ok(
+    "the bar says that there may be more",
+    /^1\+ request blocked$/.test(
+      await until(
+        "[...document.querySelectorAll('button,span,div')].map(e=>e.textContent).find(t=>/request blocked$/.test(t)&&t.length<30)",
+        8000,
+      ),
+    ),
+  );
+  let t = await agent("click '#b'");
+  t = await agent("text");
+  ok("in the tab of the user a click is made in the page", /clicked trusted=false/.test(t), t.slice(0, 400));
+  ok("no script of an agent there", /only in an incognito tab/.test(await agent("eval 1")));
+
+  // ---- an incognito tab of the agent ----
+  t = await agent(`tab new ${SITE}/ --incognito`);
+  await sleep(2500);
+  ok("the agent's own tab", (await value("document.title")) === "Probe", t);
+  t = await agent("click '#b'");
+  ok("a click there is a real one", /clicked trusted=true/.test(await out()), [t, await out()]);
+  ok("and the answer has no note", !/note:/.test(t), t);
+  t = await agent("click '#b' --double");
+  ok("a double click", /trusted=true/.test(await out()), t);
+  t = await agent("click '#s'");
+  ok("a dropdown is not clicked for real", (await out()) === "select trusted=false" && /inside the page/.test(t), [
+    t,
+    await out(),
+  ]);
+  t = await agent("click '#clip'");
+  await sleep(500);
+  ok("a real click does not reach the clipboard", (await out()) === "clipboard NotAllowedError", await out());
+  t = await agent("click '#pop'");
+  ok("a window that the page opens on it becomes a tab", /a new tab opened/.test(t), t);
+  await agent("tab close");
+  await sleep(1500);
+  t = await agent("click '#i'");
+  await agent("type '#i' hello");
+  await agent("key enter");
+  ok("typing after a real click", (await value("document.getElementById('i').value")) === "hello", t);
+  ok("keys arrive in the page", /Enter/.test(await value("document.getElementById('keys').textContent")));
+  await value(
+    "(window.moved=[],['mousedown','mouseup'].forEach(k=>b.addEventListener(k,e=>moved.push(e.isTrusted),true)),1)",
+  );
+  await agent("mouse move 20 15");
+  await agent("mouse down");
+  await agent("mouse up");
+  ok(
+    "a button that is held stays made in the page, as drags need it",
+    (await value("moved.join()")) === "false,false",
+    await value("moved.join()"),
+  );
+  const kept = fs.readFileSync(path.join(drive, "keyboard.txt"), "utf8").trim().split("\n");
+  ok("the preview never took the keyboard", kept.length > 5 && kept.every(x => x === "kept"), kept);
+
+  // ---- requests ----
+  const get = "fetch('/api?n=1',{method:'POST',headers:{'x-mine':'a'},body:'sent words'}).then(r=>r.text())";
+  ok("a request reaches the server", /"real":true/.test(await value(get)));
+  await sleep(1000);
+  t = await agent("network --all --filter api");
+  const n = (/^(\d+)\s+200\s+POST/m.exec(t) || [])[1];
+  ok("it is in the list", !!n, t);
+  t = await agent("request " + n);
+  ok(
+    "with headers and content",
+    /sent words/.test(t) && /x-mine/.test(t) && /x-from/.test(t) && /"real":true/.test(t) && /only for fetch/.test(t),
+    t,
+  );
+  t = await agent("route '**/api*' --body '{\"fake\":1}' --status 201 --header 'X-Made: yes'");
+  ok("a route says what it covers", /only for fetch and XMLHttpRequest/.test(t), t);
+  let before = hits.length;
+  t = await value("fetch('/api?n=2').then(async r=>[r.status,r.headers.get('x-made'),await r.text()].join(' '))");
+  ok("fetch gets the made-up answer", t === '201 yes {"fake":1}' && hits.length === before, [t, hits.slice(before)]);
+  t = await value(
+    "new Promise(d=>{const x=new XMLHttpRequest();x.responseType='json';x.onload=()=>d(x.status+' '+x.response.fake);x.open('GET','/api?n=3');x.send()})",
+  );
+  ok("XHR too", t === "201 1" && hits.length === before, t);
+  await agent("route remove");
+  await agent("route '**/api*' --header 'x-mine: changed'");
+  ok("headers of a fetch are changed", /"mine":"changed"/.test(await value("fetch('/api?n=4').then(r=>r.text())")));
+  await agent("route remove");
+  t = await agent("route '**/pic.png' --stop");
+  ok("stop says it holds for everything", /everything the page loads/.test(t), t);
+  before = hits.length;
+  await agent("reload");
+  await sleep(2500);
+  t = await value("String(document.getElementById('pic').naturalWidth)");
+  ok("a stopped picture does not load", t === "0" && !hits.slice(before).includes("/pic.png"), [t, hits.slice(before)]);
+  await agent("route remove");
+  await agent("reload");
+  await sleep(2500);
+  ok("removed, it loads again", (await value("String(document.getElementById('pic').naturalWidth)")) === "1");
+  t = await agent("online off");
+  ok("offline", /offline/.test(t), t);
+  before = hits.length;
+  t = await value("fetch('/api?n=5').then(()=>'loaded',e=>e.name)");
+  const pic = await value(
+    "new Promise(d=>{const i=new Image();i.onload=()=>d('loaded');i.onerror=()=>d('failed');i.src='/pic.png?off'})",
+  );
+  ok("nothing loads", t === "TypeError" && pic === "failed" && hits.length === before, [t, pic, hits.slice(before)]);
+  ok("the page knows", (await value("String(navigator.onLine)")) === "false");
+  await agent("online on");
+  ok("online again", /"real":true/.test(await value("fetch('/api?n=6').then(r=>r.text())")));
+  t = await agent("online slow");
+  ok("slow is refused", /not possible in the Mac version: a slow network/.test(t), t);
+
+  // ---- permissions, place, language ----
+  t = await agent("permission notifications");
+  ok("notifications are refused", /not possible in the Mac version/.test(t), t);
+  const where =
+    "new Promise(d=>navigator.geolocation.getCurrentPosition(p=>d('at '+p.coords.latitude),e=>d('no '+e.code)))";
+  await agent("emulate --place 13.08,80.27");
+  ok("a made-up place", (await value(where)) === "at 13.08");
+  t = await agent("permission geolocation --off");
+  ok("permission off", (await value(where)) === "no 1", t);
+  t = await agent("permission geolocation");
+  ok("permission on", (await value(where)) === "at 13.08" && /made-up place/.test(t), t);
+  t = await agent("emulate --locale de-DE");
+  ok("another language says what it covers", /server is still told/.test(t), t);
+  t = await value("navigator.language+' '+(1234.5).toLocaleString()");
+  ok("and holds in scripts", t === "de-DE 1.234,5", t);
+  await agent("emulate --reset");
+  await agent("reload");
+  await sleep(2000);
+  ok("reset", (await value("navigator.language")) !== "de-DE");
+  for (const [words, what] of [
+    ["--timezone Asia/Kolkata", /another time zone/],
+    ["--motion reduce", /less motion/],
+    ["--contrast more", /more contrast/],
+    ["--forced active", /forced colours/],
+  ]) {
+    t = await agent("emulate " + words);
+    ok(words + " is refused", /not possible in the Mac version/.test(t) && what.test(t), t);
+  }
+
+  // ---- pictures and PDF ----
+  t = await agent("screenshot --type webp");
+  ok("webp is refused", /cannot write them/.test(t), t);
+  const pdf = path.join(work, "wide.pdf");
+  t = await agent(`pdf --landscape --out '${pdf}'`);
+  const bytes = fs.existsSync(pdf) ? fs.readFileSync(pdf, "latin1") : "";
+  const box = /\/MediaBox\s*\[\s*0 0 ([\d.]+) ([\d.]+)/.exec(bytes);
+  const pages = (bytes.match(/\/Type\s*\/Page\b/g) || []).length;
+  ok("a PDF in landscape, on several sheets", box && +box[1] > +box[2] && pages > 1, [t, box && box[0], pages]);
+  ok("the agent still has the page", (await value("document.title")) === "Probe");
+}
+
+main()
+  .catch(e => ok("the test ran to its end", false, String(e.stack || e)))
+  .finally(async () => {
+    if (win && win.exitCode === null) await stop();
+    site.close();
+    // the session host of this test, and nothing else: its data folder is in no other command
+    const log = path.join(root, "data", "local", "logs");
+    if (bad && fs.existsSync(log))
+      for (const f of fs.readdirSync(log))
+        console.log("--- " + f + "\n" + fs.readFileSync(path.join(log, f), "utf8").slice(-4000));
+    cp.spawnSync("pkill", ["-f", app + "/Contents/MacOS/Chilli --daemon"], { windowsHide: true });
+    console.log(count - bad + "/" + count + " passed");
+    process.exit(bad ? 1 : 0);
+  });
