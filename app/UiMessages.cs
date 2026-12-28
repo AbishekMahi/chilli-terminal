@@ -413,6 +413,9 @@ partial class MainForm
             case "codexUsage":
                 OnCodexUsage();
                 break;
+            case "awakeLid":
+                OnAwakeLid(r);
+                break;
             case "awake":
                 OnAwake(r);
                 break;

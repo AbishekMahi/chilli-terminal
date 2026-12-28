@@ -82,6 +82,11 @@ static class Program
         catch { }
         if (Profile.Invalid)
             return; // never fall back to the names of the normal install
+        if (args.Length > 0 && args[0] == LidGuard.Arg)
+        {
+            Environment.ExitCode = LidGuard.Start();
+            return;
+        }
         if (Profile.Name.Length > 0)
             Environment.SetEnvironmentVariable("CHILLI_STATUS_DIR", Path.Combine(Profile.LocalDir, "status"));
         if (Array.IndexOf(args, "--daemon") >= 0)

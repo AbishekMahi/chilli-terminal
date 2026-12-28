@@ -22,6 +22,14 @@ static class SystemReader
         return s;
     }
 
+    // charge in percent, null = unknown
+    public static int? BatteryNow()
+    {
+        var s = new SystemNow();
+        Try(() => Battery(s));
+        return s.BatteryPercent;
+    }
+
     static void Try(Action read)
     {
         try

@@ -475,13 +475,13 @@ While an agent works, Windows does not go to sleep. When all are finished or wai
 
 How to use:
 
-1. The status bar says "PC stays awake" while it is on. The screen can still turn off.
+1. The status bar says "PC stays awake" while it is on. The screen can still turn off and lock, unless you turn on "Keep the screen on too".
 2. On battery it is off unless you turn on "Also on battery".
-3. About a minute after the last agent stops, normal sleep is allowed again. Closing the Chilli window also ends it. Your Windows power settings are never changed.
-4. Closing the laptop lid can still put the PC to sleep.
+3. About a minute after the last agent stops, normal sleep is allowed again. Closing the Chilli window also ends it.
+4. Closing the lid puts the PC to sleep, unless you turn on "Also with the lid closed". Chilli then changes what the system does when the lid closes, only while an agent works, and puts it back afterwards. Unplugged it needs more than 20% battery. Do not put the closed PC in a bag then: it gets hot.
 
 **Where:** Status bar; Settings > Keep awake  
-**Setting:** `keepAwake.on`, `keepAwake.battery`  
+**Setting:** `keepAwake.on`, `keepAwake.screen`, `keepAwake.battery`  
 **Help link:** `help:keep-awake`
 
 ## Claude
@@ -2095,6 +2095,7 @@ Pane focus, resize and zoom keys only act inside a split; elsewhere they reach y
 - Chat with a local model: ask a built-in model something without an agent. + menu or Home.
 - Every chat has its own settings, and you can save them as presets: thinking, longest answer, creativity, instructions and more.
 - Chats have cards below your sessions. Attach text files, change a question, search, export and import.
+- Settings > Keep awake: keep the screen on too, and let agents go on with the lid closed.
 
 ### 1.8.0 (2026-12-28)
 

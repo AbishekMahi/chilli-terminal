@@ -300,12 +300,12 @@ Where: Command line (chilli-cli.cmd)
 
 === keep-awake | Keep the PC awake | Sessions
 While an agent works, Windows does not go to sleep. When all are finished or wait for you, it may sleep again.
-- The status bar says "PC stays awake" while it is on. The screen can still turn off.
+- The status bar says "PC stays awake" while it is on. The screen can still turn off and lock, unless you turn on "Keep the screen on too".
 - On battery it is off unless you turn on "Also on battery".
-- About a minute after the last agent stops, normal sleep is allowed again. Closing the Chilli window also ends it. Your Windows power settings are never changed.
-- Closing the laptop lid can still put the PC to sleep.
+- About a minute after the last agent stops, normal sleep is allowed again. Closing the Chilli window also ends it.
+- Closing the lid puts the PC to sleep, unless you turn on "Also with the lid closed". Chilli then changes what the system does when the lid closes, only while an agent works, and puts it back afterwards. Unplugged it needs more than 20% battery. Do not put the closed PC in a bag then: it gets hot.
 Where: Status bar; Settings > Keep awake
-Setting: keepAwake.on, keepAwake.battery
+Setting: keepAwake.on, keepAwake.screen, keepAwake.battery
 
 === claude-keep | How long Claude conversations are kept | Claude
 Claude sessions that Chilli starts keep conversations for a year. Claude Code on its own deletes them after 30 days.
@@ -1381,6 +1381,7 @@ Version Unreleased
 - Settings for each chat: thinking on, short or off, longest answer, creativity, your own instructions, seed, stop words, answers in JSON and more. Save them as presets. The context size shows the memory it needs.
 - Chats beside your sessions: open chats have their own cards and come back after a restart.
 - More for the chat: attach text files, change a question and ask again, search in all chats, save a chat to a file and import it.
+- Stay awake, now also the screen and the lid: two new switches in Settings > Keep awake. "Keep the screen on too" stops the screen from turning off and locking while an agent works. "Also with the lid closed" lets agents go on when you close the laptop; Chilli puts the setting back when they are finished.
 Version 1.8.0 - 2026-12-28
 
 - Built-in local models: download a model from Hugging Face or add a .gguf file, and start Claude Code or OpenCode with it. The search shows the size of each model and if it runs well on your computer. Models you already have from LM Studio, Hugging Face, llama.cpp, Jan or GPT4All are found by themselves. No other program to install. Chilli says before the download whether it fits your computer.

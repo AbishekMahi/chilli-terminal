@@ -271,11 +271,13 @@ API int chilli_kill_session(int sid, int sig)
 }
 
 // ---- Keep awake, power source ----
-API unsigned chilli_awake(const char *why)
+// screen: the display stays on too
+API unsigned chilli_awake(const char *why, int screen)
 {
     IOPMAssertionID id = 0;
     CFStringRef s = CFStringCreateWithCString(NULL, why, kCFStringEncodingUTF8);
-    IOReturn r = IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleSystemSleep, kIOPMAssertionLevelOn, s, &id);
+    IOReturn r = IOPMAssertionCreateWithName(screen ? kIOPMAssertionTypePreventUserIdleDisplaySleep : kIOPMAssertionTypePreventUserIdleSystemSleep,
+                                             kIOPMAssertionLevelOn, s, &id);
     CFRelease(s);
     return r == kIOReturnSuccess ? id : 0;
 }

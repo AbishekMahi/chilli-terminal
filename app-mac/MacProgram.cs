@@ -75,6 +75,8 @@ static class Program
             return Cli.Main(args.Skip(1).ToArray());
         if (Profile.Invalid)
             return 2;
+        if (args.Length > 0 && args[0] == LidGuard.Arg)
+            return LidGuard.Start();
         if (Profile.Name.Length > 0)
             Environment.SetEnvironmentVariable("CHILLI_STATUS_DIR", Path.Combine(Profile.LocalDir, "status"));
         MacShell.HookDir = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "Resources", "shell"));

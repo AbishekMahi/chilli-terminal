@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 
 // Keeps the computer awake while an agent works. KeepAwakeRule decides: which sessions print something by themselves,
 // which wait for an answer, the settings and the power source. PowerHold asks the system, which drops the request
-// when Chilli ends or crashes. The screen may still turn off.
+// when Chilli ends or crashes. The screen turns off as usual unless the user wants it on. The lid: LidAwake.cs.
 class KeepAwakeRule
 {
     // Output in this many different seconds within the window means working; one redraw or a typed key does not.
@@ -33,7 +33,17 @@ class KeepAwakeRule
     // Known = the page has sent the settings; nothing is held before that
     public bool Known,
         On,
-        Battery;
+        Battery,
+        Screen, // the screen stays on too, so the computer does not lock itself
+        Lid; // closing the lid does not count
+
+    // with the lid closed nobody sees the battery run out or feels the heat
+    public const int LidBattery = 20;
+
+    public bool LidHeld(string why, bool pluggedIn, int? percent)
+    {
+        return Lid && why == "working" && (pluggedIn || percent >= LidBattery);
+    }
 
     // phone access is on and the user chose to stay awake for it
     public volatile bool Phone;
@@ -151,12 +161,18 @@ sealed class PowerHold : IDisposable
 {
     // "pmset -g assertions" shows it
     uint id;
+    bool lit;
     public bool Held => id != 0;
 
-    public bool Set(bool on)
+    public bool Set(bool on, bool screen = false)
     {
+        if (on && id != 0 && screen != lit)
+            Set(false);
         if (on && id == 0)
-            id = MacNative.chilli_awake("Chilli keeps the computer awake");
+        {
+            id = MacNative.chilli_awake("Chilli keeps the computer awake", screen ? 1 : 0);
+            lit = screen;
+        }
         else if (!on && id != 0)
         {
             MacNative.chilli_awake_end(id);
@@ -197,14 +213,27 @@ sealed class PowerHold : IDisposable
     [DllImport("kernel32")]
     static extern bool CloseHandle(IntPtr h);
 
-    const int SystemRequired = 1;
+    const int DisplayRequired = 0,
+        SystemRequired = 1;
     const uint SimpleReason = 1;
     static readonly IntPtr Invalid = new IntPtr(-1);
     IntPtr h = IntPtr.Zero;
+    bool lit;
     public bool Held { get; private set; }
 
     // Returns the real state after the call.
-    public bool Set(bool on)
+    public bool Set(bool on, bool screen = false)
+    {
+        Hold(on);
+        screen &= Held;
+        if (h == IntPtr.Zero)
+            lit = false; // the closed request took it along
+        else if (screen != lit && (screen ? PowerSetRequest(h, DisplayRequired) : PowerClearRequest(h, DisplayRequired)))
+            lit = screen;
+        return Held;
+    }
+
+    bool Hold(bool on)
     {
         if (on == Held)
             return Held;

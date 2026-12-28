@@ -8,6 +8,7 @@ What changed for you in each version, newest first. Versions before 1.7.0 were n
 - **Settings for each chat:** thinking on, short or off, longest answer, creativity, your own instructions, seed, stop words, answers in JSON and more. Save them as presets. The context size shows the memory it needs.
 - **Chats beside your sessions:** open chats have their own cards and come back after a restart.
 - **More for the chat:** attach text files, change a question and ask again, search in all chats, save a chat to a file and import it.
+- **Stay awake, now also the screen and the lid:** two new switches in Settings > Keep awake. "Keep the screen on too" stops the screen from turning off and locking while an agent works. "Also with the lid closed" lets agents go on when you close the laptop; Chilli puts the setting back when they are finished.
 
 ## 1.8.0 - 2026-12-28
 

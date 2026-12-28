@@ -120,7 +120,7 @@ const sysHeld = () =>
     ok("working again: held", await until("Awake.state.held", 8000));
     await ev("openSettings('awake');true");
     await sleep(400);
-    ok("settings page with 2 switches", await ev("document.querySelectorAll('#set .tg').length===2"));
+    ok("settings page with 4 switches", await ev("document.querySelectorAll('#set .tg').length===4"));
     await shot("settings-1440");
     await size(400);
     await shot("settings-400");

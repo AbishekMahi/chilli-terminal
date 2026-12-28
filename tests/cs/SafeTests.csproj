@@ -30,6 +30,7 @@
     <Compile Include="..\..\app\GitTrust.cs" Link="app\GitTrust.cs" />
     <Compile Include="..\..\app\InstallPaths.cs" Link="app\InstallPaths.cs" />
     <Compile Include="..\..\app\KeepAwake.cs" Link="app\KeepAwake.cs" />
+    <Compile Include="..\..\app\LidAwake.cs" Link="app\LidAwake.cs" />
     <Compile Include="..\..\app\LaunchArgs.cs" Link="app\LaunchArgs.cs" />
     <Compile Include="..\..\app\LauncherSeal.cs" Link="app\LauncherSeal.cs" />
     <Compile Include="..\..\app\MachineFiles.cs" Link="app\MachineFiles.cs" />

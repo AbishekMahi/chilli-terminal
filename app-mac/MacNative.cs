@@ -123,7 +123,7 @@ static class MacNative
     public static extern int chilli_kill_session(int sid, int sig);
 
     [DllImport(Lib)]
-    public static extern uint chilli_awake([MarshalAs(UnmanagedType.LPUTF8Str)] string why);
+    public static extern uint chilli_awake([MarshalAs(UnmanagedType.LPUTF8Str)] string why, int screen);
 
     [DllImport(Lib)]
     public static extern int chilli_awake_end(uint id);

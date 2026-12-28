@@ -874,6 +874,23 @@ static class GitSafeTests
                 && !KeepAwakeRule.IsAgent("node.exe")
                 && !KeepAwakeRule.IsAgent(null)
         );
+        T(
+            "awake: the lid counts only while an agent works, and not with a low or unknown battery",
+            () =>
+            {
+                var k = R();
+                bool off = k.LidHeld("working", true, 90);
+                k.Lid = true;
+                return !off
+                    && k.LidHeld("working", true, null)
+                    && k.LidHeld("working", false, 20)
+                    && !k.LidHeld("working", false, 19)
+                    && !k.LidHeld("working", false, null)
+                    && !k.LidHeld("phone", true, 90)
+                    && !k.LidHeld("idle", true, 90);
+            }
+        );
+        LidTests(T);
         bool before = SystemHeld();
         using (var h = new PowerHold())
         {
@@ -885,8 +902,76 @@ static class GitSafeTests
             else
                 Console.WriteLine("note: another program already keeps this PC awake, release not visible system-wide");
             T("awake: can be taken again", () => h.Set(true));
+            T("awake: with the screen and without it", () => h.Set(true, true) && h.Set(true) && !h.Set(false, true));
+            h.Set(true);
         }
         if (!before)
             T("awake: gone after the object is closed", () => !SystemHeld());
+    }
+
+    sealed class FakeLid : ILidSetting
+    {
+        public string Answer;
+        public int Changed,
+            Restored;
+
+        public string Change()
+        {
+            Changed++;
+            return Answer;
+        }
+
+        public bool Restore()
+        {
+            Restored++;
+            return true;
+        }
+    }
+
+    // never ends and never says anything, like a window that hangs
+    sealed class Silent : MemoryStream
+    {
+        public override System.Threading.Tasks.Task<int> ReadAsync(byte[] b, int o, int n, System.Threading.CancellationToken c)
+        {
+            return new System.Threading.Tasks.TaskCompletionSource<int>().Task;
+        }
+    }
+
+    static void LidTests(Action<string, Func<bool>> T)
+    {
+        T(
+            "lid: the guard puts the setting back when the window ends",
+            () =>
+            {
+                var lid = new FakeLid();
+                var say = new StringWriter();
+                return LidGuard.Run(new MemoryStream(new byte[3]), say, lid) == 0 && say.ToString().Trim() == "ok" && lid.Restored == 1;
+            }
+        );
+        T(
+            "lid: also when the window hangs",
+            () =>
+            {
+                var lid = new FakeLid();
+                return LidGuard.Run(new Silent(), new StringWriter(), lid, 50) == 0 && lid.Restored == 1;
+            }
+        );
+        T(
+            "lid: a setting somebody else made stays",
+            () =>
+            {
+                var lid = new FakeLid { Answer = "" };
+                return LidGuard.Run(new MemoryStream(), new StringWriter(), lid) == 0 && lid.Restored == 0;
+            }
+        );
+        T(
+            "lid: a refusal is told and nothing is held",
+            () =>
+            {
+                var lid = new FakeLid { Answer = "refused" };
+                var say = new StringWriter();
+                return LidGuard.Run(new Silent(), say, lid) == 1 && say.ToString().Trim() == "no";
+            }
+        );
     }
 }

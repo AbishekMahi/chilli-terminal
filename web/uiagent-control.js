@@ -68,6 +68,7 @@
     "notify.memory": ["notify", "Warn when memory is nearly full"],
     "keepAwake.on": ["awake", "Stay awake while an agent works"],
     "keepAwake.battery": ["awake", "Also on battery"],
+    "keepAwake.screen": ["awake", "Keep the screen on too"],
     "preview.openLinks": ["preview", "Open localhost links in"],
     "updates.check": ["updates", "Look for new versions"],
     "updates.ahead": ["updates", "Download new versions ahead of time"],
@@ -269,6 +270,7 @@
       },
       P("keepAwake.on", "Stay awake while an agent works", yes, true),
       P("keepAwake.battery", "Stay awake on battery too", yes, false),
+      P("keepAwake.screen", "Keep the screen on too", yes, false),
       P(
         "preview.openLinks",
         "Open localhost links in",
