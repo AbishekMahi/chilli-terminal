@@ -209,11 +209,9 @@ Agents can see and arrange the window, and read and type into other sessions. Th
 Chilli is not a sandbox. Shells and agents have the same rights as your user account, as in any terminal. [SECURITY.md](SECURITY.md) describes what Chilli protects and what it does not.
 
 **How do I use two Claude accounts?**
-
 Click **+**, choose **Claude with another account…**, type a name such as `work` and sign in once. From then on it is in the + menu. Your usual account stays signed in, and there are no folders, aliases or shell settings to edit. For Codex: **Settings > Launchers > Use another account**.
 
 **Can Claude set up Chilli for me?**
-
 Yes. Ask it to change a setting, make a launcher or prepare a watcher. It shows a launcher or watcher to you first, and nothing is added or started until you click. What protects you, such as what agents may do, only you can change; it tells you the steps.
 
 **Can I run a coding agent with a local model, without a cloud account?**
