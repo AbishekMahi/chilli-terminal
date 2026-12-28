@@ -179,7 +179,8 @@ static class ChatRemote
                     throw new ChatServiceException(code, Shown(said, service.Key));
                 }
                 bool done = false,
-                    read = false;
+                    read = false,
+                    reason = false;
                 await LineStream
                     .Read(
                         stream,
@@ -189,6 +190,9 @@ static class ChatRemote
                             if (line.StartsWith("data:", StringComparison.Ordinal) && line.AsSpan(5).Trim().SequenceEqual("[DONE]"))
                             {
                                 done = true;
+                                // a service that gives no reason has still finished
+                                if (read && !reason)
+                                    got(new ChatPart { End = "stop" });
                                 return false;
                             }
                             var part = ChatCore.Part(line);
@@ -200,6 +204,7 @@ static class ChatRemote
                                     Shown(part.Said, service.Key)
                                 );
                             read = true;
+                            reason |= !string.IsNullOrEmpty(part.End);
                             done |= part.End != null;
                             any |= part.Text.Length + part.Thought.Length > 0;
                             if (got(part))
