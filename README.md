@@ -15,7 +15,7 @@
 
 Chilli is a free, open-source terminal for Windows and Mac, made for running several Claude Code sessions and other AI coding agents at once. It keeps every session running when you close the window, and shows which one is working, which one has finished and which one waits for your answer.
 
-![Chilli on a Mac: four sessions in a list, one waiting for an answer and one working, beside the file explorer and a Claude Code session](docs/screenshots/mac-main.png)
+![Chilli on a Mac: four sessions in a list, one waiting for an answer and one working, beside the file explorer and a Claude Code session over a picture of space](docs/screenshots/mac-main.jpg)
 
 ## What it is for
 
@@ -138,8 +138,8 @@ Claude Code has the deepest support. The support for Codex and OpenCode was buil
 
 | | |
 |---|---|
-| <img src="docs/screenshots/mac-needs-you.png" alt="The list Needs you with a question of Claude Code, its exact command and the buttons Yes and No" width="440"><br>Needs you: read the exact command and answer with one click | <img src="docs/screenshots/mac-split.png" alt="A Claude Code session and a shell with the two-line prompt side by side, in the look Aurora" width="440"><br>Split panes, the look Aurora and the two-line prompt |
-| <img src="docs/screenshots/mac-style.png" alt="The Style page with a sample terminal and ready-made looks" width="440"><br>The Style page | <img src="docs/screenshots/mac-info.png" alt="A pepper drawn in the terminal beside the system, processor, memory, disk and battery of the computer" width="440"><br>`chilli-cli info` |
+| <img src="docs/screenshots/mac-needs-you.jpg" alt="The list Needs you with a question of Claude Code, its exact command and the buttons Yes and No" width="440"><br>Needs you: read the exact command and answer with one click | <img src="docs/screenshots/mac-split.jpg" alt="A Claude Code session and a shell with the two-line prompt side by side, over a background picture" width="440"><br>Split panes, a background picture and the two-line prompt |
+| <img src="docs/screenshots/mac-style.jpg" alt="The Appearance page of the settings with a sample terminal and ready-made looks" width="440"><br>Appearance: ready-made looks with a live sample | <img src="docs/screenshots/mac-info.jpg" alt="A pepper drawn in the terminal beside the system, processor, memory, disk and battery of the computer" width="440"><br>`chilli-cli info` |
 | <img src="docs/screenshots/phone-chat.png" alt="A Claude Code session as a chat on a phone" width="240"><br>A session on the phone | <img src="docs/screenshots/phone-question.png" alt="A permission question on a phone with the buttons Yes and No" width="240"><br>A question on the phone |
 
 <sub>Pictures from a Mac; Chilli looks the same on Windows. The projects in them are made up.</sub>
