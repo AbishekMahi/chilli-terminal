@@ -89,7 +89,11 @@ partial class MainForm : Form
     {
         // unsaved edits: the page asks first (Alt+F4, taskbar, tray), but nothing holds up a shutdown of the computer
         bool forced = e.CloseReason == CloseReason.WindowsShutDown || e.CloseReason == CloseReason.TaskManagerClosing;
-        if (LosesWork && !quitOk && core != null && !forced)
+        bool asks = LosesWork && !quitOk && core != null && !forced;
+#if MAC
+        UpdateCloseAsked(asks);
+#endif
+        if (asks)
         {
             e.Cancel = true;
             closing = false;

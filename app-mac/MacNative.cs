@@ -100,6 +100,26 @@ static class MacNative
     public static extern int getuid();
 
     [DllImport("libc")]
+    public static extern int getppid();
+
+    [DllImport(Lib)]
+    static extern int chilli_parents(int[] pids, int[] parents, int cap);
+
+    // every process with its parent, -1 = the parent cannot be read; null = the processes could not be listed
+    public static List<(int Pid, int Parent)> Parents()
+    {
+        var pids = new int[MaxProcesses];
+        var parents = new int[MaxProcesses];
+        int n = chilli_parents(pids, parents, MaxProcesses);
+        if (n <= 0)
+            return null;
+        var all = new List<(int, int)>(n);
+        for (int i = 0; i < n; i++)
+            all.Add((pids[i], parents[i]));
+        return all;
+    }
+
+    [DllImport("libc")]
     public static extern int close(int fd);
 
     [DllImport("libc")]

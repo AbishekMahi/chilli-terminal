@@ -4,6 +4,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading;
 
@@ -36,11 +37,46 @@ static class MacUpdate
     {
         public string App,
             Staged,
-            Version;
+            Version,
+            Digest;
+        public Func<bool> Idle; // null = sessions may run
         public Action Before;
     }
 
     static Waiting waiting;
+
+    // one update and the closing it asked for
+    public sealed class CloseWatch
+    {
+        bool asked;
+
+        // Called at every try to close: asks = the window will ask about unsaved work first; answered = the user said "close"
+        // to such a question. False = the closing the update asked for was not carried out.
+        public bool Stays(bool asks, bool answered)
+        {
+            if (!asks)
+                return !asked || answered;
+            bool first = !asked;
+            asked = true;
+            return first;
+        }
+    }
+
+    // No session: the session host (and this window) are in the list and no process is, or may be, a child of the host.
+    public static bool Idle(IReadOnlyCollection<(int Pid, int Parent)> all, int self, int host)
+    {
+        return all != null
+            && host > 0
+            && all.Any(p => p.Pid == self)
+            && all.Any(p => p.Pid == host)
+            && !all.Any(p => p.Parent == host || p.Parent < 0);
+    }
+
+    static string Digest(string app)
+    {
+        using (var f = File.OpenRead(MacHostCopy.ExeOf(app)))
+            return Convert.ToHexString(SHA256.HashData(f));
+    }
 
     static string StageOf(string app)
     {
@@ -53,7 +89,8 @@ static class MacUpdate
         if (app == null)
             return "This Chilli does not run from an app, so it cannot update itself.";
         if (app.Contains("/AppTranslocation/", StringComparison.Ordinal))
-            return "macOS runs this Chilli from a temporary place. Move Chilli Terminal into Applications, open it again, then update.";
+            return "macOS runs this Chilli from a temporary place. Choose \"Quit and End All Sessions\", move Chilli Terminal into "
+                + "Applications, open it again, then update.";
         if (new DirectoryInfo(app).LinkTarget != null)
             return "The app is a link to another place, so it was not replaced.";
         try
@@ -96,8 +133,8 @@ static class MacUpdate
     }
 
     // Unpacks the checked download beside the app and checks what came out. Returns the new app; current = it can attach to
-    // a session host that runs from a copy.
-    public static string Stage(Stream zip, string app, string version, out bool current)
+    // a session host that runs from a copy. digest = its program file, compared again right before the swap.
+    public static string Stage(Stream zip, string app, string version, out bool current, out string digest)
     {
         string stage = StageOf(app);
         MacHostCopy.Remove(stage);
@@ -108,6 +145,7 @@ static class MacUpdate
             Unpack(zip, stage);
             string made = Path.Combine(stage, MacHostCopy.AppName);
             current = Check(made, version);
+            digest = Digest(made);
             return made;
         }
         catch
@@ -202,7 +240,7 @@ static class MacUpdate
     }
 
     // Remembers what Finish has to do. The swap is tried once here, both ways, so that a refusal of macOS is told now.
-    public static void Prepare(string app, string staged, string version, Action before)
+    public static void Prepare(string app, string staged, string version, string digest, Func<bool> idle, Action before)
     {
         Swap(staged, app);
         Swap(staged, app);
@@ -211,21 +249,43 @@ static class MacUpdate
             App = app,
             Staged = staged,
             Version = version,
+            Digest = digest,
+            Idle = idle,
             Before = before,
         };
     }
 
-    // The new app in place of the old one. Everything that fails leaves, or puts back, the old one.
-    public static void Replace(string app, string staged, string version)
+    // the closing was cancelled: nothing is installed
+    public static void Cancel()
     {
+        var w = waiting;
+        waiting = null;
+        try
+        {
+            if (w != null)
+                MacHostCopy.Remove(StageOf(w.App));
+        }
+        catch { } // it goes at the next start
+    }
+
+    // The new app in place of the old one. Everything that fails leaves, or puts back, the old one.
+    public static void Replace(string app, string staged, string version, string digest, Func<bool> idle = null)
+    {
+        const string Running = "A session was started meanwhile, so the older version was not put in.";
         string busy = ProcessRefusal(app);
         if (busy != null)
             throw new InvalidOperationException(busy);
         Check(staged, version);
+        if (idle != null && !idle())
+            throw new InvalidOperationException(Running);
+        if (Digest(staged) != digest)
+            throw new InvalidDataException("The unpacked download changed after its check, so it was not used.");
         Swap(staged, app);
         try
         {
             Check(app, version);
+            if (idle != null && !idle())
+                throw new InvalidOperationException(Running);
         }
         catch
         {
@@ -244,7 +304,7 @@ static class MacUpdate
             return;
         try
         {
-            Replace(w.App, w.Staged, w.Version);
+            Replace(w.App, w.Staged, w.Version, w.Digest, w.Idle);
             w.Before?.Invoke();
         }
         catch (Exception ex)

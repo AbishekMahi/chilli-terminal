@@ -179,6 +179,32 @@ API int chilli_procs(struct chilli_p *out, int cap)
     return n;
 }
 
+// Every process and its parent, also of other users. parent -1 = it is there but cannot be read. Returns how many there
+// are, -1 = the processes could not be listed or do not fit.
+API int chilli_parents(int *pids, int *parents, int cap)
+{
+    int bytes = proc_listallpids(NULL, 0), n = 0;
+    if (bytes <= 0) return -1;
+    int room = bytes + 256;
+    pid_t *ids = malloc((size_t)room * sizeof *ids);
+    if (!ids) return -1;
+    int got = proc_listallpids(ids, room * (int)sizeof *ids);
+    for (int i = 0; i < got; i++) {
+        struct proc_bsdshortinfo b;
+        int parent = -1;
+        if (ids[i] <= 0) continue;
+        errno = 0;
+        if (proc_pidinfo(ids[i], PROC_PIDT_SHORTBSDINFO, 0, &b, sizeof b) == (int)sizeof b) parent = (int)b.pbsi_ppid;
+        else if (errno == ESRCH) continue; // it has just ended
+        if (n == cap) { free(ids); return -1; }
+        pids[n] = ids[i];
+        parents[n] = parent;
+        n++;
+    }
+    free(ids);
+    return got > 0 ? n : -1;
+}
+
 // Sends a signal to every process of the terminal session of a shell. Returns how many there were; sig 0 only counts.
 API int chilli_kill_session(int sid, int sig)
 {

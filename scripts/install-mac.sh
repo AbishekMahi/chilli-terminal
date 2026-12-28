@@ -23,7 +23,7 @@ case ${1:-} in
   *) stop "Unknown option $1." ;;
 esac
 
-scripts/build-mac.sh "$PWD/dist/mac.noindex"
+CHILLI_TEST_BUILD= scripts/build-mac.sh "$PWD/dist/mac.noindex"
 rm -rf "${new:?}"
 ditto "dist/mac.noindex/$name" "$new"
 codesign --verify --strict "$new"

@@ -80,10 +80,19 @@ static class Program
         MacShell.HookDir = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "Resources", "shell"));
         if (Array.IndexOf(args, "--daemon") >= 0)
         {
+            // first of all: a host copy serves only the window that started it, and only while that one is still there
+            string own = MacNative.PathOf(Environment.ProcessId);
+            if (own == null)
+                return 2;
+            if (MacHostCopy.InCopyFolder(own))
+            {
+                MacHostCopy.WindowExe = MacHostCopy.WindowFrom(args, own, MacNative.PathOf(MacNative.getppid()));
+                if (MacHostCopy.WindowExe == null)
+                    return 2;
+            }
             var one = Only("host");
             if (one == null)
                 return 0;
-            MacHostCopy.WindowExe = MacHostCopy.WindowFrom(args, MacNative.PathOf(Environment.ProcessId));
             CleanEnvironment();
             ProgPath.LeaveStartFolder();
             var trim = new System.Threading.Timer(

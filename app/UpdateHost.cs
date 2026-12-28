@@ -178,16 +178,18 @@ partial class MainForm
     }
 
 #if MAC
+    MacUpdate.CloseWatch closeWatch = new MacUpdate.CloseWatch();
+
     // Unpacks and checks the download; the swap itself waits until the window has closed (MacUpdate.Finish).
     void PrepareMac(Stream zip, string app, string v)
     {
-        string staged = MacUpdate.Stage(zip, app, v, out bool current);
+        string staged = MacUpdate.Stage(zip, app, v, out bool current, out string digest);
         Action before = null;
         var host = client;
+        bool Idle() => host != null && MacUpdate.Idle(MacNative.Parents(), Environment.ProcessId, host.HostPid);
         // A version from before the host copies cannot attach to one, so it may only come while no session runs.
         if (!current)
         {
-            bool Idle() => host != null && host.HostPid > 0 && !MacNative.Processes().Any(p => p.Parent == host.HostPid);
             if (!Idle())
                 throw new InvalidOperationException(
                     "Version "
@@ -201,7 +203,28 @@ partial class MainForm
                     host.Send('Q', 0, "");
             };
         }
-        MacUpdate.Prepare(app, staged, v, before);
+        closeWatch = new MacUpdate.CloseWatch();
+        MacUpdate.Prepare(app, staged, v, digest, current ? null : Idle, before);
+    }
+
+    // The update waits for the closing it asked for. A question about unsaved work that is not answered with "close" ends it:
+    // a later closing must not install anything (Ui.cs).
+    void UpdateCloseAsked(bool asks)
+    {
+        if (relaunchUntil == default || closeWatch.Stays(asks, quitOk))
+            return;
+        relaunchUntil = default;
+        relaunchExe = null;
+        MacUpdate.Cancel();
+        PostLater(
+            new
+            {
+                t = "updateStep",
+                step = "failed",
+                percent = 0,
+                error = "Closing was cancelled.",
+            }
+        );
     }
 #endif
 }
