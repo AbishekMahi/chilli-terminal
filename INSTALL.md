@@ -55,9 +55,9 @@ Some Windows 11 computers have Smart App Control turned on. It blocks unsigned p
 
 ### Update
 
-When a new version is out, **Update** appears in the status bar. Click it, then **Restart and update**. Chilli downloads the version, checks it and opens its window again. Your sessions keep running.
+When a new version is out, Chilli downloads it in the background. Click **Restart to update** in the status bar: Chilli checks the file, installs it and opens its window again. Your sessions keep running.
 
-**Settings > Updates** lists all versions. You can install an older one there too, and switch off the daily check.
+**Settings > Updates** lists all versions. You can install an older one there too, and switch off the daily check or the download ahead of time.
 
 If **Finish update** appears in the status bar, the background part is still the older version. Click it to see which sessions a restart would end, or wait until you have closed them.
 
@@ -86,7 +86,7 @@ You can also [build it yourself](docs/MAC.md). An app you built on your own Mac 
 
 ### Update
 
-**Update** in the status bar, then **Restart and update**. Your sessions keep running. Coming from 1.6.0 or earlier: choose **Quit and end all sessions** in Chilli, then put the new app over the old one, once. Claude Code sessions continue their conversation when you open Chilli again.
+**Restart to update** in the status bar. Your sessions keep running. Coming from 1.6.0 or earlier: choose **Quit and end all sessions** in Chilli, then put the new app over the old one, once. Claude Code sessions continue their conversation when you open Chilli again.
 
 ### Remove
 

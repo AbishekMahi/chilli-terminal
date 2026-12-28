@@ -153,7 +153,7 @@ You can change them under `keys` in `config.json`. Settings > Shortcuts shows al
 
 ## Updates
 
-When a new version is out, "Update" appears in the status bar. **Settings > Updates** lists all versions with their notes and download counts. One click installs a version, newer or older, and your sessions keep running, on Windows and on a Mac. A Mac with version 1.6.0 or earlier needs [one manual update](INSTALL.md#mac) first.
+When a new version is out, Chilli downloads and checks it in the background and shows **Restart to update** in the status bar. One click installs it, and your sessions keep running, on Windows and on a Mac. Nothing restarts by itself. **Settings > Updates** lists all versions, newer and older, with their notes and download counts, and has the switch to turn the download off. A Mac with version 1.6.0 or earlier needs [one manual update](INSTALL.md#mac) first.
 
 ## Privacy
 
@@ -161,8 +161,8 @@ No account, no analytics, no tracking. Chilli itself uses the network only for t
 
 | When | What |
 |---|---|
-| Once a day, and when you open Settings > Updates | Asks GitHub for the list of versions. The daily check can be switched off there. |
-| You install an update | Downloads it from this project's GitHub releases and compares its checksum. |
+| Once a day, and when you open Settings > Updates | Asks GitHub for the list of versions. If a newer one is out, it is downloaded and checked, unless you switch that off or the connection is metered. The daily check can be switched off too. |
+| You install an update | Downloads it from this project's GitHub releases if it is not here yet, and compares its checksum with the one on GitHub. |
 | You start phone access | Connects through Cloudflare, Tailscale or your own server, as you chose. For the free address it first asks, then downloads Cloudflare's helper program from GitHub. |
 | You add a machine | Connects to that computer with SSH. |
 | You use the preview | Loads the page you open and, like any browser, the files it takes from other sites. Settings > Preview can block those for local pages. Words typed into the address box are searched with Google. |

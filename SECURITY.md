@@ -17,7 +17,7 @@ Chilli runs your shells and agents with the rights of your user account. **It is
 - **Pasting.** Several lines going to a program that would run each one are shown first. Control characters are removed.
 - **Agents.** Each part of agent access has its own switch and a visible sign in the status bar. Seeing and arranging the window, reading and typing are on from the start. Answering permission questions is off.
 - **Phone access.** Off until you start it, encrypted between phone and computer, with a one-time code and a password. A new phone can only look. See [docs/REMOTE-SECURITY.txt](docs/REMOTE-SECURITY.txt).
-- **Updates.** They come only from this project's GitHub releases, and the setup file (Mac: the zip of the app) must match the checksum of its release. On a Mac the unpacked app must also be Chilli, of the chosen version, with a whole signature, and it takes the old one's place in one step.
+- **Updates.** They come only from this project's GitHub releases, and the setup file (Mac: the zip of the app) must match the checksum of its release. On a Mac the unpacked app must also be Chilli, of the chosen version, with a whole signature, and it takes the old one's place in one step. A version downloaded ahead of time waits in your own Chilli folder and is checked again right before it is installed.
 
 Contributors: read [docs/SAFETY-RULES.md](docs/SAFETY-RULES.md) before changing any of these.
 
