@@ -567,8 +567,7 @@ const SCENES = [
       await p.ev("openPreview()");
       await p.wait(700);
       const got = await p.ev('[...document.querySelectorAll(".pvgo .a")].map(x=>x.textContent).join()');
-      if (got !== "Example: A sample site,Pricing | Example,GitHub,localhost:3000")
-        throw new Error("start: " + got);
+      if (got !== "Example: A sample site,Pricing | Example,GitHub,localhost:3000") throw new Error("start: " + got);
       await p.ev('document.querySelectorAll(".pvdel")[1].click()');
       const kept = await p.ev(
         'PvBar.visited("https://a.com/","https://a.com/cb?code=1");PvBar.visited("https://b.com/","b.com/x");const k=PvBar.list().slice(0,2).map(x=>x.t).join();PvBar.forget("https://a.com/");PvBar.forget("https://b.com/");k',
@@ -616,7 +615,7 @@ const SCENES = [
         throw new Error("search: " + (await p.ev("__opened()")));
       await p.click(".pvurl");
       await p.ev("document.querySelector('.pvurl').select()");
-      await p.type("lyn");
+      await p.type("exa");
       await must(
         "pages",
         "exa / Search with Google | Example: A sample site / example.org | Pricing | Example / example.org/pricing",
@@ -628,7 +627,7 @@ const SCENES = [
         throw new Error("picked: " + (await p.ev("__opened()")));
       await p.click(".pvurl");
       await p.ev("document.querySelector('.pvurl').select()");
-      await p.type("lyn");
+      await p.type("exa");
       await p.wait(500);
     },
   },
