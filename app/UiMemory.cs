@@ -55,8 +55,12 @@ partial class MainForm
         catch { } // asked again in a few seconds
     }
 
+    int detailRunning;
+
     void MemDetail()
     {
+        if (System.Threading.Interlocked.Exchange(ref detailRunning, 1) == 1)
+            return;
         try
         {
             var engine = WebProcs();
@@ -96,17 +100,23 @@ partial class MainForm
                 inUse += WorkingSetOf(process.Key);
             foreach (int pid in others)
                 inUse += WorkingSetOf(pid);
+            var read = ReadSystem();
             PostLater(
                 new
                 {
                     t = "memdetail",
                     rows,
-                    sess = SessionMemory(),
+                    sess = SessionMemory(read.Cpu),
                     ws = inUse,
+                    sys = SystemStats.Data(read.Now, false),
                 }
             );
         }
         catch { }
+        finally
+        {
+            detailRunning = 0;
+        }
     }
 
     static long WorkingSetOf(int pid)
@@ -123,7 +133,7 @@ partial class MainForm
     }
 
     // per session: everything its shell started, and the biggest program in it
-    List<object> SessionMemory()
+    List<object> SessionMemory(Dictionary<int, double?> cpu)
     {
         var all = MemInfo.Snapshot();
         var list = new List<object>();
@@ -151,6 +161,7 @@ partial class MainForm
                         b = sum,
                         top = all.Find(p => p.Id == biggest).Name ?? "",
                         n = tree.Count,
+                        c = cpu.GetValueOrDefault(session.Key),
                     }
                 );
         }

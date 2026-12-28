@@ -77,8 +77,12 @@ function drawCtx() {
   }
 }
 const mb = n => (n >= 1073741824 ? (n / 1073741824).toFixed(2) + " GB" : Math.round(n / 1048576) + " MB");
+// In the background only the early warning is looked after; a hidden window asks nothing.
 function pollMem() {
-  if (document.hasFocus() && !scrolling()) J({ t: "mem" });
+  if (document.hidden || scrolling()) return;
+  const warn = store.get("memWarn", true);
+  if (document.hasFocus()) J({ t: "mem", warn });
+  else if (warn) J({ t: "memwatch" });
 }
 setInterval(pollMem, 5000);
 setTimeout(pollMem, 2500);

@@ -339,6 +339,11 @@ partial class MainForm
             // memory
             case "mem":
                 Task.Run(MemSum);
+                if (r.TryGetProperty("warn", out var warn) && warn.ValueKind == JsonValueKind.True)
+                    Task.Run(WatchMemory);
+                break;
+            case "memwatch": // the window is visible but in the background
+                Task.Run(WatchMemory);
                 break;
             case "memdetail":
                 Task.Run(MemDetail);
