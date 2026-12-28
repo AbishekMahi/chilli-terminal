@@ -712,34 +712,33 @@ partial class MainForm
             answering = chatJob != null;
         Task.Run(async () =>
         {
-            bool runs,
-                stopped = false;
             await engineTurn.WaitAsync();
+            bool again = true;
             try
             {
                 var now = EngineNow();
-                runs = EngineRun.Alive(now);
-                if (runs)
+                again = EngineRun.Alive(now);
+                if (again)
                 {
                     var (state, _) = await EngineRun.Status(now, CancellationToken.None);
                     if (EngineCore.MayStop(state, inUse || EngineHanded, answering))
                     {
                         EngineRun.Stop(now);
-                        stopped = true;
+                        again = false;
+                        LocalOnWindow(() => EngineShow("ready")); // before the next one gets its turn and says "loading"
                     }
                 }
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is EngineException)
+            {
+                // looked at again later
             }
             finally
             {
                 engineTurn.Release();
             }
-            LocalOnWindow(() =>
-            {
-                if (stopped)
-                    EngineShow("ready");
-                else if (runs)
-                    EngineRestLater();
-            });
+            if (again)
+                LocalOnWindow(EngineRestLater);
         });
     }
 

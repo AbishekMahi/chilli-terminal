@@ -379,6 +379,7 @@ const GL_KEEP = 3;
 const GL_TRIM_MS = 2000;
 let glRestMs = 60000; // so long out of sight before the window gives up all its surfaces
 let glRestTimer = 0;
+let glRests = false; // the surfaces were given up: a size measured now would be a little wrong
 let glUse = 0;
 let glTrimTimer = 0;
 function dropGl(t) {
@@ -408,6 +409,7 @@ function addGl(t) {
     });
     t.term.loadAddon(w);
     t.gl = w;
+    if (document.hidden) glRestLater(); // a session opened from the phone, for example
   } catch (e) {
     // the terminal goes on with the light renderer
   }
@@ -418,17 +420,21 @@ const glShown = () => {
   if (CFG.engine && CFG.engine.renderer === "webgl") for (const t of tabs) if (t.el.classList.contains("on")) addGl(t);
 };
 // A window out of sight draws nothing: without surfaces it needs about 80 MB less. They come back before it is seen again.
-document.addEventListener("visibilitychange", () => {
+function glRestLater() {
   clearTimeout(glRestTimer);
-  if (document.hidden) {
-    glRestTimer = setTimeout(() => {
-      if (document.hidden) for (const t of tabs) if (t.gl) dropGl(t);
-    }, glRestMs);
-    return;
-  }
-  const back = tabs.filter(t => !t.gl && t.el.classList.contains("on"));
+  if (!document.hidden) return;
+  glRestTimer = setTimeout(() => {
+    if (!document.hidden) return;
+    glRests = true;
+    for (const t of tabs) if (t.gl) dropGl(t);
+  }, glRestMs);
+}
+document.addEventListener("visibilitychange", () => {
+  glRestLater();
+  if (document.hidden || !glRests) return;
+  glRests = false;
   glShown();
-  for (const t of back) if (t.gl) fitTab(t); // the light renderer has slightly other letter widths
+  fitAll(); // the window may have another size now
 });
 // xterm notices only after the next frame that a terminal came into view and would show an old picture until then.
 // Told at once, it draws in the same frame. The names belong to xterm's inside: without them it is just that frame late.
@@ -472,7 +478,8 @@ function activate(t) {
 // A hidden session takes the size of the one on screen. Measured by itself it could get other columns, because the two
 // renderers have slightly different letter widths, and its program would be resized for nothing.
 function sizeTab(t) {
-  const alone = x => !x.view && x.el.classList.contains("on") && (x.gl || CFG.engine.renderer !== "webgl");
+  if (glRests && !t.gl && t.el.classList.contains("on")) return; // measured when the window is seen again
+  const alone = x => !x.view && x.el.classList.contains("on") && (x.gl || glRests || CFG.engine.renderer !== "webgl");
   const shown = !t.view && !t.el.classList.contains("on") && tabs.find(alone);
   try {
     if (shown) t.term.resize(shown.term.cols, shown.term.rows);
