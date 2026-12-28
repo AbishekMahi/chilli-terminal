@@ -4,7 +4,7 @@ Every feature of Chilli 1.6.0 (Chilli Terminal): what it is, how to use it, its 
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
-128 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
+129 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
 
 ## Contents
 
@@ -14,7 +14,7 @@ Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-fe
 - [Splits](#splits) (8)
 - [Tab strip & layout](#tab-strip--layout) (7)
 - [Search & palette](#search--palette) (4)
-- [Terminal](#terminal) (17)
+- [Terminal](#terminal) (18)
 - [Safety & privacy](#safety--privacy) (13)
 - [Settings](#settings) (5)
 - [Shortcuts](#shortcuts) (2)
@@ -1389,6 +1389,19 @@ How to use:
 **Where:** Settings > Appearance  
 **Setting:** `effects.panes`, `effects.fade`, `effects.retro`  
 **Help link:** `help:effects`
+
+### Background picture
+
+A picture of yours behind the text, dimmed and blurred as you like. Chilli fades it until text stays readable. Off until you choose one.
+
+How to use:
+
+1. Settings > Appearance > Effects: "Choose picture…" (PNG, JPEG or WebP, at most 10 MB and 24 million pixels).
+2. Chilli keeps one copy in its own folder. Removing the picture deletes that copy, not your file.
+3. Undo does not cover the picture. Agents cannot choose or remove it.
+
+**Where:** Settings > Appearance  
+**Help link:** `help:background`
 
 ### Day and night
 

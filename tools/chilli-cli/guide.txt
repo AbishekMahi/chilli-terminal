@@ -822,6 +822,13 @@ Dim the panes you are not in, a soft colour fade, or a retro screen. Each is off
 Where: Settings > Appearance
 Setting: effects.panes, effects.fade, effects.retro
 
+=== background | Background picture | Terminal
+A picture of yours behind the text, dimmed and blurred as you like. Chilli fades it until text stays readable. Off until you choose one.
+- Settings > Appearance > Effects: "Choose picture…" (PNG, JPEG or WebP, at most 10 MB and 24 million pixels).
+- Chilli keeps one copy in its own folder. Removing the picture deletes that copy, not your file.
+- Undo does not cover the picture. Agents cannot choose or remove it.
+Where: Settings > Appearance
+
 === daynight | Day and night | Terminal
 A light and a dark theme that follow the system's setting while Chilli runs. Off until you switch it on.
 - Settings > Appearance > Day and night.

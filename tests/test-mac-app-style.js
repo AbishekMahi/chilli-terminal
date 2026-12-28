@@ -2,7 +2,8 @@
 // theme, the look of a folder, day and night, what chilli-cli can do, and pictures of the page narrow and wide.
 //   node tests/test-mac-app-style.js "<folder>/Chilli Terminal.app"     (a test build, see tests/mac-app.js)
 "use strict";
-const path = require("path");
+const fs = require("fs"),
+  path = require("path");
 const t = require("./mac-app.js").create("style", { config: { startPage: false, help: { tourDone: true } } });
 const { ok, step, ev, until, key, click, type } = t;
 const J = JSON.stringify;
@@ -19,6 +20,13 @@ const open = () => ev("(openSettings('appearance'),true)").then(() => until("!!$
 const shut = () => ev("(closeOverlays(),true)");
 const top = () => ev("($('#set .sb').scrollTop=0,true)");
 const show = k => ev(`(${card(k)}.scrollIntoView({block:'center'}),true)`);
+
+// middle time of a frame in ms: while a lot is printed, and for one typed letter
+const measure = id =>
+  t.evAsync(
+    `(async()=>{const term=byId[${id}].term,frame=()=>new Promise(r=>requestAnimationFrame(()=>r()));const line='\\x1b[32mbuild\\x1b[0m step '.repeat(6)+'\\r\\n';const scroll=[],typing=[];for(let i=0;i<60;i++){const a=performance.now();await new Promise(r=>term.write(line.repeat(20),r));await frame();scroll.push(performance.now()-a)}for(let i=0;i<60;i++){const a=performance.now();await new Promise(r=>term.write('x',r));await frame();typing.push(performance.now()-a)}const mid=v=>Math.round(v.sort((a,b)=>a-b)[30]*10)/10;return [mid(scroll),mid(typing)]})()`,
+    60000,
+  );
 
 async function main() {
   await t.start();
@@ -235,18 +243,48 @@ async function main() {
   // how long it takes to draw a busy session and to show a typed letter, without and with each effect
   await step("speed", async () => {
     const id = await ev("active.id");
-    const measure = () =>
-      t.evAsync(
-        `(async()=>{const term=byId[${id}].term,frame=()=>new Promise(r=>requestAnimationFrame(()=>r()));const line='\\x1b[32mbuild\\x1b[0m step '.repeat(6)+'\\r\\n';const scroll=[],typing=[];for(let i=0;i<60;i++){const a=performance.now();await new Promise(r=>term.write(line.repeat(20),r));await frame();scroll.push(performance.now()-a)}for(let i=0;i<60;i++){const a=performance.now();await new Promise(r=>term.write('x',r));await frame();typing.push(performance.now()-a)}const mid=v=>Math.round(v.sort((a,b)=>a-b)[30]*10)/10;return [mid(scroll),mid(typing)]})()`,
-        60000,
-      );
     for (const k of ["", "fade", "retro"]) {
       if (k) await ev(`(setPrefExt('effects.${k}',true),true)`);
       await t.sleep(500);
-      console.log("speed " + (k || "no effect") + ": [scroll, typing] ms per frame " + J(await measure()));
+      console.log("speed " + (k || "no effect") + ": [scroll, typing] ms per frame " + J(await measure(id)));
       if (k) await ev(`(setPrefExt('effects.${k}',false),true)`);
     }
     await ev("(StyleBoot.reset(),true)");
+  });
+
+  await step("background picture", async () => {
+    ok("there is none at the start", await ev("!$('#wall')"));
+    await open();
+    await show("wall-pick");
+    await click(card("wall-pick")); // the hidden window answers the file dialog with Cancel
+    const copy = path.join(t.roaming, "background.img");
+    // what the dialog would have left behind: a colourful picture as Chilli's copy
+    const png = await ev(
+      "(()=>{const c=document.createElement('canvas');c.width=1600;c.height=1000;const g=c.getContext('2d'),f=g.createLinearGradient(0,0,1600,1000);['#1b2a6b','#a3247a','#ff8a3d','#ffe29a'].forEach((x,i)=>f.addColorStop(i/3,x));g.fillStyle=f;g.fillRect(0,0,1600,1000);g.fillStyle='#ffffff';for(let i=0;i<60;i++){g.beginPath();g.arc((i*397)%1600,(i*211)%700,2+i%3,0,7);g.fill()}return c.toDataURL('image/png').split(',')[1]})()",
+    );
+    fs.writeFileSync(copy, Buffer.from(png, "base64"));
+    await ev("(store.set('wall',{on:true,strength:0.6,blur:0}),J({t:'wallLoad'}),true)");
+    ok("the picture is shown", await until("!!$('#wall')&&Wallpaper.shown()>0", 20000));
+    ok(
+      "faded until text is readable",
+      await ev("Wallpaper.shown()<0.6&&/Faded to/.test($('#set .sb').textContent)"),
+      await ev("[Wallpaper.shown(),Wallpaper.settings()]"),
+    );
+    await show("wall-blur");
+    await shot("picture-page");
+    await shut();
+    await shot("picture-window");
+    console.log("speed picture: [scroll, typing] ms per frame " + J(await measure(await ev("active.id"))));
+    await ev("(Wallpaper.set({blur:12}),true)");
+    console.log("speed blurred picture: [scroll, typing] ms per frame " + J(await measure(await ev("active.id"))));
+    await shot("picture-blur-window");
+    ok("Undo and agents leave it alone", await ev("!StyleModel.LOOK_KEYS.includes('wall')"));
+    await open();
+    await show("wall-remove");
+    await click(card("wall-remove"));
+    ok("removed from the window", await until("!$('#wall')"));
+    ok("and Chilli's copy is deleted", await t.waitFor(async () => !fs.existsSync(copy)));
+    await shut();
   });
 
   await step("day and night", async () => {

@@ -266,5 +266,18 @@ t("an agent's step may not change a folder look, a theme it uses, or undo one", 
   assert.strictEqual(M.changesFolderLooks({ theme: "a" }, { theme: "a", folderLooks: rules }, []), true);
   assert.strictEqual(M.changesFolderLooks(p, { ...p, themes: { Other: {} } }, rules), true);
 });
+t("a background picture is faded until text passes, whatever is in it", () => {
+  for (const [name, theme] of Object.entries(THEMES)) {
+    const full = D.completeTheme(theme),
+      screen = name !== "paper" && name !== "light",
+      pixel = screen ? "#ffffff" : "#000000",
+      a = D.pictureStrength(full, pixel, screen, 0.6),
+      bg = D.under(full.background, pixel, a, screen),
+      text = require("../web/themes.js").contrast(D.under(full.foreground, pixel, a, screen), bg),
+      before = require("../web/themes.js").contrast(full.foreground, full.background);
+    assert.ok(a < 0.6 && text >= Math.min(4.5, before * 0.95) - 0.01, name + " " + a + " " + text);
+  }
+  assert.strictEqual(D.pictureStrength(D.completeTheme(THEMES.clean), "#000000", true, 0.4), 0.4);
+});
 console.log(ok + " passed" + (bad ? ", " + bad + " failed" : ""));
 process.exit(bad ? 1 : 0);

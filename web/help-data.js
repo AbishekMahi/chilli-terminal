@@ -1594,6 +1594,25 @@
       tryIt: { k: "settings", sec: "appearance", row: "Colour fade" },
     },
     {
+      id: "background",
+      cat: "terminal",
+      name: "Background picture",
+      what: "A picture of yours behind the text, dimmed and blurred as you like. Chilli fades it until text stays readable. Off until you choose one.",
+      how: [
+        'Settings > Appearance > Effects: "Choose picture…" (PNG, JPEG or WebP, at most 10 MB and 24 million pixels).',
+        "Chilli keeps one copy in its own folder. Removing the picture deletes that copy, not your file.",
+        "Undo does not cover the picture. Agents cannot choose or remove it.",
+      ],
+      where: "Settings > Appearance",
+      settings: [
+        ["appearance", "Background picture"],
+        ["appearance", "Picture strength"],
+        ["appearance", "Picture blur"],
+        ["appearance", "Remove the picture"],
+      ],
+      tryIt: { k: "settings", sec: "appearance", row: "Background picture" },
+    },
+    {
       id: "daynight",
       cat: "terminal",
       name: "Day and night",

@@ -594,6 +594,47 @@
       row("Retro screen", "Fine lines and darker corners. Off while your computer asks for less motion", flag("retro")),
     );
   }
+  /* ---------- background picture: not part of Undo, because switching it off removes Chilli's copy ---------- */
+  function pictureRows(into) {
+    const now = Wallpaper.settings();
+    const choose = button(now.on ? "Change picture…" : "Choose picture…", "wall-pick", () => J({ t: "wallPick" }));
+    const note = !now.on
+      ? "Off. A PNG, JPEG or WebP file of yours; Chilli keeps its own copy of it"
+      : Wallpaper.shown() < now.strength
+        ? "Faded to " + Math.round(Wallpaper.shown() * 100) + "% so that text stays readable"
+        : "Chilli fades it as far as text needs to stay readable";
+    into.append(row("Background picture", note, choose));
+    if (!now.on) return;
+    const range = (key, min, max, step, format) => {
+      const control = slider(min, max, step, now[key], format, v => {
+        Wallpaper.set({ [key]: v });
+        settingsRefresh();
+      });
+      const input = keyed(control.querySelector("input"), "wall-" + key);
+      input.addEventListener("input", () => Wallpaper.set({ [key]: +input.value }));
+      return control;
+    };
+    into.append(
+      row(
+        "Picture strength",
+        "",
+        range("strength", 0.05, 0.6, 0.05, v => Math.round(v * 100) + "%"),
+      ),
+      row(
+        "Picture blur",
+        "",
+        range("blur", 0, 20, 1, v => v + " px"),
+      ),
+      row(
+        "Remove the picture",
+        "Chilli's copy is deleted; your file stays",
+        button("Remove", "wall-remove", () => {
+          Wallpaper.remove();
+          settingsRefresh();
+        }),
+      ),
+    );
+  }
   // Other parts add their own section: push { title, build(into) } on window.styleSections, at any time. They are drawn after
   // "Effects"; Undo and Back to normal already cover the setting "prompt.style".
   const sections = window.styleSections || (window.styleSections = []);
@@ -610,6 +651,7 @@
     surprise.title = "A new mix of colours, font and cursor";
     const normal = button("Back to normal", "normal", () => {
       StyleBoot.reset();
+      if (Wallpaper.settings().on) Wallpaper.remove();
       toast("Back to normal. Your themes and folder looks stay.", "ok");
     });
     normal.title = "Theme, accent, text and cursor as before you changed them";
@@ -628,6 +670,7 @@
       textRows(root, holder);
       root.append(el("h3", "", "Effects"));
       effectRows(root);
+      pictureRows(root);
       for (const s of sections) {
         root.append(el("h3", "", s.title));
         s.build(root);

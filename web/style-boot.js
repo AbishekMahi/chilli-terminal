@@ -152,7 +152,7 @@
     css.rel = "stylesheet";
     css.href = "style.css";
     document.head.appendChild(css);
-    loading = loadScript("style-data.js")
+    loading = withWallpaper()
       .then(() => loadScript("style.js"))
       .catch(e => {
         loading = null;
@@ -172,7 +172,24 @@
     return waiting;
   };
 
+  /* ---------- the background picture (web/wallpaper.js), loaded only when there is one ---------- */
+  let wallReady = null;
+  function withWallpaper() {
+    return (
+      wallReady ||
+      (wallReady = (window.StyleData ? Promise.resolve() : loadScript("style-data.js"))
+        .then(() => loadScript("wallpaper.js"))
+        .catch(e => {
+          wallReady = null;
+          throw e;
+        }))
+    );
+  }
+  const wall = store.get("wall", null);
+  if (wall && wall.on === true) withWallpaper().catch(() => {});
+
   window.StyleBoot = {
+    withWallpaper,
     followed,
     load,
     // settings.js calls this before preferences are stored

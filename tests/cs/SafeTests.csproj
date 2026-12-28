@@ -20,6 +20,7 @@
     <Compile Include="..\..\app\CrashLog.cs" Link="app\CrashLog.cs" />
     <Compile Include="..\..\app\SessionKeys.cs" Link="app\SessionKeys.cs" />
     <Compile Include="..\..\app\StyleFile.cs" Link="app\StyleFile.cs" />
+    <Compile Include="..\..\app\Wallpaper.cs" Link="app\Wallpaper.cs" />
     <Compile Include="..\..\app\ExternalUrl.cs" Link="app\ExternalUrl.cs" />
     <Compile Include="..\..\app\Files.cs" Link="app\Files.cs" />
     <Compile Include="..\..\app\FirstMessage.cs" Link="app\FirstMessage.cs" />

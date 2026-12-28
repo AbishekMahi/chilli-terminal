@@ -118,6 +118,35 @@
     return t;
   }
 
+  /* ---------- a background picture ---------- */
+  // What a colour becomes with the picture's pixel over it at this strength: "screen" lightens (dark themes), else it darkens.
+  const under = (colourUnder, pixel, strength, screen) =>
+    "#" +
+    [1, 3, 5]
+      .map(i => {
+        const c = parseInt(colourUnder.slice(i, i + 2), 16) / 255,
+          p = parseInt(pixel.slice(i, i + 2), 16) / 255,
+          mixed = screen ? c + strength * p * (1 - c) : c * (1 - strength * (1 - p));
+        return Math.round(mixed * 255)
+          .toString(16)
+          .padStart(2, "0");
+      })
+      .join("");
+  // The strongest the picture may be, at most `wanted`, with text and colours still as readable as needed. `pixel` is the
+  // worst one of the picture: its brightest with "screen", its darkest without.
+  function pictureStrength(t, pixel, screen, wanted) {
+    const needs = [["foreground", 4.5], ...["red", "green", "yellow", "blue", "magenta", "cyan"].map(k => [k, 3])].map(
+      // a theme that is already below a limit keeps almost what it has
+      ([k, atLeast]) => [k, Math.min(atLeast, C.contrast(t[k], t.background) * 0.95)],
+    );
+    for (let strength = Math.round(wanted * 100); strength > 0; strength--) {
+      const bg = under(t.background, pixel, strength / 100, screen);
+      if (needs.every(([k, atLeast]) => C.contrast(under(t[k], pixel, strength / 100, screen), bg) >= atLeast))
+        return strength / 100;
+    }
+    return 0;
+  }
+
   /* ---------- names ---------- */
   function cleanName(value) {
     if (typeof value !== "string") return "";
@@ -387,6 +416,8 @@
     lookPrefs,
     lookOf,
     colour,
+    pictureStrength,
+    under,
     words,
     problems,
     completeTheme,
