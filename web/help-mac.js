@@ -114,7 +114,7 @@
     ],
     [
       "What a button on your page does",
-      "What a button on your page does, it really does, also when an agent clicks it. A left click in an incognito tab of the agent is a real one; other clicks and all keys are made inside the page, so a page that takes only a real mouse or keyboard does not react. Some calls are not possible on a Mac; chilli-cli preview help lists them.",
+      "What a button on your page does, it really does, also when an agent clicks it. A left click on a button, link or field of a page of this Mac, in an incognito tab of the agent, is a real one; other clicks and all keys are made inside the page, so a page that takes only a real mouse or keyboard does not react. Some calls are not possible on a Mac; chilli-cli preview help lists them.",
     ],
     ["It uses more memory while it is open", "Needs macOS 14 or newer. Passwords are not saved."],
     ["Alt+Shift+Arrows, or Ctrl+Alt+Arrows", "⌥⌘ and an arrow key."],

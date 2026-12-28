@@ -297,6 +297,70 @@ sealed class NetEntry
     }
 }
 
+// How much a page may tell the program in one second. A page can post as fast as it likes; what is over it is dropped.
+sealed class PageGate
+{
+    readonly int messages,
+        chars;
+    long since;
+    int count;
+    long size;
+
+    public PageGate(int messagesPerSecond, int charsPerSecond)
+    {
+        messages = messagesPerSecond;
+        chars = charsPerSecond;
+    }
+
+    public bool Let(int length, long nowMs)
+    {
+        if (nowMs - since >= 1000)
+        {
+            since = nowMs;
+            count = 0;
+            size = 0;
+        }
+        if (count >= messages || size + length > chars)
+            return false;
+        count++;
+        size += length;
+        return true;
+    }
+}
+
+// One limit for everything that is kept of the content of requests. The oldest goes first.
+sealed class ContentBudget
+{
+    readonly long most;
+    readonly int items;
+    readonly Queue<(long Size, Action Drop)> kept = new Queue<(long, Action)>();
+    public long Used { get; private set; }
+
+    public ContentBudget(long mostChars, int mostItems)
+    {
+        most = mostChars;
+        items = mostItems;
+    }
+
+    public void Add(long size, Action drop)
+    {
+        kept.Enqueue((size, drop));
+        Used += size;
+        while (kept.Count > 0 && (Used > most || kept.Count > items))
+        {
+            var x = kept.Dequeue();
+            Used -= x.Size;
+            x.Drop();
+        }
+    }
+
+    public void Clear()
+    {
+        kept.Clear();
+        Used = 0;
+    }
+}
+
 static class PreviewRedact
 {
     public const int MaxText = 2000,

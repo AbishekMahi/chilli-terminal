@@ -12,7 +12,10 @@ partial class MainForm
 {
     sealed partial class PreviewPane
     {
-        const int MaxBodies = 100,
+        const int MaxKept = 500,
+            MaxKeptChars = 4 * 1000 * 1000,
+            ToldPerSecond = 400,
+            ToldCharsPerSecond = 4 * 1000 * 1000,
             RulesMs = 5000;
         const string OnlyScripted =
             "on a Mac only for fetch and XMLHttpRequest of the page: not for pictures, scripts, styles, pages, frames or workers";
@@ -20,13 +23,14 @@ partial class MainForm
         bool pvOffline;
         int pvReqNo;
         readonly Dictionary<string, string> pvBodies = new Dictionary<string, string>(); // answers of requests, by their id
-        readonly Queue<string> pvBodyOrder = new Queue<string>();
+        readonly ContentBudget pvKeptContent = new ContentBudget(MaxKeptChars, MaxKept); // headers, posted data and answers
+        readonly PageGate pvGate = new PageGate(ToldPerSecond, ToldCharsPerSecond);
 
         void PvNetEnded()
         {
             pvOffline = false;
             pvBodies.Clear();
-            pvBodyOrder.Clear();
+            pvKeptContent.Clear();
         }
 
         // The rules that come after those of PvRuleText: they win.
@@ -105,6 +109,13 @@ partial class MainForm
             switch (method)
             {
                 case "Network.setBlockedURLs":
+                    if (pvRoutes.RemoveAll(x => x.Stop && PreviewWords.Stars(x.Pattern) > PreviewWords.MaxStopStars) > 0)
+                        throw new ActFailed(
+                            NotOnMac
+                                + "stopping a pattern with more than "
+                                + PreviewWords.MaxStopStars
+                                + " stars (** counts as one). Use fewer"
+                        );
                     var bad = pvRoutes.Where(x => x.Stop && PreviewWords.UrlFilter(x.Pattern) == null).ToList();
                     if (bad.Count > 0)
                     {
@@ -131,13 +142,9 @@ partial class MainForm
         {
             string T(string k, int max) => PreviewRedact.Cap(Js(r, k), max);
             string id = "q" + ++pvReqNo;
-            if (r.TryGetProperty("body", out var b) && b.ValueKind == JsonValueKind.String)
-            {
-                pvBodies[id] = T("body", MaxResult / 5);
-                pvBodyOrder.Enqueue(id);
-                while (pvBodyOrder.Count > MaxBodies)
-                    pvBodies.Remove(pvBodyOrder.Dequeue());
-            }
+            string body = r.TryGetProperty("body", out var b) && b.ValueKind == JsonValueKind.String ? T("body", MaxResult / 5) : null;
+            if (body != null)
+                pvBodies[id] = body;
             string Pairs(string k) =>
                 r.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Object && v.GetRawText().Length <= MaxHeadersKept
                     ? v.GetRawText()
@@ -145,22 +152,37 @@ partial class MainForm
             int status = (int)Tn(r, "status");
             string error = T("error", 200);
             int ms = (int)Math.Clamp(Tn(r, "ms"), 0, int.MaxValue);
-            PvAddNet(
-                new NetEntry
+            var shown = new NetEntry
+            {
+                id = id,
+                method = T("method", 30),
+                type = T("type", 30),
+                url = T("url", 4000),
+                status = status,
+                error = error,
+                ms = ms,
+                asked = Pairs("asked"),
+                answered = Pairs("answered"),
+                posted = T("posted", MaxResult / 5),
+                agentOk = agentOk,
+            };
+            PvKeep(shown, PvAddNet(shown, status >= 400 || error.Length > 0 || ms >= SlowRequestMs), body?.Length ?? 0);
+        }
+
+        // The content of a request counts against one limit; the oldest loses it first.
+        void PvKeep(NetEntry shown, NetEntry kept, int bodyChars)
+        {
+            long size = kept.asked.Length + kept.answered.Length + kept.posted.Length + bodyChars;
+            if (size == 0)
+                return;
+            pvKeptContent.Add(
+                size,
+                () =>
                 {
-                    id = id,
-                    method = T("method", 30),
-                    type = T("type", 30),
-                    url = T("url", 4000),
-                    status = status,
-                    error = error,
-                    ms = ms,
-                    asked = Pairs("asked"),
-                    answered = Pairs("answered"),
-                    posted = T("posted", MaxResult / 5),
-                    agentOk = agentOk,
-                },
-                status >= 400 || error.Length > 0 || ms >= SlowRequestMs
+                    foreach (var x in new[] { shown, kept })
+                        x.asked = x.answered = x.posted = "";
+                    pvBodies.Remove(kept.id);
+                }
             );
         }
 

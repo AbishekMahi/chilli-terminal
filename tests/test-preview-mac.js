@@ -155,13 +155,48 @@ function drive() {
     pad.remove();
     return ask("DOM.focus", { backendNodeId: id });
   });
+  // parts that nothing can look into, as a page can make them to hide a list of choices
+  const closed = (tag, inner) => {
+    const host = document.createElement(tag);
+    host.style.cssText = "display:inline-block;width:120px;height:30px";
+    host.attachShadow({ mode: "closed" }).innerHTML = inner;
+    return host;
+  };
+  const pick = "<select style='width:120px;height:30px'><option>a</select>";
+  document.body.prepend(
+    Object.assign(closed("div", pick), { id: "hid1" }),
+    Object.assign(closed("span", "<input type=color style='width:120px;height:30px'>"), { id: "hid2" }),
+  );
+  const inButton = document.createElement("button");
+  inButton.id = "hid3";
+  inButton.append(closed("span", pick));
+  const icon = document.createElement("button");
+  icon.innerHTML = "<b id=bold style='display:block;width:40px;height:20px'>B</b>";
+  const link = document.createElement("a");
+  link.id = "link";
+  link.href = "#x";
+  link.textContent = "a link";
+  document.body.prepend(inButton, icon, link);
   // where a click of an incognito tab of an agent is a real one (app-mac/MacPreviewInput.cs)
   step("real", () => {
     const at = css => {
       const [x, y] = place(idOf(css));
       return ask("realAt", { x, y }).real;
     };
-    return [at("#under"), at("#news"), at("#color"), at("#pw"), at("#day"), at("#frame")];
+    return [
+      "#news",
+      "#long",
+      "#link",
+      "#bold",
+      "#under",
+      "#drop",
+      "#color",
+      "#pw",
+      "#day",
+      "#hid1",
+      "#hid2",
+      "#hid3",
+    ].map(css => css + " " + at(css));
   });
   const pre = document.createElement("pre");
   pre.id = "result";
@@ -245,7 +280,20 @@ is("wheel on the page", result.scroll, 300);
 is("a password stays dots", result.part, "Secret •••");
 is("entries", result.options, 3);
 is("a bad selector", /^threw/.test(result.selector), true);
-is("real clicks: not on what opens a window of macOS", result.real, [true, true, false, false, false, true]);
+is("real clicks: only on a plain control", result.real, [
+  "#news true",
+  "#long true",
+  "#link true",
+  "#bold true",
+  "#under false",
+  "#drop false",
+  "#color false",
+  "#pw false",
+  "#day false",
+  "#hid1 false",
+  "#hid2 false",
+  "#hid3 false",
+]);
 is("an element that is gone", result.gone, "threw: this element is gone");
 console.log(n - bad + " of " + n + " passed");
 process.exit(bad ? 1 : 0);

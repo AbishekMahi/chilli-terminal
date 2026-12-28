@@ -66,6 +66,57 @@ static class PreviewTests
         );
         T("UrlFilter plain ASCII only", () => PreviewWords.UrlFilter("**/caf\u00e9") == null && PreviewWords.UrlFilter("a b") == null);
         T("UrlFilter empty", () => PreviewWords.UrlFilter("") == null);
+        T("UrlFilter four stars", () => PreviewWords.UrlFilter("**a*b*c**") != null && PreviewWords.Stars("**a*b*c**") == 4);
+        T("UrlFilter too many stars", () => PreviewWords.UrlFilter("*a*b*c*d*") == null);
+        T("a route that is not a stop keeps its stars", () => PreviewWords.Glob("*a*b*c*d*") != null);
+        T("RuleName differs with the list", () => PreviewWords.RuleName("[1]") != PreviewWords.RuleName("[2]"));
+        T("RuleName same list", () => PreviewWords.RuleName("[1]") == PreviewWords.RuleName("[1]"));
+        var lan = new List<string> { "dev.test" };
+        T("real click: own tab, local page", () => PreviewUrl.RealClickMay(true, false, "http://localhost:3000/", lan));
+        T("real click: never on a website", () => !PreviewUrl.RealClickMay(true, true, "https://example.com/", lan));
+        T("real click: not a website in a local tab", () => !PreviewUrl.RealClickMay(true, false, "https://example.com/", lan));
+        T("real click: never in the tab of the user", () => !PreviewUrl.RealClickMay(false, false, "http://localhost:3000/", lan));
+        T("real click: not without a page", () => !PreviewUrl.RealClickMay(true, false, "", lan));
+        T(
+            "PageGate: messages per second",
+            () =>
+            {
+                var g = new PageGate(2, 100);
+                return g.Let(1, 5000) && g.Let(1, 5001) && !g.Let(1, 5999) && g.Let(1, 6000);
+            }
+        );
+        T(
+            "PageGate: size per second",
+            () =>
+            {
+                var g = new PageGate(10, 100);
+                return !g.Let(101, 5000) && g.Let(100, 5000) && !g.Let(1, 5000);
+            }
+        );
+        T(
+            "ContentBudget: the oldest goes first",
+            () =>
+            {
+                var gone = new List<int>();
+                var b = new ContentBudget(100, 10);
+                b.Add(60, () => gone.Add(1));
+                b.Add(30, () => gone.Add(2));
+                b.Add(50, () => gone.Add(3));
+                b.Add(500, () => gone.Add(4));
+                return string.Join(",", gone) == "1,2,3,4" && b.Used == 0;
+            }
+        );
+        T(
+            "ContentBudget: count",
+            () =>
+            {
+                int gone = 0;
+                var b = new ContentBudget(100, 2);
+                for (int i = 0; i < 5; i++)
+                    b.Add(1, () => gone++);
+                return gone == 3 && b.Used == 2;
+            }
+        );
         T(
             "CleanAllow drops public IPs and junk",
             () =>

@@ -19,7 +19,8 @@ static class PreviewCli
 ON A MAC (the call says what it cannot do): route --stop and online off hold for everything; other routes and request N only for
 fetch and XHR; --locale only for the page's scripts. Not there: online slow, permission notifications, emulate --motion,
 --contrast, --forced and --timezone, screenshot --type webp. 'headers' counts for pages opened with 'open' only. A left click in
-your own incognito tab is a real one; other clicks and all keys are made inside the page (isTrusted false).
+your own incognito tab on a button, link or field of a page of this Mac is a real one; other clicks and all keys are made
+inside the page (isTrusted false).
 Clicks and keys are made inside the page: a page that takes only a real mouse or keyboard does not react to them.";
 
     public const string Usage =

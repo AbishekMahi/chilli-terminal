@@ -95,6 +95,8 @@ const PAGE =
 <button id=clip onclick="navigator.clipboard.writeText('from the page').then(()=>out.textContent='wrote',e=>out.textContent='clipboard '+e.name)">Copy</button>
 <label>Name <input id=i onkeydown="keys.textContent+=event.key+' '"></label>
 <select id=s onmousedown="out.textContent='select trusted='+event.isTrusted" aria-label=Colour><option>Red<option>Green</select>
+<div id=plain onclick="out.textContent='plain trusted='+event.isTrusted">A div</div><div id=hidden style="height:30px"></div>
+<script>hidden.attachShadow({mode:'closed'}).innerHTML='<select style="width:100%;height:30px"><option>a</select>'</script>
 <p id=out>nothing</p><p id=keys></p>
 <img src="http://10.255.0.1/blocked.png" alt=""><img id=pic src="/pic.png" alt="">` + "<p>line</p>".repeat(120);
 const GIF = Buffer.from("R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==", "base64");
@@ -153,6 +155,24 @@ async function main() {
     t,
     await out(),
   ]);
+  t = await agent("click '#plain'");
+  ok("no real click on a plain div", (await out()) === "plain trusted=false" && /only on a button/.test(t), [
+    t,
+    await out(),
+  ]);
+  t = await agent("click '#hidden'");
+  ok("nor on a part that nothing can look into", /isTrusted is false/.test(t), t);
+  // the yes is taken back while the click is on its way
+  await value("out.textContent='untouched'");
+  fs.writeFileSync(path.join(drive, "slow-click"), "");
+  const late = agent("click '#b'");
+  await sleep(700);
+  await ev("(J({t:'preview',op:'agent',sid:active.id,on:true,act:false,web:true}),true)");
+  t = await late;
+  fs.unlinkSync(path.join(drive, "slow-click"));
+  await ev("(J({t:'preview',op:'agent',sid:active.id,on:true,act:true,web:true}),true)");
+  await sleep(1500);
+  ok("turned off during the click = no click", /turned off/.test(t) && (await out()) === "untouched", [t, await out()]);
   t = await agent("click '#clip'");
   await sleep(500);
   ok("a real click does not reach the clipboard", (await out()) === "clipboard NotAllowedError", await out());
@@ -230,6 +250,47 @@ async function main() {
   t = await agent("online slow");
   ok("slow is refused", /not possible in the Mac version: a slow network/.test(t), t);
 
+  // ---- limits for what a page sends ----
+  t = await agent("route '*a*b*c*d*' --stop");
+  ok("a stop with too many stars is refused", /more than 4 stars/.test(t), t);
+  t = await agent("route list");
+  ok("and not kept", !/a\*b/.test(t), t);
+  const lastLine = async () => Number((/last: (\d+)/.exec(await agent("console --limit 1")) || [])[1]);
+  const before1 = await lastLine();
+  await value(
+    "(()=>{for(let i=0;i<5000;i++)webkit.messageHandlers.pvlog.postMessage(JSON.stringify({lv:'error',text:'flood'+i}));return 1})()",
+  );
+  await sleep(1500);
+  const got = (await lastLine()) - before1;
+  ok("a flood of a page is cut", got > 0 && got <= 800, got);
+
+  // ---- a window of the page inherits what is stopped or offline ----
+  await agent("route '**/pic.png' --stop");
+  before = hits.length;
+  t = await agent("click '#pop'");
+  await sleep(2500);
+  ok(
+    "a new window has the stop too",
+    /a new tab opened/.test(t) && hits.slice(before).includes("/other") && !hits.slice(before).includes("/pic.png"),
+    [t, hits.slice(before)],
+  );
+  ok("also in its scripts", /pic\.png/.test(await agent("route list")), await agent("route list"));
+  await agent("tab close");
+  await sleep(1500);
+  await agent("route remove");
+  await agent("online off");
+  before = hits.length;
+  t = await agent("click '#pop'");
+  await sleep(2500);
+  // WebKit may open no window at all for a page that may not load
+  ok("offline, a new window loads nothing", hits.length === before, [t, hits.slice(before)]);
+  if (/a new tab opened/.test(t)) await agent("tab close");
+  await sleep(1500);
+  await agent("online on");
+  const rules = path.join(root, "data", "local", "preview-rules");
+  const lists = fs.existsSync(rules) ? fs.readdirSync(rules) : [];
+  ok("block lists: a name for each, old ones removed", lists.length > 0 && lists.length <= 4, lists);
+
   // ---- permissions, place, language ----
   t = await agent("permission notifications");
   ok("notifications are refused", /not possible in the Mac version/.test(t), t);
@@ -268,6 +329,11 @@ async function main() {
   const box = /\/MediaBox\s*\[\s*0 0 ([\d.]+) ([\d.]+)/.exec(bytes);
   const pages = (bytes.match(/\/Type\s*\/Page\b/g) || []).length;
   ok("a PDF in landscape, on several sheets", box && +box[1] > +box[2] && pages > 1, [t, box && box[0], pages]);
+  fs.writeFileSync(path.join(drive, "slow-print"), "");
+  t = await agent("pdf --landscape");
+  fs.unlinkSync(path.join(drive, "slow-print"));
+  await sleep(4000);
+  ok("a print that comes too late is refused", /could not be saved/.test(t), t);
   ok("the agent still has the page", (await value("document.title")) === "Probe");
 }
 
