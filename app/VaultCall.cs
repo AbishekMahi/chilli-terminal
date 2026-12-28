@@ -13,10 +13,15 @@ static class VaultCall
     const int MaxAnswer = 1024 * 1024,
         SecondsMax = 30;
 
-    static readonly Lazy<HttpClient> http = new Lazy<HttpClient>(() =>
-        new HttpClient(
+    static readonly Lazy<HttpClient> https = new Lazy<HttpClient>(() => Client(true)),
+        plain = new Lazy<HttpClient>(() => Client(false)); // a proxy would read the key of an http address
+
+    static HttpClient Client(bool proxy)
+    {
+        return new HttpClient(
             new SocketsHttpHandler
             {
+                UseProxy = proxy,
                 AllowAutoRedirect = false,
                 UseCookies = false,
                 AutomaticDecompression = System.Net.DecompressionMethods.All,
@@ -26,8 +31,8 @@ static class VaultCall
         )
         {
             Timeout = Timeout.InfiniteTimeSpan,
-        }
-    );
+        };
+    }
 
     public sealed class Answer
     {
@@ -52,7 +57,9 @@ static class VaultCall
                 request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + key.Value);
             if (!string.IsNullOrEmpty(body))
                 request.Content = new StringContent(body, new UTF8Encoding(false), "application/json");
-            using var answer = await http.Value.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, limit.Token).ConfigureAwait(false);
+            using var answer = await (target.Scheme == Uri.UriSchemeHttps ? https : plain)
+                .Value.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, limit.Token)
+                .ConfigureAwait(false);
             using var stream = await answer.Content.ReadAsStreamAsync(limit.Token).ConfigureAwait(false);
             var bytes = new MemoryStream();
             var part = new byte[16384];

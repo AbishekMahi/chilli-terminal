@@ -41,7 +41,13 @@
     const t = byId[a.by],
       who = t ? ', named "' + VaultCore.plain(String(tabTitle(t)).slice(0, 40)) + '",' : "";
     box.append(title, el("p", "", "Session " + a.by + who + " asks. " + q.about));
-    for (const [label, value] of q.rows) if (value) box.append(el("small", "", label), el("div", "cfpre", value));
+    const texts = [];
+    for (const [label, value] of q.rows)
+      if (value) {
+        const pre = el("div", "cfpre", value);
+        texts.push(pre);
+        box.append(el("small", "", label), pre);
+      }
     if (a.use !== "run" && VaultCore.openAddress(a.address))
       box.append(el("p", "", "This address starts with http://, so others in the network can read the key."));
     if (a.always) box.append(el("p", "", q.alwaysNote));
@@ -49,10 +55,13 @@
     let from = performance.now(),
       tabAt = from,
       sent = false;
+    // the click that brings the window to the front is no answer
+    const awake = () => (from = performance.now());
     const wait = setTimeout(() => end(), Math.min(600, Math.max(1, +a.seconds || 100)) * 1000);
     const end = () => {
       clearTimeout(wait);
       document.removeEventListener("keydown", onKey, true);
+      removeEventListener("focus", awake);
       back.remove();
       if (open && open.id === a.id) open = null;
       termFocus();
@@ -72,6 +81,18 @@
       };
       return b;
     };
+    // a long text can hide its end: nothing is allowed before the user has seen all of it
+    const unread = new Set(),
+      more = el("p", "vqmore", "This is longer than the box. Scroll to its end before you allow it.");
+    const seen = pre => {
+      if (pre.scrollTop + pre.clientHeight < pre.scrollHeight - 4) return;
+      unread.delete(pre);
+      locked();
+    };
+    const locked = () => {
+      more.hidden = !unread.size;
+      for (const b of buttons) if (b !== no) b.disabled = !!unread.size;
+    };
     const no = el("button", "pill", "Don't allow");
     no.onclick = () => send("no");
     const buttons = [no];
@@ -88,20 +109,31 @@
         e.preventDefault();
         tabAt = performance.now();
         if (performance.now() - from < CLICK_GUARD_MS) return;
-        const i = buttons.indexOf(document.activeElement),
-          n = buttons.length;
-        buttons[e.shiftKey ? (i <= 0 ? n - 1 : i - 1) : (i + 1) % n].focus();
-      } else if (!["Enter", " ", "Shift", "ArrowUp", "ArrowDown", "PageUp", "PageDown"].includes(e.key)) {
+        const stops = [...texts.filter(x => x.tabIndex === 0), ...buttons.filter(b => !b.disabled)],
+          i = stops.indexOf(document.activeElement),
+          n = stops.length;
+        stops[e.shiftKey ? (i <= 0 ? n - 1 : i - 1) : (i + 1) % n].focus();
+      } else if (
+        !["Enter", " ", "Shift", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(e.key)
+      ) {
         // somebody is typing for a session
         from = performance.now();
         box.focus({ preventScroll: true });
       }
     };
     row.append(...buttons);
-    box.append(note, row);
+    box.append(more, note, row);
     back.append(box);
     document.body.appendChild(back);
+    for (const pre of texts)
+      if (pre.scrollHeight > pre.clientHeight + 4) {
+        unread.add(pre);
+        pre.tabIndex = 0;
+        pre.onscroll = () => seen(pre);
+      }
+    locked();
     document.addEventListener("keydown", onKey, true);
+    addEventListener("focus", awake);
     setTimeout(() => box.focus({ preventScroll: true }), 0);
     open = {
       id: a.id,

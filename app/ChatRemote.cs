@@ -139,7 +139,13 @@ static class ChatRemote
 
     static bool IsNetTrouble(Exception e, CancellationToken stop)
     {
-        return e is HttpRequestException || e is IOException || e is SocketException || e is OperationCanceledException && !stop.IsCancellationRequested;
+        // the third and fourth: packed data that is broken
+        return e is HttpRequestException
+            || e is IOException
+            || e is InvalidDataException
+            || e is InvalidOperationException
+            || e is SocketException
+            || e is OperationCanceledException && !stop.IsCancellationRequested;
     }
 
     // One answer, handed on in parts; got returns false to end it. false = the conversation does not fit

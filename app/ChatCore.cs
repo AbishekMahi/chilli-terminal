@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 // The chat with the built-in model: what is saved, what the engine is asked, and what its answers mean. Rules only, no file, no
 // network and no window code. The model gets text and gives text: no tools, no files, no commands.
@@ -364,7 +365,7 @@ static class ChatCore
     {
         return m.Sources == null || m.Sources.Count == 0
             ? ""
-            : "\nSources:\n" + string.Concat(m.Sources.Select((s, i) => (i + 1) + ". " + TextClean.Clean(s.Title, MaxTitle) + " " + s.Url + "\n"));
+            : "\nSources:\n" + string.Concat(m.Sources.Select((s, i) => (i + 1) + ". " + Regex.Replace(TextClean.Clean(s.Title, MaxTitle), "[<>\\[\\]!`]", "") + " " + s.Url + "\n"));
     }
 
     public static string ExportName(string title, bool markdown)

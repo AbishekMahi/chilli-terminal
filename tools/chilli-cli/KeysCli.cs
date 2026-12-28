@@ -43,6 +43,8 @@ static partial class Cli
                 );
                 if (file == null)
                     return Fail("bad_request", "program not found: " + UiCli.Clean(program[0], 200));
+                request["file"] = file;
+                request["in"] = Environment.CurrentDirectory;
                 if (KeysRun.BatchTrouble(file, program.Skip(1)))
                     return Fail("bad_request", "a .cmd or .bat file cannot get arguments with any of \" % & | < > ^ !");
             }

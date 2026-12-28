@@ -1030,7 +1030,7 @@ sealed partial class UiAgentServer
     }
 
     // The page's reply with only the known fields; an unknown code becomes "internal".
-    static string Pass(string reply)
+    internal static string Pass(string reply)
     {
         try
         {

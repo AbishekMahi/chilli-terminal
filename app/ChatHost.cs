@@ -243,6 +243,14 @@ partial class MainForm
                 list = store.List();
                 settings = store.Settings();
                 presets = store.Presets();
+            }
+            catch (Exception e) when (IsFileTrouble(e))
+            {
+                problem = "disk";
+            }
+            try
+            {
+                // by itself: trouble with the chats must not hide where the text goes
                 own = services.Read();
             }
             catch (Exception e) when (IsFileTrouble(e))
@@ -418,6 +426,12 @@ partial class MainForm
             catch (ChatServiceException e)
             {
                 (problem, detail) = (e.Code, e.Detail);
+            }
+            catch (Exception e)
+            {
+                // the page must always hear that it is over
+                CrashLog.Write("chat", e);
+                problem = remote || settings.Web ? "svcanswer" : "disk";
             }
             finally
             {

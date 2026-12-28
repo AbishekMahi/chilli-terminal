@@ -291,7 +291,7 @@ static class VaultTests
             Page = (op, a) =>
             {
                 asked = a;
-                return free && op == "keys-ask" ? "{\"ok\":true,\"data\":{}}" : "{\"ok\":false,\"error\":\"window_busy\"}";
+                return free && op == "keys-ask" ? "{\"t\":\"uiAgentRes\",\"rid\":7,\"ok\":true,\"data\":{}}" : "{\"ok\":false,\"error\":\"window_busy\"}";
             },
         };
         VaultStore store = null;
@@ -343,6 +343,8 @@ static class VaultTests
                 what = "run",
                 names,
                 command = new[] { "npm", "test" },
+                file = "/usr/bin/npm",
+                @in = folder,
             };
         string Do(object o, int pid = 9, long start = 77) => v.Handle(J(o), pid, start);
         object Poll(string ticket) =>

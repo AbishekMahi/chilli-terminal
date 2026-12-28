@@ -66,13 +66,30 @@ static class Program
         }
     }
 
+    // The folder chilli-cli was called in: relative paths and "keys run" mean that one
+    static void CliFolder()
+    {
+        const string Var = "CHILLI_CLI_DIR";
+        string dir = Environment.GetEnvironmentVariable(Var);
+        Environment.SetEnvironmentVariable(Var, null);
+        try
+        {
+            if (!string.IsNullOrEmpty(dir))
+                Environment.CurrentDirectory = dir;
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+    }
+
     static int Main(string[] args)
     {
         if (MachineAsk.Wanted(args))
             return MachineAsk.Run(args[0]);
+        // the window trusts only this very program, so chilli-cli is a part of it
         if (args.Length > 0 && args[0] == "--cli")
-            // the window trusts only this very program, so chilli-cli is a part of it
+        {
+            CliFolder();
             return Cli.Main(args.Skip(1).ToArray());
+        }
         if (Profile.Invalid)
             return 2;
         if (args.Length > 0 && args[0] == LidGuard.Arg)

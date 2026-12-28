@@ -142,6 +142,11 @@ partial class MainForm
             {
                 problem = "disk";
             }
+            catch (Exception e)
+            {
+                CrashLog.Write("chat service", e);
+                problem = "svcanswer";
+            }
             LocalOnWindow(() =>
             {
                 LocalPost(

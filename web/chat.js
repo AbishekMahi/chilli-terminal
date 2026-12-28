@@ -50,6 +50,7 @@
     unsaved = null, // { id, settings } of a chat, changed but not sent to the window yet
     fresh = null, // settings of a chat that has no message yet, null = the ones for new chats
     given = [], // text files for the next message, { name, text }
+    atHome = false, // a built-in model was chosen before the window told its settings
     added = "", // id of a service just added: this chat uses it as soon as the window lists it
     form = null, // the open form: { kind: "service" | "web", service }
     found = null, // ids of the chats with the words of the search, null = no search
@@ -302,6 +303,8 @@
     const id = st && settingsNow().service;
     return (id && (st.services || []).find(s => s.id === id)) || null;
   }
+  // The line below the field must be able to say where the text goes, else nothing is sent. "" = fine
+  const unknown = () => (!st ? "loading" : settingsNow().service && !serviceNow() ? "svcgone" : "");
   // what goes with a question: a search that was removed since is not asked for
   const toSend = () => ({ ...settingsNow(), web: !!searching() });
   const searching = () => (st && st.web && settingsNow().web ? st.web.provider : "");
@@ -320,6 +323,7 @@
         const t = text.value.trim();
         if (!trusted(e) || !t || !chat) return;
         if (busy()) return problem("busy");
+        if (unknown()) return problem(unknown());
         if (t.length > C.MAX_MESSAGE) return problem("message");
         problem("");
         saveSettings();
@@ -411,7 +415,8 @@
     const text = parts.input.value.trim();
     if (!trusted(e) || (!text && !given.length)) return;
     if (busy()) return problem("busy");
-    if (!st || (!settingsNow().service && !st.model)) return problem("model");
+    if (unknown()) return problem(unknown());
+    if (!settingsNow().service && !st.model) return problem("model");
     if (text.length > C.MAX_MESSAGE) return problem("message");
     problem("");
     asked = "send";
@@ -422,6 +427,7 @@
   function again(e) {
     if (!trusted(e) || !chat) return;
     if (busy()) return problem("busy");
+    if (unknown()) return problem(unknown());
     problem("");
     saveSettings();
     send("again", { id: chat.id, settings: toSend() });
@@ -1115,7 +1121,8 @@
       send("open", { id: wanted });
     } else if (opts && opts.fresh) newChat();
     else if (chat || wanted) send("open", { id: chat ? chat.id : wanted });
-    if (opts && opts.model && st && settingsNow().service) answerWith("", "");
+    if (opts && opts.model && !st) atHome = true;
+    else if (opts && opts.model && settingsNow().service) answerWith("", "");
     if (opts && opts.model && !(st && st.model && st.model.id === opts.model))
       J({ t: "models", op: "use", id: opts.model });
     drawAll();
@@ -1176,7 +1183,13 @@
         if (added) {
           const s = o.services.find(x => x.id === added);
           added = "";
-          if (s) answerWith(s.id, s.models[0]);
+          // a chat with messages stays where it is: its text goes to another place only when the user chooses that
+          if (s && !(chat && chat.messages.length)) answerWith(s.id, s.models[0]);
+          else if (s) toast(cleanText(s.name, 40) + " is added. Choose it in the model menu of this chat.");
+        }
+        if (atHome && !o.problem) {
+          atHome = false;
+          if (settingsNow().service) answerWith("", "");
         }
         ChatTabs.working(o.busy || "");
         if (o.problem) problem(o.problem);

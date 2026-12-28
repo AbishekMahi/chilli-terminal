@@ -219,7 +219,7 @@ static class ChatServices
                 );
             return ok ? d : null;
         }
-        catch (JsonException)
+        catch (Exception e) when (e is JsonException || e is InvalidOperationException) // the second: half a character
         {
             return null;
         }
@@ -279,7 +279,7 @@ static class ChatServices
             using var d = JsonDocument.Parse(text ?? "");
             return Said(d.RootElement);
         }
-        catch (JsonException)
+        catch (Exception e) when (e is JsonException || e is InvalidOperationException) // the second: half a character
         {
             return "";
         }
@@ -342,7 +342,7 @@ static class ChatServices
                 .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
                 .ToList();
         }
-        catch (JsonException)
+        catch (Exception e) when (e is JsonException || e is InvalidOperationException) // the second: half a character
         {
             return null;
         }
@@ -373,11 +373,18 @@ sealed class ChatServiceStore
             {
                 data = Open(SafeFile.ReadValid(file, t => Open(t) != null));
                 Lost = data == null && File.Exists(file);
+                if (Lost)
+                    return new ChatServiceData(); // not remembered: perhaps another program only had it open for a moment
                 data ??= new ChatServiceData();
             }
             // a copy: nobody changes what is held here
             return JsonSerializer.Deserialize<ChatServiceData>(JsonSerializer.SerializeToUtf8Bytes(data));
         }
+    }
+
+    static int Secrets(ChatServiceData d)
+    {
+        return d.Services.Count(s => s.Key.Length > 0) + (d.Web.Tavily.Length > 0 ? 1 : 0) + (d.Web.Brave.Length > 0 ? 1 : 0);
     }
 
     static ChatServiceData Open(string text)
@@ -399,6 +406,7 @@ sealed class ChatServiceStore
         lock (gate)
         {
             var d = Read();
+            int before = Secrets(d);
             string problem = change(d);
             if (problem != null)
                 return problem;
@@ -413,6 +421,8 @@ sealed class ChatServiceStore
             SafeFile.WriteAtomic(file, text); // the copy of the version before would keep a deleted key
             data = d;
             Lost = false;
+            if (Secrets(d) < before)
+                File.Delete(file + ".old"); // what the user deletes is gone everywhere
             return null;
         }
     }

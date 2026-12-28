@@ -109,7 +109,7 @@ static class ChatWeb
             }
             return list;
         }
-        catch (JsonException)
+        catch (Exception e) when (e is JsonException || e is InvalidOperationException) // the second: half a character
         {
             return null;
         }

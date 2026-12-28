@@ -713,9 +713,10 @@ How to use:
 2. Then ask, for example: "Look at my Coolify applications". The agent uses chilli-cli keys.
 3. With an address, Chilli sends the request itself, only to that address, and gives the agent the answer.
 4. For tests and scripts turn on "Commands may use it": one command gets the key as a variable. Chilli hides it in what the command prints, but the command itself can read it.
-5. Chilli asks you before a key is used: this time, always for this project, or not. A request that can change something, such as a deploy, is asked every time.
-6. This stops a key from getting into a chat by accident. It does not stop a program on this computer that really tries. Use keys with few rights, and replace keys you already pasted in a chat.
-7. Sessions with a local model, watchers, sessions they steer and sessions that an agent started and you have not opened get no keys.
+5. Chilli asks you before a key is used: this time, always for this project, or not. A request that looks like a change, such as a deploy, is asked every time.
+6. Always counts for the whole project: also for another agent that you let type into a session of that project.
+7. This stops a key from getting into a chat by accident. It does not stop a program on this computer that really tries. Use keys with few rights, and replace keys you already pasted in a chat.
+8. Sessions with a local model, watchers, sessions they steer and sessions that an agent started and you have not opened get no keys.
 
 **Where:** Settings > API keys  
 **Help link:** `help:api-keys`

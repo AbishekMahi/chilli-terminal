@@ -72,7 +72,6 @@ sealed class VaultStore
             {
                 Os.PrivateDir(Path.GetDirectoryName(file));
                 SafeFile.WriteAtomic(file, text);
-                SafeFile.WriteAtomic(file, text); // the copy of the version before would keep a deleted key
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
@@ -80,6 +79,11 @@ sealed class VaultStore
                 return false;
             }
             data = d;
+            try
+            {
+                SafeFile.WriteAtomic(file, text); // the copy of the version before would keep a deleted key
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { } // it is saved; the next change tries again
             return true;
         }
     }

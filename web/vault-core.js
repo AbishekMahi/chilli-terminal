@@ -42,8 +42,8 @@
   // characters that hide or turn text around are written out, so the question shows what is really sent
   const plain = text =>
     String(text).replace(
-      /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u00ad\u061c\u115f\u1160\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff]/g,
-      c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"),
+      /(?![ \n])[\s\p{Cc}\p{Cf}\p{Cs}\p{Default_Ignorable_Code_Point}]/gu,
+      c => "\\u" + c.codePointAt(0).toString(16).padStart(4, "0"),
     );
   // one argument as it would be typed: quotes only show where it starts and ends
   const word = w => (/^[\w@%+=:,./\\-]+$/.test(w) ? w : JSON.stringify(w));
@@ -68,6 +68,8 @@
           [names.length === 1 ? "Key" : "Keys", list],
           ["Project", plain(a.folder)],
           ["Command", commandText(a.command || [])],
+          ["Program", a.file ? plain(a.file) : ""],
+          ["Runs in", a.in ? plain(a.in) : ""],
         ],
         once: "Allow this time",
         always: "Always for this project",
@@ -88,7 +90,8 @@
       ],
       once: change ? "Send it" : "Allow this time",
       always: "Always for this project",
-      alwaysNote: "Always: this project can read everything the key can read. Changes still ask.",
+      alwaysNote:
+        "Always: this project can read everything the key can read. Requests that look like a change still ask.",
     };
   }
 

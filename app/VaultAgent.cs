@@ -31,7 +31,8 @@ sealed class VaultAgent
         public string Id,
             Answer,
             No; // what a "no" is remembered for
-        public int Pid;
+        public int Pid,
+            Session;
         public long Start;
         public DateTime Made,
             Polled;
@@ -179,7 +180,7 @@ sealed class VaultAgent
             var now = Still(key);
             if (now == null)
                 return No("the key was changed or deleted in the meantime");
-            var a = await Send(now, target, method, body, new VaultMask(new[] { KeyValuePair.Create(now.Name, now.Value) }))
+            var a = await Send(now, target, method, body, new VaultMask(Masked(now)))
                 .ConfigureAwait(false);
             if (a.Problem != null)
                 return UiAgentCore.Fail("internal", a.Problem == "timeout" ? "the service did not answer in time" : "the service cannot be reached");
@@ -221,6 +222,11 @@ sealed class VaultAgent
             return No("only Chilli's own chilli-cli can start a command with keys");
         var names = Texts(r, "names", MaxNames);
         var command = Texts(r, "command", 500);
+        // only Chilli's own chilli-cli gets here, so this is what it really starts
+        string file = Text(r, "file"),
+            place = Text(r, "in");
+        if (file.Length == 0 || place.Length == 0 || file.Length + place.Length > MaxCommand)
+            return Bad("run needs the program file and the folder it starts in");
         if (names == null || names.Count == 0 || command == null || command.Count == 0 || command.Sum(c => c.Length + 1) > MaxCommand)
             return Bad("run needs the names of at most " + MaxNames + " keys and a command of at most " + MaxCommand + " characters");
         var used = names.Distinct().Select(n => keys.FirstOrDefault(k => k.Name == n)).ToList();
@@ -254,6 +260,8 @@ sealed class VaultAgent
                 ["names"] = new JsonArray(used.Select(k => (JsonNode)k.Name).ToArray()),
                 ["folder"] = used.Select(k => VaultCore.Project(k, folder)).OrderBy(f => f.Length).First(),
                 ["command"] = new JsonArray(command.Select(c => (JsonNode)c).ToArray()),
+                ["file"] = file,
+                ["in"] = place,
             }
         );
     }
@@ -266,6 +274,13 @@ sealed class VaultAgent
             Folder = VaultCore.Project(k, folder),
             Use = use,
         };
+    }
+
+    // A service can answer with another key that is saved here, for example Coolify with the variables of an app
+    IEnumerable<KeyValuePair<string, string>> Masked(VaultKey used)
+    {
+        var others = store.Read()?.Keys.Where(k => k.Id != used.Id) ?? Enumerable.Empty<VaultKey>();
+        return new[] { used }.Concat(others).Select(k => KeyValuePair.Create(k.Name, k.Value));
     }
 
     VaultKey Still(VaultKey asked)
@@ -351,6 +366,7 @@ sealed class VaultAgent
             t.Asking = true;
             tickets.Add(t);
         }
+        t.Session = session;
         question["id"] = t.Id;
         question["by"] = session;
         question["always"] = t.Always != null;
@@ -362,7 +378,7 @@ sealed class VaultAgent
             reply = h.Page("keys-ask", question);
         }
         catch { }
-        if (reply != null && reply.StartsWith("{\"ok\":true", StringComparison.Ordinal))
+        if (reply != null && UiAgentServer.Pass(reply).StartsWith("{\"ok\":true", StringComparison.Ordinal))
         {
             questions.Take(h.Now());
             h.Audit("keys asked the owner s=" + session);
@@ -413,6 +429,17 @@ sealed class VaultAgent
                 h.Audit("keys refused (owner)");
                 return null;
             }
+        }
+        // a watcher may have taken over the session while the question was open
+        string stopped = Refuse(t.Session);
+        if (stopped != null)
+        {
+            lock (gate)
+            {
+                t.Asking = false;
+                t.Answer = No(stopped);
+            }
+            return "Nothing was sent: " + stopped + ".";
         }
         bool saved =
             decision != "always"

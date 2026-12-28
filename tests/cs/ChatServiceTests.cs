@@ -323,6 +323,36 @@ static class ChatServiceTests
                     return told && lost.Change(d => null) == null && !lost.Lost && File.Exists(file + ".old");
                 }
             );
+            T(
+                "service file: one that opens again later is read again",
+                () =>
+                {
+                    new ChatServiceStore(root).Change(d => { d.Web.Brave = "k-123456"; return null; });
+                    string good = File.ReadAllText(file);
+                    File.WriteAllText(file, "x");
+                    File.Delete(file + ".bak");
+                    var s = new ChatServiceStore(root);
+                    bool none = s.Read().Web.Brave.Length == 0 && s.Lost;
+                    File.WriteAllText(file, good);
+                    return none && s.Read().Web.Brave == "k-123456" && !s.Lost;
+                }
+            );
+            T(
+                "service file: a deleted key is in no copy",
+                () =>
+                {
+                    var s = new ChatServiceStore(root);
+                    s.Change(d => { d.Web.Brave = "k-123456"; return null; });
+                    File.WriteAllText(file + ".old", "x");
+                    return s.Change(d => { d.Web.Brave = ""; return null; }) == null && !File.Exists(file + ".old");
+                }
+            );
+            T(
+                "service: half a character in an answer is refused, not a crash",
+                () =>
+                    ChatServices.Said("{\"error\":\"\\ud800\"}") == ""
+                    && ChatServices.ModelNames("{\"data\":[{\"id\":\"\\ud800\"}]}") == null
+            );
         }
         finally
         {

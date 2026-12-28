@@ -59,7 +59,7 @@ ok(
 /* ---------- the question on the page ---------- */
 class El {
   constructor(t) {
-    Object.assign(this, { tag: t, kids: [], attrs: {}, _t: "", isConnected: true });
+    Object.assign(this, { tag: t, scrollTop: 0, kids: [], attrs: {}, _t: "", isConnected: true });
   }
   set textContent(v) {
     this._t = String(v);
@@ -83,6 +83,13 @@ class El {
   remove() {
     this.isConnected = false;
   }
+  // a box of 100 high in which a long text needs 500
+  get clientHeight() {
+    return 100;
+  }
+  get scrollHeight() {
+    return this.textContent.length > 1000 ? 500 : 100;
+  }
   all(f) {
     return this.kids.flatMap(k => [...(f(k) ? [k] : []), ...k.all(f)]);
   }
@@ -104,7 +111,10 @@ const doc = {
   addEventListener: (n, f) => (keydown = f),
   removeEventListener: () => (keydown = null),
 };
+let front = null;
 const ctx = {
+  addEventListener: (n, f) => (front = f),
+  removeEventListener: () => (front = null),
   document: doc,
   performance: { now: () => now },
   Date,
@@ -173,6 +183,47 @@ show({ ...change, id: "t2", use: "read", always: true });
 now += 5000;
 keydown({ key: "Escape", preventDefault() {}, stopPropagation() {} });
 ok("Escape is a no", sent.length === 1 && sent[0].decision === "no", sent);
+
+sent.length = 0;
+show({ ...change, id: "t3", body: "x".repeat(5000) });
+now += 5000;
+ok("a long text locks the button until it was read", button("Send it").disabled && !button("Don't allow").disabled);
+{
+  const pre = top().all(k => k.tabIndex === 0)[0];
+  pre.scrollTop = 200;
+  pre.onscroll();
+  ok("the middle is not the end", button("Send it").disabled);
+  pre.scrollTop = 400;
+  pre.onscroll();
+  ok("read to its end, it can be allowed", !button("Send it").disabled);
+  front();
+  click("Send it");
+  ok("the click that brings the window to the front does not count", sent.length === 0);
+  now += 5000;
+  click("Send it");
+  ok("the next one does", sent.length === 1);
+  ctx.VaultAsk.answered({ id: "t3", why: null });
+}
+
+ok(
+  "hidden characters outside the first plane are written out",
+  C.plain("a\u{e0041}b\u034f\ufff9\u00a0c") === "a\\ue0041b\\u034f\\ufff9\\u00a0c",
+);
+ok("line breaks and emoji stay", C.plain("a\nb \u{1f336}") === "a\nb \u{1f336}");
+{
+  const rows = C.question({
+    use: "run",
+    names: ["K"],
+    folder: "/p",
+    command: ["npm", "test"],
+    file: "/x/npm",
+    in: "/p/web",
+  }).rows;
+  ok(
+    "the question names the program file and the folder",
+    rows.some(r => r[1] === "/x/npm") && rows.some(r => r[1] === "/p/web"),
+  );
+}
 
 /* ---------- rules as text ---------- */
 const pages = ["vault.js", "vault-ask.js", "vault-boot.js", "vault-core.js"].map(f => read("web/" + f)).join("\n");
