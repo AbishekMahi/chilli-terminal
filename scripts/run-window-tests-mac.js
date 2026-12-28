@@ -26,7 +26,7 @@ const TESTS = [
   ["preview", "test-mac-window.js"],
   ["commands", "test-mac-preview-window.js"],
   ["prompt", "test-mac-app-prompt.js"],
-  ["models", "test-mac-app-models.js"],
+  ["models", "test-mac-app-models.js", true], // true: may skip itself, it needs an engine and models
 ];
 const TIME_LIMIT_MS = 15 * 60000,
   END_MS = 30000;
@@ -44,7 +44,7 @@ const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(C
 env.HOME = home;
 env.SHELL = "/bin/zsh";
 
-function run([name, file]) {
+function run([name, file, maySkip]) {
   return new Promise(resolve => {
     console.log("\n=== " + name + "  (tests/" + file + ")");
     const count = { name, pass: 0, fail: 0, code: 0 };
@@ -60,6 +60,7 @@ function run([name, file]) {
       for (const line of lines) {
         if (line.startsWith("PASS ")) count.pass++;
         else if (line.startsWith("FAIL ")) count.fail++;
+        else if (maySkip && line.startsWith("skipped: needs CHILLI_TEST_ENGINE")) count.skipped = true;
         // the window logs its own lines; only what the test says is shown
         else if (/^\d{4}-\d\d-\d\d \d\d:/.test(line)) continue;
         console.log(line);
@@ -81,7 +82,7 @@ function run([name, file]) {
       // a test that ended badly without saying why is a failure too
       count.code = code === 0 ? 0 : 1;
       if (count.code && !count.fail) count.fail++;
-      if (!code && !count.pass) count.fail++;
+      if (!code && !count.pass && !count.skipped) count.fail++;
       resolve(count);
     });
   });
@@ -92,7 +93,10 @@ function run([name, file]) {
   for (const test of chosen) results.push(await run(test));
   fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
   console.log("\n" + "area".padEnd(12) + "passed  failed");
-  for (const r of results) console.log(r.name.padEnd(12) + String(r.pass).padStart(6) + String(r.fail).padStart(8));
+  for (const r of results)
+    console.log(
+      r.name.padEnd(12) + String(r.pass).padStart(6) + String(r.fail).padStart(8) + (r.skipped ? "  skipped" : ""),
+    );
   const sum = k => results.reduce((n, r) => n + r[k], 0);
   console.log("all".padEnd(12) + String(sum("pass")).padStart(6) + String(sum("fail")).padStart(8));
   process.exit(sum("fail") ? 1 : 0);
