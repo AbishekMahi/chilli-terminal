@@ -6,6 +6,8 @@
   const MAX_WIDTH = 2560,
     SAMPLE = 96; // pixels a side that are looked at for the brightest and darkest
   let picture = "", // the picture as a data: address, scaled down
+    source = null, // the same as a canvas, to blur from
+    blurred = { px: 0, url: "" },
     extremes = null,
     shown = 0,
     layer = null;
@@ -24,6 +26,8 @@
     canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
     canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
     picture = canvas.toDataURL("image/jpeg", 0.92);
+    source = canvas;
+    blurred = { px: 0, url: "" };
     const small = document.createElement("canvas");
     small.width = small.height = SAMPLE;
     const g = small.getContext("2d", { willReadFrequently: true });
@@ -39,6 +43,30 @@
     extremes = { bright: hex(high), dark: hex(low) };
   }
 
+  const scaled = (from, width, height) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(width));
+    canvas.height = Math.max(1, Math.round(height));
+    const g = canvas.getContext("2d");
+    g.imageSmoothingQuality = "high";
+    g.drawImage(from, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  };
+  // Blurred once, by shrinking and growing in halves: a CSS blur is worked out again for every frame and halves the speed
+  // while a lot is printed.
+  function soft(px) {
+    if (!px) return picture;
+    if (blurred.px !== px) {
+      const small = source.width / (1 + px * 0.8);
+      let c = source;
+      while (c.width / 2 > small) c = scaled(c, c.width / 2, c.height / 2);
+      c = scaled(c, small, (small * source.height) / source.width);
+      while (c.width * 2 < source.width / 2) c = scaled(c, c.width * 2, c.height * 2);
+      blurred = { px, url: scaled(c, source.width / 2, source.height / 2).toDataURL("image/jpeg", 0.92) };
+    }
+    return blurred.url;
+  }
+
   function draw() {
     const s = settings();
     if (!s.on || !picture) {
@@ -52,7 +80,6 @@
       layer.id = "wall";
       layer.setAttribute("aria-hidden", "true");
       layer.append(document.createElement("div"));
-      layer.firstChild.style.backgroundImage = `url("${picture}")`;
       termsEl.append(layer);
     }
     const light = document.body.classList.contains("light"),
@@ -64,8 +91,8 @@
     );
     layer.style.opacity = String(shown);
     layer.style.mixBlendMode = light ? "multiply" : "screen";
-    layer.firstChild.style.filter = s.blur ? `blur(${s.blur}px)` : "";
-    layer.firstChild.style.inset = -2 * s.blur + "px";
+    const image = `url("${soft(s.blur)}")`;
+    if (layer.firstChild.style.backgroundImage !== image) layer.firstChild.style.backgroundImage = image;
   }
 
   function arrived(o) {
