@@ -334,6 +334,21 @@ static class MacUpdateTests
             }
         );
         T(
+            "host copy: it asks only the window it was started by before chilli-cli may type",
+            () =>
+            {
+                try
+                {
+                    MacHostCopy.WindowExe = MacHostCopy.ExeOf(app);
+                    return PipeTrust.AppExes(AppContext.BaseDirectory).SequenceEqual(new[] { MacHostCopy.ExeOf(app) });
+                }
+                finally
+                {
+                    MacHostCopy.WindowExe = null;
+                }
+            }
+        );
+        T(
             "host copy: an old one stays while a program runs from it, then goes",
             () =>
             {
