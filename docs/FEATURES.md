@@ -589,6 +589,7 @@ How to use:
 3. The buttons next to the command copy its output, or copy the command and open a shell in its folder (nothing is run).
 4. "All steps": everything Claude did, one line each: commands, file changes, searches, web, sub-agents. Click a line for details; filter by text or kind.
 5. Tokens and passwords are hidden; "Show secrets" in "All steps" shows them. Nothing is read while the view is closed.
+6. In a very long chat the oldest steps keep only the start of their output, and say so. The whole text stays in Claude's own record.
 
 **Where:** Viewer pane; Activity chip  
 **Shortcut:** `Ctrl+Shift+A`  
@@ -2136,6 +2137,7 @@ Pane focus, resize and zoom keys only act inside a split; elsewhere they reach y
 - Settings > Keep awake: keep the screen on too, and let agents go on with the lid closed.
 - API keys: save the keys of Coolify, PostHog and others in Settings. Agents use them without seeing them, and you are asked first.
 - The chat can search the web with your own Tavily, Brave or SearXNG, and use your own service, such as OpenRouter or Ollama.
+- Long Claude chats need much less memory while the Activity panel is open.
 - Less memory: graphics of hidden sessions and an unused engine for local models are given back.
 
 ### 1.8.0 (2026-12-28)

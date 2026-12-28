@@ -22,6 +22,7 @@ const TESTS = [
   ["ask", "test-mac-app-ask.js"],
   ["phone", "test-mac-app-phone.js"],
   ["accounts", "test-mac-app-accounts.js"],
+  ["memory", "test-mac-app-memory.js"],
   ["window", "test-mac-window-basics.js"],
   ["default", "test-mac-app-default.js"],
   ["preview", "test-mac-window.js"],

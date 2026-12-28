@@ -161,10 +161,16 @@ partial class MainForm : Form
         Post(JsonSerializer.Serialize(o));
     }
 
+    // The page reads it as JSON, never as HTML: quotes as \u0022 would only make long texts much longer
+    static readonly JsonSerializerOptions PageJson = new JsonSerializerOptions
+    {
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
     // from any thread
     void PostLater(object o)
     {
-        string json = JsonSerializer.Serialize(o);
+        string json = JsonSerializer.Serialize(o, PageJson);
         OnUi(() => Post(json));
     }
 

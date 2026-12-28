@@ -13,6 +13,7 @@ What changed for you in each version, newest first. Versions before 1.7.0 were n
 - **Web search in the chat:** a globe for each chat, off by default. Use your own key of Tavily or Brave Search, or your own SearXNG. The pages found stand below the answer.
 - **Your own service in the chat:** any OpenAI-compatible address with your key, such as OpenRouter, or Ollama on your computer. It works without a local model. A line below the message says where your text goes, and keys are kept sealed.
 - **Less memory:** Chilli keeps the graphics of fewer hidden sessions ready, frees them all when its window is out of sight for a minute, and stops the engine for local models when nothing used it for a while.
+- **Long chats need much less memory:** with the Activity panel open, Chilli no longer grows with a chat of 100 MB and more. For old steps the panel keeps only the start of the output.
 
 ## 1.8.0 - 2026-12-28
 

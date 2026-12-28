@@ -13,8 +13,8 @@ using System.Text.RegularExpressions;
 // file of a background command and the record of a sub-agent.
 static class ActivityTail
 {
-    public const long InitialCap = 3L * 1024 * 1024; // the first read of a file
-    public const long ChunkCap = 3L * 1024 * 1024; // one later read
+    public const long InitialCap = 3L * 1024 * 1024; // how far back the first read of a file starts
+    public const long ChunkCap = 1024 * 1024; // one read. More at once needs buffers that .NET keeps for minutes
     public const int LineCap = 1024 * 1024; // a longer line becomes a small stub
     public const int StubText = 64 * 1024; // text kept of such a line
     public const long ScanCap = 256L * 1024 * 1024; // how far to look for its end

@@ -168,6 +168,24 @@ const load = lines => {
     "output capped at 200 KB, cut flag, full length kept",
     e.out.length === M.OUT_CAP && e.cut && e.outLen === big.length,
   );
+  const long = M.createModel(),
+    secret = "sk-ant-" + "a1B2".repeat(30),
+    part = "word ".repeat(396) + secret + "\n" + "more text\n".repeat(15000); // the secret stands where the start ends
+  for (let i = 0; i < 100; i++)
+    M.ingest(long, F.use("toolu_l" + i, "Bash", { command: "x" }) + "\n" + F.res("toolu_l" + i, part) + "\n");
+  const kept = long.entries.reduce((n, x) => n + x.out.length, 0),
+    old = long.byId.get("toolu_l0"),
+    last = long.byId.get("toolu_l99");
+  ok(
+    "a long session keeps a limited amount of output, the newest whole",
+    long.entries.length === 100 && kept < M.OUT_ALL + 300000 && last.out.length === part.length && !last.cut,
+    kept,
+  );
+  ok(
+    "old output keeps its start and says that it was cut",
+    old.cut && old.out.startsWith("word") && old.outLen === part.length,
+  );
+  ok("no half secret is left in it", old.out.length > 0 && !old.out.includes("sk-ant"), old.out.slice(-60));
   const m2 = M.createModel();
   let s = "";
   for (let i = 0; i < 2300; i++) s += F.use("toolu_n" + i, "Read", { file_path: "C:\\x\\" + i + ".ts" }) + "\n";

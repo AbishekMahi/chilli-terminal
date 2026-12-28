@@ -379,12 +379,26 @@ Object.defineProperty(window,'__chilliIn',{value:d=>{for(const f of list.slice()
         Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
+    const int BigMessage = 4096;
+
     void Emit(string s)
     {
-        if (NSThread.IsMain)
-            web.EvaluateJavaScript(new NSString("__chilliIn(" + JsonSerializer.Serialize(s, Js) + ")"), null);
-        else
+        if (!NSThread.IsMain)
+        {
             OnUi(() => Emit(s));
+            return;
+        }
+        if (s.Length < BigMessage)
+        {
+            using var code = new NSString("__chilliIn(" + JsonSerializer.Serialize(s, Js) + ")");
+            web.EvaluateJavaScript(code, null);
+            return;
+        }
+        // As data, not as code: the browser engine keeps the code it ran, with all the text in it. Both ways keep the order
+        using var text = new NSString(s);
+        using var name = new NSString("s");
+        using var args = new NSDictionary<NSString, NSObject>(name, text);
+        web.CallAsyncJavaScript("__chilliIn(s)", args, null, WKContentWorld.Page, null);
     }
 
     async void PageLoaded()

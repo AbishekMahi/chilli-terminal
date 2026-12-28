@@ -370,6 +370,7 @@ The commands Claude runs in this session, like the terminal panel of a code edit
 - The buttons next to the command copy its output, or copy the command and open a shell in its folder (nothing is run).
 - "All steps": everything Claude did, one line each: commands, file changes, searches, web, sub-agents. Click a line for details; filter by text or kind.
 - Tokens and passwords are hidden; "Show secrets" in "All steps" shows them. Nothing is read while the view is closed.
+- In a very long chat the oldest steps keep only the start of their output, and say so. The whole text stays in Claude's own record.
 Where: Viewer pane; Activity chip
 Shortcut: ⇧⌘A
 In the command palette: Activity, Activity: commands only, Activity: errors only
@@ -1410,6 +1411,7 @@ Version Unreleased
 - Web search in the chat: a globe for each chat, off by default. Use your own key of Tavily or Brave Search, or your own SearXNG. The pages found stand below the answer.
 - Your own service in the chat: any OpenAI-compatible address with your key, such as OpenRouter, or Ollama on your computer. It works without a local model. A line below the message says where your text goes, and keys are kept sealed.
 - Less memory: Chilli keeps the graphics of fewer hidden sessions ready, frees them all when its window is out of sight for a minute, and stops the engine for local models when nothing used it for a while.
+- Long chats need much less memory: with the Activity panel open, Chilli no longer grows with a chat of 100 MB and more. For old steps the panel keeps only the start of the output.
 Version 1.8.0 - 2026-12-28
 
 - Built-in local models: download a model from Hugging Face or add a .gguf file, and start Claude Code or OpenCode with it. The search shows the size of each model and if it runs well on your computer. Models you already have from LM Studio, Hugging Face, llama.cpp, Jan or GPT4All are found by themselves. No other program to install. Chilli says before the download whether it fits your computer.

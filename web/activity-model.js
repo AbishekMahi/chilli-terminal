@@ -5,6 +5,8 @@
   "use strict";
   const MAX_ENTRIES = 2000; // calls kept per session (oldest dropped)
   const OUT_CAP = 200 * 1024; // characters of output kept per call
+  const OUT_ALL = 8 * 1024 * 1024; // characters of output kept per session; the oldest ones keep only their start
+  const OUT_OLD = 2000;
   const FIELD_CAP = 8192; // command / path / pattern text kept
   const PARTIAL_CAP = 4 * 1024 * 1024; // an unterminated line longer than this is dropped
 
@@ -234,8 +236,9 @@
         (input.path ? "  in " + one(str(input.path), 4096) : "") +
         (input.glob ? "  (" + one(str(input.glob), 200) + ")" : "");
     if (kind === "agent") e.sum = one(str(input.description) || str(input.prompt), 400);
+    ownTexts(e);
     m.entries.push(e);
-    m.byId.set(id, e);
+    m.byId.set(e.id, e);
     return e;
   }
 
@@ -256,6 +259,31 @@
     e.outLen = Math.max(full || 0, t.length);
     e.cut = t.length > OUT_CAP || (full || 0) > t.length;
     e.out = t.length > OUT_CAP ? t.slice(0, OUT_CAP) : t;
+  }
+  // A real copy. A browser engine makes a part of a text as a view into the whole, so one short name would keep the
+  // megabyte it was read from in memory.
+  const own = s => JSON.parse(JSON.stringify(s));
+  function ownTexts(e) {
+    for (const k in e) if (typeof e[k] === "string" && e[k]) e[k] = own(e[k]);
+    if (e.bg) e.bg = own(e.bg);
+  }
+  // ends between two words, because half a secret would not be masked
+  function startOf(s, max) {
+    const at = s.slice(0, max).search(/\s\S*$/);
+    return at > 0 ? own(s.slice(0, at)) : "";
+  }
+  function shortenOld(m) {
+    let sum = 0;
+    for (let i = m.entries.length - 1; i >= 0; i--) {
+      const e = m.entries[i];
+      sum += e.out.length;
+      if (sum <= OUT_ALL || !e.done || e.out.length <= OUT_OLD) continue;
+      sum -= e.out.length;
+      e.out = startOf(e.out, OUT_OLD);
+      e.cut = true;
+      e._o = null; // the page counted its lines
+      sum += e.out.length;
+    }
   }
 
   function addResult(m, b, ts, tur, single) {
@@ -286,7 +314,7 @@
         bg: null,
       };
       m.entries.push(e);
-      m.byId.set(id, e);
+      m.byId.set(own(id), e);
     } else if (e.state !== "run" && e.state !== "bg") return null; // already finished (a line repeated after a resume)
     if (e.done) return null;
     const u = single && tur && typeof tur === "object" ? tur : null;
@@ -324,6 +352,7 @@
     }
     if (e.name === "TaskStop" && !err && e.stopId) taskEnd(m, e.stopId, "stop", null, ts);
     if (e.state === "ok" && !err && e.exit == null && e.kind === "cmd") e.exit = 0;
+    ownTexts(e);
     return e;
   }
 
@@ -404,7 +433,7 @@
       m.partial = s.length > PARTIAL_CAP ? "" : s;
       return 0;
     }
-    m.partial = s.length - nl - 1 > PARTIAL_CAP ? "" : s.slice(nl + 1);
+    m.partial = s.length - nl - 1 > PARTIAL_CAP ? "" : own(s.slice(nl + 1));
     s = s.slice(0, nl);
     let changed = 0;
     for (const line of s.split("\n")) {
@@ -450,7 +479,10 @@
       for (const e of m.entries.splice(0, drop)) m.byId.delete(e.id);
       m.dropped += drop;
     }
-    if (changed) m.version++;
+    if (changed) {
+      shortenOld(m);
+      m.version++;
+    }
     return changed;
   }
 
@@ -540,6 +572,7 @@
     pendingCall,
     MAX_ENTRIES,
     OUT_CAP,
+    OUT_ALL,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ActivityModel = api;
