@@ -114,7 +114,7 @@ _chilli_styled() {
   _chilli_clean "$dir"
   dir=$REPLY
   if [ -n "$branch" ]; then
-    max=$((cols / 4))
+    max=$((cols >= 56 ? cols * 2 / 5 : cols / 4))
     [ $max -gt 32 ] && max=32
     [ $max -lt 8 ] && max=8
     _chilli_short "$branch" $max

@@ -93,7 +93,7 @@ if ($node.Length -gt 16) { $node=$node.Substring(0,16) }
 $cols=80; try { if ($Host.UI.RawUI.WindowSize.Width -gt 0) { $cols=$Host.UI.RawUI.WindowSize.Width } } catch {}
 $dir=$at; if ($HOME -and ($at -eq $HOME -or $at.StartsWith($HOME+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase))) { $dir='~'+$at.Substring($HOME.Length) }
 $dir=& $clean $dir
-if ($branch) { $branch=& $short $branch ([Math]::Min(32,[Math]::Max(8,[int][Math]::Floor($cols/4)))) }
+if ($branch) { $branch=& $short $branch ([Math]::Min(32,[Math]::Max(8,[int][Math]::Floor($(if ($cols -ge 56) { $cols*2/5 } else { $cols/4 }))))) }
 $used=4; if ($branch) { $used+=$branch.Length+5 }; if ($style -eq 'arrows') { $used+=8; if ($cols -ge 60) { $used+=16 } else { $used+=1 } } elseif ($style -eq 'clean' -and $cols -ge 60) { $used+=20 }
 $dir=& $short $dir ([Math]::Min(48,[Math]::Max(6,$cols-$used)))
 $c={ param($n) "$e[$($n)m" }

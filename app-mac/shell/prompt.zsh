@@ -106,7 +106,7 @@ _chilli_fill() {
   _chilli_clean $dir
   dir=$REPLY
   if [[ -n $branch ]]; then
-    (( max = cols / 4, max = max > 32 ? 32 : max < 8 ? 8 : max ))
+    (( max = cols >= 56 ? cols * 2 / 5 : cols / 4, max = max > 32 ? 32 : max < 8 ? 8 : max ))
     _chilli_short $branch $max
     branch=$REPLY
   fi
