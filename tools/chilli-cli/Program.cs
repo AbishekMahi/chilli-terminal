@@ -28,6 +28,7 @@ static partial class Cli
   chilli-cli kill     ID [--json]
   chilli-cli ui ...                                see and control the Chilli window (chilli-cli ui help, docs\CLI-UI.md)
   chilli-cli preview ...                           open, read and use a web page of this PC (chilli-cli preview help)
+  chilli-cli keys ...                              use saved API keys without seeing them (chilli-cli keys help)
 
 Exit codes: 0 ok, 1 error (no_daemon, host_too_old, no_such_session, session_exited, bad_cwd ...), 2 timeout,
 3 refused (send is fenced: session_asking, fence_unavailable; ui: disabled, refused, rate_limited, window_busy).
@@ -49,7 +50,7 @@ The profile comes from CHILLI_PROFILE (same as the app). The CLI never starts Ch
     {
         Console.OutputEncoding = new UTF8Encoding(false);
         var a = new List<string>(argv);
-        json = a.Remove("--json");
+        json = TakeJson(a);
         if (Profile.Invalid)
             return Fail("bad_profile", "CHILLI_PROFILE must be 1-16 letters or digits");
         if (a.Count == 0 || a[0] == "help" || a[0] == "--help" || a[0] == "-h" || a[0] == "api")
@@ -65,6 +66,8 @@ The profile comes from CHILLI_PROFILE (same as the app). The CLI never starts Ch
             return Ui(a);
         if (cmd == "preview")
             return Preview(a);
+        if (cmd == "keys")
+            return Keys(a);
         if (cmd == "system")
             return ShowSystem(a);
         if (cmd == "info")
@@ -84,6 +87,17 @@ The profile comes from CHILLI_PROFILE (same as the app). The CLI never starts Ch
         {
             return Fail("bad_request", ex.Message);
         }
+    }
+
+    // what comes after "--" belongs to the program that "keys run" starts
+    static bool TakeJson(List<string> a)
+    {
+        int at = a.IndexOf("--json"),
+            end = a.IndexOf("--");
+        if (at < 0 || a.Count > 0 && a[0] == "keys" && end >= 0 && end < at)
+            return false;
+        a.RemoveAt(at);
+        return true;
     }
 
     sealed class Refused : Exception

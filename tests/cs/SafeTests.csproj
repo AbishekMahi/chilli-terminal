@@ -104,6 +104,12 @@
     <Compile Include="..\..\app\PhoneShell.cs" Link="app\PhoneShell.cs" />
     <Compile Include="..\..\app\ChatCore.cs" Link="app\ChatCore.cs" />
     <Compile Include="..\..\app\ChatStore.cs" Link="app\ChatStore.cs" />
+    <Compile Include="..\..\app\VaultCore.cs" Link="app\VaultCore.cs" />
+    <Compile Include="..\..\app\VaultMask.cs" Link="app\VaultMask.cs" />
+    <Compile Include="..\..\app\VaultStore.cs" Link="app\VaultStore.cs" />
+    <Compile Include="..\..\app\VaultCall.cs" Link="app\VaultCall.cs" />
+    <Compile Include="..\..\app\VaultAgent.cs" Link="app\VaultAgent.cs" />
+    <Compile Include="..\..\tools\chilli-cli\KeysRun.cs" Link="chilli-cli\KeysRun.cs" />
     <Compile Include="..\..\app\EngineCore.cs" Link="app\EngineCore.cs" />
     <Compile Include="..\..\app\EngineFiles.cs" Link="app\EngineFiles.cs" />
     <Compile Include="..\..\app\EngineRun.cs" Link="app\EngineRun.cs" />

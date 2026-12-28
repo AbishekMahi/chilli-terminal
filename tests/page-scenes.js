@@ -1428,6 +1428,67 @@ const SCENES = [
     },
   },
   { name: "git-settings-empty", go: open("git") },
+  { name: "api-keys-empty", before: `__reply.vault=()=>({t:"vault",broken:false,keys:[]})`, go: open("apikeys") },
+  {
+    name: "api-keys",
+    before: `__reply.vault=()=>({t:"vault",broken:false,keys:[
+      {id:"a",name:"COOLIFY_TOKEN",service:"coolify",url:"https://coolify.example.com",header:"",folder:"",run:false,grants:[{folder:"C:\\\\work\\\\shop-app",use:"read"}]},
+      {id:"b",name:"STRIPE_TEST_KEY",service:"other",url:"",header:"",folder:"C:\\\\work\\\\a-very-long-folder-name-for-a-customer-project\\\\frontend",run:true,grants:[]}]})`,
+    go: open("apikeys"),
+  },
+  {
+    name: "api-keys-form",
+    before: `__reply.vault=()=>({t:"vault",broken:false,keys:[]})`,
+    go: async p => {
+      await p.ev(`openSettings("apikeys")`);
+      await p.wait(400);
+      await p.ev(`[...document.querySelectorAll(".vk button")].find(b=>b.textContent==="Add Coolify").click()`);
+    },
+  },
+  {
+    name: "api-keys-ask",
+    go: async p => {
+      await p.host({
+        t: "uiAgent",
+        rid: 1,
+        op: "keys-ask",
+        args: {
+          id: "x",
+          by: 1,
+          use: "change",
+          names: ["COOLIFY_TOKEN"],
+          folder: "C:\\work\\shop-app",
+          method: "POST",
+          address: "https://coolify.example.com/api/v1/applications/4f2a/restart",
+          body: '{"force":true}',
+          always: false,
+          seconds: 100,
+        },
+      });
+      await p.wait(400);
+    },
+  },
+  {
+    name: "api-keys-ask-run",
+    go: async p => {
+      await p.host({
+        t: "uiAgent",
+        rid: 1,
+        op: "keys-ask",
+        args: {
+          id: "x",
+          by: 1,
+          use: "run",
+          names: ["STRIPE_TEST_KEY", "DATABASE_URL"],
+          folder: "C:\\work\\shop-app",
+          command: ["npm", "test", "--", "check out"],
+          always: true,
+          seconds: 100,
+        },
+      });
+      await p.wait(400);
+    },
+  },
   {
     name: "git-settings",
     before: `window.__git=[{top:"C:\\\\work\\\\shop-app"},{top:"C:\\\\work\\\\a-very-long-folder-name-for-a-customer-project\\\\frontend\\\\packages\\\\ui"}]`,

@@ -40,6 +40,13 @@ ALWAYS AVAILABLE
     The patterns are the same in app/UiFence.cs and FENCE_RE in web/attention.js. A test compares them.
 
 
+  keys {what:"list|call|run|result"}   project API keys (chilli-cli keys; app/VaultAgent.cs). Does not need the switch below,
+    because the owner is asked for every key. Only for a program that runs inside a session.
+    call {name, method, path, body?} and run {names, command} answer {state:"asking|working", ticket}; then ask with
+    result {ticket} until state is "done". Only the process that asked gets the result, and only once. When it does not ask for
+    10 s, a click of the owner starts nothing. "run" gives values only to Chilli's own chilli-cli.
+
+
 WITH "LET AN AGENT CONTROL THE WINDOW"
   state          window, sessions, groups, split views, panels. Never terminal text. Only names the user typed are given;
                  titles set by programs are replaced by the kind and the folder.

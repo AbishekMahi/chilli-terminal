@@ -20,6 +20,7 @@ chilli-cli resize   ID COLS ROWS [--json]
 chilli-cli kill     ID [--json]
 chilli-cli ui ...                                see and arrange the window: CLI-UI.md
 chilli-cli preview ...                           open, read and use a web page of this PC: BROWSER-AGENT-API.txt
+chilli-cli keys ...                              use saved API keys without seeing them: see below
 chilli-cli help
 ```
 
@@ -34,6 +35,22 @@ chilli-cli send 1000000 "npm test" --enter
 chilli-cli wait 1000000 --match "Tests:" --timeout 600
 chilli-cli capture 1000000 --lines 40
 ```
+
+## API keys
+
+The owner saves keys in Settings > API keys. `chilli-cli keys` uses them by name; it never prints one. It works only inside a Chilli session.
+
+```text
+chilli-cli keys list                             names, services and addresses for this project
+chilli-cli keys call NAME METHOD PATH [BODY]     Chilli sends the request and prints the answer
+chilli-cli keys run NAME[,NAME2] -- PROGRAM ...  starts one program with the keys as variables
+```
+
+- `call` goes only to the address saved with the key and follows no redirect. `PATH` starts with `/`. `BODY` is JSON; `-` reads it from the input. A status that is not 2xx gives exit code 1.
+- `run` starts the program without a shell and passes on its exit code. The keys are replaced by their names in what it prints. The program itself can read them.
+- The owner is asked in the window: once, always for this project, or not. A request that can change something is asked every time. After 100 seconds without an answer the command ends with exit code 3.
+- No keys for sessions with a local model, for watchers and the sessions they steer, and for sessions an agent started that the owner has not opened.
+- This keeps keys out of chats and logs by accident. It is no protection from a program that tries to get them.
 
 ## Output and exit codes
 

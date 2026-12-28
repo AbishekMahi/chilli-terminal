@@ -137,6 +137,9 @@ partial class MainForm
             case "localChat":
                 OnChat(r);
                 break;
+            case "vault":
+                OnVault(r);
+                break;
             case "start":
                 OnStart(r);
                 break;

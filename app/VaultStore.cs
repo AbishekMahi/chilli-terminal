@@ -68,12 +68,37 @@ sealed class VaultStore
             string text = Convert.ToBase64String(sealedData);
             if (text.Length > SafeFile.MaxRead)
                 return false;
-            Os.PrivateDir(Path.GetDirectoryName(file));
-            SafeFile.WriteAtomic(file, text);
-            SafeFile.WriteAtomic(file, text); // the copy of the version before would keep a deleted key
+            try
+            {
+                Os.PrivateDir(Path.GetDirectoryName(file));
+                SafeFile.WriteAtomic(file, text);
+                SafeFile.WriteAtomic(file, text); // the copy of the version before would keep a deleted key
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                data = null; // read again: nobody knows which version is on the disk
+                return false;
+            }
             data = d;
             return true;
         }
+    }
+
+    // For keys that cannot be opened any more, for example after Windows got a new password. false = still there
+    public bool Forget()
+    {
+        lock (gate)
+            try
+            {
+                foreach (string f in new[] { file, file + ".bak", file + ".tmp" })
+                    File.Delete(f);
+                data = null;
+                return true;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                return false;
+            }
     }
 
     public static string NewId()

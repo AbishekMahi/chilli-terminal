@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -40,13 +39,14 @@ static class VaultCore
     public const int MaxKeys = 100,
         MaxName = 64,
         MaxValue = 8192,
-        MaxBody = 256 * 1024,
+        MaxBody = 64 * 1024,
         MaxPath = 4000,
         MaxGrants = 500;
 
     static readonly Regex NameRe = new Regex("^[A-Za-z_][A-Za-z0-9_]{0,63}\\z"),
         HeaderRe = new Regex("^[A-Za-z][A-Za-z0-9-]{0,63}\\z"),
         IdRe = new Regex("^[0-9a-f]{16}\\z"),
+        Words = new Regex("[A-Z]?[a-z]+|[A-Z]+(?![a-z])"), // "deployApp" are two
         PostHogQuery = new Regex("^/api/(projects|environments)/[A-Za-z0-9@_-]+/query/?\\z");
 
     public static readonly string[] Services = { "coolify", "posthog", "other" };
@@ -78,9 +78,9 @@ static class VaultCore
         "PSMODULEPATH",
     };
 
-    // methods that only look; some services still change things with them (Changes)
     static readonly string[] Methods = { "GET", "HEAD", "POST", "PUT", "PATCH", "DELETE" };
 
+    // words in an address that say it does something, also for a method that should only look
     static readonly HashSet<string> Doing = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         "deploy",
@@ -101,6 +101,30 @@ static class VaultCore
         "rotate",
         "send",
         "logout",
+        "create",
+        "add",
+        "update",
+        "edit",
+        "set",
+        "clear",
+        "purge",
+        "destroy",
+        "drop",
+        "kill",
+        "terminate",
+        "reboot",
+        "redeploy",
+        "rollback",
+        "publish",
+        "archive",
+        "approve",
+        "accept",
+        "invite",
+        "pause",
+        "resume",
+        "sync",
+        "import",
+        "method", // "?_method=DELETE"
     };
 
     public static bool IdOk(string id)
@@ -151,8 +175,7 @@ static class VaultCore
     // null = not an address Chilli sends a key to
     public static Uri Address(string url)
     {
-        return
-            url != null
+        return url != null
             && url.Length <= 500
             && Uri.TryCreate(url, UriKind.Absolute, out var u)
             && (u.Scheme == Uri.UriSchemeHttps || u.Scheme == Uri.UriSchemeHttp)
@@ -200,7 +223,7 @@ static class VaultCore
             return false; // a question to the database, which this address cannot change
         if (method != "GET" && method != "HEAD")
             return true;
-        return Uri.UnescapeDataString(plain).Split('/', '-', '_', '.', ':').Any(Doing.Contains);
+        return Words.Matches(Uri.UnescapeDataString(path ?? "")).Any(w => Doing.Contains(w.Value));
     }
 
     // The keys a session may know of, the nearest folder first; one name only once. folder null = unknown = none
@@ -216,9 +239,50 @@ static class VaultCore
             .ToList();
     }
 
+    // The project an "always" is about: the folder of the key, else the one the session started in
+    public static string Project(VaultKey k, string folder)
+    {
+        return k.Folder.Length > 0 ? k.Folder : folder;
+    }
+
     public static bool Allowed(VaultData d, VaultKey k, string folder, string use)
     {
-        return !string.IsNullOrEmpty(folder) && d.Grants.Any(g => g.Key == k.Id && g.Use == use && string.Equals(g.Folder, folder, Os.Names));
+        return !string.IsNullOrEmpty(folder)
+            && d.Grants.Any(g => g.Key == k.Id && g.Use == use && string.Equals(g.Folder, Project(k, folder), Os.Names));
+    }
+
+    // is it still the key the user was asked about?
+    public static bool Same(VaultKey a, VaultKey b)
+    {
+        return a.Id == b.Id && a.Name == b.Name && a.Url == b.Url && a.Header == b.Header && a.Folder == b.Folder && a.Run == b.Run;
+    }
+
+    // Adds a key or changes one. An empty value keeps the saved one. null = done, else what is wrong
+    public static string Put(VaultData d, VaultKey k)
+    {
+        var old = d.Keys.FirstOrDefault(x => x.Id == k.Id);
+        if (old == null && k.Id != null)
+            return "gone";
+        if (string.IsNullOrEmpty(k.Value) && old != null)
+            k.Value = old.Value;
+        string problem = Problem(k);
+        if (problem != null)
+            return problem;
+        if (d.Keys.Any(x => x != old && string.Equals(x.Name, k.Name, Os.Names) && string.Equals(x.Folder, k.Folder, Os.Names)))
+            return "exists";
+        if (old == null)
+        {
+            if (d.Keys.Count >= MaxKeys)
+                return "many";
+            k.Id = VaultStore.NewId();
+            d.Keys.Add(k);
+            return null;
+        }
+        // an "always" was for the old address
+        if (!Same(old, k))
+            d.Grants.RemoveAll(g => g.Key == k.Id);
+        d.Keys[d.Keys.IndexOf(old)] = k;
+        return null;
     }
 
     // null = not the file of the keys
@@ -229,7 +293,10 @@ static class VaultCore
             var d = JsonSerializer.Deserialize<VaultData>(json);
             if (d?.Keys == null || d.Grants == null || d.Keys.Count > MaxKeys)
                 return null;
-            return d.Keys.Any(k => k == null || !IdOk(k.Id) || k.Url == null || k.Header == null || k.Folder == null || Problem(k) != null) ? null : d;
+            return d.Keys.Any(k => k == null || !IdOk(k.Id) || k.Url == null || k.Header == null || k.Folder == null || Problem(k) != null)
+                || d.Grants.Any(g => g?.Key == null || g.Folder == null)
+                ? null
+                : d;
         }
         catch (JsonException)
         {
