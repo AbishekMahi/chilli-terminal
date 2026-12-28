@@ -147,8 +147,9 @@ sealed class AppDelegate : NSApplicationDelegate
         Environment.GetEnvironmentVariable("CHILLI_TEST_VISIBLE"),
         Environment.GetEnvironmentVariable("CHILLI_TEST_HIDDEN")
     );
-    const int MaxDropped = 10;
     readonly Req first;
+    readonly List<Req> waiting = new List<Req>(); // handed over before the window was there
+    FinderService service;
     MainForm f;
     bool asked;
 
@@ -189,6 +190,11 @@ sealed class AppDelegate : NSApplicationDelegate
         f = MainForm.Current = new MainForm(first);
         f.Open();
         System.Threading.Tasks.Task.Run(() => MacUpdate.Tidy(MacHostCopy.BundleOf(MacNative.PathOf(Environment.ProcessId))));
+        // "Open with Chilli" on folders in Finder (NSServices in Info.plist)
+        NSApplication.SharedApplication.ServicesProvider = service = new FinderService(this);
+        foreach (var r in waiting)
+            f.TakeFromMac(r);
+        waiting.Clear();
     }
 
     public override bool ApplicationShouldTerminateAfterLastWindowClosed(NSApplication a)
@@ -222,27 +228,23 @@ sealed class AppDelegate : NSApplicationDelegate
     // in the viewer.
     public override void OpenUrls(NSApplication a, NSUrl[] urls)
     {
-        foreach (var u in urls.Take(MaxDropped))
-        {
-            string p = u.IsFileUrl ? u.Path : null;
-            if (!SafePath.IsLocalDrivePath(p))
-                continue;
-            var r = new Req { raise = true };
-            if (Directory.Exists(p))
-                r.cwd = p;
+        Hand(LaunchArgs.Handed(urls.Select(u => u.IsFileUrl ? u.Path : null), false));
+    }
+
+    // Before the window is there, the first folder joins the start itself, so no other shell opens beside it.
+    internal void Hand(List<Req> requests)
+    {
+        foreach (var r in requests)
+            if (f != null)
+                f.TakeFromMac(r);
+            else if (r.cwd != null && first.cwd != null)
+                waiting.Add(r);
             else
-                r.files.Add(p);
-            if (f == null)
             {
                 first.raise = true;
-                if (r.cwd != null)
-                    first.cwd = r.cwd;
-                else
-                    first.files.Add(p);
+                first.cwd ??= r.cwd;
+                first.files.AddRange(r.files);
             }
-            else
-                f.Take(r);
-        }
     }
 
     public override NSMenu ApplicationDockMenu(NSApplication a)
@@ -251,6 +253,28 @@ sealed class AppDelegate : NSApplicationDelegate
         m.AddItem(MacMenu.Item("New Session", "newTab", ""));
         m.AddItem(MacMenu.Item("New Claude Session", "newClaudeTab", ""));
         return m;
+    }
+}
+
+// The Finder service: macOS calls it with the selected folders, also right after it started Chilli for this.
+sealed class FinderService : NSObject
+{
+    readonly AppDelegate app;
+
+    public FinderService(AppDelegate a)
+    {
+        app = a;
+    }
+
+    [Export("openWithChilli:userData:error:")]
+    public void OpenWithChilli(NSPasteboard board, NSString userData, IntPtr error)
+    {
+        var urls = board.ReadObjectsForClasses(
+            new[] { new Class(typeof(NSUrl)) },
+            NSDictionary.FromObjectAndKey(NSNumber.FromBoolean(true), new NSString("NSPasteboardURLReadingFileURLsOnlyKey"))
+        );
+        if (urls != null)
+            app.Hand(LaunchArgs.Handed(urls.OfType<NSUrl>().Select(u => u.FilePathUrl?.Path), true));
     }
 }
 

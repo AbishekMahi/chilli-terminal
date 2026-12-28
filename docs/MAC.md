@@ -47,6 +47,8 @@ GitHub runs it too, in the Mac part of `release.yml`, which can be started by ha
 | Window | WinForms and WebView2 (`app/Ui*.cs`) | AppKit and WKWebView (`app-mac/UiMac.cs`) |
 | Terminal | ConPTY (`app/Pty.cs`) | Unix pty (`app-mac/MacPty.cs`, `app-mac/native/`) |
 | Localhost preview | WebView2 (`app/PreviewPane.cs`) | WKWebView (`app-mac/MacPreviewPane.cs`). The rules, the list of previews and the calls of agents are shared. What differs for the user: [BROWSER.md](BROWSER.md#what-differs-on-a-mac) |
+| "Open with Chilli" on folders | Explorer menu, switch in Settings | Finder service, switch in System Settings. Not on the empty background of a folder |
+| Free memory button | yes | no: nothing to gain (numbers in `app/Mem.cs`). Measure with `scripts/measure-ram-mac.sh` |
 | Notifications | tray pop-up and taskbar flash | macOS notification with sound, and one Dock bounce |
 | Data | `%APPDATA%\Chilli`, `%LOCALAPPDATA%\Chilli` | `~/Library/Application Support/Chilli` |
 | Updates | installed from inside the app; the session host moves to the new version with "Finish update" | installed from inside the app; the session host runs from a copy of the app in the data folder |

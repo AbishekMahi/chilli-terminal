@@ -8,9 +8,20 @@
   const DATA = "~/Library/Application Support/Chilli",
     RUN = 'open -n -a "Chilli Terminal" --args ';
   // features that do not exist on a Mac
-  const GONE = ["explorer-menu", "measure-ram"];
+  const GONE = [];
   // beginning of the original text -> the whole text on a Mac ("" = left out)
   const SAY = [
+    ["Open with Chilli in Windows Explorer", "Open with Chilli in Finder"],
+    ['Adds "Open with Chilli"', '"Open with Chilli" on folders in Finder opens a shell there.'],
+    [
+      "Settings > System > Open with Chilli",
+      "Right-click a folder > Services > Open with Chilli. Turn it off or on in System Settings > Keyboard > Keyboard Shortcuts > Services > Files and Folders.",
+    ],
+    [
+      "scripts\\measure-ram.ps1 shows",
+      "scripts/measure-ram-mac.sh shows the private memory of each Chilli process, to compare settings.",
+    ],
+    ["powershell -NoProfile -File scripts\\measure-ram", "scripts/measure-ram-mac.sh"],
     [
       "Close the window with the x",
       "Close the window with the red button: your sessions keep running, until you restart or shut down the Mac.",

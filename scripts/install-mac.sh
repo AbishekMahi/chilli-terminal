@@ -43,5 +43,6 @@ if [ -e "$to/$name" ]; then
 fi
 mv "$new" "$to/$name"
 touch "$to/$name"   # lets Finder show the new icon
+/System/Library/CoreServices/pbs -update 2>/dev/null || true   # lets Finder see "Open with Chilli" now
 echo "Installed: $to/$name"
 if [ -n "$reopen" ]; then open "$to/$name"; fi

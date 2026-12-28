@@ -1,5 +1,5 @@
-// Settings > System: the page itself (ui-agent.js and watcher-ui.js add their rows to it) and, on Windows, the switch for
-// "Open with Chilli" in the right-click menu of Explorer.
+// Settings > System: the page itself (ui-agent.js and watcher-ui.js add their rows to it) and "Open with Chilli": on
+// Windows the switch for the right-click menu of Explorer, on a Mac where the entry of Finder is found and switched.
 (function () {
   "use strict";
   let on = null; // null = the window was not asked yet
@@ -18,7 +18,34 @@
     on = !!o.on;
     if (window.settingsRefresh) settingsRefresh();
   };
-  if (Os.mac) return; // Finder has no such entry
+  // macOS keeps the switch of a service in System Settings and lets no app read or set it: say where, offer no switch
+  const finder = () => {
+    const w = el("div"),
+      r = el("div", "sr"),
+      t = el("div", "stx");
+    t.append(
+      el("b", "", "Open with Chilli in Finder"),
+      el(
+        "small",
+        "",
+        'Right-click a folder and choose "Open with Chilli" (under "Services" or at the end of the menu). It opens a shell in that folder. Dropping a folder on the Dock icon does the same.',
+      ),
+    );
+    r.append(t);
+    w.append(el("h3", "", "Finder"), r);
+    w.append(
+      el(
+        "p",
+        "note",
+        "To turn it off or on: System Settings > Keyboard > Keyboard Shortcuts > Services > Files and Folders.",
+      ),
+    );
+    return w;
+  };
+  if (Os.mac) {
+    settingsPages.system = finder;
+    return;
+  }
   settingsPages.system = () => {
     const w = el("div");
     w.append(el("h3", "", "Windows integration"));

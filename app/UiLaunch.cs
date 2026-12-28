@@ -191,6 +191,14 @@ partial class MainForm
         catch { } // the page asks how it is set now, and shows that
     }
 #else
+    // Explorer's entry is a switch in Chilli; Finder's is a service of the app (Info.plist), with its switch in System Settings.
+    // What macOS hands over takes the same way as a second start.
+    internal void TakeFromMac(Req request)
+    {
+        Reveal();
+        TakeOrKeep(request);
+    }
+
     static bool ShellMenuOn()
     {
         return false;

@@ -4,6 +4,11 @@ What changed for you in each version, newest first. Versions before 1.6.0 were n
 
 ## Unreleased
 
+- **Open with Chilli on a Mac:** right-click a folder in Finder and choose "Open with Chilli" (under Services). It opens a shell in that folder, also when Chilli is closed.
+- **Closing with the keyboard:** Cmd+W (Ctrl+Shift+W) closes Settings, Help or the command list when one is open, and never the session behind it.
+- **Needs you:** a question is found while a program keeps drawing, and text that a command printed further up no longer counts as a question in a plain shell.
+- **Screen readers:** questions and the command list say what they are and which entry is chosen. The Tab key stays inside a question.
+- **Mac without Apple's developer tools:** the git view says that git is missing. macOS no longer asks to install the tools.
 - **Mac, updates in the app:** Settings > Updates installs a version, newer or older, with one click, and your sessions keep running. Coming from 1.6.0 or earlier, end all sessions once first.
 - **Mac, preview for agents:** stopping requests, working offline and a PDF in landscape work now. Answering requests, request details, a made-up place, another language and real clicks work in part; each command says what it does not cover. The bar counts blocked files.
 - **Mac, the keyboard stays with you:** an agent working in the preview no longer takes it from your terminal.
