@@ -183,6 +183,27 @@ async function main() {
     await until("CFG.shell!=='/bin/tcsh'");
   });
 
+  await step("another account from the + menu", async () => {
+    await ev("(plusMenu($('#bNew')),true)");
+    await click("[...document.querySelectorAll('#menu>div')].find(x=>x.textContent==='Claude with another account…')");
+    await until("$('#pal').classList.contains('on')");
+    await t.type("Side Job");
+    await t.key("enter");
+    ok("a name is enough: Claude opens with it", await until("active&&active.name==='Claude side-job'", 10000));
+    const id = await ev("active.id"),
+      made = path.join(t.home, ".claude-side-job");
+    ok("with an account of its own", await sees(id, "FAKECLAUDE account=.claude-side-job new "), await t.screen(id));
+    ok("only the user can read its folder", (fs.statSync(made).mode & 0o777) === 0o700);
+    ok(
+      "the folder of the usual account is no other account",
+      (await ev("launcherProblem({kind:'claude',account:'~/.claude'})")).includes("usual account"),
+    );
+    ok("nothing dims the window", !(await ev("$('#veil').classList.contains('on')")));
+    await ev("(plusMenu($('#bNew')),true)");
+    ok("it stays in the + menu", await ev("$('#menu').textContent.includes('Claude side-job')"));
+    await ev(`(document.querySelector('#menu').classList.remove('on'),closeTab(byId[${id}]),true)`);
+  });
+
   await step("codex", async () => {
     codex = await launch({ name: "Codex work", folder: cwd, kind: "command", cmd: "codex", account: codexWork });
     ok("codex gets its account folder", await sees(codex, "FAKECODEX account=codex-work new"), await t.screen(codex));

@@ -182,6 +182,9 @@
       return "it has an account folder, but it does not start claude or codex. Change the command, or empty Account folder.";
     if (!/^~[\\/]/.test(account) && !isLocalDrivePath(account))
       return "the account folder must be a full folder path on this computer";
+    // named as an account folder, Claude can look for another sign-in than its usual one and ask to sign in again
+    if (/[\\/]\.(claude|codex)[\\/]*$/.test(account))
+      return "that is the folder of your usual account. Leave Account folder empty to use it.";
     return "";
   }
   // what keeps a launcher from starting, "" = nothing; for one that an agent suggests
@@ -214,6 +217,7 @@
       m.appendChild(d);
     };
     add("New Claude session", () => run("newClaudeTab"), "claude");
+    add("Claude with another account…", askAccount, "claude");
     add("New shell", () => run("newTab"), "term");
     add("Machines…", () => Machines.openPanel(), "machine");
     list = load();
@@ -290,7 +294,48 @@
   /* ---------- another account: a name is all it takes; the folder is made by app/StartHost.cs ---------- */
   const ACCOUNT_NAME = /^[a-z0-9][a-z0-9-]{0,29}$/;
   let making = null;
-  function accountRow(box) {
+  // makes the folder, keeps a launcher for it and opens it; done("") or done(what is wrong)
+  function openAccount(agent, typed, done) {
+    const n = String(typed).trim().toLowerCase().replace(/\s+/g, "-");
+    if (!ACCOUNT_NAME.test(n)) return done("Type a short name with letters, digits or -, for example work.");
+    const mine = o => {
+        clearTimeout(wait);
+        making = null;
+        if (!o || !o.ok) return done("The folder for this account could not be made. Try another name.");
+        done("");
+        const dir = active && !active.machine && isLocalDrivePath(active.cwd || "") ? active.cwd : "",
+          l = {
+            name: (agent === "codex" ? "Codex " : "Claude ") + n,
+            folder: dir,
+            kind: agent === "codex" ? "command" : "claude",
+            cmd: agent === "codex" ? "codex" : "",
+            prompt: "",
+            group: "",
+            account: String(o.path),
+          },
+          old = load().find(x => x.account === l.account && accountAgent(x) === agent);
+        if (!old) addLauncher(l);
+        closeOverlays();
+        // one with its own command or first message is not what was asked for here: the account opens plain
+        const plain = old && (old.cmd || "").trim() === l.cmd && !(old.prompt || "").trim();
+        if (runLauncher(plain ? old : l))
+          toast(
+            old ? "Opened with this account." : "Sign in here once. From now on it is in the + menu: " + l.name,
+            "ok",
+          );
+      },
+      wait = setTimeout(() => making === mine && mine(null), SEAL_ANSWER_MS);
+    making = mine;
+    J({ t: "start", op: "account", agent, name: n, go: "launchAccount" });
+  }
+  // the + menu and the command palette: one question, the name
+  function askAccount() {
+    ask("Name for the other Claude account, for example work", "", v =>
+      openAccount("claude", v, problem => problem && toast(problem, "err")),
+    );
+  }
+  window.anotherAccount = askAccount;
+  function accountRow() {
     const w = el("div", "lc lacc"),
       line = el("div", "lpick"),
       who = document.createElement("select"),
@@ -315,44 +360,13 @@
     err.setAttribute("role", "alert");
     go.type = "button";
     go.onclick = () => {
-      const n = name.value.trim().toLowerCase().replace(/\s+/g, "-");
-      if (!ACCOUNT_NAME.test(n)) {
-        err.textContent = "Type a short name with letters, digits or -, for example work.";
-        name.focus();
-        return;
-      }
       err.textContent = "";
       go.disabled = true;
-      const agent = who.value,
-        mine = o => {
-          clearTimeout(wait);
-          making = null;
-          go.disabled = false;
-          if (!o || !o.ok) {
-            err.textContent = "The folder for this account could not be made. Try another name.";
-            return;
-          }
-          const dir = active && !active.machine && isLocalDrivePath(active.cwd || "") ? active.cwd : "",
-            l = {
-              name: (agent === "codex" ? "Codex " : "Claude ") + n,
-              folder: dir,
-              kind: agent === "codex" ? "command" : "claude",
-              cmd: agent === "codex" ? "codex" : "",
-              prompt: "",
-              group: "",
-              account: String(o.path),
-            },
-            old = load().find(x => x.account === l.account && accountAgent(x) === agent);
-          if (!old) addLauncher(l);
-          closeOverlays();
-          // one with its own command or first message is not what was asked for here: the account opens plain
-          const plain = old && (old.cmd || "").trim() === l.cmd && !(old.prompt || "").trim();
-          if (runLauncher(plain ? old : l))
-            toast("Sign in here with the other account. It is kept for this launcher.", "ok");
-        },
-        wait = setTimeout(() => making === mine && mine(null), SEAL_ANSWER_MS);
-      making = mine;
-      J({ t: "start", op: "account", agent, name: n, go: "launchAccount" });
+      openAccount(who.value, name.value, problem => {
+        go.disabled = false;
+        err.textContent = problem;
+        if (problem) name.focus();
+      });
     };
     name.onkeydown = e => {
       e.stopPropagation();
@@ -364,7 +378,7 @@
       el(
         "p",
         "lhint",
-        "For example one for work and one for yourself, side by side. Give it a name and sign in once: it becomes a launcher in the + menu. Your usual account stays as it is.",
+        "For example one for work and one for yourself, side by side. Give it a name and sign in once: it becomes a launcher in the + menu. It starts with its own settings, plugins and MCP servers. Your usual account stays as it is.",
       ),
       line,
       err,
@@ -719,7 +733,7 @@ body.tabs-top #cards .card:has(.skipb) .a{min-width:0}body.tabs-top #cards .card
       save();
       render(box);
     };
-    box.append(add, accountRow(box));
+    box.append(add, accountRow());
     if (window.claudeKeepRow) box.append(claudeKeepRow());
   }
   settingsPages.launch = () => {

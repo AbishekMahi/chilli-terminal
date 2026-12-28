@@ -148,6 +148,7 @@ In the command palette: Rename session
 
 === status-dots | Session status dots | Sessions
 A dot on each session: yellow pulsing = working, green = finished, red pulsing = needs you.
+- The icon shows the program that runs now: when Claude ends, the session shows as a shell a few seconds later, and as Claude again when you start it.
 - Look at the dot next to each session name, pane header or group header.
 - "Finished" means no output for a few seconds after a burst of work (Settings > Notifications).
 Where: Sessions panel, tab strip, pane headers
@@ -184,13 +185,16 @@ Setting: projects, launchers
 
 === account-folder | A second account for Claude Code or Codex | Sessions
 A launcher can keep an agent's sign-in, settings and conversations in a folder of its own, so two accounts run side by side.
-- Settings > Launchers > Use another account: choose Claude Code or Codex, type a name such as "work" and press Create and sign in.
+- Click + and choose "Claude with another account…". Type a name such as "work" and press Enter. For Codex: Settings > Launchers > Use another account.
 - A session opens. Sign in there once with the agent itself. Chilli never reads or copies sign-in files.
 - The account is now a launcher in the + menu. Its folder is in your home folder, for example "~/.claude-work".
+- It starts with its own settings, plugins, MCP servers and conversations. Nothing is copied from your usual account.
+- Your usual account stays signed in: each account keeps its own sign-in. Only a key you set yourself for every shell, such as ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN, is used by all of them.
 - To use a folder you already have, choose it as Account folder of a launcher.
 - The session shows the folder on its card and in the status bar, and comes back with the same account. When the folder is gone the session is not started; another account is never used instead.
 - A saved workspace keeps only the folder of such a session, not its conversation.
-Where: Settings > Launchers
+Where: + menu; Settings > Launchers
+In the command palette: Claude with another account…
 
 === codex-resume | Codex conversations come back | Sessions
 After a restart of the computer, a tab that ran Codex continues the same conversation.
@@ -1231,7 +1235,7 @@ Other sessions (from inside a Chilli session; each has its own switch in Setting
 
 Suggest (only from a Chilli session; the window shows it and the user decides, nothing is added or started before that):
   chilli-cli ui suggest-launcher --name NAME --kind claude|shell|command [--cwd DIR] [--command TEXT]
-                [--account DIR] [--group NAME] [--message TEXT] [--options TEXT]
+                [--group NAME] [--message TEXT] [--options TEXT]
                                                       command: only for --kind command; message, options: only claude;
                                                       options can never skip permissions; DIR may start with ~/
   chilli-cli ui suggest-watcher --name NAME --goal TEXT [--done TEXT] [--dont TEXT] [--rules TEXT] [--escalate TEXT]
@@ -1319,7 +1323,7 @@ Version Unreleased
 
 - Agents can suggest a launcher or a watcher: chilli-cli ui suggest-launcher and chilli-cli ui suggest-watcher show it in the window. A launcher is added only when you click Add launcher, and is never started. A watcher opens in the usual form, filled in; what it may decide, its sessions, hours and never-allowed list stay yours, and nothing starts until you confirm.
 - A nicer prompt from the start: new shells show folder, git branch and the last result as coloured arrows. The new style Blocks adds Node version and time. A prompt you set up yourself stays as it is. Settings > Appearance > Prompt style has the others and "Off".
-- Another account in one step: Settings > Launchers > Use another account. Type a name, sign in once, and it is in the + menu. Works for Claude Code and Codex.
+- Another account in one step: click + and choose "Claude with another account…", type a name and sign in once. From then on it is in the + menu. No folders or shell settings to edit. For Codex: Settings > Launchers > Use another account.
 - Ask an agent to change settings: it can now also reach updates, stay awake, the memory warning, the background picture and where localhost links open. It knows the steps by hand for every setting and can open the page at the right place. What protects you, such as the agent switches, is still changed only by you.
 - The icon follows the program: when Claude ends in a session, the session shows as a shell a few seconds later, and as Claude again when you start it.
 - Choose folders with a click: launchers have a "Choose…" button for their folder and their account folder.

@@ -17,6 +17,7 @@
     return e;
   };
   const CLICK_GUARD_MS = 500;
+  const KEY_GUARD_MS = 1500; // the button of a suggested form takes a key only after a pause
   let LIST = [],
     ACTIVE = false,
     AUTOW = 0;
@@ -292,6 +293,11 @@
     return B().then(WB => {
       const b = overlay(),
         shown = performance.now();
+      let keyAt = shown;
+      if (pre)
+        b.addEventListener("keydown", e => {
+          if (e.key !== "Enter" && e.key !== " ") keyAt = performance.now();
+        });
       b.append(el("h3", "", "Start a watcher"));
       if (pre) {
         const n = el(
@@ -299,9 +305,8 @@
           "warn",
           "Session " +
             pre.by +
-            " (" +
-            nameOf(pre.by) +
-            ") suggested this. Check every field: nothing starts until you confirm.",
+            (byId[pre.by] ? ', named "' + String(nameOf(pre.by)).slice(0, 40) + '",' : "") +
+            " suggested this. Check every field: nothing starts until you confirm.",
         );
         n.id = "wBy";
         b.append(n);
@@ -569,6 +574,7 @@
       go.onclick = e => {
         // a form that opened by itself: a click meant for something else does not count
         if (!e.isTrusted || (pre && performance.now() - shown < CLICK_GUARD_MS)) return;
+        if (pre && e.detail === 0 && performance.now() - keyAt < KEY_GUARD_MS) return; // Shift+Tab, Enter meant for a session
         const name = f.name.value.trim(),
           folders = f.folders.value
             .split(/\r?\n/)
@@ -693,10 +699,15 @@
             });
             return;
           }
-          choose("Start the watcher?", text, [
-            ["Cancel", null],
-            ["Start watcher", "go", () => send(n)],
-          ]);
+          choose(
+            "Start the watcher?",
+            text,
+            [
+              ["Cancel", null],
+              ["Start watcher", "go", () => send(n)],
+            ],
+            !!pre,
+          ); // Cancel has the keyboard when a session suggested it
         });
       };
       if (pre) showAll(b);

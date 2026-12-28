@@ -3,6 +3,7 @@
 (function () {
   "use strict";
   const CLICK_GUARD_MS = 500;
+  const KEY_GUARD_MS = 1500; // Tab, Tab, Enter meant for a shell: the button takes a key only after a pause
   const KINDS = { claude: "Claude session", shell: "Shell", command: "Run a command" };
   const el = (t, c, x) => {
     const e = document.createElement(t);
@@ -51,7 +52,7 @@
       cmd: a.cmd,
       prompt: a.prompt,
       group: a.group,
-      account: a.account,
+      account: "", // its settings and hooks would count: only the user chooses one, in Settings > Launchers
     };
     const why = problem(l);
     if (why) return fail("bad_request", why.slice(0, 200));
@@ -82,16 +83,10 @@
     if (l.kind === "command")
       box.append(el("p", "", "Running the launcher runs exactly this command. Chilli does not check what it may do."));
     field("First message", l.prompt);
-    field("Account folder", l.account);
-    if (a.accountMissing)
-      box.append(
-        el("p", "", "The account folder does not exist. Nothing is created: make it, then sign in there once."),
-      );
-    else if (l.account)
-      box.append(el("p", "", "This folder exists already: its settings and hooks apply to sessions of this launcher."));
     field("Group", l.group);
 
-    let from = performance.now();
+    let from = performance.now(),
+      tabAt = from;
     const drop = () => {
       document.removeEventListener("keydown", onKey, true);
       back.remove();
@@ -106,6 +101,7 @@
     add.onclick = e => {
       // a click meant for something else must not land here
       if (!e.isTrusted || performance.now() - from < CLICK_GUARD_MS) return;
+      if (e.detail === 0 && performance.now() - tabAt < KEY_GUARD_MS) return; // pressed with a key
       close();
       const late = problem(l);
       if (late) return toast("Launcher not added: " + late);
@@ -121,6 +117,7 @@
         close();
       } else if (e.key === "Tab") {
         e.preventDefault();
+        tabAt = performance.now();
         if (performance.now() - from >= CLICK_GUARD_MS) (document.activeElement === no ? add : no).focus();
       } else if (!["Enter", " ", "Shift"].includes(e.key)) {
         // somebody is typing for a session: Tab, Tab, Enter of a shell must not reach the button

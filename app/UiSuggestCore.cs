@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -63,7 +64,7 @@ static class UiSuggest
         var known = new HashSet<string>(StringComparer.Ordinal) { "op", "from", "name" };
         known.UnionWith(
             op == Launcher
-                ? new[] { "kind", "cwd", "command", "options", "message", "group", "account" }
+                ? new[] { "kind", "cwd", "command", "options", "message", "group" }
                 : BriefKeys.Concat(new[] { "tasks", "folders", "template" })
         );
         foreach (var p in r.EnumerateObject())
@@ -124,10 +125,27 @@ static class UiSuggest
         return null;
     }
 
-    // What the user would confirm without seeing it: also the "tag" characters and the blank letters.
+    // What the user would confirm without seeing it: format characters, selectors of a letter's form, blank letters, and the
+    // whole block U+E0000 to U+E0FFF, which can carry a text of its own.
     static bool Hidden(string s, int at)
     {
-        return TextClean.IsInvisible(s[at]) || TextClean.IsTag(s, at) || "\u00AD\u115F\u1160\u180E\u3164\uFFA0".IndexOf(s[at]) >= 0;
+        char c = s[at];
+        if (char.IsLowSurrogate(c) && at > 0 && char.IsHighSurrogate(s[at - 1]))
+            return false; // judged with its first half
+        return TextClean.IsInvisible(c)
+            || CharUnicodeInfo.GetUnicodeCategory(s, at) == UnicodeCategory.Format
+            || (c >= '\uFE00' && c <= '\uFE0F')
+            || (c >= '\u180B' && c <= '\u180F')
+            || (c == '\uDB40' && at + 1 < s.Length && s[at + 1] <= '\uDFFF')
+            || "\u034F\u115F\u1160\u17B4\u17B5\u2800\u3164\uFFA0".Contains(c);
+    }
+
+    // A watcher gets a project, never a whole drive or the home folder: there it would also read notes for agents of others
+    static bool TooWide(string folder)
+    {
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile).TrimEnd(Os.Sep) + Os.Sep,
+            f = folder.TrimEnd(Os.Sep) + Os.Sep;
+        return f == Path.GetPathRoot(folder) || home.StartsWith(f, StringComparison.OrdinalIgnoreCase);
     }
 
     // what lets an agent run without asking, as far as a command line shows it
@@ -141,8 +159,7 @@ static class UiSuggest
             command = "",
             options = "",
             message = "",
-            group = "",
-            account = "";
+            group = "";
         string why =
             Text(r, "name", MaxName, false, out name)
             ?? Text(r, "kind", 20, false, out kind)
@@ -150,8 +167,7 @@ static class UiSuggest
             ?? Text(r, "command", MaxCommand, false, out command)
             ?? Text(r, "options", MaxCommand, false, out options)
             ?? Text(r, "message", MaxMessage, true, out message)
-            ?? Text(r, "group", UiAgentCore.MaxGroup, false, out group)
-            ?? Text(r, "account", MaxPath, false, out account);
+            ?? Text(r, "group", UiAgentCore.MaxGroup, false, out group);
         if (why != null)
             return why;
         kind = r.TryGetProperty("kind", out var kv) && kv.ValueKind == JsonValueKind.String ? kv.GetString() : "";
@@ -170,23 +186,12 @@ static class UiSuggest
         why = options.Length > 0 ? OptionsProblem(options) : null;
         if (why != null)
             return why;
-        bool folderMissing = false,
-            accountMissing = false;
+        bool folderMissing = false;
         if (cwd.Length > 0)
         {
             // the window expands "~/" for a session only on a Mac
             bool home = cwd == "~" || (Os.Mac && cwd.StartsWith("~/", StringComparison.Ordinal));
             why = Folder("cwd", cwd, home, out folderMissing);
-            if (why != null)
-                return why;
-        }
-        if (account.Length > 0)
-        {
-            // the same agents as accountAgent in web/launchers.js
-            if (kind == "shell" || (kind == "command" && !Regex.IsMatch(command, @"^(claude|codex)(\s|$)")))
-                return "\"account\" is only for a launcher that starts claude or codex";
-            bool home = account.StartsWith("~/", StringComparison.Ordinal) || account.StartsWith("~\\", StringComparison.Ordinal);
-            why = Folder("account", account, home, out accountMissing);
             if (why != null)
                 return why;
         }
@@ -196,9 +201,7 @@ static class UiSuggest
         a["cmd"] = kind == "command" ? command : options;
         a["prompt"] = message;
         a["group"] = group;
-        a["account"] = account;
         a["folderMissing"] = folderMissing;
-        a["accountMissing"] = accountMissing;
         extra += " kind=" + kind;
         return null;
     }
@@ -282,6 +285,11 @@ static class UiSuggest
 #endif
                 if (string.IsNullOrEmpty(real))
                     return "a folder that is reached through a link cannot be suggested: give the folder itself";
+                // the target of a link has a name of its own
+                if (real.Where((c, i) => char.IsControl(c) || Hidden(real, i)).Any() || !SafePath.IsLocalDrivePath(real))
+                    return "each folder must be an existing folder on a fixed local disk, as a full path";
+                if (TooWide(real))
+                    return "a whole drive or the home folder cannot be suggested: give the folder of the project";
                 folders.Add(real);
             }
         }

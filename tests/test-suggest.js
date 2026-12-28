@@ -102,9 +102,7 @@ const request = more => ({
   cmd: "--model opus",
   prompt: "first line\nsecond line",
   group: "g",
-  account: "~/.claude-work",
   folderMissing: false,
-  accountMissing: true,
   ...more,
 });
 const show = (a, op) => ctx.Suggest.show(op || "suggest-launcher", a, page);
@@ -123,8 +121,6 @@ const press = key => [...listeners].forEach(f => f({ key, preventDefault() {}, s
     "/work/x",
     "--model opus",
     "first line\nsecond line",
-    "~/.claude-work",
-    "The account folder does not exist. Nothing is created",
     "not started",
   ])
     ok("shown in full, as text: " + part.slice(0, 40), text.includes(part), text);
@@ -146,7 +142,7 @@ const press = key => [...listeners].forEach(f => f({ key, preventDefault() {}, s
   const l = added[0];
   ok(
     "the launcher object, without a seal",
-    Object.keys(l).join() === "id,name,folder,kind,cmd,prompt,group,account" && l.account === "~/.claude-work",
+    Object.keys(l).join() === "id,name,folder,kind,cmd,prompt,group,account" && l.account === "",
     l,
   );
   ok("the listener is gone", listeners.length === 0, listeners.length);
@@ -165,6 +161,16 @@ const press = key => [...listeners].forEach(f => f({ key, preventDefault() {}, s
   press("s");
   click("Add launcher");
   ok("typing restarts the guard", added.length === 1 && !!dialog && focused.tag === "div", added);
+  now += 600;
+  press("Tab");
+  press("Tab");
+  button("Add launcher").onclick({ isTrusted: true, detail: 0 });
+  ok("Tab, Tab, Enter in one go adds nothing", added.length === 1 && !!dialog);
+  now += 1600;
+  button("Add launcher").onclick({ isTrusted: true, detail: 0 });
+  ok("after a pause the keyboard can add it", added.length === 2 && !dialog);
+  added.pop();
+  await show(request());
   press("Escape");
   ok("Escape is Not now", !dialog && added.length === 1 && listeners.length === 0);
   await show(request());

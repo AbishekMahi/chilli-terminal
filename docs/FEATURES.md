@@ -227,8 +227,9 @@ A dot on each session: yellow pulsing = working, green = finished, red pulsing =
 
 How to use:
 
-1. Look at the dot next to each session name, pane header or group header.
-2. "Finished" means no output for a few seconds after a burst of work (Settings > Notifications).
+1. The icon shows the program that runs now: when Claude ends, the session shows as a shell a few seconds later, and as Claude again when you start it.
+2. Look at the dot next to each session name, pane header or group header.
+3. "Finished" means no output for a few seconds after a burst of work (Settings > Notifications).
 
 **Where:** Sessions panel, tab strip, pane headers  
 **Setting:** `notifyOnIdle`, `idleSeconds`  
@@ -293,14 +294,17 @@ A launcher can keep an agent's sign-in, settings and conversations in a folder o
 
 How to use:
 
-1. Settings > Launchers > Use another account: choose Claude Code or Codex, type a name such as "work" and press Create and sign in.
+1. Click + and choose "Claude with another account…". Type a name such as "work" and press Enter. For Codex: Settings > Launchers > Use another account.
 2. A session opens. Sign in there once with the agent itself. Chilli never reads or copies sign-in files.
 3. The account is now a launcher in the + menu. Its folder is in your home folder, for example "~/.claude-work".
-4. To use a folder you already have, choose it as Account folder of a launcher.
-5. The session shows the folder on its card and in the status bar, and comes back with the same account. When the folder is gone the session is not started; another account is never used instead.
-6. A saved workspace keeps only the folder of such a session, not its conversation.
+4. It starts with its own settings, plugins, MCP servers and conversations. Nothing is copied from your usual account.
+5. Your usual account stays signed in: each account keeps its own sign-in. Only a key you set yourself for every shell, such as ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN, is used by all of them.
+6. To use a folder you already have, choose it as Account folder of a launcher.
+7. The session shows the folder on its card and in the status bar, and comes back with the same account. When the folder is gone the session is not started; another account is never used instead.
+8. A saved workspace keeps only the folder of such a session, not its conversation.
 
-**Where:** Settings > Launchers  
+**Where:** + menu; Settings > Launchers  
+**Palette:** *Claude with another account…*  
 **Help link:** `help:account-folder`
 
 ### Codex conversations come back
@@ -2012,7 +2016,7 @@ Pane focus, resize and zoom keys only act inside a split; elsewhere they reach y
 ### Unreleased (undefined)
 
 - A nicer prompt from the start: new shells show folder, git branch and the last result as coloured arrows. Settings > Appearance > Prompt style has more, also the new Blocks and Off.
-- Another account in one step: Settings > Launchers > Use another account.
+- Another Claude account in one step: + menu, Claude with another account…
 - Launchers have a Choose… button for folders.
 - Agents can change more settings for you, and tell you the steps to do it by hand.
 - Agents can suggest a launcher or a watcher. You see it in the window, and nothing is added or started until you click.

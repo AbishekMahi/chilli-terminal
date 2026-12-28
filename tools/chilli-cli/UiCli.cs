@@ -47,7 +47,7 @@ Other sessions (from inside a Chilli session; each has its own switch in Setting
 
 Suggest (only from a Chilli session; the window shows it and the user decides, nothing is added or started before that):
   chilli-cli ui suggest-launcher --name NAME --kind claude|shell|command [--cwd DIR] [--command TEXT]
-                [--account DIR] [--group NAME] [--message TEXT] [--options TEXT]
+                [--group NAME] [--message TEXT] [--options TEXT]
                                                       command: only for --kind command; message, options: only claude;
                                                       options can never skip permissions; DIR may start with ~/
   chilli-cli ui suggest-watcher --name NAME --goal TEXT [--done TEXT] [--dont TEXT] [--rules TEXT] [--escalate TEXT]
@@ -484,11 +484,11 @@ Your own session id is in $env:CHILLI_SESSION_ID (sessions started by Chilli 1.4
     static void SuggestLauncher(List<string> a, Dictionary<string, object> r)
     {
         r["op"] = "suggest-launcher";
-        foreach (string key in new[] { "name", "kind", "cwd", "command", "account", "group", "message", "options" })
+        foreach (string key in new[] { "name", "kind", "cwd", "command", "group", "message", "options" })
         {
             string v = Opt(a, "--" + key);
             if (v != null)
-                r[key] = key == "cwd" || key == "account" ? HomeOrLocal(v, "--" + key) : v.Replace("\r\n", "\n");
+                r[key] = key == "cwd" ? HomeOrLocal(v, "--" + key) : v.Replace("\r\n", "\n");
         }
         if (a.Contains("--dangerously-skip-permissions"))
             throw new ArgumentException("a suggestion cannot skip permission questions: only the user adds that");

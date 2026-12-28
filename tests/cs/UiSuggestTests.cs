@@ -110,22 +110,9 @@ static class UiSuggestTests
                 () =>
                 {
                     calls.Clear();
-                    string r = Launcher(("cwd", gone), ("account", gone));
+                    string r = Launcher(("cwd", gone));
                     var a = calls[0].a;
-                    return Err(r) == "ok"
-                        && a["folderMissing"].GetValue<bool>()
-                        && a["accountMissing"].GetValue<bool>()
-                        && !Directory.Exists(gone);
-                }
-            );
-            T(
-                "suggest: an account folder below the home folder is taken as written",
-                () =>
-                {
-                    calls.Clear();
-                    Launcher(("kind", "command"), ("command", "codex"), ("account", "~/.codex-chilli-suggest-test"));
-                    return calls[0].a["account"].GetValue<string>() == "~/.codex-chilli-suggest-test"
-                        && calls[0].a["accountMissing"].GetValue<bool>();
+                    return Err(r) == "ok" && a["folderMissing"].GetValue<bool>() && !Directory.Exists(gone);
                 }
             );
             T(
@@ -164,13 +151,12 @@ static class UiSuggestTests
                 ("an unknown kind", new (string, object)[] { ("kind", "ssh") }),
                 ("a relative folder", new (string, object)[] { ("cwd", "work") }),
                 ("a network folder", new (string, object)[] { ("cwd", "\\\\server\\share") }),
-                ("a relative account", new (string, object)[] { ("account", ".claude-work") }),
-                ("an account that leaves the home folder", new (string, object)[] { ("account", "~/../x") }),
-                ("an account for a shell", new (string, object)[] { ("kind", "shell"), ("account", top) }),
-                (
-                    "an account for another program",
-                    new (string, object)[] { ("kind", "command"), ("command", "npm run dev"), ("account", top) }
-                ),
+                ("an account folder: its settings and hooks would count", new (string, object)[] { ("account", "~/.claude-work") }),
+                ("letters chosen by a selector", new (string, object)[] { ("message", "run\U000E0131 it") }),
+                ("a form selector", new (string, object)[] { ("name", "a\uFE0F") }),
+                ("a joiner nobody sees", new (string, object)[] { ("name", "a\u034Fb") }),
+                ("an old format character", new (string, object)[] { ("name", "a\u206Ab") }),
+                ("an empty braille letter", new (string, object)[] { ("command", "a\u2800b"), ("kind", "command") }),
                 ("a number as text", new (string, object)[] { ("group", 5) }),
             };
             foreach (var (name, more) in refused)
@@ -226,6 +212,11 @@ static class UiSuggestTests
                 ("a task without a title", new (string, object)[] { ("tasks", "| check") }),
                 ("a folder that is not there", new (string, object)[] { ("folders", new[] { gone }) }),
                 ("a relative folder", new (string, object)[] { ("folders", new[] { "work" }) }),
+                ("a whole drive", new (string, object)[] { ("folders", new[] { Path.GetPathRoot(top) }) }),
+                (
+                    "the home folder",
+                    new (string, object)[] { ("folders", new[] { Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) }) }
+                ),
                 ("too many folders", new (string, object)[] { ("folders", new[] { top, top, top, top, top, top, top, top, top }) }),
                 ("a template that does not exist", new (string, object)[] { ("template", 4) }),
                 ("hidden tag characters", new (string, object)[] { ("rules", "ok\U000E0041") }),
@@ -384,8 +375,6 @@ static class UiSuggestTests
                     "claude",
                     "--cwd",
                     top,
-                    "--account",
-                    "~/.claude-work",
                     "--group",
                     "G",
                     "--message",
@@ -395,7 +384,6 @@ static class UiSuggestTests
                 );
                 return (string)r["op"] == "suggest-launcher"
                     && (string)r["cwd"] == Path.GetFullPath(top)
-                    && (string)r["account"] == "~/.claude-work"
                     && (string)r["message"] == "--done"
                     && (string)r["options"] == "--model opus"
                     && UiCli.IsDrive("suggest-launcher")

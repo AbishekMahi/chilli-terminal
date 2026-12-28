@@ -81,7 +81,7 @@ An agent can propose one; you decide in the window. These run only from inside a
 
 ```text
 chilli-cli ui suggest-launcher --name NAME --kind claude|shell|command [--cwd DIR] [--command TEXT]
-              [--account DIR] [--group NAME] [--message TEXT] [--options TEXT]
+              [--group NAME] [--message TEXT] [--options TEXT]
 chilli-cli ui suggest-watcher --name NAME --goal TEXT [--done TEXT] [--dont TEXT] [--rules TEXT]
               [--escalate TEXT] [--report TEXT] [--cadence TEXT] [--extra TEXT] [--tasks TEXT]
               [--folder DIR ...] [--template 1|2|3]
@@ -89,8 +89,8 @@ chilli-cli ui suggest-watcher --name NAME --goal TEXT [--done TEXT] [--dont TEXT
 
 The command answers at once: the suggestion is on screen and waits for you. There is no result to wait for.
 
-- **Launcher:** the dialog shows every field in full and which session asks. "Add launcher" adds it to your launchers; it is not started. `--options` takes what a launcher allows, except skipping permission questions; "I understand" is never ticked for you. A missing folder or account folder is named and not created.
-- **Watcher:** the usual start form opens, filled in, with a line saying which session suggested it. What it may decide, which sessions, the never-allowed list, hours and the other limits keep their defaults and cannot be suggested. A template gives its texts only. A folder reached through a link is shown as where it really leads (Mac) or refused (Windows).
+- **Launcher:** the dialog shows every field in full and which session asks. "Add launcher" adds it to your launchers; it is not started. `--options` takes what a launcher allows, except skipping permission questions; "I understand" is never ticked for you. A missing folder is named and not created. An account folder cannot be suggested, because its settings and hooks would count: add one yourself in Settings > Launchers.
+- **Watcher:** the usual start form opens, filled in, with a line saying which session suggested it. What it may decide, which sessions, the never-allowed list, hours and the other limits keep their defaults and cannot be suggested. A template gives its texts only. A folder reached through a link is shown as where it really leads (Mac) or refused (Windows). A whole drive or your home folder cannot be suggested.
 - **Refused in both:** hidden characters, and a command or option that names a way to skip permission questions. A command is otherwise not checked: read it in the dialog.
 
 Refused while a dialog or Settings is open or you are typing (`window_busy`), for a watcher, for a session a watcher steers or an agent started and you have not opened, and for a session with a local model.
