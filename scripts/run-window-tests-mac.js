@@ -88,7 +88,7 @@ function run([name, file]) {
 (async () => {
   const results = [];
   for (const test of chosen) results.push(await run(test));
-  fs.rmSync(home, { recursive: true, force: true });
+  fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
   console.log("\n" + "area".padEnd(12) + "passed  failed");
   for (const r of results) console.log(r.name.padEnd(12) + String(r.pass).padStart(6) + String(r.fail).padStart(8));
   const sum = k => results.reduce((n, r) => n + r[k], 0);

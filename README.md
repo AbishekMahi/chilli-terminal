@@ -153,7 +153,7 @@ You can change them under `keys` in `config.json`. Settings > Shortcuts shows al
 
 ## Updates
 
-When a new version is out, Chilli downloads and checks it in the background and shows **Restart to update** in the status bar. One click installs it, and your sessions keep running, on Windows and on a Mac. Nothing restarts by itself. **Settings > Updates** lists all versions, newer and older, with their notes and download counts, and has the switch to turn the download off. A Mac with version 1.6.0 or earlier needs [one manual update](INSTALL.md#mac) first.
+When a new version is out, Chilli downloads and checks it in the background and shows **Restart to update** in the status bar. One click installs it, and your sessions keep running, on Windows and on a Mac. Nothing restarts by itself. **Settings > Updates** lists all versions, newer and older, with their notes and download counts, and has the switch to turn the download off.
 
 ## Privacy
 

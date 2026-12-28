@@ -1,6 +1,6 @@
 # Chilli Terminal features
 
-Every feature of Chilli 1.6.0 (Chilli Terminal): what it is, how to use it, its shortcut and its setting.
+Every feature of Chilli 1.7.0 (Chilli Terminal): what it is, how to use it, its shortcut and its setting.
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
@@ -1982,15 +1982,21 @@ Pane focus, resize and zoom keys only act inside a split; elsewhere they reach y
 
 ## What's new
 
-### Unreleased (next version)
+### 1.7.0 (2026-12-28)
 
-- Preview: every session has its own. Closing the session ends it.
-- Preview: opens websites too, not only your own local pages.
+- The Mac has what Windows has: updates in the app, the browser with everything agents can do in it, notifications with sound, and "Open with Chilli" in Finder.
+- Updates are ready when you are: a new version is downloaded in the background, and one click on Restart to update installs it. Your sessions keep running.
+- Style page: nine ready-made looks, your own themes, day and night, a background picture, effects, and a look for each project.
+- Prompt styles for shells: clean, arrows or two lines with folder, git branch and the result of the last command.
+- The memory panel shows this computer too. chilli-cli system and chilli-cli info show it in a terminal.
+- Two accounts side by side: a launcher can have its own account for Claude Code or Codex.
+- Codex conversations come back after a restart, and the status bar shows the usage limits of Codex.
+- Copy clean from a terminal, and ask about lines of a change in the git view.
+- Preview: every session has its own. It opens any website, and tabs come back.
 - Preview: pick a part of a page, write a question and send it to Claude, with a picture.
-- Preview: a button in the title bar, sizes for phone, tablet and desktop, and Ctrl+Shift+M for the whole window.
-- Preview: plain messages instead of the error pages of the browser. The page opens by itself when your server is up.
-- Preview: agents can open and check a local page, click and type in it, and use websites and tabs. One switch, off until you allow it; the start page offers it.
-- Lighter: at most three previews stay loaded.
+- Preview: agents can open and check a page, click and type in it. One switch, off until you allow it.
+- Mac: Chilli can be the default terminal. It asks before it runs a file or connects.
+- More reliable: busy sessions do not get stuck, and the window loads again by itself after a crash of the page.
 
 ### 1.6.0 (2026-12-24)
 

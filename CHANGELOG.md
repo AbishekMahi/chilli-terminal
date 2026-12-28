@@ -1,8 +1,10 @@
 # Changelog
 
-What changed for you in each version, newest first. Versions before 1.6.0 were not published.
+What changed for you in each version, newest first. Versions before 1.7.0 were not published.
 
-## Unreleased
+## 1.7.0 - 2026-12-28
+
+The first public version, for Windows and macOS. The highlights: Chilli on the Mac does what it does on Windows, a browser beside every session with "Pick and ask", a Style page with ready-made looks and prompt styles, two accounts side by side, this computer's numbers in the memory panel, and updates that are ready when you are.
 
 - **Open with Chilli on a Mac:** right-click a folder in Finder and choose "Open with Chilli" (under Services). It opens a shell in that folder, also when Chilli is closed.
 - **Windows, installed apps:** after a repair, Windows shows the plain version number. A quiet uninstall always refuses while sessions run.

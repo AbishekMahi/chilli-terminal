@@ -63,7 +63,7 @@ $ok=$?; $last=$global:LASTEXITCODE
 $e=[char]27; $nb=[char]0xa0; $style=$global:__chilliStyle
 $clean={ param($s) ([string]$s -replace '[\p{Cc}\p{Cf}\u2028\u2029]','').Replace($nb,[char]32) }
 $short={ param($s,$max) if ($s.Length -le $max) { $s } else { [string][char]0x2026 + $s.Substring($s.Length-$max+1) } }
-$read={ param($f,$n) try { $h=[IO.File]::Open($f,'Open','Read','ReadWrite'); try { $b=New-Object byte[] $n; $k=$h.Read($b,0,$n); [Text.Encoding]::UTF8.GetString($b,0,$k) } finally { $h.Dispose() } } catch { '' } }
+$read={ param($f,$n) try { if ([IO.File]::GetAttributes($f) -band [IO.FileAttributes]::ReparsePoint) { return '' }; $h=[IO.File]::Open($f,'Open','Read','ReadWrite'); try { $b=New-Object byte[] $n; $k=$h.Read($b,0,$n); [Text.Encoding]::UTF8.GetString($b,0,$k) } finally { $h.Dispose() } } catch { '' } }
 $at=$PWD.ProviderPath; $branch=''; $node=''
 $local=$PWD.Provider.Name -eq 'FileSystem' -and $at -match '^[A-Za-z]:'
 if ($local) { try {

@@ -59,7 +59,7 @@
     if (blurred.px !== px) {
       const small = source.width / (1 + px * 0.8);
       let c = source;
-      while (c.width / 2 > small) c = scaled(c, c.width / 2, c.height / 2);
+      while (c.width > 1 && c.width / 2 > small) c = scaled(c, c.width / 2, c.height / 2);
       c = scaled(c, small, (small * source.height) / source.width);
       while (c.width * 2 < source.width / 2) c = scaled(c, c.width * 2, c.height * 2);
       blurred = { px, url: scaled(c, source.width / 2, source.height / 2).toDataURL("image/jpeg", 0.92) };
