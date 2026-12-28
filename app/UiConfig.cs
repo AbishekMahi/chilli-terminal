@@ -24,8 +24,9 @@ partial class MainForm
         if (raw == null)
             throw new IOException("config.json is empty or larger than 1 MB");
         var options = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+        // written out again: the comments and the extra commas must be gone for everything that reads the text afterwards
         using (var d = JsonDocument.Parse(raw, options))
-            return d.RootElement.GetRawText();
+            return JsonSerializer.Serialize(d.RootElement);
     }
 
     void UseConfig(string text)

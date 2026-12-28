@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.IO.Pipes;
+using System.Net.Sockets;
 using System.Security.Principal;
 using System.Text;
 using System.Threading.Tasks;
@@ -39,6 +40,21 @@ static class PipeCall
         return false;
     }
 
+    // On a Mac the socket of a program that has ended stays as a file, and nothing answers at it.
+    static bool LeftBehind(string path)
+    {
+        using (var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified))
+            try
+            {
+                socket.Connect(new UnixDomainSocketEndPoint(path));
+                return false;
+            }
+            catch (SocketException ex)
+            {
+                return ex.SocketErrorCode == SocketError.ConnectionRefused;
+            }
+    }
+
     // oneLine: the answer ends at the first line break (the window may keep the pipe open), else when the pipe closes.
     // maxBytes: a longer answer is refused (TooLarge). replyMs covers writing the request and reading the answer.
     public static string Exchange(
@@ -68,7 +84,7 @@ static class PipeCall
             }
             catch (TimeoutException)
             {
-                why = Fail.Busy;
+                why = Os.Mac && LeftBehind(pipe) ? Fail.Missing : Fail.Busy;
                 return null;
             }
             catch (UnauthorizedAccessException)

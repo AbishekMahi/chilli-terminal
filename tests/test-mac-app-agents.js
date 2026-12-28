@@ -1,0 +1,233 @@
+// The real Mac app with agents (stand-ins only, no real Claude): the "Needs you" list, the task queue, the activity view,
+// keep awake and the notifications.
+//   node tests/test-mac-app-agents.js "<folder>/Chilli Terminal.app"     (a test build, see tests/mac-app.js)
+"use strict";
+const fs = require("fs"),
+  path = require("path"),
+  cp = require("child_process");
+const t = require("./mac-app.js").create("agents", { config: { startPage: false, help: { tourDone: true } } });
+const { ok, step, ev, until, key, type, click, button, sees, put } = t;
+const J = JSON.stringify;
+
+const config = path.join(t.roaming, "config.json");
+// the program that "claude" means from now on
+async function claudeIs(script, ...words) {
+  const command = [process.execPath, path.join(__dirname, script), ...words].map(w => `'${w}'`).join(" ");
+  fs.writeFileSync(config, J({ startPage: false, help: { tourDone: true }, claude: { command, args: "" } }));
+  if (!(await until(`CFG.claude.command===${J(command)}`))) throw new Error("config.json was not read");
+}
+const read = f => (fs.existsSync(f) ? fs.readFileSync(f, "utf8") : "");
+
+async function main() {
+  await t.start();
+  const home = await ev("active.id");
+  await t.prompt(home);
+
+  // ---- needs you: programs called like the real agents, drawing what they draw ----
+  await step("needs you", async () => {
+    const work = path.join(t.root, "agents");
+    fs.mkdirSync(work);
+    fs.copyFileSync(process.execPath, path.join(work, "claude"));
+    fs.chmodSync(path.join(work, "claude"), 0o755);
+    fs.copyFileSync(path.join(__dirname, "fake-agent.js"), path.join(work, "fake-agent.js"));
+    const keys = name =>
+      read(path.join(work, name + ".keys"))
+        .split("\n")
+        .filter(Boolean)
+        .map(x => JSON.parse(x));
+    const agent = async (name, question, command) => {
+      const id = await t.newShell(work);
+      await ev(`(byId[${id}].name=${J(name)},byId[${id}].custom=true,drawCards(),true)`);
+      await put(id, `FAKE_NAME='${name}' FAKE_CMD='${question}' ${command}\r`);
+      return id;
+    };
+    const A = await agent("Login form", "npm run lint", "./claude fake-agent.js claude");
+    const P = await agent("Printed text", "", `'${process.execPath}' fake-agent.js print`);
+    await ev(`(activate(byId[${home}]),termFocus(),true)`);
+    ok("a question of an agent is noticed", await until(`byId[${A}].asking`), await t.screen(A));
+    ok(
+      "the agent is known by its program",
+      await until(`agentRuns(byId[${A}])==="claude"`),
+      await ev(`agentRuns(byId[${A}])`),
+    );
+    ok(
+      "the counter in the title bar says so",
+      await until("+$('#bNeeds b').textContent>=1"),
+      await ev("$('#bNeeds').textContent"),
+    );
+    await key("cmd+shift+y");
+    const entry = name =>
+      `[...document.querySelectorAll('#ny .en')].find(e=>e.querySelector('.l1 b')?.textContent.includes(${J(name)}))`;
+    const answer = (name, label) =>
+      `[...(${entry(name)}?.querySelectorAll('.bt button')||[])].find(b=>b.textContent===${J(label)}&&!b.disabled)`;
+    ok("Cmd+Shift+Y opens the list", await until(`!!(${entry("Login form")})`));
+    ok(
+      "with the question and the exact command",
+      await until(`(${entry("Login form")}).querySelector('pre')?.textContent==="npm run lint"`),
+      await ev(`(${entry("Login form")}).innerText`),
+    );
+    ok(
+      "a program that only prints a question gets no answer button",
+      !(await ev(`!!${answer("Printed text", "Yes")}`)),
+      await ev(`(${entry("Printed text")})?.innerText`),
+    );
+    await until(`!!${answer("Login form", "Yes")}`);
+    await ev(`(${answer("Login form", "Yes")}.click(),true)`);
+    await t.sleep(1000);
+    ok("a click made by a script sends nothing", !keys("Login form").length, keys("Login form"));
+    await click(answer("Login form", "Yes"));
+    ok(
+      "your click on Yes sends the answer",
+      await t.waitFor(async () => keys("Login form").length),
+      keys("Login form"),
+    );
+    ok("exactly '1', to that session only", J(keys("Login form")) === '["1"]' && !keys("Printed text").length, [
+      keys("Login form"),
+      keys("Printed text"),
+    ]);
+    ok("the question is gone", await until(`!byId[${A}].asking`));
+    await ev("(NeedsYou.toggle(),true)");
+    await ev(`(closeTab(byId[${P}]),closeTab(byId[${A}]),activate(byId[${home}]),true)`);
+  });
+
+  // ---- task queue ----
+  await step("task queue", async () => {
+    await claudeIs("fake-claude-queue.js");
+    const record = path.join(t.work, "fake-rec.txt");
+    const got = kind =>
+      read(record)
+        .split("\n")
+        .filter(Boolean)
+        .map(x => JSON.parse(x))
+        .filter(x => x[0] === kind)
+        .map(x => x[1]);
+    await key("cmd+shift+l");
+    ok("Cmd+Shift+L starts a Claude session", await until("tabs.length===2&&active.kind==='claude'"));
+    const id = await ev("active.id");
+    ok("the stand-in is ready", await sees(id, "Ready.", 30000), await t.screen(id));
+    await ev("(queueOpen(active),true)");
+    await until("!!$('#qov textarea')");
+    const add = async text => {
+      await click("$('#qov textarea[aria-label=\"New task\"]')");
+      await type(text);
+      await click(button("#qov", "Add task"));
+    };
+    await add("first task");
+    await add("ask for the tests");
+    await add("after the question");
+    ok("the tasks go out one by one", await t.waitFor(async () => got("task").length >= 2, 90000), got("task"));
+    ok("in order, as written", J(got("task").slice(0, 2)) === J(["first task", "ask for the tests"]), got("task"));
+    ok(
+      "a permission question holds the queue",
+      await until("/asks something/.test($('#qov').innerText)", 30000),
+      await ev("$('#qov').innerText"),
+    );
+    ok("and nothing is typed into it", got("task").length === 2 && !got("menu").length, [got("task"), got("menu")]);
+    await click("$('#qov .ib[title^=\"Close\"]')");
+    await t.sleep(1500);
+    await t.close();
+    await t.start();
+    ok("after the window was closed the session is back", await until(`!!byId[${id}]`));
+    await ev(`(activate(byId[${id}]),queueOpen(active),true)`);
+    ok(
+      "with the task that waits",
+      await until("$('#qov')?.innerText.includes('after the question')"),
+      await ev("$('#qov')?.innerText"),
+    );
+    await click("$('#qov .ib[title^=\"Close\"]')");
+    await ev("(termFocus(),true)");
+    await type("1");
+    ok("you answer the question in the terminal", await sees(id, "The tests passed."), await t.screen(id));
+    await ev("(closeTab(active),true)");
+  });
+
+  // ---- activity ----
+  await step("activity", async () => {
+    await claudeIs("fake-claude.js");
+    // a test window is never the key window, and these views only poll while the window has the focus
+    await ev("(document.hasFocus=()=>true,true)");
+    const folder = path.join(t.root, "setlist-app");
+    fs.mkdirSync(folder);
+    const id = await ev(`(()=>{const x=newTab("claude",{cwd:${J(folder)}});activate(x);termFocus();return x.id})()`);
+    ok("a Claude session has the Activity chip", await until("!$('#cAct').classList.contains('none')"));
+    await key("cmd+shift+a");
+    ok("Cmd+Shift+A opens Activity", await until("!!window.Activity&&!!$('#vb.actt')"), await ev("V.path"));
+    await ev("(Activity.view('log'),true)");
+    ok(
+      "the steps appear while the agent works",
+      await until("document.querySelectorAll('#act .actrows > .actrow').length>3", 30000),
+      await ev("$('#act')?.innerText.slice(0,300)"),
+    );
+    ok("a step that waits for you is marked", await until("!!$('#act .actrow.ask .actask')", 45000));
+    const transcripts = path.join(t.projects, folder.replace(/[^A-Za-z0-9]/g, "-"));
+    fs.writeFileSync(path.join(transcripts, "fake.go"), "");
+    ok(
+      "the rest of the transcript arrives",
+      await until("Activity._state.get(active.id).model.entries.length>=16&&!$('#act .actrow.ask')", 45000),
+      await ev("Activity._state.get(active.id)?.model.entries.length"),
+    );
+    ok(
+      "a token in the output is not shown",
+      await ev("!$('#act').textContent.includes('Zx9Kq2Lm4Np6Rs8Tu0Vw1Xy3Za5Bc7De9Fg')"),
+    );
+    // open the step of the sub-agent, as the button on it does
+    await ev(
+      `(()=>{const r=$('#act .actrow[data-id="toolu_09"]');const b=r&&[...r.querySelectorAll('.actbtn')].find(x=>/sub-agent/.test(x.textContent));if(b)b.click();else{Activity._ui.open.add('toolu_09');Activity.render()}return true})()`,
+    );
+    ok(
+      "a sub-agent's own record is read too",
+      await until("Activity._state.get(active.id).subs.get('a1b2c3d4e5f60718')?.model.entries.length===2"),
+      await ev("[...Activity._state.get(active.id).subs.keys()]"),
+    );
+    await ev(`(closeView(true),closeTab(byId[${id}]),true)`);
+  });
+
+  // ---- keep awake: macOS itself says whether this window asks it not to sleep ----
+  await step("keep awake", async () => {
+    await claudeIs("stream-lines.js", "600000");
+    const pid = () =>
+      cp
+        .spawnSync("/usr/sbin/lsof", ["-t", path.join(t.local, "run", "window.lock")], {
+          encoding: "utf8",
+          windowsHide: true,
+        })
+        .stdout.trim();
+    const asked = () => {
+      const r = cp.spawnSync("/usr/bin/pmset", ["-g", "assertions"], { encoding: "utf8", windowsHide: true });
+      return r.stdout.includes(`pid ${pid()}(`);
+    };
+    ok(
+      "idle: this window does not keep the Mac awake",
+      !asked() && (await ev("$('#cAwake').classList.contains('none')")),
+    );
+    // also on battery, so that the test says the same on a laptop that is not plugged in
+    await ev("(setPrefExt('keepAwake.battery',true),true)");
+    const id = await ev(`(()=>{const x=newTab("claude",{cwd:${J(t.work)}});activate(x);return x.id})()`);
+    ok(
+      "a working agent keeps the Mac awake",
+      await t.waitFor(async () => asked(), 120000),
+      await ev("$('#cAwake').title"),
+    );
+    ok(
+      "the status bar says so, in Mac words",
+      await until("/Mac stays awake/.test($('#cAwake').textContent)"),
+      await ev("$('#cAwake').textContent"),
+    );
+    await ev("(setPrefExt('keepAwake.on',false),true)");
+    ok("switched off, the Mac may sleep again", await t.waitFor(async () => !asked(), 20000));
+    await ev(`(setPrefExt('keepAwake.on',true),closeTab(byId[${id}]),true)`);
+  });
+
+  await step("notifications", async () => {
+    await ev("(run('notify-test'),true)");
+    ok(
+      "a notification of Chilli is in the bell",
+      await until(
+        "$('#pop').textContent.includes('Test notification')||NOTIFS.some(n=>n.text.includes('Test notification'))",
+      ),
+      await ev("JSON.stringify(NOTIFS)"),
+    );
+  });
+}
+
+t.run(main);

@@ -5,7 +5,6 @@
 // The clipboard of the user is not touched.
 "use strict";
 const fs = require("fs"),
-  os = require("os"),
   path = require("path"),
   cp = require("child_process");
 const app = process.argv[2];
@@ -14,12 +13,14 @@ if (process.platform !== "darwin" || !app) {
   process.exit(0);
 }
 
-const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "chilli-macapp-"))),
+// short: the sockets of the profile are below it, and a longer path would put them into the home folder
+const root = fs.realpathSync(fs.mkdtempSync("/tmp/cm-")),
   drive = path.join(root, "drive"),
   work = path.join(root, "work");
 for (const d of [drive, work]) fs.mkdirSync(d);
+// nothing of a Chilli that the test is started from
 const env = {
-  ...process.env,
+  ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("CHILLI_"))),
   CHILLI_PROFILE: "macapp",
   CHILLI_DATA_DIR: path.join(root, "data"),
   CHILLI_TEST_HIDDEN: "1",
