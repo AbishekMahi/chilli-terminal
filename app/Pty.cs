@@ -266,8 +266,7 @@ sealed class Pty : IDisposable
         var start = new Native.STARTUPINFOEX();
         start.StartupInfo.cb = Marshal.SizeOf<Native.STARTUPINFOEX>();
         // "own handles", and none given: the pseudo console is used, also when the output of this program goes somewhere else
-        if (env != null || errorsWrite != null)
-            start.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+        start.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
         int count = errorsWrite == null ? 1 : 2;
         IntPtr size = IntPtr.Zero,
             block = IntPtr.Zero;
