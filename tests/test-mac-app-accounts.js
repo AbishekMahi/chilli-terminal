@@ -130,7 +130,11 @@ async function main() {
   });
 
   await step("how long a session Chilli starts keeps conversations", async () => {
-    ok("a year when the user's settings say nothing", (await t.screen(work)).includes("KEEP=365"), await t.screen(work));
+    ok(
+      "a year when the user's settings say nothing",
+      (await t.screen(work)).includes("KEEP=365"),
+      await t.screen(work),
+    );
     const own = folder("claude-own");
     fs.writeFileSync(path.join(own, "settings.json"), '{"cleanupPeriodDays": 7}');
     const id = await launch({ name: "Own", folder: cwd, kind: "claude", cmd: "", account: own });

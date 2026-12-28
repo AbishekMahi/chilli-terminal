@@ -36,6 +36,8 @@ With one coding agent, any terminal will do. With four, you keep switching betwe
 | **Your phone as a second screen** | Read, answer and send photos from the phone's browser. No app and no Chilli account. |
 | **The same on Windows and Mac** | One program with the same features. The few things macOS does not allow are [listed](docs/BROWSER.md). |
 | **You decide what agents may do** | A switch for each part of agent access, and a sign in the status bar. Answering permission questions is off. |
+| **Work and personal, side by side** | Give a launcher its own account folder, and two Claude Code or Codex accounts run at the same time. |
+| **Your conversations stay** | Claude Code deletes conversations after 30 days. In the sessions Chilli starts, it keeps them for a year. |
 | **Private and free** | No account, no analytics, no tracking. Open source under the MIT license. |
 
 ## Install
@@ -85,7 +87,9 @@ The full list, with every shortcut and setting, is in [docs/FEATURES.md](docs/FE
 - *Activity* shows the builds, tests and other commands of a session with their live output.
 - *Files* lists what the session edited, with added and removed lines, and its pictures.
 - *Local model* starts an agent with a model that runs on your computer, without changing the agent's own settings ([docs/LOCAL-MODELS.md](docs/LOCAL-MODELS.md)). This is new and has been checked with stand-ins, not yet with every model program.
-- The status bar shows how full the context window is and how much of your plan is used. This needs Node.js.
+- The status bar shows how full the context window is and how much of your plan is used. This needs Node.js. For Codex it shows the 5-hour and weekly limits.
+- *Continue after the usage limit*: if you switch it on for a session, Chilli sends your text once the limit is over, after checking the screen.
+- *Copy clean* takes text out of an agent without its indent and trailing spaces, or as one paragraph.
 - If you ask it to, Claude Code can arrange the window and work with other sessions through [`chilli-cli`](docs/CLI.md). Each part has a switch under *Agent access*. Answering permission questions is off.
 
 Claude Code has the deepest support. The support for Codex and OpenCode was built from their public source and has not been checked with the live programs yet.
@@ -93,6 +97,7 @@ Claude Code has the deepest support. The support for Codex and OpenCode was buil
 **Files and git**
 
 - File explorer, search, a viewer for Markdown, code, pictures, PDF and tables, and a small editor.
+- *Ask about lines*: choose lines of a change, write a question, and the agent of that folder gets them with the file and line numbers.
 - Git view: changed files, history with a commit graph, the differences of each commit, the history of one file, and who changed each line. It only reads and runs only in folders you allowed.
 
 **A browser beside every session**
@@ -167,7 +172,7 @@ To show activity, files and usage, Chilli reads Claude Code's session files on y
 Open one session per task with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd>. They appear in the list on the left with their state. Agents that change the same repository get in each other's way, so give each one its own folder, for example a git worktree.
 
 **Do my sessions keep running when I close the terminal window?**
-Yes. They run in a background program, and you find them again with their output when you open Chilli. They do not survive a restart of the computer. Chilli then opens them again in the same folders, and Claude Code continues its conversation.
+Yes. They run in a background program, and you find them again with their output when you open Chilli. They do not survive a restart of the computer. Chilli then opens them again in the same folders, and Claude Code and Codex continue their conversations.
 
 **How do I see which agent is waiting for me?**
 Its dot turns red, "Needs you" in the title bar counts it, and a desktop message appears if Chilli is in the background.
