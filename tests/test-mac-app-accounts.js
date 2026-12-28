@@ -178,6 +178,10 @@ async function main() {
       await ev("$('#claudeKeep')?.textContent"),
     );
     const change = "[...document.querySelectorAll('#claudeKeep button')].find(b=>b.textContent==='Change…')";
+    ok("no number of days is chosen for the user", await ev(`$("#claudeKeep select").value===""&&${change}.disabled`));
+    await ev(
+      `(()=>{const s=$("#claudeKeep select");s.value="365";s.dispatchEvent(new Event("change"));return true})()`,
+    );
     await click(change);
     ok(
       "the exact change is shown first",

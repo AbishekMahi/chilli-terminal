@@ -19,13 +19,18 @@
     note = el("p", "note", "Claude conversations: reading Claude Code's settings…");
     pick = el("select");
     pick.setAttribute("aria-label", "Days to keep Claude conversations");
+    // nothing is chosen for the user: a number here would look like the current setting
+    const none = el("option", "", "Choose…");
+    none.value = "";
+    pick.append(none);
     for (const d of KEEP) {
       const o = el("option", "", d + " days");
       o.value = d;
       pick.append(o);
     }
-    pick.value = "365";
     const go = el("button", "pill", "Change…");
+    go.disabled = true;
+    pick.onchange = () => (go.disabled = !pick.value);
     go.onclick = () => ask("preview", +pick.value);
     const line = el("div", "lh");
     line.append(el("b", "", "Keep Claude conversations for"), pick, go);
