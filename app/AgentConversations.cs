@@ -70,9 +70,11 @@ static class AgentConversations
             // sub-agents, "codex exec" and editors have another source
             if (!IsId(id) || Text(p, "source") != "cli" || !name.Contains(id, StringComparison.OrdinalIgnoreCase))
                 return null;
-            return folder != null && cwd != null && string.Equals(Os.NoEnd(Real(folder)), Os.NoEnd(Real(cwd)), Os.Names) ? id : null;
+            // the file is not trusted: a folder on another computer is never looked at
+            return SafePath.IsLocalDrivePath(folder) && SafePath.IsLocalDrivePath(cwd) && string.Equals(Os.NoEnd(Real(folder)), Os.NoEnd(Real(cwd)), Os.Names) ? id : null;
         }
-        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is JsonException)
+        catch (Exception e)
+            when (e is IOException || e is UnauthorizedAccessException || e is JsonException || e is InvalidOperationException)
         {
             return null;
         }
@@ -105,12 +107,18 @@ static class AgentConversations
         public bool Seen; // Codex was seen running in this tab
     }
 
-    // codex = the Codex processes of the tab now, held = the files they have open. True = what is saved changes.
+    // is the id saved with the tab? While its account folder is away the file cannot be looked at, so the id is kept
+    public static bool Keeps(Tab tab, bool away) => tab.Id != null && (away || tab.File == null || System.IO.File.Exists(tab.File));
+
+    // codex = the Codex processes of the tab now, held = the files they have open, null = not all of them could be listed.
+    // True = what is saved changes.
     public static bool Update(Tab tab, ICollection<int> codex, IEnumerable<string> held, string home, string cwd)
     {
         if (codex.Count == 0)
             return tab.Seen && Drop(tab); // the user ended Codex: the tab is a plain shell again
         tab.Seen = true;
+        if (held == null)
+            return Drop(tab); // cannot tell which is meant: none is taken
         string sessions = Path.Combine(Real(home), "sessions") + Path.DirectorySeparatorChar;
         var found = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (string file in held)
@@ -160,6 +168,13 @@ static class AgentConversations
                 + dir
                 + " is not there, so this session was not started. Chilli never uses another account instead. Make or bring back the folder, then start it again.";
     }
+
+    // why a Mac shell cannot be trusted to set the variable, or null. In another shell "export" may fail and the agent
+    // would start with the usual account.
+    public static string ShellProblem(string shell) =>
+        Path.GetFileName(shell) is "zsh" or "bash" or "fish" or "sh"
+            ? null
+            : "An account folder needs zsh, bash, fish or sh as the shell, so this session was not started. Change the shell in Settings.";
 
     // the line for the shell that selects the account; dir has passed AccountProblem
     public static string AccountLine(string agent, string dir, bool posix, bool fish)

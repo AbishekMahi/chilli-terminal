@@ -132,9 +132,9 @@ partial class MainForm
         return claude + " --session-id " + sid;
     }
 
-    // The settings file given to Claude Code: the status line that reports context use, and which chilli-cli commands need no
-    // question. null = nothing to set.
-    string EnsureClaudeSettings(bool hasCli = true)
+    // The settings file given to Claude Code: the status line that reports context use, which chilli-cli commands need no
+    // question, and how long conversations are kept when the user's own settings say nothing. null = nothing to set.
+    string EnsureClaudeSettings(int id, bool hasCli = true)
     {
         try
         {
@@ -142,16 +142,20 @@ partial class MainForm
             // a full path: Claude Code would look for a bare "node" in the project folder too
             string node = File.Exists(script) ? ProgPath.Find(Os.Mac ? "node" : "node.exe") : null;
             var allow = hasCli && AgentHint.PathFixed(Environment.GetEnvironmentVariable("PATH"), Os.Mac) ? AgentHint.Allow : new string[0];
-            if (node == null && allow.Length == 0)
+            bool keep = !ClaudeKeep.UserDecides(ClaudeFolderOf(id));
+            if (node == null && allow.Length == 0 && !keep)
                 return null;
             var settings = new Dictionary<string, object> { ["permissions"] = new { allow } };
+            if (keep)
+                settings["cleanupPeriodDays"] = ClaudeKeep.ChilliDays;
             if (node != null)
                 settings["statusLine"] = new
                 {
                     type = "command",
                     command = Os.Mac ? Os.ShQuote(node) + " " + Os.ShQuote(script) : "\"" + node + "\" \"" + script + "\"",
                 };
-            string file = Path.Combine(CfgDir, "claude-settings.json");
+            // two names: a running session reads its file again when it changes
+            string file = Path.Combine(CfgDir, keep ? "claude-settings.json" : "claude-settings-own.json");
             File.WriteAllText(file, JsonSerializer.Serialize(settings), new UTF8Encoding(false));
             return file;
         }

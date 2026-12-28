@@ -67,7 +67,10 @@ partial class MainForm
                     };
         }
         var account = AccountOf(id);
-        string problem = account == null ? null : AgentConversations.AccountProblem(account.Agent, account.Dir);
+        string problem =
+            account == null ? null
+            : AgentConversations.AccountProblem(account.Agent, account.Dir)
+                ?? (Os.Mac ? AgentConversations.ShellProblem(ResolveShell()) : null);
         if (problem == null)
             return true;
         Enqueue('E', id, JsonSerializer.Serialize(new { code = -1, error = problem }));
@@ -84,14 +87,33 @@ partial class MainForm
     string ProjectsOf(int id)
     {
         var a = AccountOf(id);
-        return a?.Agent == "claude" ? Path.Combine(a.Dir, "projects") : ProjectsRoot;
+        return a?.Agent == "claude" ? Path.Combine(FolderOf(a), "projects") : ProjectsRoot;
+    }
+
+    // the account folder as it may be touched: stored text that is no local folder leads nowhere, never to the usual account
+    static string FolderOf(Account a) => SafePath.IsLocalDrivePath(a.Dir) ? a.Dir : Path.Combine(Profile.LocalDir, "no-account");
+
+    bool AccountAway(int id)
+    {
+        var a = AccountOf(id);
+        return a != null && (!SafePath.IsLocalDrivePath(a.Dir) || !Directory.Exists(a.Dir));
+    }
+
+    // the folder whose settings.json Claude Code reads for this tab
+    string ClaudeFolderOf(int id)
+    {
+        var a = AccountOf(id);
+        if (a?.Agent == "claude")
+            return FolderOf(a);
+        string own = Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR");
+        return !string.IsNullOrEmpty(own) && SafePath.IsLocalDrivePath(own) ? own : Path.Combine(Home, ".claude");
     }
 
     string CodexHomeOf(int id)
     {
         var a = AccountOf(id);
         if (a?.Agent == "codex")
-            return a.Dir;
+            return FolderOf(a);
         string own = Environment.GetEnvironmentVariable("CODEX_HOME");
         return !string.IsNullOrEmpty(own) && SafePath.IsLocalDrivePath(own) ? own : Path.Combine(Home, ".codex");
     }
@@ -112,7 +134,7 @@ partial class MainForm
         foreach (var session in sessPid)
         {
             int id = session.Key;
-            if (localIds.Contains(id) || !all.Exists(p => p.Id == session.Value))
+            if (localIds.Contains(id) || AccountAway(id) || !all.Exists(p => p.Id == session.Value))
                 continue; // a shell that is gone says nothing about what ran in it
             var tree = new HashSet<int>(MemInfo.Tree(session.Value, all));
             var codex = all.Where(p => tree.Contains(p.Id) && AgentConversations.IsCodex(p.Name)).Select(p => p.Id).ToList();
@@ -151,6 +173,7 @@ partial class MainForm
     void TabAgentMark(int id, string kind, string cwd, Dictionary<string, object> saved)
     {
         var account = AccountOf(id);
+        bool away = AccountAway(id);
         if (account != null)
         {
             saved["account"] = account.Dir;
@@ -159,12 +182,7 @@ partial class MainForm
         lock (codexTabs)
         {
             tabCwds[id] = cwd ?? "";
-            if (
-                kind == "shell"
-                && codexTabs.TryGetValue(id, out var tab)
-                && tab.Id != null
-                && (tab.File == null || File.Exists(tab.File))
-            )
+            if (kind == "shell" && codexTabs.TryGetValue(id, out var tab) && AgentConversations.Keeps(tab, away))
                 saved["codex"] = tab.Id;
         }
     }
@@ -180,26 +198,18 @@ partial class MainForm
         Task.Run(() =>
         {
             string problem = op == "apply" ? ClaudeKeep.Apply(ClaudeSettingsFile, days, stamp) : null;
-            ClaudeKeep.Plan plan = null;
-            try
-            {
-                plan = ClaudeKeep.Make(ClaudeKeep.Read(ClaudeSettingsFile), days);
-            }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
-            {
-                problem ??= "settings.json could not be read.";
-            }
+            var plan = ClaudeKeep.For(ClaudeSettingsFile, days);
             PostLater(
                 new
                 {
                     t = "claudeKeep",
                     op,
                     days,
-                    problem = problem ?? plan?.Problem,
-                    value = plan?.Value,
-                    before = plan?.Before,
-                    after = plan?.After,
-                    stamp = plan?.Stamp,
+                    problem = problem ?? plan.Problem,
+                    value = plan.Value,
+                    before = plan.Before,
+                    after = plan.After,
+                    stamp = plan.Stamp,
                     file = ClaudeSettingsFile,
                 }
             );

@@ -179,16 +179,23 @@ API int chilli_procs(struct chilli_p *out, int cap)
     return n;
 }
 
-// The .jsonl files this process has open, one path per line; the bytes written, 0 = none or the process cannot be read.
+// The .jsonl files this process has open, one path per line; the bytes written, 0 = none or the process cannot be read,
+// -1 = there are more than fit, so the list would not be whole. A path with a line break is left out.
 API int chilli_open_records(int pid, char *out, int cap)
 {
     int bytes = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, NULL, 0), used = 0;
     if (bytes <= 0)
         return 0;
-    struct proc_fdinfo *fds = malloc(bytes);
+    int size = bytes + 64 * (int)sizeof(struct proc_fdinfo); // room for files opened in between
+    struct proc_fdinfo *fds = malloc(size);
     if (!fds)
         return 0;
-    bytes = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, fds, bytes);
+    bytes = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, fds, size);
+    if (bytes >= size)
+    {
+        free(fds);
+        return -1;
+    }
     for (int i = 0; i < bytes / (int)sizeof *fds; i++)
     {
         struct vnode_fdinfowithpath v;
@@ -197,8 +204,13 @@ API int chilli_open_records(int pid, char *out, int cap)
             continue;
         const char *path = v.pvip.vip_path;
         int len = (int)strnlen(path, sizeof v.pvip.vip_path);
-        if (len < 6 || strcmp(path + len - 6, ".jsonl") || used + len + 1 > cap)
+        if (len < 6 || strcmp(path + len - 6, ".jsonl") || memchr(path, '\n', len))
             continue;
+        if (used + len + 1 > cap)
+        {
+            free(fds);
+            return -1;
+        }
         memcpy(out + used, path, len);
         used += len;
         out[used++] = '\n';

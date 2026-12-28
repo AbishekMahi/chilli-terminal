@@ -25,6 +25,9 @@ const dir = process.env.CLAUDE_CONFIG_DIR;
 const root = dir ? path.join(dir, "projects") : process.env.CHILLI_CLAUDE_PROJECTS;
 const folder = path.join(root, process.cwd().replace(/[^A-Za-z0-9]/g, "-"));
 fs.mkdirSync(folder, { recursive: true });
+const given = a.indexOf("--settings");
+const keep = given >= 0 ? JSON.parse(fs.readFileSync(a[given + 1], "utf8")).cleanupPeriodDays : undefined;
+console.log("KEEP=" + (keep || "-"));
 fs.appendFileSync(path.join(folder, sid + ".jsonl"), '{"type":"user","message":{"role":"user","content":"hi"}}\\n');
 console.log("FAKECLAUDE account=" + (dir ? path.basename(dir) : "-") + " " + (back >= 0 ? "resumed " : "new ") + sid);
 setInterval(() => {}, 1 << 30);
@@ -126,6 +129,33 @@ async function main() {
     ok("and nothing is started with another account", !(await t.screen(none)).includes("FAKECLAUDE"));
   });
 
+  await step("how long a session Chilli starts keeps conversations", async () => {
+    ok("a year when the user's settings say nothing", (await t.screen(work)).includes("KEEP=365"), await t.screen(work));
+    const own = folder("claude-own");
+    fs.writeFileSync(path.join(own, "settings.json"), '{"cleanupPeriodDays": 7}');
+    const id = await launch({ name: "Own", folder: cwd, kind: "claude", cmd: "", account: own });
+    ok("the user's own number counts", await sees(id, "KEEP=-"), await t.screen(id));
+  });
+
+  await step("an account is never swapped for the usual one", async () => {
+    const before = await ev("tabs.length");
+    ok(
+      "a launcher whose command is not claude or codex is refused",
+      (await launch({ name: "Other", folder: cwd, kind: "command", cmd: "env codex", account: codexWork })) === 0 &&
+        (await ev("tabs.length")) === before,
+    );
+    const config = path.join(t.roaming, "config.json"),
+      text = read(config);
+    fs.writeFileSync(config, J({ ...JSON.parse(text), shell: "/bin/tcsh" }));
+    ok("the other shell is set", await until("CFG.shell==='/bin/tcsh'"));
+    const id = await launch({ name: "Tcsh", folder: cwd, kind: "claude", cmd: "", account: claudeWork });
+    ok("an account in a shell that may not set it is refused", await sees(id, "needs zsh, bash, fish or sh"));
+    ok("and no claude starts", !(await t.screen(id)).includes("FAKECLAUDE"));
+    await ev(`(closeTab(byId[${id}]),true)`);
+    fs.writeFileSync(config, text);
+    await until("CFG.shell!=='/bin/tcsh'");
+  });
+
   await step("codex", async () => {
     codex = await launch({ name: "Codex work", folder: cwd, kind: "command", cmd: "codex", account: codexWork });
     ok("codex gets its account folder", await sees(codex, "FAKECODEX account=codex-work new"), await t.screen(codex));
@@ -174,7 +204,7 @@ async function main() {
     await ev("(openSettings('launch'),true)");
     ok(
       "the value is shown",
-      await until("$('#claudeKeep .note')?.textContent.includes('30 days (the default)')"),
+      await until("$('#claudeKeep .note')?.textContent.includes('keep conversations for 365 days')"),
       await ev("$('#claudeKeep')?.textContent"),
     );
     const change = "[...document.querySelectorAll('#claudeKeep button')].find(b=>b.textContent==='Change…')";

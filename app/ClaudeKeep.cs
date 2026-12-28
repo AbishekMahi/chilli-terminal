@@ -12,7 +12,8 @@ static class ClaudeKeep
 {
     const string Key = "cleanupPeriodDays";
     public const int Default = 30,
-        MaxDays = 36500;
+        MaxDays = 36500,
+        ChilliDays = 365; // what sessions Chilli starts are given when the user has set nothing
     const int MaxBytes = 1024 * 1024;
 
     public sealed class Plan
@@ -99,34 +100,63 @@ static class ClaudeKeep
 
     static string StampOf(byte[] content) => content == null ? "none" : Convert.ToHexString(SHA256.HashData(content));
 
-    public static byte[] Read(string file) => File.Exists(file) ? File.ReadAllBytes(file) : null;
+    // the plan for the file as it is on disk
+    public static Plan For(string file, int days)
+    {
+        try
+        {
+            var info = new FileInfo(file);
+            if (info.LinkTarget != null)
+            {
+                info = info.ResolveLinkTarget(true) as FileInfo;
+                if (info == null || !info.Exists)
+                    return Refuse(new Plan(), "settings.json is a link to a file that is not there, so Chilli leaves it alone.");
+            }
+            if (info.Exists && info.Length > MaxBytes)
+                return Refuse(new Plan(), "settings.json is too large to change here.");
+            return Make(info.Exists ? File.ReadAllBytes(info.FullName) : null, days);
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        {
+            return Refuse(new Plan(), "settings.json could not be read.");
+        }
+    }
 
-    // Writes the plan the user saw. Null = done, else why not. A backup of the old file is left beside it.
+    // Does the user's own settings.json in this folder decide? Also true when that cannot be told: a number of ours must never
+    // stand in for theirs (Claude Code itself deletes nothing while it cannot read a settings file).
+    public static bool UserDecides(string folder)
+    {
+        var plan = For(Path.Combine(folder, "settings.json"), ChilliDays);
+        return plan.Problem != null || plan.Value != null;
+    }
+
+    // Writes the plan the user saw. Null = done, else why not. The file as it was before the first change is kept beside it.
     public static string Apply(string file, int days, string stamp)
     {
         try
         {
-            var link = new FileInfo(file).ResolveLinkTarget(true); // a settings file that is a link stays one
-            string target = link?.FullName ?? file;
-            byte[] now = Read(target);
-            var plan = Make(now, days);
+            var plan = For(file, days);
             if (plan.Problem != null)
                 return plan.Problem;
             if (plan.Stamp != stamp)
                 return "settings.json changed in the meantime. Look at the change again.";
+            // a settings file that is a link stays one
+            string target = new FileInfo(file).LinkTarget == null ? file : new FileInfo(file).ResolveLinkTarget(true).FullName;
+            bool there = File.Exists(target);
             Directory.CreateDirectory(Path.GetDirectoryName(target));
-            string tmp = target + ".chilli-tmp";
+            string tmp = target + ".chilli-tmp",
+                backup = target + ".chilli-backup";
             File.Delete(tmp);
             var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
             if (!OperatingSystem.IsWindows())
-                options.UnixCreateMode = now == null ? UnixFileMode.UserRead | UnixFileMode.UserWrite : File.GetUnixFileMode(target);
+                options.UnixCreateMode = there ? File.GetUnixFileMode(target) : UnixFileMode.UserRead | UnixFileMode.UserWrite;
             using (var s = new FileStream(tmp, options))
             {
                 s.Write(plan.Bytes);
                 s.Flush(true);
             }
-            if (now != null)
-                File.Copy(target, target + ".chilli-backup", true);
+            if (there && !File.Exists(backup) && new FileInfo(backup).LinkTarget == null)
+                File.Copy(target, backup);
             File.Move(tmp, target, true);
             return null;
         }

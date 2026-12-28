@@ -26,6 +26,30 @@ static class MacTests
         }
     }
 
+    // the conversation files a process has open, as app-mac/native/chillipty.c lists them
+    static void Records(Action<string, Func<bool>> T, string tmp)
+    {
+        string dir = Directory.CreateDirectory(Path.Combine(tmp, "records")).FullName,
+            plain = Path.Combine(dir, "a.jsonl"),
+            broken = Path.Combine(dir, "a\nb.jsonl");
+        var open = new System.Collections.Generic.List<FileStream> { File.Create(plain), File.Create(broken) };
+        try
+        {
+            var seen = MacNative.OpenRecords(Environment.ProcessId);
+            T("open files: a record this process holds", () => seen != null && seen.Contains(plain));
+            T("open files: a path with a line break is left out", () => seen.All(p => p != broken && !p.EndsWith("/a") && p != "b.jsonl"));
+            string padding = new string('x', 200);
+            for (int i = 0; i < 400; i++)
+                open.Add(File.Create(Path.Combine(dir, padding + i + ".jsonl")));
+            T("open files: more than can be listed, cannot tell", () => MacNative.OpenRecords(Environment.ProcessId) == null);
+        }
+        finally
+        {
+            foreach (var f in open)
+                f.Dispose();
+        }
+    }
+
     public static void Run(Action<string, Func<bool>> T)
     {
         string tmp = GitTrust.Final(Directory.CreateTempSubdirectory("chilli-mac").FullName, out _);
@@ -38,6 +62,7 @@ static class MacTests
             Watch(T, tmp);
             Trust(T, tmp);
             Seal(T, tmp);
+            Records(T, tmp);
         }
         finally
         {

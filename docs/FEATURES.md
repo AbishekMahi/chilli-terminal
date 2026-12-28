@@ -424,13 +424,15 @@ How to use:
 
 ### How long Claude conversations are kept
 
-Claude Code deletes old conversations, after 30 days unless its settings say otherwise. See the value and change it.
+Claude sessions that Chilli starts keep conversations for a year. Claude Code on its own deletes them after 30 days.
 
 How to use:
 
-1. Settings > Launchers, at the bottom: pick the days and press Change…
-2. The exact change is shown first. Only that one setting of Claude Code is written, and a copy of the file is kept beside it.
-3. Claude Code decides whether it follows it. Account folders have their own setting.
+1. A number in your own Claude Code settings always counts instead of the year.
+2. A claude you type yourself in a shell, or start outside Chilli, follows its own setting and can delete all old conversations, also those of Chilli sessions.
+3. To change that too: Settings > Launchers, at the bottom, pick the days and press Change…
+4. The exact change is shown first. Only that one setting of Claude Code is written. A copy of the file as it was before the first change is kept beside it.
+5. Account folders have their own settings. Settings in a project folder do not change the year of a Chilli session.
 
 **Where:** Settings > Launchers  
 **Help link:** `help:claude-keep`

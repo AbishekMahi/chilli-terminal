@@ -261,10 +261,12 @@ Where: Status bar; Settings > Keep awake
 Setting: keepAwake.on, keepAwake.battery
 
 === claude-keep | How long Claude conversations are kept | Claude
-Claude Code deletes old conversations, after 30 days unless its settings say otherwise. See the value and change it.
-- Settings > Launchers, at the bottom: pick the days and press Change…
-- The exact change is shown first. Only that one setting of Claude Code is written, and a copy of the file is kept beside it.
-- Claude Code decides whether it follows it. Account folders have their own setting.
+Claude sessions that Chilli starts keep conversations for a year. Claude Code on its own deletes them after 30 days.
+- A number in your own Claude Code settings always counts instead of the year.
+- A claude you type yourself in a shell, or start outside Chilli, follows its own setting and can delete all old conversations, also those of Chilli sessions.
+- To change that too: Settings > Launchers, at the bottom, pick the days and press Change…
+- The exact change is shown first. Only that one setting of Claude Code is written. A copy of the file as it was before the first change is kept beside it.
+- Account folders have their own settings. Settings in a project folder do not change the year of a Chilli session.
 Where: Settings > Launchers
 
 === task-queue | Task queue | Claude

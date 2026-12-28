@@ -40,13 +40,15 @@
   };
   function show(o) {
     if (!note || !note.isConnected) return;
-    const days = o.value === null || o.value === undefined ? "30 days (the default)" : cleanText(o.value, 20) + " days";
+    const set = o.value !== null && o.value !== undefined;
     note.textContent =
       o.problem && o.before === undefined
         ? o.problem
-        : "Claude Code deletes conversations older than " +
-          days +
-          ". It reads this from its own settings and decides whether it follows it; other account folders have their own.";
+        : set
+          ? "Your Claude Code settings say " +
+            cleanText(o.value, 20) +
+            " days. Claude Code deletes older conversations. Other account folders have their own settings."
+          : "Claude sessions that Chilli starts keep conversations for 365 days. A claude you type yourself, or start outside Chilli, deletes all conversations older than 30 days unless its settings say otherwise. Change… writes your number into those settings.";
   }
   function askChange(o) {
     if (o.problem) return toast(o.problem, "err");
@@ -63,7 +65,7 @@
           "",
           "Only this line changes in " +
             cleanText(o.file, 300) +
-            (o.before ? ". A copy of the file as it is now is kept beside it." : "."),
+            (o.before ? ". A copy of the file as it was before Chilli first changed it is kept beside it." : "."),
         ),
         change,
       ],

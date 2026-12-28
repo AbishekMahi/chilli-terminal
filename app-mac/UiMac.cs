@@ -1119,7 +1119,7 @@ Object.defineProperty(window,'__chilliIn',{value:d=>{for(const f of list.slice()
         claude = WithSessionId(claude, out sid);
         if (claude.IndexOf("--settings", StringComparison.Ordinal) < 0)
         {
-            string sf = EnsureClaudeSettings();
+            string sf = EnsureClaudeSettings(envId);
             if (sf != null)
                 claude += " --settings " + Os.ShQuote(sf);
         }

@@ -102,18 +102,44 @@ static class AccountTests
             T(ClaudeKeep.Make(new byte[] { (byte)'{', (byte)'"', 0xFF, (byte)'"', (byte)':', (byte)'1', (byte)'}' }, 90).Problem != null, "keep: not UTF-8 is refused");
             T(Edit("{}", 0) == null && Edit("{}", -1) == null && Edit("{}", 1000000) == null, "keep: days out of range");
 
+            var away = new AgentConversations.Tab { Id = A, File = Path.Combine(top, "gone", "x.jsonl") };
+            T(AgentConversations.Keeps(away, true) && !AgentConversations.Keeps(away, false), "codex: the id is kept while the account is away");
+            T(AgentConversations.Update(tab, one, new[] { a }, home, work) && AgentConversations.Update(tab, one, null, home, work) && tab.Id == null, "codex: files that cannot all be listed, none is taken");
+            string far = Os.Mac ? "/net/host/folder" : "\\\\host\\folder";
+            T(AgentConversations.IdOf(File_(B, far, "cli", "rollout-2026-12-28T10-00-05-" + B + ".jsonl"), far) == null, "codex: a folder on another computer is refused");
+            T(new[] { "/bin/zsh", "/bin/bash", "/opt/homebrew/bin/fish", "/bin/sh" }.All(x => AgentConversations.ShellProblem(x) == null), "account: the shells that can set it");
+            T(new[] { "/bin/tcsh", "/bin/csh", "/usr/local/bin/nu", "/usr/local/bin/pwsh" }.All(x => AgentConversations.ShellProblem(x) != null), "account: any other shell is refused");
+
+            string fresh = Path.Combine(top, "fresh", ".claude", "settings.json");
+            T(!ClaudeKeep.UserDecides(Path.GetDirectoryName(fresh)), "keep: nothing set, Chilli's year counts");
+            var first = ClaudeKeep.For(fresh, 365);
+            T(first.Problem == null && ClaudeKeep.Apply(fresh, 365, first.Stamp) == null && File.ReadAllText(fresh).Contains("365"), "keep: a folder and file that are not there yet");
+            T(ClaudeKeep.UserDecides(Path.GetDirectoryName(fresh)), "keep: the user's number counts");
+            T(!File.Exists(fresh + ".chilli-backup"), "keep: nothing to back up");
+            T(ClaudeKeep.Apply(fresh, 90, ClaudeKeep.For(fresh, 90).Stamp) == null && ClaudeKeep.Apply(fresh, 30, ClaudeKeep.For(fresh, 30).Stamp) == null && File.ReadAllText(fresh + ".chilli-backup").Contains("365"), "keep: the first copy stays");
+            File.WriteAllText(fresh, "{\"model\":\"x\"}");
+            T(!ClaudeKeep.UserDecides(Path.GetDirectoryName(fresh)), "keep: a file without the key");
+            File.WriteAllText(fresh, "{ broken");
+            T(ClaudeKeep.UserDecides(Path.GetDirectoryName(fresh)), "keep: unsure, ours is left out");
+            File.WriteAllText(fresh, new string(' ', 2 * 1024 * 1024));
+            T(ClaudeKeep.For(fresh, 90).Problem != null, "keep: too large");
+            File.Delete(fresh);
+            File.CreateSymbolicLink(fresh, Path.Combine(top, "nowhere.json"));
+            var dangling = ClaudeKeep.For(fresh, 90);
+            T(dangling.Problem != null && ClaudeKeep.Apply(fresh, 90, "none") != null && new FileInfo(fresh).LinkTarget != null && !File.Exists(Path.Combine(top, "nowhere.json")), "keep: a link to nothing is not replaced");
+
             string settings = Path.Combine(top, "claude", "settings.json");
             Directory.CreateDirectory(Path.GetDirectoryName(settings));
             File.WriteAllText(settings, "{\"model\":\"x\"}");
-            var plan = ClaudeKeep.Make(ClaudeKeep.Read(settings), 365);
+            var plan = ClaudeKeep.For(settings, 365);
             T(plan.Before == "" && plan.After == "\"cleanupPeriodDays\": 365" && plan.Value == null, "keep: the change is shown");
             File.WriteAllText(settings, "{\"model\":\"y\"}");
             T(ClaudeKeep.Apply(settings, 365, plan.Stamp) != null && File.ReadAllText(settings) == "{\"model\":\"y\"}", "keep: changed in between, not written");
-            plan = ClaudeKeep.Make(ClaudeKeep.Read(settings), 365);
+            plan = ClaudeKeep.For(settings, 365);
             T(ClaudeKeep.Apply(settings, 365, plan.Stamp) == null && File.ReadAllText(settings) == "{\"cleanupPeriodDays\": 365,\"model\":\"y\"}", "keep: written");
             T(File.ReadAllText(settings + ".chilli-backup") == "{\"model\":\"y\"}" && !File.Exists(settings + ".chilli-tmp"), "keep: a backup, no leftover");
             File.WriteAllText(settings, "{ broken");
-            T(ClaudeKeep.Apply(settings, 90, ClaudeKeep.Make(ClaudeKeep.Read(settings), 90).Stamp) != null && File.ReadAllText(settings) == "{ broken", "keep: a broken file is left alone");
+            T(ClaudeKeep.Apply(settings, 90, ClaudeKeep.For(settings, 90).Stamp) != null && File.ReadAllText(settings) == "{ broken", "keep: a broken file is left alone");
         }
         finally
         {

@@ -75,7 +75,7 @@ partial class MainForm
         claude = WithSessionId(claude, out sid);
         if (claude.IndexOf("--settings", StringComparison.Ordinal) < 0)
         {
-            string file = EnsureClaudeSettings(powerShell); // only PowerShell sessions get chilli-cli into their PATH
+            string file = EnsureClaudeSettings(id, powerShell); // only PowerShell sessions get chilli-cli into their PATH
             if (file != null)
                 claude += " --settings \"" + file + "\"";
         }

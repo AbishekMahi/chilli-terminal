@@ -146,7 +146,14 @@
     const cwd = (l.folder || "").trim() || "";
     const name = (l.name || "").trim();
     const accountFor = accountAgent(l),
-      account = accountFor ? (l.account || "").trim() : "";
+      account = (l.account || "").trim();
+    if (account && !accountFor) {
+      // never the usual account instead
+      toast(
+        "Launcher not started: it has an account folder, but it does not start claude or codex. Change the command, or empty Account folder.",
+      );
+      return null;
+    }
     if (account && !/^(~[\\/])?/.exec(account)[0] && !isLocalDrivePath(account)) {
       toast("Launcher not started: the account folder must be a full folder path on this computer");
       return null;
@@ -406,7 +413,8 @@
     accHint.style.cssText = hint.style.cssText;
     const syncAccount = () => {
       const who = accountAgent(l);
-      acc.style.display = accHint.style.display = who ? "" : "none";
+      // also shown when the command no longer fits, so the folder can be emptied
+      acc.style.display = accHint.style.display = who || (l.account || "").trim() ? "" : "none";
       acc.lastChild.placeholder = osT(who === "codex" ? "e.g. ~\\.codex-work" : "e.g. ~\\.claude-work");
     };
     const sync = () => {

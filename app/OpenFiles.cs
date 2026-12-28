@@ -14,7 +14,15 @@ static class OpenFiles
 #if MAC
     public static List<string> Held(ICollection<int> pids, string folder)
     {
-        return pids.SelectMany(MacNative.OpenRecords).Distinct().ToList();
+        var held = new HashSet<string>();
+        foreach (int pid in pids)
+        {
+            var records = MacNative.OpenRecords(pid);
+            if (records == null)
+                return null; // too many to list
+            held.UnionWith(records);
+        }
+        return held.ToList();
     }
 #else
     const int MaxAsked = 40,

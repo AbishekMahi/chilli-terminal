@@ -60,8 +60,7 @@ partial class MainForm
         LocalMark(id, tab, saved);
         string sid = SidOf(id);
         // an account folder that is away for now keeps the id for when it is back
-        var account = AccountOf(id);
-        bool away = account != null && !Directory.Exists(account.Dir);
+        bool away = AccountAway(id);
         if (kind == "claude" && sid != null && (away || File.Exists(Path.Combine(ProjectDir(id, cwd), sid + ".jsonl"))))
             saved["sid"] = sid;
         TabAgentMark(id, kind, cwd, saved);
