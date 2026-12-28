@@ -77,6 +77,7 @@ const X = (op, a) => C.exec(op, a || {}, ctx);
     ["font.size", 99],
     ["font.size", "15"],
     ["font.size", NaN],
+    ["prompt.style", "fancy"],
     ["theme", "nope"],
     ["accent", "red;x"],
     ["accent", "url(x)"],
@@ -94,6 +95,12 @@ const X = (op, a) => C.exec(op, a || {}, ctx);
   T(
     "null goes back to the default",
     (r => r.ok && r.data.value === 14)(await X("set", { key: "font.size", value: null })),
+  );
+  T(
+    "the prompt style can be chosen",
+    (r => r.ok && r.data.was === "off" && r.data.value === "arrows")(
+      await X("set", { key: "prompt.style", value: "arrows" }),
+    ),
   );
   const A = (await X("actions")).data.actions.map(a => a.name);
   for (const n of [

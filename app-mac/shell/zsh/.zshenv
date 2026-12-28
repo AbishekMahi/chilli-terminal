@@ -25,4 +25,11 @@ if [[ -o interactive ]]; then
   }
   typeset -ga precmd_functions
   precmd_functions+=(_chilli_cwd _chilli_first)
+  # a prompt style chosen in Settings (../prompt.zsh)
+  if [[ -n "$CHILLI_PROMPT" ]]; then
+    typeset -g _chilli_style_name=$CHILLI_PROMPT
+    builtin source ${${(%):-%x}:h:h}/prompt.zsh
+    precmd_functions+=(_chilli_styled)
+  fi
+  unset CHILLI_PROMPT
 fi

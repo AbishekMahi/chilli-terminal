@@ -650,11 +650,17 @@ sealed partial class SessionDaemon
                 + sid;
         }
 #if MAC
-        return MacShell.Command(MacShell.Find(CfgValue("shell")), claude);
+        string style = PromptStyle.Chosen(CfgValue("prompt.style"));
+        var env =
+            style == PromptStyle.Off ? null : new System.Collections.Generic.Dictionary<string, string> { [PromptStyle.Variable] = style };
+        return MacShell.Command(MacShell.Find(CfgValue("shell")), claude, env);
 #else
         string shell = WinShell.Find(CfgValue("shell"));
         if (WinShell.IsPowerShell(shell))
-            return WinShell.PowerShell(shell, WinShell.PromptHook + (claude != null ? "; " + AgentStart.GuardPs(claude) : ""));
+        {
+            string script = WinShell.PromptHook + PromptStyle.PowerShell(PromptStyle.Chosen(CfgValue("prompt.style")));
+            return WinShell.PowerShell(shell, script + (claude != null ? "; " + AgentStart.GuardPs(claude) : ""));
+        }
         string start = "\"" + shell + "\"";
         if (claude == null)
             return start;

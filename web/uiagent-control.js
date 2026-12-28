@@ -74,6 +74,12 @@
         pick(() => ["webgl", "dom"]),
         "webgl",
       ),
+      P(
+        "prompt.style",
+        "Prompt style (new shells)",
+        pick(() => ["off", "clean", "arrows", "twolines"]),
+        "off",
+      ),
       P("copyOnSelect", "Copy on select", yes, false),
       P("closeOnExit", "Close a session when its program ends", yes, true),
       {

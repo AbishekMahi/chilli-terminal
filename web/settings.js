@@ -151,8 +151,15 @@
     return p && typeof p === "object" && !Array.isArray(p) ? p : {};
   };
   const savePrefs = p => store.set("prefs", p);
+  // the program starts the shells, so it is told the prompt style chosen here ("" = what config.json says)
+  let sentPrompt = null;
+  function sendPrompt() {
+    const v = (prefs().prompt || {}).style || "";
+    if (v !== sentPrompt) J({ t: "promptStyle", v: (sentPrompt = v) });
+  }
   window.prefMerge = function (c) {
     BASE = c;
+    sendPrompt();
     return merge(c, prefs());
   };
   window.prefTheme = function (t) {
@@ -171,6 +178,7 @@
     if (val === null || val === undefined) delete o[k[k.length - 1]];
     else o[k[k.length - 1]] = val;
     savePrefs(p);
+    sendPrompt();
     reapply();
   }
   window.setPrefExt = setPref;
@@ -549,6 +557,22 @@
             ],
             CFG.engine && CFG.engine.renderer === "dom" ? "dom" : "webgl",
             v => setPref("engine.renderer", v),
+          ),
+        ),
+      );
+      b.append(
+        row(
+          "Prompt style",
+          "For new shells: folder, git branch and last result. A prompt you set up yourself stays as it is",
+          select(
+            [
+              ["off", "Off (default)"],
+              ["clean", "Clean"],
+              ["arrows", "Arrows"],
+              ["twolines", "Two lines"],
+            ],
+            (CFG.prompt && CFG.prompt.style) || "off",
+            v => setPref("prompt.style", v),
           ),
         ),
       );

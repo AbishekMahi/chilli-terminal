@@ -206,7 +206,8 @@
         const l = b.getLine(i);
         if (l) s = l.translateToString(true) || s;
       }
-      if (!(Os.mac ? /[>$#%❯➜]\s*$/ : /[>$#]\s*$/).test(s)) return;
+      // ›, \ue0b0 and "╰─ ❯": the prompt styles of Chilli
+      if (!(Os.mac ? /[>$#%❯➜›\ue0b0]\s*$/ : /(?:[>$#›\ue0b0]|╰─\u00a0❯)\s*$/).test(s)) return;
       clearInterval(iv);
       setTimeout(() => {
         if (window.uiOwnerData) uiOwnerData(t, cmd); // counts as unsent text of the user: no agent may press Enter on it

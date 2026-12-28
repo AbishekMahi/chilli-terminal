@@ -1068,6 +1068,9 @@ Object.defineProperty(window,'__chilliIn',{value:d=>{for(const f of list.slice()
     Dictionary<string, string> SessionVars(int id)
     {
         var d = new Dictionary<string, string>();
+        string style = PromptStyle.Chosen(CfgStr("prompt.style", null));
+        if (style != PromptStyle.Off)
+            d[PromptStyle.Variable] = style;
         if (id > 0)
         {
             d["CHILLI_SESSION_ID"] = SessionEnv.Id(id);

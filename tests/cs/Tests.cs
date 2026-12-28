@@ -171,6 +171,7 @@ static class Tests
         G("CodexUsageTests", () => CodexUsageTests.Run(T));
         G("UiCliTests", () => UiCliTests.Run(dir, T));
         G("GitSafeTests", () => GitSafeTests.Run(T));
+        G("PromptTests", () => PromptTests.Run(T));
 #if MAC
         G("MacTests", () => MacTests.Run(T));
         G("MacUpdateTests", () => MacUpdateTests.Run(T));

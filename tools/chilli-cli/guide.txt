@@ -805,6 +805,16 @@ Where: Settings > Appearance
 In the command palette: Theme: *
 Setting: theme, themes, accent
 
+=== prompt-style | Prompt styles | Terminal
+A nicer shell prompt with nothing to set up: Clean (folder and branch), Arrows (coloured segments with the last result) or Two lines (also the Node version and the time).
+- Settings > Terminal > Prompt style, or chilli-cli ui set prompt.style twolines, or "prompt": {"style": "clean"} in config.json. Off is the default.
+- It counts for new shells: zsh and bash on a Mac, PowerShell on Windows. fish and cmd keep their own prompt.
+- A prompt you set up yourself (a theme, Oh My Posh, Starship, Powerlevel10k, Pure) stays as it is, and no file of yours is changed.
+- The branch is read from the repository as text, without running git. Counts of changed files are not shown.
+- Arrows and the branch sign use symbol characters of Nerd Fonts.
+Where: Settings > Terminal
+Setting: prompt.style
+
 === fonts | Fonts and text size | Terminal
 Terminal font, size, line height and letter spacing.
 - Settings > Appearance > Text.

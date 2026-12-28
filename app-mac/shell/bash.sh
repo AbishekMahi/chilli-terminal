@@ -19,10 +19,14 @@ if [ -n "$CHILLI_AGENT_NOTE" ] && ! declare -F codex >/dev/null && ! alias codex
     if [ -n "$add" ] && [ -n "$CHILLI_AGENT_NOTE" ]; then command codex -c "developer_instructions=$CHILLI_AGENT_NOTE" "$@"; else command codex "$@"; fi
   }
 fi
+# a prompt style chosen in Settings (prompt.bash)
+if [ -n "$CHILLI_PROMPT" ]; then _chilli_style_name=$CHILLI_PROMPT; . "${BASH_SOURCE[0]%/*}/prompt.bash"; fi
+unset CHILLI_PROMPT
 _chilli_prompt() {
   local r=$?
   printf '\033]9;9;%s\007' "$PWD"
   if [ -n "$CHILLI_RUN" ]; then local c="$CHILLI_RUN"; unset CHILLI_RUN; eval "$c"; printf '\033]9;9;%s\007' "$PWD"; fi
+  [ -n "$_chilli_style_name" ] && _chilli_styled $r
   return $r
 }
 PROMPT_COMMAND="_chilli_prompt${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
