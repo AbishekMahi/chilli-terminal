@@ -167,6 +167,7 @@ static class Tests
         G("WatchRecordTests", () => WatchRecordTests.Run(T));
         G("RunFilesTests", () => RunFilesTests.Run(T));
         G("QueueTests", () => QueueTests.Run(T));
+        G("CodexUsageTests", () => CodexUsageTests.Run(T));
         G("UiCliTests", () => UiCliTests.Run(dir, T));
         G("GitSafeTests", () => GitSafeTests.Run(T));
 #if MAC

@@ -377,6 +377,9 @@ partial class MainForm
             case "queueTimer":
                 OnQueueMsg(t, r);
                 break;
+            case "codexUsage":
+                OnCodexUsage();
+                break;
             case "awake":
                 OnAwake(r);
                 break;

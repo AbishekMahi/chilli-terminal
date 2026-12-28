@@ -871,6 +871,9 @@ function route(o) {
       if (t) activate(t);
       break;
     }
+    case "codexUsage":
+      onCodexUsage(o);
+      break;
     case "usage":
       onUsage(o);
       break;

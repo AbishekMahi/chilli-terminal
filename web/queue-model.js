@@ -23,6 +23,10 @@
     MIN = 60000,
     H = 3600000;
   const DEFAULT_TEXT = "Continue where you left off.";
+  const WHO_FRESH_MS = 1500;
+  // May the answer to "which agent runs here" be typed on? Only one that came after the last time it was asked, and just now:
+  // the agent may have ended since, and the text would go to a bare shell. w = {got, asked, answered}
+  const freshWho = (w, now) => !!(w && w.got && w.answered >= (w.asked || 0) && now - w.answered <= WHO_FRESH_MS);
 
   /* ---------- the agents ---------- */
   // box: "rules" = a > line between two horizontal lines (or in a ╭╮ box); "bare" = a marker line; "bar" = a line behind ┃
@@ -393,7 +397,7 @@
     phase: "idle",
     cur: 0,
     next: 1,
-    cont: { on: false, text: DEFAULT_TEXT, sentFor: [], why: "" },
+    cont: { on: false, text: DEFAULT_TEXT, sentFor: [], why: "" }, // later also: ses, kept, flying, sent {at, text, unseen}
     lim: null,
     seen: {},
   });
@@ -462,15 +466,24 @@
     s.cont.why = "";
     s.seen = {};
     s.cont.okEnded = !!ended;
+    // the switch belongs to the run of the session that is on the screen at the next look
+    s.cont.ses = "";
+    s.cont.kept = null;
+    s.cont.flying = false;
   }
-  // saved on disk; after a restart everything is off until the user turns it on again, and a task that was being typed is not sent twice
+  // saved on disk. After a restart of the window the queue waits for the user; "continue after the reset" stays on, but only for
+  // the same run of the session (cont.ses), and everything on the screen is checked again before a text goes out
   function save(s) {
-    return {
-      v: 1,
-      on: s.on,
-      tasks: s.tasks.map(t => ({ text: t.text, st: t.st })),
-      cont: { on: s.cont.on, text: s.cont.text, sentFor: s.cont.sentFor.slice(-10) },
-    };
+    const c = s.cont,
+      cont = { on: c.on && !c.flying, text: c.text, sentFor: c.sentFor.slice(-10) };
+    if (c.on && c.ses) cont.ses = c.ses;
+    if (c.on && c.flying) cont.unsure = true; // being typed right now: after a crash it is not typed again
+    if (cont.on) {
+      const L = s.lim && s.lim.at !== null ? { key: s.lim.key, at: s.lim.at } : c.kept;
+      if (L) cont.lim = L;
+    }
+    if (c.sent) cont.sent = c.sent;
+    return { v: 1, on: s.on, tasks: s.tasks.map(t => ({ text: t.text, st: t.st })), cont };
   }
   function load(d) {
     const s = fresh();
@@ -483,14 +496,31 @@
       s.why = "restart";
       s.restored = true;
     } // the window shows these tasks in full until the user resumes
-    if (d.cont && typeof d.cont === "object") {
-      // the text itself is not taken from the file: the user would not see a changed one
-      if (Array.isArray(d.cont.sentFor)) s.cont.sentFor = d.cont.sentFor.filter(x => typeof x === "string").slice(-10);
-      if (d.cont.on === true) s.cont.why = "restart";
+    const c = d.cont;
+    if (c && typeof c === "object") {
+      if (Array.isArray(c.sentFor)) s.cont.sentFor = c.sentFor.filter(x => typeof x === "string").slice(-10);
+      const textOk = !textProblem(c.text);
+      if (textOk) s.cont.text = c.text;
+      if (c.sent && num(c.sent.at) !== null && !textProblem(c.sent.text)) {
+        s.cont.sent = { at: c.sent.at, text: c.sent.text, unseen: !!c.sent.unseen };
+        s.cont.why = "sent";
+      }
+      if (c.unsure === true) s.cont.why = "unsure";
+      else if (c.on === true) {
+        // without a known run of the session, or with a text that does not pass, it stays off
+        if (textOk && typeof c.ses === "string" && c.ses) {
+          s.cont.on = true;
+          s.cont.why = "";
+          s.cont.ses = c.ses;
+          if (c.lim && typeof c.lim.key === "string" && num(c.lim.at) !== null)
+            s.cont.kept = { key: c.lim.key, at: c.lim.at };
+        } else s.cont.why = "restart";
+      }
     }
     return s;
   }
-  const empty = s => !s.tasks.length && !s.cont.on && !s.cont.why && !s.on && s.cont.text === DEFAULT_TEXT;
+  const empty = s =>
+    !s.tasks.length && !s.cont.on && !s.cont.why && !s.cont.sent && !s.on && s.cont.text === DEFAULT_TEXT;
   const active = s => s.on || s.cont.on;
 
   // obs: read() + {ended, known, typing (the user's keys in the last seconds), quiet (ms without output), usage, agent, zone}
@@ -529,6 +559,21 @@
     }
     seen.blind = 0;
 
+    // obs.ses names the running session and its agent; "" = not known yet
+    if (s.cont.on && obs.ses !== undefined) {
+      if (obs.ses && !s.cont.ses) s.cont.ses = obs.ses;
+      else if (obs.ses && obs.ses !== s.cont.ses) {
+        s.cont.on = false;
+        s.cont.why = "other";
+        s.cont.kept = null;
+        out.note = {
+          kind: "ask",
+          text: "Continue after the reset is off: another run or agent is in this session now.",
+        };
+        return out;
+      }
+    }
+
     /* the limit */
     if (obs.limit) {
       const key =
@@ -541,6 +586,15 @@
         if (r.at) {
           s.lim.at = r.at;
           s.lim.from = r.from;
+        } else {
+          // Codex and OpenCode give a bare time that cannot be read again once it is over: the time read before the restart
+          // holds, for the very same message and not for long (a later limit may read the same)
+          const K = s.cont.kept,
+            A = AGENTS[obs.agent];
+          if (K && A && !A.window && K.key === key && now - K.at < 5 * H) {
+            s.lim.at = K.at;
+            s.lim.from = "kept";
+          }
         }
       }
       s.lim.builtin = obs.limit.builtin;
@@ -617,7 +671,8 @@
         s.cont.why = "";
         return out;
       }
-      seen.ok = idle ? (seen.ok || 0) + 1 : 0;
+      // a restored switch never goes by a screen whose run it could not name
+      seen.ok = idle && (obs.ses === undefined || (obs.ses && obs.ses === s.cont.ses)) ? (seen.ok || 0) + 1 : 0;
       if (seen.ok < 3) return out;
       seen.ok = 0;
       out.act = { kind: "continue", key };
@@ -716,6 +771,7 @@
   function sending(s, act, sig) {
     if (act.kind === "continue") {
       s.cont.sentFor.push(act.key);
+      s.cont.flying = true;
       return s.cont.text;
     }
     const t = s.tasks.find(x => x.id === act.id && x.st === "waiting");
@@ -728,7 +784,9 @@
   // r: "ok" | "not" (nothing was typed) | "typed" (typed, Enter not pressed) | "?" (no answer)
   function sent(s, act, r, now, why) {
     if (act.kind === "continue") {
+      s.cont.flying = false;
       if (r === "ok") {
+        s.cont.sent = { at: now, text: s.cont.text, unseen: true };
         s.cont.sentAt = now;
         s.cont.on = false;
         s.cont.why = "sent";
@@ -782,6 +840,8 @@
   return {
     AGENTS,
     DEFAULT_TEXT,
+    WHO_FRESH_MS,
+    freshWho,
     MAX_TASKS,
     MAX_TEXT,
     GRACE_MS,
