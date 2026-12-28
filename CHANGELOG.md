@@ -4,6 +4,7 @@ What changed for you in each version, newest first. Versions before 1.6.0 were n
 
 ## Unreleased
 
+- **Mac, updates in the app:** Settings > Updates installs a version, newer or older, with one click, and your sessions keep running. Coming from 1.6.0 or earlier, end all sessions once first.
 - **Mac, copy and paste in text fields:** Cmd+V and Cmd+C in a search, rename or message box stay there. They used to go to the terminal. Cut, Undo and Redo work too.
 - **Mac, notifications:** they have a sound, and Chilli tells you when macOS has them switched off.
 - **Mac, window:** Esc no longer ends full screen, a window closed in full screen keeps its size, and menu actions bring a minimised window back.

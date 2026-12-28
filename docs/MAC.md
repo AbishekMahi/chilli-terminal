@@ -49,7 +49,7 @@ GitHub runs it too, in the Mac part of `release.yml`, which can be started by ha
 | Localhost preview | WebView2 (`app/PreviewPane.cs`) | WKWebView (`app-mac/MacPreviewPane.cs`). The rules, the list of previews and the calls of agents are shared. What differs for the user: [BROWSER.md](BROWSER.md#what-differs-on-a-mac) |
 | Notifications | tray pop-up and taskbar flash | macOS notification with sound, and one Dock bounce |
 | Data | `%APPDATA%\Chilli`, `%LOCALAPPDATA%\Chilli` | `~/Library/Application Support/Chilli` |
-| Updates | installed from inside the app | the app opens the download page |
+| Updates | installed from inside the app; the session host moves to the new version with "Finish update" | installed from inside the app; the session host runs from a copy of the app in the data folder |
 
 Shared code asks `Os.Mac` for a difference in logic, and uses `#if MAC` only for calls into macOS. `web/os.js` changes words and shortcuts for the Mac.
 

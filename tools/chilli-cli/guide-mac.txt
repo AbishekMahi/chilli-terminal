@@ -933,7 +933,7 @@ See every version and install a new one with one click. Your sessions keep runni
 - When a new version is out, "Update to ..." appears in the status bar. Click it, then "Restart and update": Chilli downloads the version, checks it and opens its window again.
 - Settings > Updates lists every version with its notes. You can also go back to an older one there.
 - Chilli asks GitHub once a day. Turn that off in Settings > Updates ("updates": {"check": false}).
-- On a Mac the button opens the download page: put the new app over the old one.
+- On a Mac the app has to be in a folder you may write to, such as Applications. If Chilli says that the part keeping your sessions running was started from the app itself, choose "Quit and End All Sessions" once, open Chilli again and update.
 - "Finish update" in the status bar means the background part is still the older version. Click it to see which sessions a restart would end; you can also wait until you have closed them all.
 - A copy you unpacked yourself is not replaced: the update installs Chilli for your Mac user account and opens that one.
 Where: Settings > Updates; status bar
@@ -1168,6 +1168,7 @@ All take --json and --out FILE. Exit codes: 0 ok, 1 error, 2 timeout, 3 refused.
 === whats-new | What is new (this is version 1.6.0) | Start
 Version Unreleased
 
+- Mac, updates in the app: Settings > Updates installs a version, newer or older, with one click, and your sessions keep running. Coming from 1.6.0 or earlier, end all sessions once first.
 - Mac, copy and paste in text fields: Cmd+V and Cmd+C in a search, rename or message box stay there. They used to go to the terminal. Cut, Undo and Redo work too.
 - Mac, notifications: they have a sound, and Chilli tells you when macOS has them switched off.
 - Mac, window: Esc no longer ends full screen, a window closed in full screen keeps its size, and menu actions bring a minimised window back.

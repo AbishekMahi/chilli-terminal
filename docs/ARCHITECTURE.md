@@ -41,7 +41,7 @@ Plain scripts without a bundler, loaded in the order of `index.html`. `app.js` m
 | Task queue, continue after a limit | Rules in `web/queue-model.js`, page in `web/queue.js`, sending in `app/Queue.cs`. The live program is checked before the text and again before Enter. |
 | Activity and Files | `app/ActivityHost.cs`, `web/terminals.js`, `app/SessionFiles.cs`, `web/feed.js` |
 | Git view | `app/GitTrust.cs` (allowed folders), `app/GitSafe.cs` (guarded runs), `app/GitHistory.cs`, `web/git-model.js`. It only reads. |
-| Updates | `app/UpdateCore.cs` (list, download, checksum), `app/UpdateHost.cs`, `web/updates.js` |
+| Updates | `app/UpdateCore.cs` (list, download, checksum), `app/UpdateHost.cs`, `web/updates.js`; on a Mac also `app-mac/MacUpdate.cs` (unpack, check, swap) and `app-mac/MacHostCopy.cs` (the copy of the app that the session host runs from) |
 | Agent access | Switches in `app/AgentAccess.cs`, pipe in `app/UiAgentCore.cs`, typing and reading in `app/UiDriveCore.cs` ([UI-AGENT-API.txt](UI-AGENT-API.txt)) |
 | Watcher | `app/WatcherCore.cs`, `app/WatchPolicy.cs`, `app/WatcherRun.cs` |
 | Localhost preview | `app/PreviewList.cs`, `app/PreviewPane.cs`, `app/PreviewRules.cs`, `app/PreviewUrl.cs`, `web/preview.js` ([BROWSER-DESIGN.txt](BROWSER-DESIGN.txt)) |

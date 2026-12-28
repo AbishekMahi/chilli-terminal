@@ -118,7 +118,7 @@ You can change them under `keys` in `config.json`. Settings > Shortcuts shows al
 
 ## Updates
 
-When a new version is out, "Update" appears in the status bar. **Settings > Updates** lists all versions with their notes and download counts. On Windows one click installs a version, newer or older, and your sessions keep running. On a Mac the button opens the download page.
+When a new version is out, "Update" appears in the status bar. **Settings > Updates** lists all versions with their notes and download counts. One click installs a version, newer or older, and your sessions keep running.
 
 ## Privacy
 

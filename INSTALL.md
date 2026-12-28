@@ -80,7 +80,7 @@ You can also [build it yourself](docs/MAC.md). An app you built on your own Mac 
 
 ### Update
 
-**Update** in the status bar opens the download page. Choose **Quit and end all sessions** in Chilli, then put the new app over the old one. On a Mac an update ends your sessions. Claude Code sessions continue their conversation when you open Chilli again.
+**Update** in the status bar, then **Restart and update**. Your sessions keep running. Coming from 1.6.0 or earlier: choose **Quit and end all sessions** in Chilli, then put the new app over the old one, once. Claude Code sessions continue their conversation when you open Chilli again.
 
 ### Remove
 
