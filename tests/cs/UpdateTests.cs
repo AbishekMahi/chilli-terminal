@@ -28,7 +28,15 @@ static class UpdateTests
             + "\",\"published_at\":\"2027-01-02T03:04:05Z\",\"body\":\"notes\""
             + more
             + ",\"assets\":["
-            + (files ? "{\"name\":\"Chilli-" + v + "-Setup.exe\"},{\"name\":\"SHA256SUMS.txt\"}" : "")
+            + (
+                files
+                    ? "{\"name\":\"Chilli-"
+                        + v
+                        + "-Setup.exe\"},{\"name\":\"Chilli-"
+                        + v
+                        + "-mac-arm64.zip\"},{\"name\":\"SHA256SUMS.txt\"}"
+                    : ""
+            )
             + "]}";
     }
 
@@ -74,12 +82,29 @@ static class UpdateTests
                     .SequenceEqual(new[] { "1.10.0", "1.6.0" })
         );
         T(
-            "update: installable only with setup file and checksums",
+            "update: installable only with this system's file and checksums",
             () =>
                 UpdateCore
                     .Parse("[" + Rel("v1.6.0") + "," + Rel("v1.5.9", "", false) + "]")
                     .Select(r => r.setup)
                     .SequenceEqual(new[] { true, false })
+        );
+        T(
+            "update: each system installs its own file",
+            () =>
+                UpdateCore.MacName("1.6.0") == "Chilli-1.6.0-mac-arm64.zip"
+                && UpdateCore.FileName("1.6.0") == (OperatingSystem.IsMacOS() ? UpdateCore.MacName("1.6.0") : "Chilli-1.6.0-Setup.exe")
+                && !UpdateCore
+                    .Parse(
+                        "["
+                            + Rel("v1.6.0")
+                                .Replace(
+                                    OperatingSystem.IsMacOS() ? "-mac-arm64.zip" : "-Setup.exe",
+                                    OperatingSystem.IsMacOS() ? "-mac-x64.zip" : "-Setup.msi"
+                                )
+                            + "]"
+                    )[0]
+                    .setup
         );
         T(
             "update: date and long notes are cut",

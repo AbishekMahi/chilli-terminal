@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 
 // The list of published versions and the download of one of them, from the releases of one fixed GitHub repository.
 // Nothing in the answer chooses where a file is loaded from: the address is made from the version number. The setup
-// file must match the checksum of its release.
+// file (Mac: the zip of the app) must match the checksum of its release.
 static class UpdateCore
 {
     public const string Repo = "AbishekMahi/chilli-terminal";
@@ -50,6 +50,17 @@ static class UpdateCore
     public static string SetupName(string v)
     {
         return "Chilli-" + v + "-Setup.exe";
+    }
+
+    public static string MacName(string v)
+    {
+        return "Chilli-" + v + "-mac-arm64.zip";
+    }
+
+    // the file of a release that this system installs
+    public static string FileName(string v)
+    {
+        return Os.Mac ? MacName(v) : SetupName(v);
     }
 
     public static string FileUrl(string v, string file)
@@ -102,7 +113,7 @@ static class UpdateCore
                         date = Regex.IsMatch(date, @"\A\d{4}-\d\d-\d\dT") ? date.Substring(0, 10) : "",
                         downloads = loads,
                         notes = notes.Length > MaxNotes ? notes.Substring(0, MaxNotes) + "\n…" : notes,
-                        setup = files.Contains(SetupName(v)) && files.Contains(Sums),
+                        setup = files.Contains(FileName(v)) && files.Contains(Sums),
                     }
                 );
             }
@@ -134,17 +145,16 @@ static class UpdateCore
 
     static HttpClient Client()
     {
-        var h = new HttpClient(
-            new HttpClientHandler
-            {
-                AllowAutoRedirect = true,
-                MaxAutomaticRedirections = 5,
-                UseCookies = false,
-            }
-        )
+        HttpMessageHandler send = new HttpClientHandler
         {
-            Timeout = Timeout.InfiniteTimeSpan,
+            AllowAutoRedirect = true,
+            MaxAutomaticRedirections = 5,
+            UseCookies = false,
         };
+#if MAC && TESTDRIVE
+        send = MacTestFeed.Handler() ?? send; // test builds only: releases from a folder
+#endif
+        var h = new HttpClient(send) { Timeout = Timeout.InfiniteTimeSpan };
         // GitHub refuses requests without a name
         h.DefaultRequestHeaders.UserAgent.ParseAdd("Chilli-Terminal");
         return h;
@@ -190,14 +200,14 @@ static class UpdateCore
     // The checked setup file, still open: Windows lets nobody change it until the caller closes it.
     public static async Task<FileStream> Download(string version, string dir, Action<int> percent, CancellationToken ct)
     {
-        string name = SetupName(version),
+        string name = FileName(version),
             url = FileUrl(version, name),
             file = Path.Combine(dir, name);
         using (var h = Client())
         {
             string want = SumFor(await GetText(h, FileUrl(version, Sums), MaxSums, ct).ConfigureAwait(false), name);
             if (want == null)
-                throw new InvalidDataException("This version has no checksum for its setup file.");
+                throw new InvalidDataException("This version has no checksum for its download.");
             Directory.CreateDirectory(dir);
             using (var r = await h.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
             {

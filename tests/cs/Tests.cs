@@ -170,6 +170,7 @@ static class Tests
         G("GitSafeTests", () => GitSafeTests.Run(T));
 #if MAC
         G("MacTests", () => MacTests.Run(T));
+        G("MacUpdateTests", () => MacUpdateTests.Run(T));
 #endif
 #if MAC
         foreach (var k in Skip.Keys)

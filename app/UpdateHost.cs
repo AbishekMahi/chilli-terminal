@@ -8,7 +8,8 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
-// Updates, window side: the list of versions, and "Restart and update" (page: web/updates.js).
+// Updates, window side: the list of versions, and "Restart and update" (page: web/updates.js). On a Mac the downloaded app
+// takes the place of this one (app-mac/MacUpdate.cs); the rest of this note is about Windows.
 // The setup file puts the new version into its own folder next to this one, so running sessions are not touched: only the
 // window closes and opens again. The background part follows later through "Finish update" (web/start.js).
 partial class MainForm
@@ -66,7 +67,7 @@ partial class MainForm
                 break;
             case "install":
                 string v = Str(r, "version");
-                if (Os.Mac || !UpdateCore.IsVersion(v) || Interlocked.Exchange(ref updating, 1) == 1)
+                if (!UpdateCore.IsVersion(v) || Interlocked.Exchange(ref updating, 1) == 1)
                     break;
                 Task.Run(() => InstallUpdate(v));
                 break;
@@ -89,6 +90,13 @@ partial class MainForm
         string dir = Path.Combine(Profile.LocalDir, "updates");
         try
         {
+#if MAC
+            // refused before anything is downloaded
+            string app = MacHostCopy.BundleOf(MacNative.PathOf(Environment.ProcessId)),
+                no = MacUpdate.PlaceRefusal(app) ?? MacUpdate.ProcessRefusal(app);
+            if (no != null)
+                throw new InvalidOperationException(no);
+#endif
             using (var c = new CancellationTokenSource(TimeSpan.FromMinutes(DownloadMinutes)))
             using (
                 var f = await UpdateCore.Download(
@@ -115,6 +123,11 @@ partial class MainForm
                         percent = 100,
                     }
                 );
+#if MAC
+                PrepareMac(f, app, v);
+            }
+            relaunchExe = app;
+#else
                 // a release that carries the setup of another version must not go back a version unseen
                 string made = FileVersionInfo.GetVersionInfo(f.Name).ProductVersion ?? "";
                 if (made.Split('+')[0] != v)
@@ -128,6 +141,7 @@ partial class MainForm
             if (now != v && !now.StartsWith(v + "-r", StringComparison.Ordinal))
                 throw new InvalidOperationException("The new version was not switched on.");
             relaunchExe = Path.Combine(root, "Chilli.exe");
+#endif
             relaunchUntil = DateTime.UtcNow.AddMinutes(RelaunchMinutes);
             PostLater(
                 new
@@ -156,10 +170,38 @@ partial class MainForm
         {
             try
             {
-                File.Delete(Path.Combine(dir, UpdateCore.SetupName(v)));
+                File.Delete(Path.Combine(dir, UpdateCore.FileName(v)));
             }
             catch { }
             Interlocked.Exchange(ref updating, 0);
         }
     }
+
+#if MAC
+    // Unpacks and checks the download; the swap itself waits until the window has closed (MacUpdate.Finish).
+    void PrepareMac(Stream zip, string app, string v)
+    {
+        string staged = MacUpdate.Stage(zip, app, v, out bool current);
+        Action before = null;
+        var host = client;
+        // A version from before the host copies cannot attach to one, so it may only come while no session runs.
+        if (!current)
+        {
+            bool Idle() => host != null && host.HostPid > 0 && !MacNative.Processes().Any(p => p.Parent == host.HostPid);
+            if (!Idle())
+                throw new InvalidOperationException(
+                    "Version "
+                        + v
+                        + " cannot take over running sessions on a Mac. Choose \"Quit and End All Sessions\", open Chilli again "
+                        + "with no session, then install it."
+                );
+            before = () =>
+            {
+                if (Idle())
+                    host.Send('Q', 0, "");
+            };
+        }
+        MacUpdate.Prepare(app, staged, v, before);
+    }
+#endif
 }

@@ -221,7 +221,10 @@ main()
     if (bad && fs.existsSync(log))
       for (const f of fs.readdirSync(log))
         console.log("--- " + f + "\n" + fs.readFileSync(path.join(log, f), "utf8").slice(-4000));
-    cp.spawnSync("pkill", ["-f", app + "/Contents/MacOS/Chilli --daemon"], { windowsHide: true });
+    // it runs from a copy of the app (app-mac/MacHostCopy.cs); the app it serves is named in its start words
+    cp.spawnSync("pkill", ["-f", "--", "--daemon --window=" + fs.realpathSync(app) + "/Contents/MacOS/Chilli"], {
+      windowsHide: true,
+    });
     console.log(count - bad + "/" + count + " passed");
     process.exit(bad ? 1 : 0);
   });

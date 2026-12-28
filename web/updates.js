@@ -89,10 +89,6 @@
 
   function ask(r) {
     if (!r || step) return;
-    if (Os.mac) {
-      window.open(RELEASES, "_blank");
-      return;
-    }
     const back = !newer(r.version, mine);
     choose(
       (back ? "Go back to version " : "Update to version ") + r.version + "?",
@@ -145,7 +141,7 @@
     const acts = el("div", "sacts"),
       again = btn("pill", "Check now", () => check(true));
     again.disabled = loading || !!step;
-    if (n && !step) acts.append(btn("pill go", Os.mac ? "Open the download page" : "Restart and update", () => ask(n)));
+    if (n && !step) acts.append(btn("pill go", "Restart and update", () => ask(n)));
     acts.append(
       again,
       btn("pill", "Open on GitHub", () => window.open(RELEASES, "_blank"), "Opens the releases page in your browser"),
@@ -162,7 +158,7 @@
         s.append(el("span", "", r.downloads === 1 ? "1 download" : (+r.downloads).toLocaleString("en") + " downloads"));
       if (r.version === mine) s.append(el("em", "", "You have this one"));
       d.append(s, notes(r.notes));
-      if (r.version !== mine && r.setup && !Os.mac && !step)
+      if (r.version !== mine && r.setup && !step)
         d.append(
           btn("pill", newer(r.version, mine) ? "Install this version" : "Go back to this version", () => ask(r)),
         );

@@ -264,6 +264,11 @@ partial class MainForm
     // ---------------- finish update ----------------
     static string VersionOf(string file)
     {
+#if MAC
+        // a session host runs from a copy that is named after its version; any other file counts as this version
+        if (MacHostCopy.VersionOf(file) is string copy)
+            return copy;
+#endif
         if (Os.Mac)
             return typeof(MainForm).Assembly.GetName().Version.ToString(3);
         try

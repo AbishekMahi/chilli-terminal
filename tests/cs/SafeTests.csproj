@@ -95,6 +95,6 @@
     <Compile Remove="..\..\app\Pty.cs" />
     <Compile Remove="*.cs" Condition="'$(MacCopy)' == '1'" />
     <Compile Include="obj\mac-src\*.cs" Condition="'$(MacCopy)' == '1'" />
-    <Compile Include="..\..\app-mac\MacNative.cs;..\..\app-mac\MacPty.cs;..\..\app-mac\MacShell.cs;..\..\app-mac\MacCompat.cs" />
+    <Compile Include="..\..\app-mac\MacNative.cs;..\..\app-mac\MacPty.cs;..\..\app-mac\MacShell.cs;..\..\app-mac\MacCompat.cs;..\..\app-mac\MacHostCopy.cs;..\..\app-mac\MacUpdate.cs" />
   </ItemGroup>
 </Project>
