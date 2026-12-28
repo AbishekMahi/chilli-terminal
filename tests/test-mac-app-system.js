@@ -4,8 +4,7 @@
 // SHOTS=<folder> keeps pictures of what was looked at.
 "use strict";
 const path = require("path"),
-  os = require("os"),
-  cp = require("child_process");
+  os = require("os");
 const t = require("./mac-app.js").create("system", { config: { startPage: false, help: { tourDone: true } } });
 const { ok, step, ev, until, click, button, put, cli } = t;
 
@@ -129,7 +128,7 @@ t.run(async () => {
     const one = d.sessions?.find(s => s.id === busy);
     ok("a session by its number with memory and processor", one?.memory_bytes > 0 && one.processes >= 1, d.sessions);
     const all = JSON.stringify(d);
-    const host = cp.execFileSync("/bin/hostname", { encoding: "utf8" }).trim().split(".")[0];
+    const host = os.hostname().split(".")[0];
     ok(
       "no user, computer, folder or title",
       ![os.userInfo().username, host, "work folder", t.root].some(w => all.includes(w)) &&

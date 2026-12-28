@@ -201,13 +201,17 @@ static class SystemTests
             "system: the processor time of a process is in nanoseconds",
             () =>
             {
+                // against .NET's own count of the same work, so a busy computer does not matter; a wrong unit is far off
+                using var me = System.Diagnostics.Process.GetCurrentProcess();
                 var a = SystemReader.Time(Environment.ProcessId);
-                long end = Environment.TickCount64 + 500;
-                while (Environment.TickCount64 < end) { }
+                var from = me.TotalProcessorTime;
+                long end = Environment.TickCount64 + 30_000;
+                do me.Refresh();
+                while ((me.TotalProcessorTime - from).TotalMilliseconds < 500 && Environment.TickCount64 < end);
                 var b = SystemReader.Time(Environment.ProcessId);
-                long ms = (b.CpuNs - a.CpuNs) / 1_000_000;
-                // half a second of one busy loop; other threads of the tests may add to it, wrong units would be far off
-                return ms > 200 && ms < 5000 && a.Started == b.Started && a.Started < DateTime.UtcNow;
+                me.Refresh();
+                double ratio = (b.CpuNs - a.CpuNs) / 1e6 / (me.TotalProcessorTime - from).TotalMilliseconds;
+                return ratio > 0.5 && ratio < 2 && a.Started == b.Started && a.Started < DateTime.UtcNow;
             }
         );
         T("system: a process that is not there gives nothing", () => SystemReader.Time(int.MaxValue - 1) == null);

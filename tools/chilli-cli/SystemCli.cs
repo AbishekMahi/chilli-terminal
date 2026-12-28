@@ -120,7 +120,8 @@ static partial class Cli
         if (why != PipeCall.Fail.None)
             return null;
         var r = UiCli.Normalize(resp);
-        return r.Ok
+        return
+            r.Ok
             && r.Data.ValueKind == JsonValueKind.Object
             && r.Data.TryGetProperty("window", out var window)
             && window.ValueKind == JsonValueKind.Object
