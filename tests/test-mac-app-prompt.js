@@ -85,8 +85,10 @@ async function fence(shell, style, dir) {
   let typed;
   await t.waitFor(async () => {
     typed = await inside(`ui type ${id} --text 'echo THREE-$((3+3))' --enter`);
-    return typed.code === 0; // refused while the last output is fresh
-  }, 20000);
+    // refused while the last output is fresh; every try counts for the limit of 10 a minute, so they are not fired in a row
+    if (typed.code) await t.sleep(/rate_limited/.test(typed.out) ? 15000 : 2000);
+    return typed.code === 0;
+  }, 75000);
   ok(name + "ui type types at it", typed.code === 0 && (await sees(id, "THREE-6")), typed);
   await idle(id, style);
   const waited = await inside(`ui wait ${id} --until idle --timeout 20`);
