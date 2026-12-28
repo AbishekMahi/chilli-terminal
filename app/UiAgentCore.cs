@@ -52,7 +52,7 @@ static class UiAgentCore
         "policy",
     };
     public static readonly string[] Always = { "hello", "fence" };
-    public static readonly string[] Reads = { "state", "processes", "settings", "actions" };
+    public static readonly string[] Reads = { "state", "processes", "settings", "actions", "system" };
     public static readonly string[] Controls =
     {
         "split",
@@ -155,6 +155,7 @@ static class UiAgentCore
             case "state":
             case "settings":
             case "actions":
+            case "system":
                 break;
             case "set": // web/uiagent-control.js checks the name and the value again
             {
@@ -679,6 +680,8 @@ sealed class UiAgentHost
     public Func<bool> Enabled = () => false;
     public Func<bool> MachineShown = () => false; // a tab of another machine is on the screen
     public Func<bool> ShotEnabled = () => false; // the separate switch for screenshots
+    public Func<bool> SystemOn = () => false; // the separate switch for the computer's numbers
+    public Func<string> System = () => UiAgentCore.Fail("internal", "not available");
     public Func<string> AppVersion = () => "0";
 
     // Asks the page. Null when it did not answer within PageMs.
@@ -959,6 +962,10 @@ sealed partial class UiAgentServer
                 catch { }
                 return pr;
             }
+            if (op == "system")
+                return h.SystemOn()
+                    ? h.System()
+                    : UiAgentCore.Fail("disabled", "disabled: switch on 'Let an agent see system usage' in Settings > System");
             if (op == "screenshot")
             {
                 // A picture shows terminal text, chat and files, so it has its own switch.

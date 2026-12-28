@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 
-// The user's switches for what agents may do. Seeing, controlling, typing and reading are on until config.json or the user
+// The user's switches for what agents may do. Seeing, controlling, typing, reading and system usage are on until config.json or the user
 // says no, and a no is kept in <RoamingDir>/ui-agent-switches.json. Answering permission questions is never on by itself and
 // never kept. When the file is damaged everything is off.
 sealed class AgentAccess
 {
-    public static readonly string[] Kept = { "control", "shot", "type", "read" };
+    public static readonly string[] Kept = { "control", "shot", "type", "read", "system" };
     readonly string file;
     readonly object gate = new object();
     readonly HashSet<string> off = new HashSet<string>();
