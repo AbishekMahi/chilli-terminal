@@ -1578,6 +1578,23 @@
       tryIt: { k: "settings", sec: "appearance", row: "" },
     },
     {
+      id: "prompt-style",
+      cat: "terminal",
+      name: "Prompt styles",
+      what: "A nicer shell prompt with nothing to set up: Clean (folder and branch), Arrows (coloured segments with the last result) or Two lines (also the Node version and the time).",
+      how: [
+        'Settings > Appearance > Prompt, or chilli-cli ui set prompt.style twolines, or "prompt": {"style": "clean"} in config.json. Off is the default.',
+        "It counts for new shells: zsh and bash on a Mac, PowerShell on Windows. fish and cmd keep their own prompt.",
+        "A prompt you set up yourself (a theme, Oh My Posh, Starship, Powerlevel10k, Pure) stays as it is, and no file of yours is changed.",
+        "The branch is read from the repository as text, without running git. Counts of changed files are not shown.",
+        "Arrows and the branch sign use symbol characters of Nerd Fonts.",
+      ],
+      where: "Settings > Appearance",
+      config: ["prompt.style"],
+      settings: [["appearance", "Prompt style"]],
+      tryIt: { k: "settings", sec: "appearance", row: "Prompt style" },
+    },
+    {
       id: "looks",
       cat: "terminal",
       name: "Ready-made looks and Surprise me",

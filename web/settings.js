@@ -162,8 +162,15 @@
     if (window.StyleBoot) StyleBoot.note(prefs(), p); // for Undo
     store.set("prefs", p);
   };
+  // the program starts the shells, so it is told the prompt style chosen here ("" = what config.json says)
+  let sentPrompt = null;
+  function sendPrompt() {
+    const v = (prefs().prompt || {}).style || "";
+    if (v !== sentPrompt) J({ t: "promptStyle", v: (sentPrompt = v) });
+  }
   window.prefMerge = function (c) {
     BASE = c;
+    sendPrompt();
     return merge(c, prefs());
   };
   window.prefTheme = function (t) {
@@ -196,6 +203,7 @@
     },
   };
   function reapply() {
+    sendPrompt(); // also after Undo and "Back to normal"
     if (BASE) CFG = merge(BASE, prefs());
     if (prefs().theme) themeName = null;
     applyConfig();
@@ -354,6 +362,26 @@
     s.onchange = () => fn(s.value);
     return s;
   }
+  (window.styleSections || (window.styleSections = [])).push({
+    title: "Prompt",
+    build: into =>
+      into.append(
+        row(
+          "Prompt style",
+          "For new shells: folder, git branch and last result. A prompt you set up yourself stays as it is",
+          select(
+            [
+              ["off", "Off (default)"],
+              ["clean", "Clean"],
+              ["arrows", "Arrows"],
+              ["twolines", "Two lines"],
+            ],
+            (CFG.prompt && CFG.prompt.style) || "off",
+            v => setPref("prompt.style", v),
+          ),
+        ),
+      ),
+  });
   const SECTIONS = [
     ["appearance", "Appearance"],
     ["terminal", "Terminal"],

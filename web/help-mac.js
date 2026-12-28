@@ -11,6 +11,7 @@
   const GONE = [];
   // beginning of the original text -> the whole text on a Mac ("" = left out)
   const SAY = [
+    ["It counts for new shells: zsh and bash", "It counts for new shells: zsh and bash. fish keeps its own prompt."],
     ["Open with Chilli in Windows Explorer", "Open with Chilli in Finder"],
     ['Adds "Open with Chilli"', '"Open with Chilli" on folders in Finder opens a shell there.'],
     [

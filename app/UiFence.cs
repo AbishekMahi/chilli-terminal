@@ -341,10 +341,22 @@ static class UiFence
     public const int IdleQuietMs = 1500,
         IdleQuietFallbackMs = 3000;
 
+    // The prompt styles of Chilli (PromptStyle.cs), exactly: each has a non-breaking space before its last sign, which the output
+    // of programs does not. Clean: "folder (branch) ›". Arrows: from the system sign to the tick or cross and the arrow. Two
+    // lines: the second one only.
+    const string Styled =
+        @"(?:~|/|…|[A-Za-z]:|\\\\)(?:[^\u00a0]{0,160}[^\u00a0 ])?\u00a0›|[\uf179\uf17a\uf17c] [^\u00a0]{1,300}(?:✓|✗(?: -?\d{1,10})?)\u00a0\ue0b0|╰─\u00a0❯";
+
     // The prompt of the shells of macOS has blanks: "you@mac folder %", "mac:folder you$". A bare "50 %" is not one.
-    static readonly string Prompt = Os.Mac
-        ? @"(?:PS [^>]*>|\S*[$#]|(?!\d+(?:\.\d+)?%$)\S*%|\S+❯|\S+@\S+ \S.{0,200} [%#$]|\S+:\S.{0,200} \S+[$#])"
-        : @"(?:PS [^>]*>|[A-Za-z]:\\[^>]*>|\S*[$#])";
+    static readonly string Prompt =
+        "(?:"
+        + Styled
+        + "|"
+        + (
+            Os.Mac
+                ? @"PS [^>]*>|\S*[$#]|(?!\d+(?:\.\d+)?%$)\S*%|\S+❯|\S+@\S+ \S.{0,200} [%#$]|\S+:\S.{0,200} \S+[$#])"
+                : @"PS [^>]*>|[A-Za-z]:\\[^>]*>|\S*[$#])"
+        );
 
     // An idle shell prompt, or the empty input box of Claude.
     static readonly Regex IdleRow = new Regex("^" + Prompt + @"$|^[│|]?\s*>\s*[│|]?$", RegexOptions.CultureInvariant);

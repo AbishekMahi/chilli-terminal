@@ -129,6 +129,12 @@
       P("effects.panes", "Dim the other panes", yes, false),
       P("effects.fade", "Colour fade", yes, false),
       P("effects.retro", "Retro screen", yes, false),
+      P(
+        "prompt.style",
+        "Prompt style (new shells)",
+        pick(() => ["off", "clean", "arrows", "twolines"]),
+        "off",
+      ),
       P("copyOnSelect", "Copy on select", yes, false),
       P("closeOnExit", "Close a session when its program ends", yes, true),
       {

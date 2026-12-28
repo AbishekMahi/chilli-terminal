@@ -208,6 +208,7 @@ partial class MainForm
             + StartPrefix("claude", agent != null ? agent.Exe : program ?? typed)
             + LocalVariables(id)
             + PromptHook
+            + PromptStyle.PowerShell(PromptStyle.Chosen(CfgStr("prompt.style", null)))
             + "; "
             + (note.Length > 0 ? note + "; " : "")
             + AgentStart.GuardPs(local != null ? LocalModels.PowerShellCommand(local) : program ?? AgentStart.TypedCommand(typed));

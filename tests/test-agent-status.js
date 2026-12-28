@@ -262,5 +262,28 @@ T(
   "the reply is sent as key records, without a line end",
   S.replyKeys().startsWith("\x1b[0;0;27;1;0;1_") && !S.replyKeys().includes(";13;") && !S.replyKeys().includes("\r"),
 );
+// the prompt styles of Chilli (app/UiFence.cs has the same shapes, tests/cs/PromptTests.cs)
+const NB = "\u00a0",
+  ARROW = "\ue0b0";
+for (const row of [
+  "~/work/app (main)" + NB + "\u203a",
+  "~" + NB + "\u203a",
+  "\uf179  " + ARROW + " ~/work " + ARROW + " \u2713" + NB + ARROW,
+  "\uf17a  " + ARROW + " C:\\w " + ARROW + " \u2717 130" + NB + ARROW,
+  "\u2570\u2500" + NB + "\u276f",
+]) {
+  T("an empty styled prompt: " + row.replace(NB, "_"), S.atShell(["Do you want to proceed?", row, ""]));
+  T("a styled prompt with a command is not empty: " + row.replace(NB, "_"), !S.atShell([row + " npm test"]));
+}
+for (const row of [
+  "Next \u203a",
+  "Read more" + NB + "\u203a",
+  "\u2570\u2500 \u276f",
+  "status " + ARROW,
+  "\u2713" + NB + ARROW,
+  NB + "\u203a",
+  "Password:",
+])
+  T("not a styled prompt: " + row.replace(NB, "_"), !S.atShell([row]));
 console.log(pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);

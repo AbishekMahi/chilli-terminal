@@ -199,6 +199,9 @@ partial class MainForm
                 LoadConfig();
                 PostConfig();
                 break;
+            case "promptStyle":
+                PromptStyle.Save(S("v"));
+                break;
             case "setgpu":
                 SetGpu(IsTrue(r, "on"));
                 break;
