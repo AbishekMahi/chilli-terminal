@@ -52,7 +52,7 @@ Start an agent with a model that runs on this computer: a built-in one that Chil
 - + > Local model… > Models…: search Hugging Face, paste a link, or add a .gguf file you have. Chilli says before the download whether a model fits this computer.
 - Find a model shows the size of the best file for this computer and if it runs well here, is a tight fit, or is too big.
 - Models you already have are listed by themselves: from the folder models in your home folder, LM Studio, Hugging Face, llama.cpp, Jan and GPT4All. They stay where they are. Models of Ollama are listed while Ollama runs.
-- The engine for built-in models (llama.cpp) is downloaded once, on first use.
+- The engine for built-in models (llama.cpp) is downloaded once, on first use. It stops when nothing used it for 15 to 30 minutes and starts again by itself.
 - Switch the model: click its name in the status bar. The session and its conversation stay; the new model reads the conversation again, so the first answer takes longer.
 - One built-in model is loaded at a time, so a switch changes all sessions that use one. After 10 minutes without work it gives its memory back.
 - Built-in models work with Claude Code and OpenCode. A Mac needs an Apple chip for them.
@@ -876,6 +876,7 @@ Setting: smoothScrollMs
 === renderer | Renderer and GPU | Terminal
 WebGL (default) draws box lines and powerline arrows exactly; DOM uses 40 to 90 MB less memory. GPU rendering is off by default.
 - Settings > Terminal > Renderer. New sessions use it; reopen the window for all of them.
+- The three sessions used last keep their graphics ready. A window that is out of sight for a minute gives all of it back.
 - "engine.gpu": true, or Settings > Preview > Smooth pages, draws with the graphics card (about 190 MB more). Pages scroll smoothly then.
 Where: Settings > Terminal
 Setting: engine.renderer, engine.gpu
@@ -1411,6 +1412,7 @@ Version Unreleased
 - Stay awake, now also the screen and the lid: two new switches in Settings > Keep awake. "Keep the screen on too" stops the screen from turning off and locking while an agent works. "Also with the lid closed" lets agents go on when you close the laptop; Chilli puts the setting back when they are finished.
 - Web search in the chat: a globe for each chat, off by default. Use your own key of Tavily or Brave Search, or your own SearXNG. The pages found stand below the answer.
 - Your own service in the chat: any OpenAI-compatible address with your key, such as OpenRouter, or Ollama on your computer. It works without a local model. A line below the message says where your text goes, and keys are kept sealed.
+- Less memory: Chilli keeps the graphics of fewer hidden sessions ready, frees them all when its window is out of sight for a minute, and stops the engine for local models when nothing used it for a while.
 Version 1.8.0 - 2026-12-28
 
 - Built-in local models: download a model from Hugging Face or add a .gguf file, and start Claude Code or OpenCode with it. The search shows the size of each model and if it runs well on your computer. Models you already have from LM Studio, Hugging Face, llama.cpp, Jan or GPT4All are found by themselves. No other program to install. Chilli says before the download whether it fits your computer.

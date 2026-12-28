@@ -374,9 +374,11 @@ function refreshTab(t, soon) {
 // The browser engine keeps at most 16 drawing surfaces and takes the oldest away, which leaves a white terminal for seconds. So at
 // most 12 sessions have one. The hidden session used longest ago gives its own up and gets one again when it is shown.
 const GL_MAX = 12;
-// The ones used last stay ready, because making a surface again takes about 50 ms. Each of the others costs about 3.5 MB.
-const GL_KEEP = 6;
+// The ones used last stay ready, because making a surface again takes about 50 ms. Each of them costs about 30 MB.
+const GL_KEEP = 3;
 const GL_TRIM_MS = 2000;
+let glRestMs = 60000; // so long out of sight before the window gives up all its surfaces
+let glRestTimer = 0;
 let glUse = 0;
 let glTrimTimer = 0;
 function dropGl(t) {
@@ -415,6 +417,19 @@ function addGl(t) {
 const glShown = () => {
   if (CFG.engine && CFG.engine.renderer === "webgl") for (const t of tabs) if (t.el.classList.contains("on")) addGl(t);
 };
+// A window out of sight draws nothing: without surfaces it needs about 130 MB less. They come back before it is seen again.
+document.addEventListener("visibilitychange", () => {
+  clearTimeout(glRestTimer);
+  if (document.hidden) {
+    glRestTimer = setTimeout(() => {
+      if (document.hidden) for (const t of tabs) if (t.gl) dropGl(t);
+    }, glRestMs);
+    return;
+  }
+  const back = tabs.filter(t => !t.gl && t.el.classList.contains("on"));
+  glShown();
+  for (const t of back) if (t.gl) fitTab(t); // the light renderer has slightly other letter widths
+});
 // xterm notices only after the next frame that a terminal came into view and would show an old picture until then.
 // Told at once, it draws in the same frame. The names belong to xterm's inside: without them it is just that frame late.
 function setShown(t, on) {

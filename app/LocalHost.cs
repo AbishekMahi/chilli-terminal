@@ -82,6 +82,8 @@ partial class MainForm
             LocalRecords.Remove(id);
         if (closed.Count > 0)
             LocalSave();
+        if (File.Exists(EngineRecordFile))
+            EngineRestLater(); // an engine of an earlier window
     }
 
     // ---------------- the dialog ----------------

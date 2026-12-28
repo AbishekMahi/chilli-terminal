@@ -195,6 +195,12 @@ static class EngineCore
         return EngineState.None;
     }
 
+    // An engine that nobody used for a while holds memory for nothing. Its model sleeps by then; one that is awake was just asked
+    public static bool MayStop(EngineState state, bool inUse, bool answering)
+    {
+        return !inUse && !answering && (state == EngineState.Sleeping || state == EngineState.Unloaded);
+    }
+
     // The answer to /slots. Anything unclear counts as working: a switch then waits instead of cutting an answer off
     public static bool Working(string json)
     {

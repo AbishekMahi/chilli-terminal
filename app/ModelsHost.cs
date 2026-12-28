@@ -695,6 +695,54 @@ partial class MainForm
     }
 
     // ---------------- the engine ----------------
+    const int EngineRestMs = 15 * 60000;
+    System.Threading.Timer engineRest;
+
+    // One look after a while, and again only as long as an engine runs. The next question or session starts it again
+    void EngineRestLater()
+    {
+        engineRest ??= new System.Threading.Timer(_ => LocalOnWindow(EngineRest)); // the window's thread only
+        engineRest.Change(EngineRestMs, Timeout.Infinite);
+    }
+
+    void EngineRest()
+    {
+        _ = Library; // it also reads which engine runs, one that an earlier window left too
+        bool inUse = EngineInUse,
+            answering = chatJob != null;
+        Task.Run(async () =>
+        {
+            bool runs,
+                stopped = false;
+            await engineTurn.WaitAsync();
+            try
+            {
+                var now = EngineNow();
+                runs = EngineRun.Alive(now);
+                if (runs)
+                {
+                    var (state, _) = await EngineRun.Status(now, CancellationToken.None);
+                    if (EngineCore.MayStop(state, inUse || EngineHanded, answering))
+                    {
+                        EngineRun.Stop(now);
+                        stopped = true;
+                    }
+                }
+            }
+            finally
+            {
+                engineTurn.Release();
+            }
+            LocalOnWindow(() =>
+            {
+                if (stopped)
+                    EngineShow("ready");
+                else if (runs)
+                    EngineRestLater();
+            });
+        });
+    }
+
     bool EngineInUse
     {
         get { return LocalRecords.Values.Any(s => s.Server == LocalModels.BuiltIn); }
@@ -791,6 +839,8 @@ partial class MainForm
             {
                 engine = now;
                 EngineShow(shown, problem);
+                if (runs)
+                    EngineRestLater();
             });
             engineTurn.Release();
         }

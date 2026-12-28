@@ -226,6 +226,21 @@ async function main() {
       ),
     );
     ok("drawn by the WebGL renderer", !!(await until("!!active.gl")));
+    // a window out of sight gives its drawing surfaces back, and gets them again in the same size
+    const cols = await ev("active.term.cols"),
+      hide = on =>
+        ev(
+          `(()=>{glRestMs=50;Object.defineProperty(document,'hidden',{get:()=>${on},configurable:true});document.dispatchEvent(new Event('visibilitychange'));return true})()`,
+        );
+    await hide(true);
+    ok("out of sight: no drawing surface", !!(await until("!tabs.some(t=>t.gl)", 5000)));
+    await hide(false);
+    ok(
+      "in sight again: drawn by WebGL in the same size",
+      !!(await until("!!active.gl", 5000)) && (await ev("active.term.cols")) === cols,
+      [await ev("active.term.cols"), cols],
+    );
+    await ev("(()=>{delete document.hidden;return true})()");
     const width = await ev(
       `(()=>{const c=document.createElement("canvas").getContext("2d");c.font="100px "+active.term.options.fontFamily;return ["\\uf07b","\\uf0e7","M"].map(x=>c.measureText(x).width)})()`,
     );

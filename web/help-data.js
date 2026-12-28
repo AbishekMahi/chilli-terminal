@@ -97,7 +97,7 @@
         "+ > Local model… > Models…: search Hugging Face, paste a link, or add a .gguf file you have. Chilli says before the download whether a model fits this computer.",
         "Find a model shows the size of the best file for this computer and if it runs well here, is a tight fit, or is too big.",
         "Models you already have are listed by themselves: from the folder models in your home folder, LM Studio, Hugging Face, llama.cpp, Jan and GPT4All. They stay where they are. Models of Ollama are listed while Ollama runs.",
-        "The engine for built-in models (llama.cpp) is downloaded once, on first use.",
+        "The engine for built-in models (llama.cpp) is downloaded once, on first use. It stops when nothing used it for 15 to 30 minutes and starts again by itself.",
         "Switch the model: click its name in the status bar. The session and its conversation stay; the new model reads the conversation again, so the first answer takes longer.",
         "One built-in model is loaded at a time, so a switch changes all sessions that use one. After 10 minutes without work it gives its memory back.",
         "Built-in models work with Claude Code and OpenCode. A Mac needs an Apple chip for them.",
@@ -1645,6 +1645,7 @@
       what: "WebGL (default) draws box lines and powerline arrows exactly; DOM uses 40 to 90 MB less memory. GPU rendering is off by default.",
       how: [
         "Settings > Terminal > Renderer. New sessions use it; reopen the window for all of them.",
+        "The three sessions used last keep their graphics ready. A window that is out of sight for a minute gives all of it back.",
         '"engine.gpu": true, or Settings > Preview > Smooth pages, draws with the graphics card (about 190 MB more). Pages scroll smoothly then.',
       ],
       where: "Settings > Terminal",
@@ -2237,6 +2238,7 @@
         "Settings > Keep awake: keep the screen on too, and let agents go on with the lid closed.",
         "API keys: save the keys of Coolify, PostHog and others in Settings. Agents use them without seeing them, and you are asked first.",
         "The chat can search the web with your own Tavily, Brave or SearXNG, and use your own service, such as OpenRouter or Ollama.",
+        "Less memory: graphics of hidden sessions and an unused engine for local models are given back.",
       ],
     },
     {
