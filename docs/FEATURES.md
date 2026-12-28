@@ -1424,6 +1424,7 @@ How to use:
 
 1. Settings > Appearance > Folders and launchers.
 2. Or in config.json: "folderLooks": [{"folder": "~/live", "accent": "#ff6b5e"}].
+3. They are your warning signs: agents can read them, but cannot change or remove them.
 
 **Where:** Settings > Appearance  
 **Setting:** `folderLooks`  

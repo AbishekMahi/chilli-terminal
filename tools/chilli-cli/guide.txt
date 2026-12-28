@@ -840,6 +840,7 @@ Where: Settings > Appearance
 Its own theme or accent for one folder or launcher, for example red for a live server. Its sessions show a stripe in that colour. Off until you set one.
 - Settings > Appearance > Folders and launchers.
 - Or in config.json: "folderLooks": [{"folder": "~/live", "accent": "#ff6b5e"}].
+- They are your warning signs: agents can read them, but cannot change or remove them.
 Where: Settings > Appearance
 Setting: folderLooks
 

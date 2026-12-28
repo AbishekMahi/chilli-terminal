@@ -180,6 +180,12 @@
       if (!undoing) history.note(before, after);
     },
     canUndo: () => history.size() > 0,
+    // would Undo change the look of a folder or launcher? (an agent's Undo must not)
+    undoChangesFolderLooks() {
+      const now = prefsStore.get(),
+        next = history.peek(now);
+      return !!next && StyleModel.changesFolderLooks(now, next, CFG.folderLooks);
+    },
     undo() {
       const p = history.back(prefsStore.get());
       if (!p) return false;

@@ -1630,6 +1630,7 @@
       how: [
         "Settings > Appearance > Folders and launchers.",
         'Or in config.json: "folderLooks": [{"folder": "~/live", "accent": "#ff6b5e"}].',
+        "They are your warning signs: agents can read them, but cannot change or remove them.",
       ],
       where: "Settings > Appearance",
       config: ["folderLooks"],

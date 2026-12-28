@@ -565,11 +565,11 @@
   };
 
   /* ---------- the page ---------- */
-  function surpriseMe() {
+  function surpriseMe(name = SURPRISE) {
     const mix = D.surprise();
     change(p => {
-      p.themes = { ...p.themes, [SURPRISE]: mix.theme };
-      p.theme = SURPRISE;
+      p.themes = { ...p.themes, [name]: mix.theme };
+      p.theme = name;
       p.font = { ...mix.font };
       p.cursor = { ...mix.cursor };
       delete p.accent;
@@ -606,7 +606,7 @@
     const undo = button("Undo", "undo", () => StyleBoot.undo());
     undo.disabled = !StyleBoot.canUndo();
     undo.title = undo.disabled ? "Nothing to undo yet" : "Take back the last change of the look";
-    const surprise = button("Surprise me", "surprise", surpriseMe);
+    const surprise = button("Surprise me", "surprise", () => surpriseMe());
     surprise.title = "A new mix of colours, font and cursor";
     const normal = button("Back to normal", "normal", () => {
       StyleBoot.reset();
@@ -661,6 +661,8 @@
 
   /* ---------- what an agent may do (web/uiagent-control.js); every change can be undone ---------- */
   const ruleText = r => (r.accent || r.theme) + " " + (r.folder || "launcher " + r.launcher);
+  const OWNERS =
+    "refused: looks of folders and launchers are the owner's warning signs; only the owner changes them, in Settings > Appearance";
   const agent = {
     looks: () => D.LOOKS.map(l => l.id),
     look: () => D.lookOf(themeId(CFG.theme), prefsStore.get().accent, CFG.font, CFG.cursor),
@@ -686,7 +688,8 @@
         colour = D.colour(value);
       if (!D.THEME_KEYS.includes(key) || !colour) return { error: "not name=#rrggbb, e.g. background=#101010" };
       const current = themeId(CFG.theme),
-        mine = Object.hasOwn(own(), current),
+        // a theme that a folder or launcher uses is copied, not changed
+        mine = Object.hasOwn(own(), current) && !StyleModel.rules(CFG.folderLooks).some(r => r.theme === current),
         name = mine ? current : D.freeName("My theme", takenNames().concat(Object.keys(own()))),
         next = { ...D.completeTheme(theme()), [key]: colour };
       next.cursorAccent = next.background;
@@ -717,6 +720,7 @@
     ownThemes: () => Object.keys(own()),
     remove(name) {
       if (name === null) return { error: "say which theme" };
+      if (StyleModel.rules(CFG.folderLooks).some(r => r.theme === name)) return { error: OWNERS };
       change(p => {
         p.themes = { ...p.themes };
         delete p.themes[name];
@@ -724,21 +728,16 @@
       });
     },
     folders: () => StyleModel.rules(CFG.folderLooks).map(ruleText).join("; "),
-    folder(text) {
-      const m = /^(\S+) (.+)$/.exec(text || "");
-      if (!m) return { error: 'say "#rrggbb PATH", "THEME PATH" or "off PATH"' };
-      const [, what, path] = m,
-        same = r => r.folder && StyleModel.normalFolder(r.folder, HOME) === StyleModel.normalFolder(path, HOME),
-        rest = StyleModel.rules(CFG.folderLooks).filter(r => !same(r));
-      if (!/^([A-Za-z]:[\\/]|\/|~)/.test(path)) return { error: "the folder needs its whole path" };
-      if (what === "off") return setRules(rest);
-      const rule = D.colour(what) ? { folder: path, accent: D.colour(what) } : { folder: path, theme: what };
-      if (rule.theme && !themeOf(rule.theme)) return { error: "no theme of that name" };
-      if (rest.length >= StyleModel.MAX_RULES) return { error: "there is room for 40 looks" };
-      setRules([...rest, rule]);
+    folder: () => ({ error: OWNERS }),
+    surprise() {
+      // a folder or launcher may use the last mix: it keeps its colours, the new mix gets a name of its own
+      const used = StyleModel.rules(CFG.folderLooks).some(r => r.theme === SURPRISE);
+      surpriseMe(used ? D.freeName(SURPRISE, takenNames().concat(Object.keys(own()))) : SURPRISE);
     },
-    surprise: surpriseMe,
-    undo: () => (StyleBoot.undo() ? undefined : { error: "nothing to undo" }),
+    undo() {
+      if (StyleBoot.undoChangesFolderLooks()) return { error: OWNERS };
+      return StyleBoot.undo() ? undefined : { error: "nothing to undo" };
+    },
   };
 
   window.StylePage = { page, sections, surprise: surpriseMe, imported, agent };

@@ -276,10 +276,22 @@ async function main() {
     ok("an agent can choose a look", r.code === 0 && (await until("CFG.theme==='paper'")), r.out);
     r = await t.cli(["ui", "set", "theme.colour", "foreground=#f7f2e7"]);
     ok("it cannot make the text invisible", r.code !== 0 && /hard to read/.test(r.out), r.out);
-    r = await t.cli(["ui", "set", "look.folder", "#ff6b5e " + t.work]);
-    ok("it can give a folder a look", r.code === 0 && (await until("active.el.classList.contains('looked')")), r.out);
+    // the owner gives the folder a red look; the agent reads it and cannot change or remove it, also not with Undo
+    await ev(`(setPrefExt('folderLooks',[{folder:${J(t.work)},accent:'#ff6b5e'}]),true)`);
+    for (const value of ["off " + t.work, "#00ff00 " + t.work]) {
+      r = await t.cli(["ui", "set", "look.folder", value]);
+      ok(`an agent cannot set "${value.split(" ")[0]}" on a folder`, r.code !== 0 && /owner/.test(r.out), r.out);
+    }
     r = await t.cli(["ui", "action", "styleUndo"]);
-    ok("and Undo takes it back", r.code === 0 && (await until("!active.el.classList.contains('looked')")), r.out);
+    ok("an agent's Undo does not take the owner's folder look away", r.code !== 0 && /owner/.test(r.out), r.out);
+    r = await t.cli(["ui", "set", "look", "clean"]);
+    ok("the general look is still the agent's to set", r.code === 0 && (await until("CFG.theme==='clean'")), r.out);
+    r = await t.cli(["ui", "action", "styleUndo"]);
+    ok("and to take back", r.code === 0 && (await until("CFG.theme==='paper'")), r.out);
+    ok("the red look is still there", await ev("active.term.options.theme.cursor==='#ff6b5e'"));
+    r = await t.cli(["ui", "settings"]);
+    ok("and the agent can read it", r.out.includes("#ff6b5e"), r.out.slice(0, 600));
+    await ev("(setPrefExt('folderLooks',null),true)");
     r = await t.cli(["ui", "settings"]);
     ok(
       "the settings list has the new choices",

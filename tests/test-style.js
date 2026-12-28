@@ -257,5 +257,14 @@ t("nothing for other folders, for no folder and for bad rules", () => {
   assert.strictEqual(M.rules(Array(100).fill({ folder: "/a", accent: "#000000" })).length, M.MAX_RULES);
 });
 
+t("an agent's step may not change a folder look, a theme it uses, or undo one", () => {
+  const rules = [{ folder: "/live", theme: "Red" }],
+    p = { folderLooks: rules, themes: { Red: { background: "#300000" }, Other: {} }, theme: "warm" };
+  assert.strictEqual(M.changesFolderLooks(p, { ...p, theme: "neon" }, rules), false);
+  assert.strictEqual(M.changesFolderLooks(p, { ...p, themes: { ...p.themes, Other: { a: 1 } } }, rules), false);
+  assert.strictEqual(M.changesFolderLooks(p, { ...p, folderLooks: [] }, rules), true);
+  assert.strictEqual(M.changesFolderLooks({ theme: "a" }, { theme: "a", folderLooks: rules }, []), true);
+  assert.strictEqual(M.changesFolderLooks(p, { ...p, themes: { Other: {} } }, rules), true);
+});
 console.log(ok + " passed" + (bad ? ", " + bad + " failed" : ""));
 process.exit(bad ? 1 : 0);
