@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://abishekmahi.github.io/chilli-terminal/sitemap.xml
