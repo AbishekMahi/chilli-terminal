@@ -170,7 +170,7 @@ const load = lines => {
   );
   const long = M.createModel(),
     secret = "sk-ant-" + "a1B2".repeat(30),
-    part = "word ".repeat(396) + secret + "\n" + "more text\n".repeat(15000); // the secret stands where the start ends
+    part = "word one\n" + "word ".repeat(394) + secret + "\n" + "more text\n".repeat(15000); // the secret stands where the start ends
   for (let i = 0; i < 100; i++)
     M.ingest(long, F.use("toolu_l" + i, "Bash", { command: "x" }) + "\n" + F.res("toolu_l" + i, part) + "\n");
   const kept = long.entries.reduce((n, x) => n + x.out.length, 0),
@@ -185,6 +185,13 @@ const load = lines => {
     "old output keeps its start and says that it was cut",
     old.cut && old.out.startsWith("word") && old.outLen === part.length,
   );
+  const flat = M.createModel();
+  for (let i = 0; i < 100; i++)
+    M.ingest(
+      flat,
+      F.use("toolu_f" + i, "Bash", { command: "x" }) + "\n" + F.res("toolu_f" + i, "x".repeat(150000)) + "\n",
+    );
+  ok("old output of one long line says that it is gone", /no longer kept/.test(flat.byId.get("toolu_f0").out));
   ok("no half secret is left in it", old.out.length > 0 && !old.out.includes("sk-ant"), old.out.slice(-60));
   const m2 = M.createModel();
   let s = "";

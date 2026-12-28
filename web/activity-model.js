@@ -267,10 +267,10 @@
     for (const k in e) if (typeof e[k] === "string" && e[k]) e[k] = own(e[k]);
     if (e.bg) e.bg = own(e.bg);
   }
-  // ends between two words, because half a secret would not be masked
+  // whole lines only, because half a secret would not be masked
   function startOf(s, max) {
-    const at = s.slice(0, max).search(/\s\S*$/);
-    return at > 0 ? own(s.slice(0, at)) : "";
+    const at = s.lastIndexOf("\n", max);
+    return at > 0 ? own(s.slice(0, at)) : "(This output is too old and is no longer kept here.)";
   }
   function shortenOld(m) {
     let sum = 0;

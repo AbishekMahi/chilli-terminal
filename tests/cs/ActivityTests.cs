@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Text.Json;
@@ -186,6 +187,43 @@ static class ActivityTests
                     got += Count(r.Text);
                 }
                 return got == 40 && !r.More;
+            }
+        );
+        T(
+            "activity: a first read in several parts loses no line, wherever it starts",
+            () =>
+            {
+                string q = Tmp("parts.jsonl");
+                var sizes = new[] { 10, 2600, 40, 2900, 2700, 10, 6000, 2500, 20, 2950, 5 };
+                var sb = new StringBuilder();
+                var starts = new List<int>();
+                for (int i = 0; i < sizes.Length; i++)
+                {
+                    starts.Add(sb.Length);
+                    sb.Append(Use.Replace("toolu_A", "toolu_" + i + "_").Replace("npm test", new string('z', Math.Max(1, sizes[i] - Use.Length))));
+                    sb.Append('\n');
+                }
+                Put(q, sb.ToString());
+                for (int cap = 50; cap <= sb.Length + 50; cap += 37)
+                {
+                    int from = Math.Max(0, sb.Length - cap),
+                        loops = 0;
+                    var r = ActivityTail.Read(q, 0, false, cap, 3000, 3000);
+                    string all = r.Text;
+                    while (r.More && loops++ < 50)
+                    {
+                        r = ActivityTail.Read(q, r.Offset, true, cap, 3000, 3000);
+                        all += r.Text;
+                    }
+                    foreach (var l in all.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+                        using (JsonDocument.Parse(l)) { }
+                    for (int i = 0; i < sizes.Length; i++)
+                        if (starts[i] > from && all.Split("toolu_" + i + "_").Length != 2)
+                            return false;
+                    if (r.More || r.Offset != sb.Length)
+                        return false;
+                }
+                return true;
             }
         );
         T(

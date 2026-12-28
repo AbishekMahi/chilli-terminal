@@ -79,8 +79,9 @@ static class ActivityTail
                 int first = Array.IndexOf(buf, Lf);
                 if (first < 0)
                 {
-                    res.Offset = end;
-                    res.More = end < len;
+                    long next = end < len ? FindNewline(fs, end, len) : -1;
+                    res.Offset = next < 0 ? 0 : next + 1; // 0 = that line is still being written: looked at anew next time
+                    res.More = next >= 0 && next + 1 < len;
                     return res;
                 }
                 from = first + 1;
@@ -92,7 +93,7 @@ static class ActivityTail
                 long lineStart = start + from;
                 if (end < len)
                 {
-                    // longer than one read: pass on a stub and go on after it
+                    // it does not end in this read: taken by itself, whole or as a stub
                     long nl = FindNewline(fs, end, len);
                     if (nl < 0)
                     {
@@ -100,7 +101,8 @@ static class ActivityTail
                         return res;
                     }
                     var sb0 = new StringBuilder();
-                    AddLine(sb0, buf, from, buf.Length - from, nl - lineStart, lineCap, res);
+                    byte[] whole = ReadRange(fs, lineStart, (int)Math.Min(nl - lineStart, lineCap));
+                    AddLine(sb0, whole, 0, whole.Length, nl - lineStart, lineCap, res);
                     res.Text = sb0.ToString();
                     res.Offset = nl + 1;
                     res.More = nl + 1 < len;

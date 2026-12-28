@@ -212,7 +212,10 @@
       sub.file = String(o.subFile || "");
       sub.offset = +o.offset || 0;
       M.ingest(sub.model, String(o.text || ""));
-      if (o.more) setTimeout(() => poll(true), 0);
+      if (o.more) {
+        sub.at = -Infinity; // the rest at once
+        setTimeout(() => poll(true), 0);
+      }
       return softRender(o.id);
     }
     if (o.id === UI.tid) {

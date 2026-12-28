@@ -1,6 +1,8 @@
 // The real Mac app: its first page, shell sessions, several sessions, splits, tab positions and what stays when the window closes.
 //   node tests/test-mac-app-sessions.js "<folder>/Chilli Terminal.app"     (a test build, see tests/mac-app.js)
 "use strict";
+const fs = require("fs"),
+  path = require("path");
 const t = require("./mac-app.js").create("sessions");
 const { ok, step, ev, until, key, type, click, button, sees, prompt, put } = t;
 const J = JSON.stringify;
@@ -236,6 +238,40 @@ async function main() {
     );
     await key("cmd+k");
     ok("Cmd+K clears the history", await until("active.term.buffer.active.baseY===0"), await at());
+  });
+
+  // short and long messages reach the page in two ways (Emit in app-mac/UiMac.cs): they may never overtake each other
+  await step("order of the output", async () => {
+    const LINES = 4000;
+    fs.writeFileSync(
+      path.join(t.work, "order.js"),
+      `let i = 0;
+const next = () => {
+  let s = "";
+  for (let n = Math.random() < 0.5 ? 3 : 250; n > 0 && i < ${LINES}; n--) s += "N" + i++ + " " + "x".repeat(i % 40) + "\\n";
+  process.stdout.write(s);
+  if (i < ${LINES}) setTimeout(next, 20 + Math.random() * 30);
+  else console.log("ORDER-" + "END");
+};
+next();`,
+    );
+    await ev(
+      "(()=>{window.__sizes=[0,0];chrome.webview.addEventListener('message',e=>{if(e.data[0]==='O')__sizes[e.data.length<4096?0:1]++});return true})()",
+    );
+    for (let round = 1; round <= 3; round++) {
+      await t.put(second, "clear\r");
+      await key("cmd+k");
+      await t.put(second, `node '${path.join(t.work, "order.js")}'\r`);
+      await sees(second, "ORDER-END", 30000);
+      const got = [...(await t.screen(second)).matchAll(/^N(\d+) /gm)].map(m => +m[1]);
+      ok(`every line in its place, round ${round}`, got.length === LINES && got.every((n, i) => n === i), [
+        got.length,
+        got.findIndex((n, i) => n !== i),
+        (await t.screen(second)).slice(-200),
+      ]);
+    }
+    const sizes = await ev("window.__sizes");
+    ok("short and long messages were mixed", sizes[0] > 20 && sizes[1] > 10, sizes);
   });
 
   await step("end of all sessions", async () => {
