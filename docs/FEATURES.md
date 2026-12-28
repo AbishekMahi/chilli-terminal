@@ -4,17 +4,17 @@ Every feature of Chilli 1.6.0 (Chilli Terminal): what it is, how to use it, its 
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
-117 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
+119 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
 
 ## Contents
 
 - [Sessions](#sessions) (25)
 - [Claude](#claude) (11)
-- [Files & editor](#files--editor) (23)
+- [Files & editor](#files--editor) (24)
 - [Splits](#splits) (8)
 - [Tab strip & layout](#tab-strip--layout) (7)
 - [Search & palette](#search--palette) (4)
-- [Terminal](#terminal) (11)
+- [Terminal](#terminal) (12)
 - [Safety & privacy](#safety--privacy) (13)
 - [Settings](#settings) (5)
 - [Shortcuts](#shortcuts) (2)
@@ -581,6 +581,19 @@ How to use:
 **Setting:** `ui.explorer`, `ui.explorerWidth`  
 **Palette:** *Toggle file explorer*  
 **Help link:** `help:explorer`
+
+### Ask about these lines
+
+Choose lines of a difference in the Git view, write a question, and it goes to the session of that folder with the file and line numbers.
+
+How to use:
+
+1. Click a line number. Shift+click or drag takes more lines.
+2. With the keyboard: Tab to the lines, up and down choose, Shift takes more, Enter goes to the question.
+3. Enter sends it. Nothing is sent while the session asks you something or holds unsent text.
+
+**Where:** Git view > a difference  
+**Help link:** `help:git-ask`
 
 ### Git view (history, changes, who changed a line)
 
@@ -1200,6 +1213,19 @@ How to use:
 **Shortcut:** `Ctrl+Shift+C`, `Ctrl+Shift+V`, `Ctrl+C (with a selection)`, `Ctrl+V`, `Right-click`  
 **Setting:** `copyOnSelect`  
 **Help link:** `help:copy-paste`
+
+### Copy clean
+
+Copies the selection without trailing spaces and without the indent that all its lines share. Code keeps its own indent.
+
+How to use:
+
+1. Select text, then Shift+right-click and choose Copy clean, or find it in the command list.
+2. Copy as one paragraph also joins hard-wrapped lines of text. Lists, headings and code blocks keep their lines.
+
+**Where:** Terminal > Shift+right-click  
+**Palette:** *Copy clean*, *Copy as one paragraph*  
+**Help link:** `help:copy-clean`
 
 ### Paste guard
 

@@ -21,6 +21,8 @@ function items() {
   A("Send a test notification", "", () => run("notify-test"));
   A("Files and images in this session", "", () => openFile(CHATP));
   A("Rich input", CFG.keys.richInput, () => run("richInput"));
+  A("Copy clean", "the selection, without indent and trailing spaces", () => copyClean(false));
+  A("Copy as one paragraph", "the selection, wrapped lines joined", () => copyClean(true));
   A("Speak a message", "", speak);
   A("Toggle sessions panel", CFG.keys.toggleSidebar, toggleSide);
   A("Tab strip: left", "sessions panel", () => setTabPosition("left"));

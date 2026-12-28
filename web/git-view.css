@@ -336,6 +336,84 @@ body.light .gv {
 .gvx .del b {
   color: var(--bad);
 }
+.gvx .l i,
+.gvx .l b {
+  cursor: pointer;
+}
+.gvx .l.sel {
+  background: var(--sel);
+  box-shadow: inset 3px 0 var(--accent);
+}
+.gvx:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.gvask {
+  flex: none;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line2);
+  background: var(--panel);
+}
+.gvask:empty {
+  display: none;
+}
+.gvask .t,
+.gvask .f {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gvask .t span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.gvask textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 8px 0;
+  padding: 8px;
+  resize: vertical;
+  max-height: 30vh;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--line2);
+  border-radius: 4px;
+  font:
+    13px/1.45 "Inter",
+    sans-serif;
+}
+.gvask textarea:focus {
+  outline: 0;
+  border-color: var(--accent);
+}
+.gvask small {
+  color: var(--muted);
+}
+.gvask .f select {
+  min-width: 0;
+  max-width: 190px;
+  height: 28px;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--line2);
+  border-radius: 4px;
+}
+.gvask .sp {
+  flex: 1;
+}
+.gvask .pill:disabled {
+  opacity: 0.5;
+}
+.gvask .w {
+  margin-bottom: 8px;
+  color: var(--bad);
+}
 .gvx code {
   font: inherit;
   padding-right: 16px;

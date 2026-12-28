@@ -13,6 +13,7 @@
       css.href = "git-view.css";
       document.head.append(css);
       ready = loadScript("git-model.js")
+        .then(() => loadScript("git-ask.js"))
         .then(() => loadScript("git-view.js"))
         .then(() => window.GitView)
         .catch(e => {

@@ -358,6 +358,13 @@ Shortcut: Ctrl+Shift+E
 In the command palette: Toggle file explorer
 Setting: ui.explorer, ui.explorerWidth
 
+=== git-ask | Ask about these lines | Files & editor
+Choose lines of a difference in the Git view, write a question, and it goes to the session of that folder with the file and line numbers.
+- Click a line number. Shift+click or drag takes more lines.
+- With the keyboard: Tab to the lines, up and down choose, Shift takes more, Enter goes to the question.
+- Enter sends it. Nothing is sent while the session asks you something or holds unsent text.
+Where: Git view > a difference
+
 === git-view | Git view (history, changes, who changed a line) | Files & editor
 Shows the commits of the repository with a graph of its branches, what each commit changed, the history of one file and who changed each line. It only reads; it never changes your repository.
 - Open the file explorer, click the git icon (Changes) and press History.
@@ -716,6 +723,13 @@ Right-click copies the selection (or pastes when nothing is selected); Ctrl+C co
 Where: Terminal
 Shortcut: Ctrl+Shift+C, Ctrl+Shift+V, Ctrl+C (with a selection), Ctrl+V, Right-click
 Setting: copyOnSelect
+
+=== copy-clean | Copy clean | Terminal
+Copies the selection without trailing spaces and without the indent that all its lines share. Code keeps its own indent.
+- Select text, then Shift+right-click and choose Copy clean, or find it in the command list.
+- Copy as one paragraph also joins hard-wrapped lines of text. Lists, headings and code blocks keep their lines.
+Where: Terminal > Shift+right-click
+In the command palette: Copy clean, Copy as one paragraph
 
 === paste-guard | Paste guard | Terminal
 Pasting several lines into a program that runs each line at once (cmd, Windows PowerShell 5) asks first and shows what will run.

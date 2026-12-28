@@ -210,7 +210,11 @@ function newTab(kind, opts = {}) {
   if (!t.machine) registerLinks(t); // a path printed by another machine is not a file of this one
   el.addEventListener("contextmenu", e => {
     e.preventDefault();
-    if (term.hasSelection()) {
+    if (e.shiftKey && term.hasSelection()) {
+      e.stopPropagation(); // the click that opens the menu must not close it
+      activate(t);
+      selectionMenu(e, t);
+    } else if (term.hasSelection()) {
       navigator.clipboard.writeText(term.getSelection());
       term.clearSelection();
     } else pasteInto(t);
