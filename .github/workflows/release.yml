@@ -125,7 +125,12 @@ jobs:
           mv notes.md ..
           version=${TAG#v}
           # the updater in Chilli looks for exactly the Setup name and this checksum file
-          sha256sum "Chilli-$version-Setup.exe" "Chilli-$version-win-x64.zip" "Chilli-$version-mac-arm64.zip" > SHA256SUMS.txt
+          # the same files again under names that never change, for the download buttons (releases/latest/download/...)
+          cp "Chilli-$version-Setup.exe" Chilli-Windows-Setup.exe
+          cp "Chilli-$version-win-x64.zip" Chilli-Windows-portable.zip
+          cp "Chilli-$version-mac-arm64.zip" Chilli-Mac.zip
+          sha256sum "Chilli-$version-Setup.exe" "Chilli-$version-win-x64.zip" "Chilli-$version-mac-arm64.zip" \
+            Chilli-Windows-Setup.exe Chilli-Windows-portable.zip Chilli-Mac.zip > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - name: Create the draft
         env:
