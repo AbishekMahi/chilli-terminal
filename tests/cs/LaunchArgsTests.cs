@@ -129,5 +129,45 @@ static class LaunchArgsTests
             }
         );
         T("split: SplitValue null-safe", () => LaunchArgs.SplitValue(null) == null);
+        Handed(T);
+    }
+
+    // what macOS hands over: Dock icon, "Open With", the Finder service
+    static void Handed(Action<string, Func<bool>> T)
+    {
+        string dir = Directory.CreateTempSubdirectory("chilli-handed").FullName,
+            file = Path.Combine(dir, "a.md");
+        File.WriteAllText(file, "a");
+        T(
+            "handed: a folder asks for a session in it",
+            () =>
+            {
+                var l = LaunchArgs.Handed(new[] { dir }, true);
+                return l.Count == 1 && l[0].cwd == dir && l[0].raise && l[0].files.Count == 0 && !l[0].claude && l[0].prompt == null;
+            }
+        );
+        T(
+            "handed: a file opens in the viewer",
+            () =>
+            {
+                var l = LaunchArgs.Handed(new[] { file }, false);
+                return l.Count == 1 && l[0].cwd == null && l[0].files.Count == 1 && l[0].files[0] == file;
+            }
+        );
+        T("handed: the service takes no file", () => LaunchArgs.Handed(new[] { file }, true).Count == 0);
+        T("handed: the service takes no missing folder", () => LaunchArgs.Handed(new[] { Path.Combine(dir, "gone") }, true).Count == 0);
+        foreach (
+            var bad in new[] { null, "", "relative/folder", "--cwd", "\\\\server\\share", dir + "\"; calc", dir + "\nx", dir + "\u202Ex" }
+        )
+            T("handed: refused " + (bad ?? "nothing"), () => LaunchArgs.Handed(new[] { bad }, false).Count == 0);
+        T(
+            "handed: at most ten at once",
+            () =>
+            {
+                var many = new string[25];
+                Array.Fill(many, dir);
+                return LaunchArgs.Handed(many, true).Count == 10;
+            }
+        );
     }
 }

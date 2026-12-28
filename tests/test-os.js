@@ -363,9 +363,9 @@ eq("viewer header", V.titleFor ? typeof V.titleFor : "", "function");
     [["/Users/me/a.md", "src/b.ts"], ["~/x/c.json"]],
   );
 }
-// Finder has no "Open with Chilli" switch, but the System page must stay: the agent switches and the watcher are on it
+// the System page is there on both: the agent switches and the watcher are on it
 for (const [os, page] of [
-  ["mac", "undefined"],
+  ["mac", "function"],
   ["", "function"],
 ]) {
   Os.set(os);

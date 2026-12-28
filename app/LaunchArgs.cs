@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 // The command line of the window. It is read here without WinForms, so it can be tested.
 //   Chilli.exe --claude --cwd DIR [--prompt "text"] [--name "tab name"] [--split right|down] [file ...]
@@ -28,6 +29,29 @@ static class LaunchArgs
         if (string.Equals(value, "right", StringComparison.OrdinalIgnoreCase))
             return "right";
         return string.Equals(value, "down", StringComparison.OrdinalIgnoreCase) ? "down" : null;
+    }
+
+    const int MaxHanded = 10;
+
+    // Folders and files that macOS hands over (Dock icon, "Open With", the Finder service), one request each. A path that is
+    // not a plain local one is left out. The Finder service is for folders only.
+    public static List<Req> Handed(IEnumerable<string> paths, bool foldersOnly)
+    {
+        var list = new List<Req>();
+        foreach (string p in paths.Take(MaxHanded))
+        {
+            if (!SafePath.IsLocalDrivePath(p))
+                continue;
+            var r = new Req { raise = true };
+            if (Directory.Exists(p))
+                r.cwd = p;
+            else if (foldersOnly)
+                continue;
+            else
+                r.files.Add(p);
+            list.Add(r);
+        }
+        return list;
     }
 
     public static Req Parse(string[] args)

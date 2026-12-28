@@ -62,6 +62,26 @@
 	<string>A program you started in Chilli wants to use the microphone (for example for voice input).</string>
 	<key>NSRemovableVolumesUsageDescription</key>
 	<string>The shells and agents you start in Chilli work on this disk.</string>
+	<key>NSServices</key>
+	<array>
+		<dict>
+			<key>NSMenuItem</key>
+			<dict>
+				<key>default</key>
+				<string>Open with Chilli</string>
+			</dict>
+			<key>NSMessage</key>
+			<string>openWithChilli</string>
+			<key>NSPortName</key>
+			<string>Chilli Terminal</string>
+			<key>NSRequiredContext</key>
+			<dict/>
+			<key>NSSendFileTypes</key>
+			<array>
+				<string>public.folder</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSSupportsAutomaticTermination</key>
 	<false/>
 	<key>NSSupportsSuddenTermination</key>

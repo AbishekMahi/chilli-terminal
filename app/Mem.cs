@@ -28,6 +28,9 @@ static class MemInfo
         return Math.Max(0, MacNative.chilli_footprint(id));
     } // the number Activity Monitor shows
 
+    // A Mac gives no way to move another process out of RAM, so there is no "Free memory" button (web/memory.js). Measured
+    // after heavy output: a click freed 0 to 40 MB of the window, which it lets go of by itself within two minutes anyway,
+    // and nothing of the page or the session host (malloc_zone_pressure_relief: 0 bytes).
     public static void Trim(IEnumerable<int> ids)
     {
         GC.Collect(2, GCCollectionMode.Forced, true, true);

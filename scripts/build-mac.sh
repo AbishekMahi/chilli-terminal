@@ -24,6 +24,8 @@ else
 fi
 
 app-mac/native/build.sh "$work"
+# the build does not see by itself that Info.plist changed, and would keep the one of the last build
+rm -f app-mac/obj/Release/*/*/AppManifest.plist
 dotnet build app-mac/Chilli.Mac.csproj -c Release -nologo -v quiet -clp:ErrorsOnly ${CHILLI_TEST_BUILD:+-p:TestDrive=1}
 
 rm -rf "${new:?}"

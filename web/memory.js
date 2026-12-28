@@ -112,6 +112,7 @@
       setTimeout(() => J({ t: "memdetail" }), SETTLE_MS);
       draw();
     };
+    // no "Free memory" on a Mac: macOS offers nothing a button could do there (numbers in app/Mem.cs)
     row.append(...(Os.mac ? [clr] : [opt, clr]));
     p.append(row);
     const gpuRow = rows.find(r => r.l === "Graphics (GPU)");
