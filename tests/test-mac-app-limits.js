@@ -23,11 +23,18 @@ async function main() {
   const home = await ev("active.id");
   await t.prompt(home);
   const dialog = () => ev("$('#qov')?.innerText || ''");
+  // The dialog also closes by itself when its session ends. A button that is there and cannot be hit is an error.
   const shut = async () => {
     const close = "$('#qov .ib[title^=\"Close\"]')"; // the dialog may be drawn again at this moment
-    await until("!!" + close);
-    // a notice can lie over the button for a while on a small screen
-    await click(close, { ms: 30000 });
+    try {
+      if (await until(`!$('#qov')||!!${close}`)) if (await ev("!!$('#qov')")) await click(close);
+    } catch (e) {
+      const seen = await ev(
+        `(()=>{const b=${close};if(!b)return $('#qov')?'a dialog without the button':'';const r=b.getBoundingClientRect(),h=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return JSON.stringify([innerWidth,innerHeight,r,h&&h.outerHTML.slice(0,300)])})()`,
+      );
+      if (seen) throw new Error(e.message + " " + seen);
+      console.log("NOTE limits: the dialog had closed by itself");
+    }
   };
 
   // ---- continue after the limit, over a restart of the window ----
