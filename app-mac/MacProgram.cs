@@ -94,6 +94,7 @@ static class Program
             if (one == null)
                 return 0;
             CleanEnvironment();
+            AppDomain.CurrentDomain.UnhandledException += (s, e) => CrashLog.Write("session host", e.ExceptionObject as Exception);
             ProgPath.LeaveStartFolder();
             var trim = new System.Threading.Timer(
                 _ => GC.Collect(2, GCCollectionMode.Forced, true, true),

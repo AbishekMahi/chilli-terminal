@@ -671,11 +671,11 @@ Object.defineProperty(window,'__chilliIn',{value:d=>{for(const f of list.slice()
         [Export("webViewWebContentProcessDidTerminate:")]
         public void Terminated(WKWebView w)
         { // the page ended (memory, crash): load it again; the sessions are in the session host and come back by themselves
-            f.uiAsk.MarkAllUnknown();
             CrashLog.Note("page engine: ended");
-            f.ready = f.restored = false;
-            f.reconnecting = false;
-            w.Reload();
+            if (f.PageGone())
+                w.Reload();
+            else if (!TestHidden)
+                new NSAlert { MessageText = "Chilli", InformativeText = PageStuck }.BeginSheet(f.win);
         }
 
         [Export("webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:")]

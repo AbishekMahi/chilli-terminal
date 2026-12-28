@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
@@ -15,6 +16,7 @@ partial class MainForm
     }
     readonly Dictionary<int, string> sids = new Dictionary<int, string>(); // under lock(sids)
     string lastTabsJson;
+    bool saveFailureSaid; // one message, not one for every try
 
     // Becomes part of the "sessions" message, so it must be a valid JSON array: a damaged file gives its .bak copy or an empty list.
     static string SavedTabsJson()
@@ -40,8 +42,16 @@ partial class MainForm
             Directory.CreateDirectory(CfgDir);
             SafeFile.WriteAtomic(TabsPath, json);
             lastTabsJson = json;
+            saveFailureSaid = false;
         }
-        catch { } // the page sends the list again soon
+        catch (Exception ex) // the page sends the list again soon
+        {
+            CrashLog.Write("save tabs", ex);
+            if (saveFailureSaid)
+                return;
+            saveFailureSaid = true;
+            PostToast("Could not save your open tabs. Check that the disk is not full.");
+        }
     }
 
     Dictionary<string, object> SavedTab(int id, JsonElement tab)
@@ -90,18 +100,34 @@ partial class MainForm
 
     void SetSid(int id, string sid)
     {
+        lock (sids)
+            sids[id] = sid;
+        SaveSids();
+    }
+
+    // a closed tab's number is used again: the new tab must not get the old conversation
+    void ForgetSid(int id)
+    {
+        lock (sids)
+            if (!sids.Remove(id))
+                return;
+        SaveSids();
+    }
+
+    void SaveSids()
+    {
         try
         {
             var all = new Dictionary<string, string>();
             lock (sids)
-            {
-                sids[id] = sid;
                 foreach (var kv in sids)
                     all[kv.Key.ToString()] = kv.Value;
-            }
             Directory.CreateDirectory(CfgDir);
             SafeFile.WriteAtomic(SidPath, JsonSerializer.Serialize(all));
         }
-        catch { }
+        catch (Exception ex)
+        {
+            CrashLog.Write("save conversation ids", ex);
+        }
     }
 }

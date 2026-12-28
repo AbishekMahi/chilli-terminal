@@ -13,11 +13,13 @@ const TESTS = [
   ["files", "test-mac-app-files.js"],
   ["panels", "test-mac-app-panels.js"],
   ["agents", "test-mac-app-agents.js"],
+  ["limits", "test-mac-app-limits.js"],
   ["cli", "test-mac-app-cli.js"],
   ["phone", "test-mac-app-phone.js"],
   ["accounts", "test-mac-app-accounts.js"],
   ["window", "test-mac-window-basics.js"],
   ["preview", "test-mac-window.js"],
+  ["commands", "test-mac-preview-window.js"],
 ];
 const TIME_LIMIT_MS = 15 * 60000,
   END_MS = 30000;

@@ -6,7 +6,7 @@
 [![Downloads](https://img.shields.io/github/downloads/AbishekMahi/chilli-terminal/total?label=downloads)](https://github.com/AbishekMahi/chilli-terminal/releases)
 [![License: MIT](https://img.shields.io/github/license/AbishekMahi/chilli-terminal)](LICENSE)
 
-[Download](https://github.com/AbishekMahi/chilli-terminal/releases/latest) · [Quick start](#quick-start) · [Features](#features) · [Questions](#questions) · [Documentation](docs/README.md) · [Changelog](CHANGELOG.md)
+[Download](https://github.com/AbishekMahi/chilli-terminal/releases/latest) · [Why Chilli](#why-chilli) · [Quick start](#quick-start) · [Features](#features) · [Questions](#questions) · [Documentation](docs/README.md) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -24,6 +24,19 @@ With one coding agent, any terminal will do. With four, you keep switching betwe
 - **Check your sessions from your phone.** Read along, and answer if you allow it, in the phone's browser.
 - **Use a local LLM as a coding agent.** Pick a model from Ollama, LM Studio or llama.cpp and start OpenCode, Codex or Claude Code with it.
 - **See what changed.** Files, git history and who changed each line are beside the terminal.
+
+## Why Chilli
+
+| | |
+|---|---|
+| **Close the window, keep the work** | Sessions run in the background. Closing the window or updating Chilli does not end them. |
+| **One list of what needs you** | Every open question, usage limit and error of all sessions, with a desktop message when Chilli is in the background. |
+| **The real terminal of your agent** | Claude Code, Codex and OpenCode run as they are, with their own screen and commands. No chat window is put in front of them. |
+| **A browser beside the session** | Click a part of your page, write your question, and the agent gets the element and a picture. If you allow it, the agent can test the page itself. |
+| **Your phone as a second screen** | Read, answer and send photos from the phone's browser. No app and no Chilli account. |
+| **The same on Windows and Mac** | One program with the same features. The few things macOS does not allow are [listed](docs/BROWSER.md). |
+| **You decide what agents may do** | A switch for each part of agent access, and a sign in the status bar. Answering permission questions is off. |
+| **Private and free** | No account, no analytics, no tracking. Open source under the MIT license. |
 
 ## Install
 
@@ -61,6 +74,9 @@ The full list, with every shortcut and setting, is in [docs/FEATURES.md](docs/FE
 - "Needs you" shows open questions, usage limits and errors of all sessions in one list.
 - A task queue sends the next task when a session is idle, and never into an open question.
 - The computer stays awake while an agent works.
+- Each session has its own files, pictures, activity and browser tabs. They change with the session.
+- "Open with Chilli" on a folder, in File Explorer and in Finder.
+- Pasting several lines into a shell shows them first, so nothing runs by surprise.
 - Terminals and files on your own servers, over SSH.
 
 **Claude Code and other agents**
@@ -78,7 +94,16 @@ Claude Code has the deepest support. The support for Codex and OpenCode was buil
 
 - File explorer, search, a viewer for Markdown, code, pictures, PDF and tables, and a small editor.
 - Git view: changed files, history with a commit graph, the differences of each commit, the history of one file, and who changed each line. It only reads and runs only in folders you allowed.
-- A browser next to each session, for your localhost site and any website, with phone, tablet and desktop sizes. Agents can use it when you allow them.
+
+**A browser beside every session**
+
+- Your localhost site and any website, in tabs that come back when you open Chilli again.
+- *Pick and ask*: click a part of the page and write your question. The session gets it with the element and a picture.
+- Phone, tablet and desktop sizes, incognito tabs, and staying signed in if you switch it on.
+- When you allow it, agents can click, type, fill forms, take pictures, read errors and save a PDF with `chilli-cli preview`.
+- A website cannot reach this computer or your network, and agents see it only if you allow it.
+
+[docs/BROWSER.md](docs/BROWSER.md) explains it, with what works differently on a Mac.
 
 **Phone access**
 
@@ -110,7 +135,7 @@ Claude Code has the deepest support. The support for Codex and OpenCode was buil
 | Find in the terminal | `Ctrl+Shift+F` | `Cmd+F` |
 | File explorer | `Ctrl+Shift+E` | `Cmd+Shift+E` |
 | Activity | `Ctrl+Shift+A` | `Cmd+Shift+A` |
-| Localhost preview | `Ctrl+Shift+U` | `Cmd+Shift+U` |
+| Browser preview | `Ctrl+Shift+U` | `Cmd+Shift+U` |
 | Close session or pane | `Ctrl+Shift+W` | `Cmd+W` |
 | Help | `F1` | `Cmd+?` |
 
@@ -118,7 +143,7 @@ You can change them under `keys` in `config.json`. Settings > Shortcuts shows al
 
 ## Updates
 
-When a new version is out, "Update" appears in the status bar. **Settings > Updates** lists all versions with their notes and download counts. One click installs a version, newer or older, and your sessions keep running.
+When a new version is out, "Update" appears in the status bar. **Settings > Updates** lists all versions with their notes and download counts. One click installs a version, newer or older, and your sessions keep running, on Windows and on a Mac. A Mac with version 1.6.0 or earlier needs [one manual update](INSTALL.md#mac) first.
 
 ## Privacy
 
@@ -130,7 +155,7 @@ No account, no analytics, no tracking. Chilli itself uses the network only for t
 | You install an update | Downloads it from this project's GitHub releases and compares its checksum. |
 | You start phone access | Connects through Cloudflare, Tailscale or your own server, as you chose. For the free address it first asks, then downloads Cloudflare's helper program from GitHub. |
 | You add a machine | Connects to that computer with SSH. |
-| You use the localhost preview | Loads your local page and, like any browser, the files that page takes from other sites. Settings > Preview can block those. |
+| You use the preview | Loads the page you open and, like any browser, the files it takes from other sites. Settings > Preview can block those for local pages. Words typed into the address box are searched with Google. |
 
 On Windows the interface uses Microsoft's WebView2, which may contact Microsoft by itself. If you dictate on the phone, the phone's browser turns speech into text, usually through Apple or Google. Your agents and commands connect wherever they normally do.
 

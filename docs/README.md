@@ -12,7 +12,7 @@ In the app, press `F1` for help on every feature, with *Try it* buttons.
 | [chilli-cli](CLI.md) | Open and use sessions from a console or script |
 | [Window commands](CLI-UI.md) | `chilli-cli ui`: arrange the window from a script or an agent |
 | [Workspaces](WORKSPACES.md) | Save and reopen sets of sessions |
-| [Localhost preview](BROWSER.md) | See your local site next to the terminal |
+| [Browser preview](BROWSER.md) | Your local site and any website next to the terminal, pick and ask, and what agents may do there |
 | [Local models](LOCAL-MODELS.md) | Start an agent with a model on your computer |
 | [Phone access](REMOTE.md) | Read and answer your sessions from a phone |
 
@@ -30,6 +30,7 @@ In the app, press `F1` for help on every feature, with *Try it* buttons.
 | [Contributing](../CONTRIBUTING.md) | Build, test, pull requests |
 | [Architecture](ARCHITECTURE.md) | How the parts fit together |
 | [Building on a Mac](MAC.md) | Tools, scripts and what differs from Windows |
+| [Engineering](ENGINEERING.md) | The details behind the rules for code in this project |
 | [Interface rules](UI-RULES.md) | Words, spacing, colours, keyboard, widths |
 | [Viewer header](VIEWER-HEADER-MATRIX.txt) | Which button shows for which kind of file |
 | [Brand](BRANDING.md) | Logo files, sizes and colours |

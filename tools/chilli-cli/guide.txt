@@ -280,12 +280,20 @@ Where: Session menu; palette; status bar while in use
 In the command palette: Task queue
 
 === continue-after-reset | Continue after the usage limit | Claude
-Turn it on for one session: when the usage limit resets, Chilli sends your continue text once, only if the session still stands at the limit with an empty input. Off after a restart.
-- Open Task queue in that session and tick "Continue this session after the reset". You can change the text; after a restart of Chilli it is the standard text again.
+Turn it on for one session: when the usage limit resets, Chilli sends your continue text once, only if the session still stands at the limit with an empty input. The switch and the text are kept when the window restarts.
+- Open Task queue in that session and tick "Continue this session after the reset". You can change the text. After a restart of the window the screen is checked again before anything is typed; after a restart of the computer or of the background part the switch is off.
+- One tick is one send. What was sent, and when, is shown in the Task queue.
 - Claude Code can often continue by itself. When it says so on the screen, Chilli sends nothing.
 - The reset time comes only from the agent. When it is unknown, Chilli says so and sends nothing.
 - Codex and OpenCode are prepared from their documentation and not checked with the real programs yet.
 Where: Task queue; plan usage in the status bar shows the countdown
+
+=== codex-limits | Codex usage limits | Claude
+While a Codex session is open, the status bar shows how much of the 5-hour and weekly limit is used.
+- The numbers come from the records Codex writes on this computer, so they are as old as its last reply there.
+- What a record does not say, or a window whose reset time is over, shows as "unknown".
+- Not checked with the real Codex yet: a new version of Codex may write its records differently.
+Where: Status bar, while a Codex session is open
 
 === context-chip | Context window and plan usage | Claude
 Status bar chips with the exact context use of this Claude session and your 5-hour / weekly plan usage.
@@ -382,6 +390,13 @@ Where: Left of the terminal
 Shortcut: Ctrl+Shift+E
 In the command palette: Toggle file explorer
 Setting: ui.explorer, ui.explorerWidth
+
+=== git-ask | Ask about these lines | Files & editor
+Choose lines of a difference in the Git view, write a question, and it goes to the session of that folder with the file and line numbers.
+- Click a line number. Shift+click or drag takes more lines.
+- With the keyboard: Tab to the lines, up and down choose, Shift takes more, Enter goes to the question.
+- Enter sends it. Nothing is sent while the session asks you something or holds unsent text.
+Where: Git view > a difference
 
 === git-view | Git view (history, changes, who changed a line) | Files & editor
 Shows the commits of the repository with a graph of its branches, what each commit changed, the history of one file and who changed each line. It only reads; it never changes your repository.
@@ -741,6 +756,13 @@ Right-click copies the selection (or pastes when nothing is selected); Ctrl+C co
 Where: Terminal
 Shortcut: Ctrl+Shift+C, Ctrl+Shift+V, Ctrl+C (with a selection), Ctrl+V, Right-click
 Setting: copyOnSelect
+
+=== copy-clean | Copy clean | Terminal
+Copies the selection without trailing spaces and without the indent that all its lines share. Code keeps its own indent.
+- Select text, then Shift+right-click and choose Copy clean, or find it in the command list.
+- Copy as one paragraph also joins hard-wrapped lines of text. Lists, headings and code blocks keep their lines.
+Where: Terminal > Shift+right-click
+In the command palette: Copy clean, Copy as one paragraph
 
 === paste-guard | Paste guard | Terminal
 Pasting several lines into a program that runs each line at once (cmd, Windows PowerShell 5) asks first and shows what will run.
@@ -1197,6 +1219,20 @@ All take --json and --out FILE. Exit codes: 0 ok, 1 error, 2 timeout, 3 refused.
 Version Unreleased
 
 - Open with Chilli on a Mac: right-click a folder in Finder and choose "Open with Chilli" (under Services). It opens a shell in that folder, also when Chilli is closed.
+- Copy clean: select text in a terminal, then Shift+right-click (or use the command list) to copy it without trailing spaces or the shared indent. "Copy as one paragraph" also joins lines that the agent had broken.
+- Ask about lines: in the git view, choose lines of a change, write a question and send it to the session of that folder, with the file and the line numbers.
+- Codex usage limits: while a Codex session is open, the status bar shows how much of the 5-hour and weekly limit is used, from the records Codex writes. What they do not say shows as "unknown".
+- Continue after the usage limit: the switch and your text are kept when the window restarts. The screen is checked again before anything is typed, and Chilli says what it sent and when.
+- Typing for you: Chilli checks again which agent runs in a session before it types there, and types nothing without a fresh answer.
+- Busy sessions do not get stuck: a terminal could stop showing output for good after the window's page had to load again. Output while a tab comes back stays in order, and the first output of a new session is no longer missed.
+- A session that failed while the window was closed keeps its tab and its last output, marked as ended.
+- After a crash of the page: the window loads again by itself and says when unsaved changes in the editor were lost.
+- Tabs: Chilli says when your open tabs cannot be saved. A new tab can no longer pick up the Claude conversation of a closed one.
+- chilli-cli wait: waiting no longer holds up other commands. At most 8 can wait at once.
+- Problem report: more of Chilli's own errors are in it, also those of the part that keeps your sessions running.
+- Mac, chilli-cli: a command could rarely end without an answer.
+- Settings file: a config.json with a comma too many, which many editors leave behind, works. It used to be refused.
+- Mac, chilli-cli: it says at once that Chilli is not running. It used to wait and report a timeout.
 - Closing with the keyboard: Cmd+W (Ctrl+Shift+W) closes Settings, Help or the command list when one is open, and never the session behind it.
 - Needs you: a question is found while a program keeps drawing, and text that a command printed further up no longer counts as a question in a plain shell.
 - Screen readers: questions and the command list say what they are and which entry is chosen. The Tab key stays inside a question.

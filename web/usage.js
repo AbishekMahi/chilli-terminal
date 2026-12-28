@@ -88,6 +88,55 @@ function onMem(o) {
   c.querySelector(".tx").textContent = mb(t);
   c.title = "Memory Chilli uses. Click for details";
 }
+/* Codex: its limits come from its own records (app/CodexUsage.cs). Asked only while such a session is open and the window
+   is visible; what a record does not say is "unknown" */
+let CODEX = null, // {reading} once an answer came; reading null = no numbers found
+  codexAsked = 0;
+const CODEX_EVERY_MS = 30000;
+const codexOpen = () => tabs.some(t => !t.ended && !t.machine && t.agentExe === "codex.exe");
+function codexPart(w) {
+  const over = w && w.resets > 0 && w.resets * 1000 <= Date.now();
+  return w && typeof w.used === "number" && !over ? Math.round(w.used) : null;
+}
+const codexWords = p => (p === null ? "unknown" : p + "%");
+function drawCodex() {
+  const l = $("#cCodex"),
+    on = !!CODEX && codexOpen();
+  l.classList.toggle("none", !on);
+  if (!on) return;
+  const R = CODEX.reading || {},
+    f = codexPart(R.five),
+    s = codexPart(R.week);
+  l.querySelector(".tx").textContent =
+    f === null && s === null ? "Codex unknown" : "Codex 5h " + codexWords(f) + " · 7d " + codexWords(s);
+  l.title =
+    "Codex plan usage" +
+    "\n5-hour limit: " +
+    codexWords(f) +
+    (f === null ? "" : " used, " + resetIn(R.five.resets)) +
+    "\nWeekly limit: " +
+    codexWords(s) +
+    (s === null ? "" : " used, " + resetIn(R.week.resets));
+  l.classList.remove("warn", "hot");
+  const m = Math.max(f || 0, s || 0);
+  if (lvl(m)) l.classList.add(lvl(m));
+}
+function pollCodex() {
+  if (!codexOpen()) {
+    CODEX = null;
+    codexAsked = 0;
+  } else if (document.visibilityState === "visible" && Date.now() - codexAsked >= CODEX_EVERY_MS) {
+    codexAsked = Date.now();
+    J({ t: "codexUsage" });
+  }
+  drawCodex();
+}
+setInterval(pollCodex, 5000);
+function onCodexUsage(o) {
+  CODEX = { reading: o.reading || null };
+  drawCodex();
+  if ($("#pop").classList.contains("on")) drawPop();
+}
 function pollUsage() {
   if (!active || active.kind !== "claude" || !document.hasFocus() || scrolling()) return;
   J({ t: "usage", id: active.id, cwd: active.cwd, ttl: active.title || "" });
@@ -166,6 +215,27 @@ function drawPop() {
       bar(v);
     }
   }
+  if (CODEX && codexOpen()) {
+    sec("Codex plan usage");
+    const R = CODEX.reading || {};
+    for (const [name, w] of [
+      ["5-hour limit", R.five],
+      ["Weekly limit", R.week],
+    ]) {
+      const v = codexPart(w);
+      kv(name + (v === null ? "" : ", " + resetIn(w.resets)), v === null ? "unknown" : v + "% used");
+      if (v !== null) bar(v);
+    }
+    const n = document.createElement("div");
+    n.className = "note";
+    n.style.padding = "4px 0";
+    n.textContent = R.at
+      ? "From the newest Codex record on this computer, written " +
+        new Date(R.at * 1000).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" }) +
+        "."
+      : "From the newest Codex record on this computer, if there is one.";
+    p.appendChild(n);
+  }
   if (u) {
     const i = ctxInfo(u);
     const h2 = document.createElement("h4");
@@ -179,7 +249,7 @@ function drawPop() {
     if (u.cost != null) kv("Session cost", "$" + Number(u.cost).toFixed(2));
     kv("Updated", u.updated || "");
   }
-  if (!LIMITS && !u) {
+  if (!LIMITS && !u && !(CODEX && codexOpen())) {
     const n = document.createElement("div");
     n.className = "note";
     n.style.padding = "4px 0";
@@ -194,6 +264,7 @@ function drawPop() {
       "This is an estimate. Sessions you start with + or a launcher show the exact numbers and your plan limits.";
     p.appendChild(n);
   }
+  if (!active || active.kind !== "claude") return; // these are commands of Claude Code
   const acts = document.createElement("div");
   acts.className = "acts";
   for (const [l, tx] of [
@@ -232,6 +303,7 @@ function openPop(e) {
 }
 $("#cCtx").onclick = openPop;
 $("#cLim").onclick = openPop;
+$("#cCodex").onclick = openPop;
 document.addEventListener("click", e => {
   if (!e.target.closest("#pop")) $("#pop").classList.remove("on");
 });

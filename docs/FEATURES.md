@@ -4,17 +4,17 @@ Every feature of Chilli 1.6.0 (Chilli Terminal): what it is, how to use it, its 
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
-120 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
+123 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
 
 ## Contents
 
 - [Sessions](#sessions) (27)
-- [Claude](#claude) (12)
-- [Files & editor](#files--editor) (23)
+- [Claude](#claude) (13)
+- [Files & editor](#files--editor) (24)
 - [Splits](#splits) (8)
 - [Tab strip & layout](#tab-strip--layout) (7)
 - [Search & palette](#search--palette) (4)
-- [Terminal](#terminal) (11)
+- [Terminal](#terminal) (12)
 - [Safety & privacy](#safety--privacy) (13)
 - [Settings](#settings) (5)
 - [Shortcuts](#shortcuts) (2)
@@ -455,17 +455,31 @@ How to use:
 
 ### Continue after the usage limit
 
-Turn it on for one session: when the usage limit resets, Chilli sends your continue text once, only if the session still stands at the limit with an empty input. Off after a restart.
+Turn it on for one session: when the usage limit resets, Chilli sends your continue text once, only if the session still stands at the limit with an empty input. The switch and the text are kept when the window restarts.
 
 How to use:
 
-1. Open Task queue in that session and tick "Continue this session after the reset". You can change the text; after a restart of Chilli it is the standard text again.
-2. Claude Code can often continue by itself. When it says so on the screen, Chilli sends nothing.
-3. The reset time comes only from the agent. When it is unknown, Chilli says so and sends nothing.
-4. Codex and OpenCode are prepared from their documentation and not checked with the real programs yet.
+1. Open Task queue in that session and tick "Continue this session after the reset". You can change the text. After a restart of the window the screen is checked again before anything is typed; after a restart of the computer or of the background part the switch is off.
+2. One tick is one send. What was sent, and when, is shown in the Task queue.
+3. Claude Code can often continue by itself. When it says so on the screen, Chilli sends nothing.
+4. The reset time comes only from the agent. When it is unknown, Chilli says so and sends nothing.
+5. Codex and OpenCode are prepared from their documentation and not checked with the real programs yet.
 
 **Where:** Task queue; plan usage in the status bar shows the countdown  
 **Help link:** `help:continue-after-reset`
+
+### Codex usage limits
+
+While a Codex session is open, the status bar shows how much of the 5-hour and weekly limit is used.
+
+How to use:
+
+1. The numbers come from the records Codex writes on this computer, so they are as old as its last reply there.
+2. What a record does not say, or a window whose reset time is over, shows as "unknown".
+3. Not checked with the real Codex yet: a new version of Codex may write its records differently.
+
+**Where:** Status bar, while a Codex session is open  
+**Help link:** `help:codex-limits`
 
 ### Context window and plan usage
 
@@ -624,6 +638,19 @@ How to use:
 **Setting:** `ui.explorer`, `ui.explorerWidth`  
 **Palette:** *Toggle file explorer*  
 **Help link:** `help:explorer`
+
+### Ask about these lines
+
+Choose lines of a difference in the Git view, write a question, and it goes to the session of that folder with the file and line numbers.
+
+How to use:
+
+1. Click a line number. Shift+click or drag takes more lines.
+2. With the keyboard: Tab to the lines, up and down choose, Shift takes more, Enter goes to the question.
+3. Enter sends it. Nothing is sent while the session asks you something or holds unsent text.
+
+**Where:** Git view > a difference  
+**Help link:** `help:git-ask`
 
 ### Git view (history, changes, who changed a line)
 
@@ -1243,6 +1270,19 @@ How to use:
 **Shortcut:** `Ctrl+Shift+C`, `Ctrl+Shift+V`, `Ctrl+C (with a selection)`, `Ctrl+V`, `Right-click`  
 **Setting:** `copyOnSelect`  
 **Help link:** `help:copy-paste`
+
+### Copy clean
+
+Copies the selection without trailing spaces and without the indent that all its lines share. Code keeps its own indent.
+
+How to use:
+
+1. Select text, then Shift+right-click and choose Copy clean, or find it in the command list.
+2. Copy as one paragraph also joins hard-wrapped lines of text. Lists, headings and code blocks keep their lines.
+
+**Where:** Terminal > Shift+right-click  
+**Palette:** *Copy clean*, *Copy as one paragraph*  
+**Help link:** `help:copy-clean`
 
 ### Paste guard
 

@@ -73,25 +73,32 @@
         return;
       }
       let n = 0;
+      const armed = [];
       for (const k of Object.keys(o || {})) {
         const id = +k;
-        if (byId[id] && !byId[id].machine && !Q.has(id)) {
-          SAVED.set(id, o[k]);
-          const s = of(byId[id]);
-          if (M.waiting(s).length || s.cont.why) n++;
+        // opened before this answer came: the entry is still empty and takes what was saved, so the dialog shows it
+        if (byId[id] && !byId[id].machine && (!Q.has(id) || M.empty(Q.get(id)))) {
+          let s = Q.get(id);
+          if (s) Object.assign(s, M.load(o[k]));
+          else {
+            SAVED.set(id, o[k]);
+            s = of(byId[id]);
+          }
+          if (M.waiting(s).length || (s.cont.why && s.cont.why !== "sent")) n++;
+          if (s.cont.on) armed.push(tabTitle(byId[id]) + " " + short(s.cont.text));
         }
       }
       ready = true;
       save();
+      timer();
       draw();
-      if (n)
-        toast(
-          "Task queue: " +
-            n +
-            " session" +
-            (n > 1 ? "s are" : " is") +
-            " paused after the restart. Resume in Task queue.",
-        );
+      const many = x => x + " session" + (x > 1 ? "s" : "");
+      const words = [
+        n ? "Task queue: " + many(n) + " paused after the restart. Resume in Task queue." : "",
+        // the text is named here: it came from the saved file, and the user should see what may be typed
+        armed.length ? "Continue after the usage limit is still on: " + armed.join(", ") + "." : "",
+      ].filter(Boolean);
+      if (words.length) toast(words.join(" "));
     };
     go();
   }
@@ -152,6 +159,7 @@
       quiet: performance.now() - (t.lastOut || 0),
       usage: t.usage && t.usage.exact ? t.usage : null,
       agent,
+      ses: agent && w.ses ? w.ses + "/" + agent : "",
       zone,
       st: "unclear",
       limit: null,
@@ -171,7 +179,26 @@
     return Object.assign(o, r, { known: true });
   }
 
-  window.SessionLook = { look, holds: M.holdsTask }; // for claude-name.js
+  // For the other scripts that type on their own (claude-name.js, preview-ask.js, git-ask.js): the session counts as known only
+  // with a fresh answer about its agent. Without one it is asked again and they wait; with none in time they type nothing.
+  // What this file types itself is checked by the program right before each write (app/Queue.cs).
+  const ASK_AGAIN_MS = 1000;
+  function lookToType(t) {
+    const o = look(t),
+      w = WHO.get(t.id),
+      now = performance.now();
+    if (M.freshWho(w, now)) return o;
+    if (!w || !(now - w.asked < ASK_AGAIN_MS)) J({ t: "queueWho", id: t.id });
+    return Object.assign(o, { known: false, box: false, st: "unclear" });
+  }
+  // every question about the agent, whoever asks it, makes the answer that was there too old
+  const request0 = MPath.request;
+  MPath.request = function (o) {
+    if (o && o.t === "queueWho")
+      WHO.set(o.id, Object.assign({ agent: "", at: 0 }, WHO.get(o.id), { asked: performance.now() }));
+    return request0.apply(this, arguments);
+  };
+  window.SessionLook = { look: lookToType, holds: M.holdsTask };
 
   /* ---------- once a second, only while something is on ---------- */
   function timer() {
@@ -190,7 +217,7 @@
       if (TK && TK.id === t.id) continue;
       const w = WHO.get(t.id);
       if (!w || now - w.at > WHO_EVERY_MS) {
-        WHO.set(t.id, { agent: w ? w.agent : "", at: now });
+        WHO.set(t.id, Object.assign({ agent: "" }, w, { at: now }));
         J({ t: "queueWho", id: t.id });
       }
       if (!w || !w.got) continue;
@@ -256,7 +283,9 @@
       until: Date.now() + TICKET_MS,
     };
     save(); // on disk before anything is typed: after a crash it is "maybe sent", never sent again
-    J({ t: "queueSend", id: t.id, token: TK.token, text, agent: o.agent });
+    // for a continue after the limit the program also checks that this is still the same run of the session
+    const run = act.kind === "continue" ? String(s.cont.ses || "").split("/")[0] : "";
+    J({ t: "queueSend", id: t.id, token: TK.token, text, agent: o.agent, run });
   }
   function settle(why) {
     const k = TK;
@@ -273,6 +302,11 @@
       why ? cleanText(why.replace(/^(?:refused: |the text was typed but Enter was not sent: )+/, ""), 120) : "",
     );
     if (n && t) tell(t, n);
+    else if (k.act.kind === "continue" && k.stage === 2 && t) {
+      const words = "Sent after the usage limit, at " + clockOf(s.cont.sent.at) + ": " + short(s.cont.sent.text);
+      toast(tabTitle(t) + ": " + words);
+      notify("done", t, words);
+    }
     save();
     draw();
   }
@@ -289,6 +323,7 @@
     if (cont ? !s.cont.on : !(s.on && task && task.st === "sending" && task.text === k.text))
       return no("it was paused or changed");
     const o = look(t);
+    if (cont && s.cont.ses && o.ses !== s.cont.ses) return no("another run or agent is in this session");
     // the user's "unsent text" mark stays on after a menu was answered with one key. The box itself says it: seen empty = nothing unsent
     if (
       op === "type" &&
@@ -338,6 +373,7 @@
       ? x
       : d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) + ", " + x;
   };
+  const short = x => "“" + (x.length > 80 ? x.slice(0, 80) + "…" : x) + "”";
   const WHY = {
     you: "Paused.",
     restart: "Paused after the restart. Read the tasks below: nothing is sent until you resume.",
@@ -372,9 +408,10 @@
   }
   const CWHY = {
     sent: "The continue text was sent once. Tick it again for the next limit.",
+    other: "Off: another run or agent is in this session now.",
     unknown: "Reset time unknown, so Chilli will not continue by itself.",
     cancelled: "Off: the agent's own waiting was stopped.",
-    restart: "Off after the restart. Turn it on again if you still want it; a text of your own has to be typed again.",
+    restart: "Off after the restart. Turn it on again if you still want it.",
     reconnect: "Off because the session was reconnected.",
     ended: "Off: the session has ended.",
     unsure: "Off: the text was typed but maybe not sent. Look at the session.",
@@ -416,17 +453,18 @@
     }
   }
   chip.onclick = () => {
-    const t =
-      active && Q.has(active.id) && !M.empty(Q.get(active.id))
-        ? active
-        : tabs.find(x => Q.has(x.id) && !M.empty(Q.get(x.id))) || active;
+    const has = x => x && Q.has(x.id) && !M.empty(Q.get(x.id)),
+      news = x => has(x) && !!(Q.get(x.id).cont.sent || {}).unseen;
+    const t = news(active) ? active : tabs.find(news) || (has(active) ? active : tabs.find(has) || active);
     if (t) open(t);
   };
   function draw() {
     let n = 0,
       on = 0,
       stop = 0,
-      wait = null;
+      wait = null,
+      armed = 0,
+      sentAt = 0;
     for (const t of tabs) {
       const s = Q.get(t.id);
       if (!s) continue;
@@ -435,13 +473,19 @@
       if (s.on) on++;
       if ((!s.on && w) || (s.hold && s.on)) stop++;
       if (s.cont.on && s.lim && s.lim.at > Date.now() && (wait === null || s.lim.at < wait)) wait = s.lim.at;
+      if (s.cont.on) armed++;
+      if (s.cont.sent && s.cont.sent.unseen) sentAt = Math.max(sentAt, s.cont.sent.at);
     }
-    const show = n > 0 || on > 0 || wait !== null;
+    const show = n > 0 || on > 0 || armed > 0 || sentAt > 0;
     chip.classList.toggle("none", !show);
     if (show) {
-      const tx =
-        (n || on ? "Queue " + n + (stop ? " waits" : "") : "") +
-        (wait !== null ? (n || on ? " · " : "") + "continues in " + M.left(wait - Date.now()) : "");
+      const tx = [
+        n || on ? "Queue " + n + (stop ? " waits" : "") : "",
+        wait !== null ? "continues in " + M.left(wait - Date.now()) : armed ? "continue on" : "",
+        sentAt ? "continued " + clockOf(sentAt) : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
       if (chip.textContent !== tx) chip.textContent = tx;
       chip.classList.toggle("hot", stop > 0);
       chip.title = "Task queue: " + n + " to send" + (stop ? ", paused or waiting for you" : "");
@@ -458,6 +502,10 @@
     untell(t.id);
     const s = of(t),
       back = document.activeElement;
+    if (s.cont.sent && s.cont.sent.unseen) {
+      s.cont.sent.unseen = false;
+      save();
+    }
     const w = el("div");
     w.id = "qov";
     const b = el("div", "qb");
@@ -645,10 +693,13 @@
         ? A.hint
         : "Works with Claude Code. Codex and OpenCode are prepared but not checked with the real programs yet.";
       cb.checked = s.cont.on;
+      const last = s.cont.sent;
       cwhy.textContent =
         s.cont.on && !s.cont.why
           ? "Sent once, shortly after the reset, and only if the session still stands at the limit with an empty input."
-          : CWHY[s.cont.why] || "";
+          : s.cont.why === "sent" && last
+            ? "Sent once at " + clockOf(last.at) + ": " + short(last.text) + ". Tick it again for the next limit."
+            : CWHY[s.cont.why] || "";
       cwhy.classList.toggle("none", !cwhy.textContent);
       const ns = editing + (s.restored ? "r" : "") + JSON.stringify(s.tasks);
       if (ns === sig) return;
@@ -793,8 +844,11 @@
           WHO.set(id, {
             agent:
               typeof o.agent === "string" && Object.prototype.hasOwnProperty.call(M.AGENTS, o.agent) ? o.agent : "",
+            ses: typeof o.ses === "string" ? o.ses : "",
             at: Date.now(),
             got: true,
+            asked: (WHO.get(id) || {}).asked,
+            answered: performance.now(),
           });
           if (dlg) dlg.draw();
         }

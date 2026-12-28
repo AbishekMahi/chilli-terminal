@@ -16,6 +16,7 @@
     <Compile Include="..\..\app\ClaudeKeep.cs" Link="app\ClaudeKeep.cs" />
     <Compile Include="..\..\app\AgentStart.cs" Link="app\AgentStart.cs" />
     <Compile Include="..\..\app\ClaudeArgs.cs" Link="app\ClaudeArgs.cs" />
+    <Compile Include="..\..\app\CodexUsage.cs" Link="app\CodexUsage.cs" />
     <Compile Include="..\..\app\CrashLog.cs" Link="app\CrashLog.cs" />
     <Compile Include="..\..\app\SessionKeys.cs" Link="app\SessionKeys.cs" />
     <Compile Include="..\..\app\ExternalUrl.cs" Link="app\ExternalUrl.cs" />
@@ -78,6 +79,11 @@
     <Compile Include="..\..\tools\chilli-cli\UiCli.cs" Link="chilli-cli\UiCli.cs" />
     <Compile Include="..\..\app\SessionHistory.cs" Link="app\SessionHistory.cs" />
     <Compile Include="..\..\app\Frames.cs" Link="app\Frames.cs" />
+    <Compile Include="..\..\app\CliHost.cs" Link="app\CliHost.cs" />
+    <Compile Include="..\..\app\Daemon.cs" Link="app\Daemon.cs" />
+    <Compile Include="..\..\app\PageReload.cs" Link="app\PageReload.cs" />
+    <Compile Include="..\..\app\Session.cs" Link="app\Session.cs" />
+    <Compile Include="..\..\app\WinShell.cs" Link="app\WinShell.cs" />
     <Compile Include="..\..\app\Transcript.cs" Link="app\Transcript.cs" />
     <Compile Include="..\..\tools\chilli-cli\UiCliText.cs" Link="chilli-cli\UiCliText.cs" />
     <Compile Include="..\..\app\PhoneCloudflare.cs" Link="app\PhoneCloudflare.cs" />
@@ -94,7 +100,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup Condition="$([MSBuild]::IsOSPlatform('OSX'))">
-    <Compile Remove="..\..\app\Pty.cs" />
+    <Compile Remove="..\..\app\Pty.cs;..\..\app\WinShell.cs" />
     <Compile Remove="*.cs" Condition="'$(MacCopy)' == '1'" />
     <Compile Include="obj\mac-src\*.cs" Condition="'$(MacCopy)' == '1'" />
     <Compile Include="..\..\app-mac\MacNative.cs;..\..\app-mac\MacPty.cs;..\..\app-mac\MacShell.cs;..\..\app-mac\MacCompat.cs;..\..\app-mac\MacHostCopy.cs;..\..\app-mac\MacUpdate.cs" />

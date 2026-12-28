@@ -7,6 +7,7 @@ global using PipeSecurity = MacPipeSecurity;
 global using SecurityIdentifier = MacUser;
 global using WindowsIdentity = MacIdentity;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Pipes;
 using System.Net.Sockets;
@@ -89,6 +90,29 @@ static class MacPipeServer
     const int ConnectTries = 3,
         ConnectWaitMs = 40;
 
+    // .NET closes the socket of a name when the last instance of it is disposed, and with it every caller who has connected
+    // but is not taken yet: it then sees the pipe close without an answer. One instance per name that never takes a call
+    // holds the socket for as long as this program runs.
+    static readonly Dictionary<string, NamedPipeServerStream> held = new Dictionary<string, NamedPipeServerStream>();
+    static readonly List<(string name, NamedPipeServerStream pipe)> given = new List<(string, NamedPipeServerStream)>(); // under lock(held)
+
+    static bool Closed(NamedPipeServerStream pipe)
+    {
+        try
+        {
+            _ = pipe.TransmissionMode;
+            return false;
+        }
+        catch (ObjectDisposedException)
+        {
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
     // CurrentUserOnly: .NET compares the user id of whoever connects and drops everybody else.
     public static NamedPipeServerStream Create(
         string name,
@@ -101,9 +125,42 @@ static class MacPipeServer
         MacPipeSecurity sec
     )
     {
-        if ((opts & PipeOptions.FirstPipeInstance) != 0)
-            DropLeftover(name);
-        return new NamedPipeServerStream(name, dir, max, PipeTransmissionMode.Byte, opts | PipeOptions.CurrentUserOnly, inBuf, outBuf);
+        opts |= PipeOptions.CurrentUserOnly;
+        int all = max > 0 ? max + 1 : max; // the one that holds the socket counts too
+        lock (held)
+        {
+            given.RemoveAll(g => Closed(g.pipe));
+            // somebody removed the file: nobody can reach that socket any more
+            if (
+                held.TryGetValue(name, out var holder)
+                && Path.IsPathFullyQualified(name)
+                && !File.Exists(name)
+                && !given.Exists(g => g.name == name)
+            )
+            {
+                holder.Dispose();
+                held.Remove(name);
+            }
+            if (!held.ContainsKey(name))
+            {
+                if ((opts & PipeOptions.FirstPipeInstance) != 0)
+                    DropLeftover(name);
+                held[name] = new NamedPipeServerStream(name, dir, all, PipeTransmissionMode.Byte, opts, inBuf, outBuf);
+            }
+            else if ((opts & PipeOptions.FirstPipeInstance) != 0 && given.Exists(g => g.name == name))
+                throw new UnauthorizedAccessException("the pipe name is in use");
+            var made = new NamedPipeServerStream(
+                name,
+                dir,
+                all,
+                PipeTransmissionMode.Byte,
+                opts & ~PipeOptions.FirstPipeInstance,
+                inBuf,
+                outBuf
+            );
+            given.Add((name, made));
+            return made;
+        }
     }
 
     // Windows forgets a pipe when its program ends; here its file stays, and a new first instance would be refused

@@ -299,6 +299,9 @@ static class PipeTrust
     public static string[] AppExes(string dir)
     {
 #if MAC
+        // the session host in its copy of the app asks the window it was started by, and no other program
+        if (MacHostCopy.WindowExe is string window)
+            return File.Exists(window) ? new[] { window } : MacHostCopy.InstallExes();
         // chilli-cli is this very program (Chilli --cli): the exact file macOS names for it, never a path worked out from text
         if (
             Os.NoEnd(dir) == Os.NoEnd(AppContext.BaseDirectory)

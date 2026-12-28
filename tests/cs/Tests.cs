@@ -128,6 +128,7 @@ static class Tests
         G("state files", RunStateFileTests);
         G("FileTests", () => FileTests.Run(dir, T));
         G("HostTests", () => HostTests.Run(T));
+        G("SessionHostTests", () => SessionHostTests.Run(T));
         G("TranscriptTests", () => TranscriptTests.Run(T));
         G("UpdateTests", () => UpdateTests.Run(T));
         G("StartTests", () => StartTests.Run(T));
@@ -167,6 +168,7 @@ static class Tests
         G("WatchRecordTests", () => WatchRecordTests.Run(T));
         G("RunFilesTests", () => RunFilesTests.Run(T));
         G("QueueTests", () => QueueTests.Run(T));
+        G("CodexUsageTests", () => CodexUsageTests.Run(T));
         G("UiCliTests", () => UiCliTests.Run(dir, T));
         G("GitSafeTests", () => GitSafeTests.Run(T));
 #if MAC

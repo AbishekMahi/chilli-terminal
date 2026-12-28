@@ -1,6 +1,7 @@
 // Stands in for `claude` in the task queue test (profile "queue"). Draws the input box as Claude Code does and does what the
 // task text asks for:
-//   "ask" a permission menu   "question" a reply that ends with ?   "error" an API error   "limit past|soon|auto" a usage limit
+//   "ask" a permission menu   "question" a reply that ends with ?   "error" an API error
+//   "limit past|soon|later|auto" a usage limit
 // Every submitted text is recorded in <cwd>\fake-rec.txt (JSON lines). Refuses to run outside a .test-profile folder.
 "use strict";
 const fs = require("fs"),
@@ -81,6 +82,12 @@ function submit(t) {
       reply = ["  ⎿  You've hit your session limit · resets " + hm(Date.now() - 4 * 60000)];
     else if (/^limit soon/.test(t))
       reply = ["  ⎿  You've hit your session limit · resets " + hm(Date.now() + 90 * 60000)];
+    else if (/^limit later/.test(t))
+      // the limit appears some seconds after the reply: a test closes the window in that time
+      setTimeout(() => {
+        reply = ["  ⎿  You've hit your session limit · resets " + hm(Date.now() - 4 * 60000)];
+        draw();
+      }, 6000);
     else if (/^limit auto/.test(t))
       reply = [
         "  ⎿  Usage limit reached · limit resets " + hm(Date.now() + 90 * 60000),

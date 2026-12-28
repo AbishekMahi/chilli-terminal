@@ -5,6 +5,20 @@ What changed for you in each version, newest first. Versions before 1.6.0 were n
 ## Unreleased
 
 - **Open with Chilli on a Mac:** right-click a folder in Finder and choose "Open with Chilli" (under Services). It opens a shell in that folder, also when Chilli is closed.
+- **Copy clean:** select text in a terminal, then Shift+right-click (or use the command list) to copy it without trailing spaces or the shared indent. "Copy as one paragraph" also joins lines that the agent had broken.
+- **Ask about lines:** in the git view, choose lines of a change, write a question and send it to the session of that folder, with the file and the line numbers.
+- **Codex usage limits:** while a Codex session is open, the status bar shows how much of the 5-hour and weekly limit is used, from the records Codex writes. What they do not say shows as "unknown".
+- **Continue after the usage limit:** the switch and your text are kept when the window restarts. The screen is checked again before anything is typed, and Chilli says what it sent and when.
+- **Typing for you:** Chilli checks again which agent runs in a session before it types there, and types nothing without a fresh answer.
+- **Busy sessions do not get stuck:** a terminal could stop showing output for good after the window's page had to load again. Output while a tab comes back stays in order, and the first output of a new session is no longer missed.
+- **A session that failed while the window was closed** keeps its tab and its last output, marked as ended.
+- **After a crash of the page:** the window loads again by itself and says when unsaved changes in the editor were lost.
+- **Tabs:** Chilli says when your open tabs cannot be saved. A new tab can no longer pick up the Claude conversation of a closed one.
+- **`chilli-cli wait`:** waiting no longer holds up other commands. At most 8 can wait at once.
+- **Problem report:** more of Chilli's own errors are in it, also those of the part that keeps your sessions running.
+- **Mac, `chilli-cli`:** a command could rarely end without an answer.
+- **Settings file:** a `config.json` with a comma too many, which many editors leave behind, works. It used to be refused.
+- **Mac, `chilli-cli`:** it says at once that Chilli is not running. It used to wait and report a timeout.
 - **Closing with the keyboard:** Cmd+W (Ctrl+Shift+W) closes Settings, Help or the command list when one is open, and never the session behind it.
 - **Needs you:** a question is found while a program keeps drawing, and text that a command printed further up no longer counts as a question in a plain shell.
 - **Screen readers:** questions and the command list say what they are and which entry is chosen. The Tab key stays inside a question.

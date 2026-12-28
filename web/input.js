@@ -112,3 +112,46 @@ function copy() {
     active.term.clearSelection();
   }
 }
+// The selection without what the screen added to it (copy-clean.js). Normal copy stays as it is.
+function copyClean(paragraph) {
+  const t = active;
+  if (!t || !t.term.hasSelection()) return toast("Select text in the terminal first");
+  let text = t.term.getSelection();
+  // a selection that begins behind the indent of its first line: that indent is part of the line
+  const at = t.term.getSelectionPosition(),
+    line = at && at.start.x > 0 && t.term.buffer.active.getLine(at.start.y);
+  if (line) {
+    const before = line.translateToString(false, 0, at.start.x);
+    if (!before.trim()) text = before + text;
+  }
+  const agent = t.kind === "shell" ? "" : t.kind,
+    out = CopyClean[paragraph ? "paragraph" : "clean"](text, agent);
+  if (!out) return toast("The selection holds no text");
+  navigator.clipboard.writeText(out);
+  t.term.clearSelection();
+  toast(paragraph ? "Copied as one paragraph" : "Copied clean", "ok");
+}
+// Shift+right-click in a terminal with a selection. A plain right-click still copies.
+function selectionMenu(e, t) {
+  const m = $("#menu");
+  m.textContent = "";
+  m.style.bottom = "";
+  for (const [label, fn] of [
+    ["Copy", copy],
+    ["Copy clean", () => copyClean(false)],
+    ["Copy as one paragraph", () => copyClean(true)],
+  ]) {
+    const d = document.createElement("div");
+    d.textContent = label;
+    d.onclick = () => {
+      m.classList.remove("on");
+      if (active !== t) activate(t);
+      fn();
+      termFocus(t);
+    };
+    m.appendChild(d);
+  }
+  m.classList.add("on");
+  m.style.left = Math.min(e.clientX, innerWidth - m.offsetWidth - 4) + "px";
+  m.style.top = Math.max(4, Math.min(e.clientY, innerHeight - m.offsetHeight - 4)) + "px";
+}

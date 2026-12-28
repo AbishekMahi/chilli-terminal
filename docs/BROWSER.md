@@ -1,4 +1,4 @@
-# Localhost preview
+# Browser preview
 
 The preview is a pane next to your terminal that shows a web page: a website, or your own dev server on `localhost`, `127.0.0.1` or `[::1]`, or a local `.html` file. It comes with a small console / network panel. You can also let an agent look at it and use it. **Every session has its own preview**: a page you open in one session never shows in another.
 

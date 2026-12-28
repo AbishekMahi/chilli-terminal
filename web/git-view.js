@@ -41,6 +41,7 @@ window.GitView = (() => {
     back = [],
     root = null,
     body = null,
+    askBox = null,
     turn = 0;
   const waiting = new Map();
 
@@ -110,7 +111,8 @@ window.GitView = (() => {
     root = el("div", "gv");
     const bar = el("div", "gvbar");
     body = el("div", "gvbody");
-    root.append(bar, body);
+    askBox = el("div", "gvask");
+    root.append(bar, body, askBox);
     box.append(root);
     if (back.length || page.page !== "log") bar.append(button("pill", back.length ? "Back" : "All commits", goBack));
     bar.append(el("h3", "", title()));
@@ -376,7 +378,7 @@ window.GitView = (() => {
       into.append(el("p", "gvnote", "Loading…"));
       box.append(acts, into);
       ask("diff", { hash, path: f.p, old: f.old || "" }, o => {
-        if (into.isConnected && good(o, into)) drawPatch(into, o.data.text, f.p);
+        if (into.isConnected && good(o, into)) drawPatch(into, o.data.text, f.p, { repo: o.top, hash });
       });
     }
     return row;
@@ -395,7 +397,7 @@ window.GitView = (() => {
       }
     return null;
   }
-  async function drawPatch(into, text, path) {
+  async function drawPatch(into, text, path, of) {
     const { binary, hunks } = parseDiff(text),
       box = el("div", "gvx"),
       all = el("div");
@@ -407,6 +409,7 @@ window.GitView = (() => {
       return;
     }
     let left = MAX_LINES;
+    const rows = [];
     for (const h of hunks) {
       if (left <= 0) break;
       const lines = h.lines.slice(0, left),
@@ -422,12 +425,18 @@ window.GitView = (() => {
         else c.textContent = l.s;
         r.append(el("i", "", l.a || ""), el("i", "", l.b || ""), el("b", "", l.k === "-" ? "−" : l.k), c);
         all.append(r);
+        rows.push({ el: r, line: l });
       });
     }
     if (!into.isConnected) return;
     into.textContent = "";
     box.append(all);
     into.append(box);
+    // a path of the file tree becomes the path inside the repository
+    const top = String(of.repo || "").replace(/\\/g, "/"),
+      file = path.replace(/\\/g, "/"),
+      inside = top && file.toLowerCase().startsWith(top.toLowerCase() + "/") ? file.slice(top.length + 1) : file;
+    GitAsk.attach({ box, rows, host: askBox, file: inside, repo: of.repo || base, hash: of.hash });
     if (left < 0) into.append(el("p", "gvnote", "Only the first " + MAX_LINES + " lines are shown."));
   }
   function drawDiff(bar) {
@@ -438,7 +447,7 @@ window.GitView = (() => {
       refreshButton(),
     );
     ask("diff", { path }, o => {
-      if (good(o, body)) drawPatch(body, o.data.text, path);
+      if (good(o, body)) drawPatch(body, o.data.text, path, { repo: o.top, hash: "" });
     });
   }
 
