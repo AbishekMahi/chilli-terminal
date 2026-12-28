@@ -345,7 +345,7 @@ static class UiFence
     // of programs does not. Clean: "folder (branch) ›". Arrows: from the system sign to the tick or cross and the arrow. Two
     // lines: the second one only.
     const string Styled =
-        @"[^\u00a0]{0,160}[^\u00a0 ]\u00a0›|[\uf179\uf17a\uf17c] [^\u00a0]{1,300}(?:✓|✗(?: -?\d{1,10})?)\u00a0\ue0b0|╰─\u00a0❯";
+        @"(?:~|/|…|[A-Za-z]:|\\\\)(?:[^\u00a0]{0,160}[^\u00a0 ])?\u00a0›|[\uf179\uf17a\uf17c] [^\u00a0]{1,300}(?:✓|✗(?: -?\d{1,10})?)\u00a0\ue0b0|╰─\u00a0❯";
 
     // The prompt of the shells of macOS has blanks: "you@mac folder %", "mac:folder you$". A bare "50 %" is not one.
     static readonly string Prompt =

@@ -16,7 +16,9 @@ static class PromptTests
     {
         ("clean", "~/work/app (main)" + Nb + "›"),
         ("clean", "~" + Nb + "›"),
-        ("clean", "my folder" + Nb + "›"),
+        ("clean", "…/my folder" + Nb + "›"),
+        ("clean", "/tmp" + Nb + "›"),
+        ("clean", "C:\\work (main)" + Nb + "›"),
         ("arrows", Apple + "  " + Arrow + " ~/work " + Arrow + " " + Branch + " main " + Arrow + " ✓" + Nb + Arrow),
         ("arrows", Apple + "  " + Arrow + " /tmp " + Arrow + " ✗ 130" + Nb + Arrow),
         ("arrows", Windows + "  " + Arrow + " C:\\w " + Arrow + " ✗" + Nb + Arrow),
@@ -52,6 +54,8 @@ static class PromptTests
             var fake in new[]
             {
                 "Next ›",
+                "Read more" + Nb + "›",
+                "‹ oui" + Nb + "›",
                 "Home › Settings ›",
                 "~/work (main) ›",
                 "›",
@@ -98,6 +102,8 @@ static class PromptTests
             () =>
                 ps.StartsWith("; $global:__chilliStyle='twolines'; ", StringComparison.Ordinal)
                 && ps.Contains("$d -ceq")
+                && ps.Contains("LanguageMode -eq 'FullLanguage'")
+                && ps.Contains("$g -notmatch '^[A-Za-z]:")
                 && ps.Contains("[char]0xa0")
                 && !ps.Contains("git.exe")
                 && !ps.Contains("& git")

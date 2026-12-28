@@ -139,7 +139,7 @@
   const hit = (res, rows) => (res.length ? rows.find(x => res.some(r => r.test(x))) : undefined);
   // the empty prompt of a Chilli prompt style; the same shapes as UiFence.Styled in app/UiFence.cs
   const STYLED =
-    /^(?:[^\u00a0]{0,160}[^\u00a0 ]\u00a0›|[\uf179\uf17a\uf17c] [^\u00a0]{1,300}(?:✓|✗(?: -?\d{1,10})?)\u00a0\ue0b0|╰─\u00a0❯)$/;
+    /^(?:(?:~|\/|…|[A-Za-z]:|\\\\)(?:[^\u00a0]{0,160}[^\u00a0 ])?\u00a0›|[\uf179\uf17a\uf17c] [^\u00a0]{1,300}(?:✓|✗(?: -?\d{1,10})?)\u00a0\ue0b0|╰─\u00a0❯)$/;
   // the last line is an empty shell prompt (PowerShell, cmd, user@pc:dir$): the program has ended, a question above it is only
   // history. For the dots and "Needs you" only: the fence that guards typing (app.js FENCE_RE) still counts the old text.
   function atShell(rows) {

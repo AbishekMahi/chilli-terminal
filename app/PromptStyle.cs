@@ -56,7 +56,7 @@ static class PromptStyle
     // Names of folders and branches are only ever data of a string; nothing is run with them, and no program is started.
     const string Script = """
 $d=(([string]$global:__orig -split "`n" | Where-Object { $_.Trim() -and $_.Trim()[0] -ne '#' }) -join '').Trim().TrimEnd(';')
-if ($d -ceq '"PS $($executionContext.SessionState.Path.CurrentLocation)$(''>'' * ($nestedPromptLevel + 1)) "') {
+if ($ExecutionContext.SessionState.LanguageMode -eq 'FullLanguage' -and $d -ceq '"PS $($executionContext.SessionState.Path.CurrentLocation)$(''>'' * ($nestedPromptLevel + 1)) "') {
 if ($global:__chilliStyle -eq 'twolines') { try { Set-PSReadLineOption -ExtraPromptLineCount 1 } catch {} }
 function global:prompt {
 $ok=$?; $last=$global:LASTEXITCODE
@@ -65,15 +65,16 @@ $clean={ param($s) ([string]$s -replace '[\p{Cc}\p{Cf}\u2028\u2029]','').Replace
 $short={ param($s,$max) if ($s.Length -le $max) { $s } else { [string][char]0x2026 + $s.Substring($s.Length-$max+1) } }
 $read={ param($f,$n) try { $h=[IO.File]::Open($f,'Open','Read','ReadWrite'); try { $b=New-Object byte[] $n; $k=$h.Read($b,0,$n); [Text.Encoding]::UTF8.GetString($b,0,$k) } finally { $h.Dispose() } } catch { '' } }
 $at=$PWD.ProviderPath; $branch=''; $node=''
-$local=$PWD.Provider.Name -eq 'FileSystem' -and $at -notmatch '^[\\/]{2}'
+$local=$PWD.Provider.Name -eq 'FileSystem' -and $at -match '^[A-Za-z]:'
 if ($local) { try {
 $up=$at
 for ($i=0; $i -lt 40 -and $up; $i++) {
 $g=[IO.Path]::Combine($up,'.git')
 if ([IO.File]::Exists($g)) {
 if ((& $read $g 1024) -notmatch '^gitdir: ([^\r\n]+)') { break }
-$to=$Matches[1]; if ($to -match '^[\\/]{2}') { break }
-$g=[IO.Path]::GetFullPath([IO.Path]::Combine($up,$to)); if ($g -match '^[\\/]{2}') { break }
+$to=$Matches[1]; if ($to -match '^[\\/]{2}|\?') { break }
+# only a folder on a drive: a path to another computer would send your Windows sign-in there
+$g=[IO.Path]::GetFullPath([IO.Path]::Combine($up,$to)); if ($g -notmatch '^[A-Za-z]:\\') { break }
 }
 if ([IO.Directory]::Exists($g)) {
 $head=((& $read ([IO.Path]::Combine($g,'HEAD')) 300) -split "[`r`n]")[0]

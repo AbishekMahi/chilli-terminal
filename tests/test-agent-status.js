@@ -277,6 +277,7 @@ for (const row of [
 }
 for (const row of [
   "Next \u203a",
+  "Read more" + NB + "\u203a",
   "\u2570\u2500 \u276f",
   "status " + ARROW,
   "\u2713" + NB + ARROW,

@@ -178,11 +178,14 @@ _chilli_styled() {
   [[ $PROMPT == *"$_chilli_ps"* ]] && _chilli_fill
 }
 
-# a new width: the line is made again. Defined before your start files, so a handler of your own replaces it.
-TRAPWINCH() {
-  if [[ -n $_chilli_ps && $PROMPT == *"$_chilli_ps"* ]]; then
-    _chilli_fill
-    zle && zle reset-prompt
-  fi
-  return 0
-}
+# a new width: the line is made again. Defined before your .zshrc, so a handler there replaces it, and never over one that
+# is there already.
+if (( ! $+functions[TRAPWINCH] )); then
+  TRAPWINCH() {
+    if [[ -n $_chilli_ps && $PROMPT == *"$_chilli_ps"* ]]; then
+      _chilli_fill
+      zle && zle reset-prompt
+    fi
+    return 0
+  }
+fi
