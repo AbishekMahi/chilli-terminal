@@ -170,13 +170,19 @@ function drive() {
   const inButton = document.createElement("button");
   inButton.id = "hid3";
   inButton.append(closed("span", pick));
+  const framed = document.createElement("a");
+  framed.href = "#x";
+  framed.innerHTML = "<iframe id=frame1 sandbox srcdoc='x' style='width:120px;height:30px'></iframe>";
+  const filed = document.createElement("a");
+  filed.href = "#x";
+  filed.innerHTML = "<input id=file1 type=file style='width:120px;height:30px'>";
   const icon = document.createElement("button");
   icon.innerHTML = "<b id=bold style='display:block;width:40px;height:20px'>B</b>";
   const link = document.createElement("a");
   link.id = "link";
   link.href = "#x";
   link.textContent = "a link";
-  document.body.prepend(inButton, icon, link);
+  document.body.prepend(inButton, framed, filed, icon, link);
   // where a click of an incognito tab of an agent is a real one (app-mac/MacPreviewInput.cs)
   step("real", () => {
     const at = css => {
@@ -196,6 +202,8 @@ function drive() {
       "#hid1",
       "#hid2",
       "#hid3",
+      "#frame1",
+      "#file1",
     ].map(css => css + " " + at(css));
   });
   const pre = document.createElement("pre");
@@ -293,6 +301,8 @@ is("real clicks: only on a plain control", result.real, [
   "#hid1 false",
   "#hid2 false",
   "#hid3 false",
+  "#frame1 false",
+  "#file1 false",
 ]);
 is("an element that is gone", result.gone, "threw: this element is gone");
 console.log(n - bad + " of " + n + " passed");

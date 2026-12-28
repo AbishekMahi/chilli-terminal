@@ -405,7 +405,8 @@ static class PreviewWords
             else if (s[i] == '*' && i + 1 < s.Length && s[i + 1] == '*')
             {
                 b.Append(".*");
-                i++;
+                while (i + 1 < s.Length && s[i + 1] == '*')
+                    i++; // a row of stars is one: each ".*" makes the rule dearer
             }
             else if (s[i] == '*')
                 b.Append("[^/]*");

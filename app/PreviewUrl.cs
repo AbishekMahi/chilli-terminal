@@ -505,7 +505,7 @@ static class PreviewUrl
     // on a page of this computer: a real click gives a page the rights of a click of the user.
     public static bool RealClickMay(bool lab, bool web, string at, List<string> allow)
     {
-        return lab && !web && !string.IsNullOrEmpty(at) && !IsWebsite(at, allow);
+        return lab && !web && !string.IsNullOrEmpty(at) && Check(at, allow).Ok;
     }
 
     // While Claude may read the page on top, that page must not pull in a host that only the user may open: it would

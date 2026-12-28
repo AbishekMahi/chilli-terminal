@@ -738,11 +738,9 @@ if (!Object.hasOwn(globalThis, "chilliPage"))
       x.tagName === "TEXTAREA" ||
       (x.tagName === "A" && x.hasAttribute("href")) ||
       (x.tagName === "INPUT" && /^(text|search|url|tel|email|number|checkbox|radio|button|submit|reset)$/.test(x.type));
-    // the elements of HTML that can have such a closed part
-    const hides = x =>
-      x.namespaceURI === "http://www.w3.org/1999/xhtml" &&
-      (x.tagName.includes("-") ||
-        /^(ARTICLE|ASIDE|BLOCKQUOTE|BODY|DIV|FOOTER|H[1-6]|HEADER|MAIN|NAV|P|SECTION|SPAN)$/.test(x.tagName));
+    // what may lie inside such a control: these can hold neither a closed part nor another page, as a frame does
+    const inert = x =>
+      x.namespaceURI === "http://www.w3.org/2000/svg" || /^(IMG|B|I|EM|STRONG|SMALL|CODE|KBD)$/.test(x.tagName);
     let seen = false;
     const heard = new WeakSet();
     const hear = e => {
@@ -751,7 +749,7 @@ if (!Object.hasOwn(globalThis, "chilliPage"))
     const realAt = a => {
       const h = hit(a.x, a.y);
       seen = false;
-      if (!h || !(control(h.e) || (!hides(h.e) && h.e.parentElement && control(h.e.parentElement))))
+      if (!h || !(control(h.e) || (inert(h.e) && h.e.parentElement && control(h.e.parentElement))))
         return { real: false };
       for (const x of parents(h.e))
         if (opens(x) || (x.tagName === "LABEL" && x.control && opens(x.control))) return { real: false };

@@ -143,7 +143,7 @@ partial class MainForm
             string T(string k, int max) => PreviewRedact.Cap(Js(r, k), max);
             string id = "q" + ++pvReqNo;
             string body = r.TryGetProperty("body", out var b) && b.ValueKind == JsonValueKind.String ? T("body", MaxResult / 5) : null;
-            if (body != null)
+            if (!string.IsNullOrEmpty(body)) // an empty one would not count in the budget and stay
                 pvBodies[id] = body;
             string Pairs(string k) =>
                 r.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Object && v.GetRawText().Length <= MaxHeadersKept

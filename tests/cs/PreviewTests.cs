@@ -66,6 +66,7 @@ static class PreviewTests
         );
         T("UrlFilter plain ASCII only", () => PreviewWords.UrlFilter("**/caf\u00e9") == null && PreviewWords.UrlFilter("a b") == null);
         T("UrlFilter empty", () => PreviewWords.UrlFilter("") == null);
+        T("UrlFilter a row of stars is one", () => PreviewWords.UrlFilter("a" + new string('*', 400)) == "^a.*$");
         T("UrlFilter four stars", () => PreviewWords.UrlFilter("**a*b*c**") != null && PreviewWords.Stars("**a*b*c**") == 4);
         T("UrlFilter too many stars", () => PreviewWords.UrlFilter("*a*b*c*d*") == null);
         T("a route that is not a stop keeps its stars", () => PreviewWords.Glob("*a*b*c*d*") != null);
@@ -76,6 +77,13 @@ static class PreviewTests
         T("real click: never on a website", () => !PreviewUrl.RealClickMay(true, true, "https://example.com/", lan));
         T("real click: not a website in a local tab", () => !PreviewUrl.RealClickMay(true, false, "https://example.com/", lan));
         T("real click: never in the tab of the user", () => !PreviewUrl.RealClickMay(false, false, "http://localhost:3000/", lan));
+        T(
+            "real click: not on a page that cannot be placed",
+            () =>
+                new[] { "about:blank", "data:text/html,x", "blob:https://example.com/1", "::" }.All(a =>
+                    !PreviewUrl.RealClickMay(true, false, a, lan)
+                )
+        );
         T("real click: not without a page", () => !PreviewUrl.RealClickMay(true, false, "", lan));
         T(
             "PageGate: messages per second",
