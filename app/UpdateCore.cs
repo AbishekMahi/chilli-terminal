@@ -26,6 +26,7 @@ static class UpdateCore
         ListSeconds = 20,
         CopyBuffer = 81920;
     const long MaxSetup = 400L << 20;
+    const string DownloadTable = @"(?ms)^<!-- downloads -->$.*?^<!-- /downloads -->$\n*";
 
     public sealed class Release
     {
@@ -104,7 +105,8 @@ static class UpdateCore
                             )
                                 loads += k;
                         }
-                string notes = Text(r, "body").Replace("\r", ""),
+                // the table of downloads at the top of a release page is for the browser, not for Settings > Updates
+                string notes = Regex.Replace(Text(r, "body").Replace("\r", ""), DownloadTable, ""),
                     date = Text(r, "published_at");
                 res.Add(
                     new Release
@@ -197,41 +199,107 @@ static class UpdateCore
             return Parse(await GetText(h, ListUrl, MaxList, c.Token).ConfigureAwait(false));
     }
 
-    // The checked setup file, still open: Windows lets nobody change it until the caller closes it.
-    public static async Task<FileStream> Download(string version, string dir, Action<int> percent, CancellationToken ct)
+    // room that stays free on the disk beyond the download itself (unpacking and installing need it)
+    const long SpareBytes = 600L << 20;
+    public const string Part = ".part";
+
+    internal static Func<string, long> FreeSpace = dir => new DriveInfo(dir).AvailableFreeSpace; // tests replace it
+
+    // The checked setup file, still open: Windows lets nobody change it until the caller closes it. A file that is already
+    // there (downloaded ahead of time) is used only when it matches the checksum GitHub gives now. A download that was cut
+    // off goes on where it stopped. dir keeps the file of one version only. client: tests replace it.
+    public static async Task<FileStream> Download(
+        string version,
+        string dir,
+        Action<int> percent,
+        CancellationToken ct,
+        Func<HttpClient> client = null
+    )
     {
         string name = FileName(version),
             url = FileUrl(version, name),
-            file = Path.Combine(dir, name);
-        using (var h = Client())
+            file = Path.Combine(dir, name),
+            part = file + Part;
+        using (var h = (client ?? Client)())
         {
             string want = SumFor(await GetText(h, FileUrl(version, Sums), MaxSums, ct).ConfigureAwait(false), name);
             if (want == null)
                 throw new InvalidDataException("This version has no checksum for its download.");
-            Directory.CreateDirectory(dir);
-            using (var r = await h.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
+            PrivateFolder(dir);
+            Keep(dir, name);
+            if (File.Exists(file))
+                try
+                {
+                    return OpenChecked(file, want);
+                }
+                catch (InvalidDataException) { } // changed, or the release was: load it again
+            long had = File.Exists(part) ? new FileInfo(part).Length : 0;
+            using (var ask = new HttpRequestMessage(HttpMethod.Get, url))
             {
-                r.EnsureSuccessStatusCode();
-                long size = r.Content.Headers.ContentLength ?? 0;
-                int last = -1;
-                using (var s = await r.Content.ReadAsStreamAsync(ct).ConfigureAwait(false))
-                using (var f = new FileStream(file, FileMode.Create, FileAccess.Write, FileShare.None))
-                    await Copy(
-                            s,
-                            f,
-                            MaxSetup,
-                            n =>
-                            {
-                                int p = size > 0 ? (int)Math.Min(100, n * 100 / size) : 0;
-                                if (p != last)
-                                    percent?.Invoke(last = p);
-                            },
-                            ct
-                        )
-                        .ConfigureAwait(false);
+                if (had > 0 && had < MaxSetup)
+                    ask.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(had, null);
+                using (var r = await h.SendAsync(ask, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
+                {
+                    bool more = r.StatusCode == System.Net.HttpStatusCode.PartialContent && r.Content.Headers.ContentRange?.From == had;
+                    if (!more && had > 0 && !r.IsSuccessStatusCode)
+                        File.Delete(part); // the server cannot go on from there: the next try starts again
+                    r.EnsureSuccessStatusCode();
+                    if (!more)
+                        had = 0;
+                    long rest = r.Content.Headers.ContentLength ?? 0,
+                        size = rest > 0 ? had + rest : 0;
+                    if (size > MaxSetup)
+                        throw new InvalidDataException("The file is larger than expected.");
+                    if (FreeSpace(dir) < rest + SpareBytes)
+                        throw new IOException("There is not enough free space on the disk for the update.");
+                    int last = -1;
+                    using (var s = await r.Content.ReadAsStreamAsync(ct).ConfigureAwait(false))
+                    using (var f = new FileStream(part, more ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.None))
+                        await Copy(
+                                s,
+                                f,
+                                MaxSetup - had,
+                                n =>
+                                {
+                                    int p = size > 0 ? (int)Math.Min(100, (had + n) * 100 / size) : 0;
+                                    if (p != last)
+                                        percent?.Invoke(last = p);
+                                },
+                                ct
+                            )
+                            .ConfigureAwait(false);
+                }
             }
+            OpenChecked(part, want).Dispose();
+            File.Move(part, file, true);
             return OpenChecked(file, want);
         }
+    }
+
+    // a folder of this user for the downloads, never a link to somewhere else
+    static void PrivateFolder(string dir)
+    {
+        if (new DirectoryInfo(dir).LinkTarget != null)
+            throw new IOException("The update folder is a link, so it was not used.");
+        Os.PrivateDir(dir);
+    }
+
+    // Removes every download but the one of this name (and its unfinished part); null = all of them.
+    public static void Keep(string dir, string name)
+    {
+        try
+        {
+            if (!Directory.Exists(dir) || new DirectoryInfo(dir).LinkTarget != null)
+                return;
+            foreach (string f in Directory.GetFiles(dir))
+            {
+                string n = Path.GetFileName(f);
+                if (n.StartsWith("Chilli-", StringComparison.Ordinal) && n != name && n != name + Part)
+                    File.Delete(f);
+            }
+        }
+        catch (IOException) { } // in use: it goes next time
+        catch (UnauthorizedAccessException) { }
     }
 
     public static FileStream OpenChecked(string file, string sha256)
@@ -241,6 +309,7 @@ static class UpdateCore
         {
             if (!CryptographicOperations.FixedTimeEquals(SHA256.HashData(f), Convert.FromHexString(sha256)))
                 throw new InvalidDataException("The downloaded file does not match its checksum, so it was not used.");
+            f.Position = 0;
             return f;
         }
         catch

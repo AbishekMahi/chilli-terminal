@@ -93,14 +93,8 @@ static class MacUpdate
                 + "Applications, open it again, then update.";
         if (new DirectoryInfo(app).LinkTarget != null)
             return "The app is a link to another place, so it was not replaced.";
-        try
-        {
-            string stage = StageOf(app);
-            MacHostCopy.Remove(stage);
-            Os.PrivateDir(stage);
-            Directory.Delete(stage);
-        }
-        catch (Exception)
+        // tried with a file of its own: an unpacked update may be waiting beside the app right now
+        if (!UpdateAhead.Writable(Path.GetDirectoryName(app)))
         {
             return "Chilli may not write into "
                 + Path.GetDirectoryName(app)

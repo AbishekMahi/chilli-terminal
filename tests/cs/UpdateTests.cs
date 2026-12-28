@@ -115,6 +115,38 @@ static class UpdateTests
             }
         );
         T(
+            "update: the table of downloads is left out of the notes",
+            () =>
+            {
+                string Notes(string body) => UpdateCore.Parse("[" + Rel("v1.6.0").Replace("notes", body) + "]")[0].notes;
+                return Notes("<!-- downloads -->\\r\\n| a | b |\\r\\n<!-- /downloads -->\\r\\n\\r\\n- new") == "- new"
+                    && Notes("- new\\n<!-- downloads -->\\nx\\n<!-- /downloads -->") == "- new\\n".Replace("\\n", "\n")
+                    && Notes("<!-- downloads -->\\n- kept without an end") == "<!-- downloads -->\n- kept without an end";
+            }
+        );
+        T(
+            "update: the same files under fixed names count, and are never the one installed",
+            () =>
+            {
+                string[] fixedNames = { "Chilli-Windows-Setup.exe", "Chilli-Windows-portable.zip", "Chilli-Mac.zip" };
+                string more = string.Join("", fixedNames.Select(n => "{\"name\":\"" + n + "\",\"download_count\":3},"));
+                var with = UpdateCore.Parse("[" + Rel("v1.6.0").Replace("[{", "[" + more + "{") + "]")[0];
+                var only = UpdateCore.Parse("[" + Rel("v1.6.0", "", false).Replace("[]", "[" + more.TrimEnd(',') + "]") + "]")[0];
+                string sum = new string('b', 64),
+                    sums =
+                        string.Join("", fixedNames.Select(n => new string('a', 64) + "  " + n + "\n"))
+                        + sum
+                        + "  "
+                        + UpdateCore.FileName("1.6.0")
+                        + "\n";
+                return with.downloads == 9
+                    && with.setup
+                    && !only.setup
+                    && UpdateCore.SumFor(sums, UpdateCore.FileName("1.6.0")) == sum
+                    && UpdateCore.FileUrl("1.6.0", UpdateCore.FileName("1.6.0")).Contains("-1.6.0-");
+            }
+        );
+        T(
             "update: downloads are added up without the checksum file",
             () =>
                 UpdateCore

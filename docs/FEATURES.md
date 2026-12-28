@@ -1692,15 +1692,17 @@ See every version and install a new one with one click. Your sessions keep runni
 
 How to use:
 
-1. When a new version is out, "Update to ..." appears in the status bar. Click it, then "Restart and update": Chilli downloads the version, checks it and opens its window again.
-2. Settings > Updates lists every version with its notes. You can also go back to an older one there.
-3. Chilli asks GitHub once a day. Turn that off in Settings > Updates ("updates": {"check": false}).
-4. On a Mac the app has to be in a folder you may write to, such as Applications. If Chilli says that the part keeping your sessions running was started from the app itself, choose "Quit and End All Sessions" once, open Chilli again and update.
-5. "Finish update" in the status bar means the background part is still the older version. Click it to see which sessions a restart would end; you can also wait until you have closed them all.
-6. A copy you unpacked yourself is not replaced: the update installs Chilli for your Windows account and opens that one.
+1. The newest version is downloaded and checked in the background. Then "Restart to update to ..." appears in the status bar: click it when it suits you. Nothing restarts by itself.
+2. Without the download ahead of time, "Update to ..." appears instead: click it, then "Restart and update". Turn the download off in Settings > Updates ("updates": {"ahead": false}). It also waits on a metered connection.
+3. If Scoop looks after Chilli, or Chilli may not write into its folder, Settings > Updates shows the command to update instead.
+4. Settings > Updates lists every version with its notes. You can also go back to an older one there.
+5. Chilli asks GitHub once a day. Turn that off in Settings > Updates ("updates": {"check": false}).
+6. On a Mac the app has to be in a folder you may write to, such as Applications. If Chilli says that the part keeping your sessions running was started from the app itself, choose "Quit and End All Sessions" once, open Chilli again and update.
+7. "Finish update" in the status bar means the background part is still the older version. Click it to see which sessions a restart would end; you can also wait until you have closed them all.
+8. A copy you unpacked yourself is not replaced: the update installs Chilli for your Windows account and opens that one.
 
 **Where:** Settings > Updates; status bar  
-**Setting:** `updates.check`  
+**Setting:** `updates.check`, `updates.ahead`  
 **Help link:** `help:update`
 
 ### Bring back "Close?" and "Paste?" questions

@@ -105,6 +105,26 @@ function publish(apps) {
   fs.writeFileSync(path.join(feed, "releases.json"), JSON.stringify(list));
 }
 
+const downloads = path.join(root, "data", "local", "updates");
+const held = () => (fs.existsSync(downloads) ? fs.readdirSync(downloads) : []);
+const chip = () => ev("document.querySelector('#cUpdate')?.textContent??''");
+const toggle = () => ev(`(document.querySelector('[aria-label="Download new versions ahead of time"]').click(),true)`);
+
+// Downloaded ahead of time: only the restart is asked, switched off the file goes, and it comes back.
+async function ahead(v, pid) {
+  await ev("(openSettings('updates'),Updates.check(true),true)");
+  ok("ahead: the chip asks for a restart", !!(await until(async () => (await chip()) === `Restart to update to ${v}`)));
+  ok("ahead: one checked file waits", held().join() === `Chilli-${v}-mac-arm64.zip`, held());
+  await sleep(3000);
+  ok("ahead: nothing restarts by itself", windows()[0]?.pid === pid);
+  await toggle();
+  ok("ahead: switched off, the file goes", !!(await until(() => !held().length)), held());
+  ok("ahead: and the chip is as before", (await chip()) === `Update to ${v}`, await chip());
+  await toggle();
+  ok("ahead: switched on, it is fetched again", !!(await until(() => held().join().endsWith(".zip"))), held());
+  await page("document.querySelector('#cUpdate').textContent.startsWith('Restart')");
+}
+
 // Settings > Updates, the button of one version, then the yes: as a user does it
 async function install(v) {
   await ev("(openSettings('updates'),true)");
@@ -119,10 +139,10 @@ async function install(v) {
 }
 const toast = () => ev("document.body.innerText.match(/The update did not work[^\\n]*/)?.[0]??null");
 
-async function change(v, sid, shell, host) {
+async function change(v, sid, shell, host, how = install) {
   const before = windows()[0].pid,
     n = lines().length;
-  await install(v);
+  await how(v);
   const gone = await until(() => !processes().some(p => p.pid === before), 90000);
   ok(`${v}: the old window closed`, !!gone, gone ? undefined : await toast().catch(() => null));
   const back = await until(() => windows().find(p => p.pid !== before));
@@ -195,7 +215,11 @@ async function main() {
   fs.writeFileSync(sums, good);
   await sleep(6000);
 
-  await change(b, sid, shell, host.pid);
+  await ahead(b, win.pid);
+  // the file that waited is changed before the click: it is checked again and fetched anew
+  fs.writeFileSync(path.join(downloads, `Chilli-${b}-mac-arm64.zip`), "changed");
+  await change(b, sid, shell, host.pid, () => ev("(document.querySelector('#cUpdate').click(),true)"));
+  ok("ahead: nothing is left of the download", held().length === 0, held());
   ok("the old session host is offered for later", !!(await page("!!document.querySelector('#cHost')")));
   await change(a, sid, shell, host.pid);
   ok("nothing is left beside the app", !!(await until(() => fs.readdirSync(path.dirname(app)).length === 1)));

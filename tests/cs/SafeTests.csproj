@@ -68,6 +68,8 @@
     <Compile Include="..\..\app\UiDriveCore.cs" Link="app\UiDriveCore.cs" />
     <Compile Include="..\..\app\UiFence.cs" Link="app\UiFence.cs" />
     <Compile Include="..\..\app\UpdateCore.cs" Link="app\UpdateCore.cs" />
+    <Compile Include="..\..\app\UpdateAhead.cs" Link="app\UpdateAhead.cs" />
+    <Compile Include="..\..\app\NetworkCost.cs" Link="app\NetworkCost.cs" />
     <Compile Include="..\..\app\VtText.cs" Link="app\VtText.cs" />
     <Compile Include="..\..\app\WatcherCore.cs" Link="app\WatcherCore.cs" />
     <Compile Include="..\..\app\WatcherRun.cs" Link="app\WatcherRun.cs" />
