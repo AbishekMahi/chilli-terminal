@@ -54,6 +54,7 @@ Choose your system. The links always give you the newest version.
 | Windows 10 or 11 | **[Chilli for Windows](https://github.com/AbishekMahi/chilli-terminal/releases/latest/download/Chilli-Windows-Setup.exe)** | Open it and click Install. No administrator rights needed. |
 | Windows, without installing | [Zip file](https://github.com/AbishekMahi/chilli-terminal/releases/latest/download/Chilli-Windows-portable.zip) | Unpack it into a folder you keep, then open `Chilli.exe`. |
 | Mac with Apple silicon, macOS 13.3 or later | **[Chilli for Mac](https://github.com/AbishekMahi/chilli-terminal/releases/latest/download/Chilli-Mac.zip)** | Unpack it and move Chilli Terminal into Applications. |
+| Mac, with [Homebrew](https://brew.sh) | `brew install --cask abishekmahi/tap/chilli-terminal` | Paste it into any terminal. |
 
 Every version, with its notes and checksums, is on the [releases page](https://github.com/AbishekMahi/chilli-terminal/releases).
 

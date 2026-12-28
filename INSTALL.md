@@ -82,6 +82,8 @@ If you use the zip, you can also unpack the new version into a new folder and st
 2. Open it. macOS stops it the first time, because Chilli has no paid Apple signature.
 3. Go to System Settings > Privacy & Security and click **Open Anyway**. Do this only if you downloaded the file from the releases page.
 
+**With Homebrew:** `brew install --cask abishekmahi/tap/chilli-terminal`, then steps 2 and 3.
+
 You can also [build it yourself](docs/MAC.md). An app you built on your own Mac opens without this step.
 
 ### Update
@@ -90,7 +92,9 @@ You can also [build it yourself](docs/MAC.md). An app you built on your own Mac 
 
 ### Remove
 
-Choose **Quit and end all sessions**, delete Chilli Terminal from Applications, and delete `~/Library/Application Support/Chilli` if you do not want to keep your settings.
+**Installed with Homebrew:** choose **Quit and end all sessions**, then run `brew uninstall --cask chilli-terminal`. Your settings stay; add `--zap` to remove them too.
+
+**Installed from the zip:** choose **Quit and end all sessions**, delete Chilli Terminal from Applications, and delete `~/Library/Application Support/Chilli` if you do not want to keep your settings.
 
 ## If something is missing
 
