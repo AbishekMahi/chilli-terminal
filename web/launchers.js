@@ -147,15 +147,9 @@
     const name = (l.name || "").trim();
     const accountFor = accountAgent(l),
       account = (l.account || "").trim();
-    if (account && !accountFor) {
-      // never the usual account instead
-      toast(
-        "Launcher not started: it has an account folder, but it does not start claude or codex. Change the command, or empty Account folder.",
-      );
-      return null;
-    }
-    if (account && !/^(~[\\/])?/.exec(account)[0] && !isLocalDrivePath(account)) {
-      toast("Launcher not started: the account folder must be a full folder path on this computer");
+    const bad = accountProblem(l);
+    if (bad) {
+      toast("Launcher not started: " + bad);
       return null;
     }
     let t;
@@ -180,6 +174,25 @@
     return t;
   }
   window.runLauncher = runLauncher;
+  function accountProblem(l) {
+    const account = (l.account || "").trim();
+    if (!account) return "";
+    // never the usual account instead
+    if (!accountAgent(l))
+      return "it has an account folder, but it does not start claude or codex. Change the command, or empty Account folder.";
+    if (!/^~[\\/]/.test(account) && !isLocalDrivePath(account))
+      return "the account folder must be a full folder path on this computer";
+    return "";
+  }
+  // what keeps a launcher from starting, "" = nothing; for one that an agent suggests
+  window.launcherProblem = l => {
+    if ((l.kind || "claude") === "claude") {
+      const p = parseLauncherOptions(l.cmd),
+        bad = p.error || launcherStartProblem(l, p) || validatePrompt(l.prompt);
+      if (bad) return bad;
+    }
+    return accountProblem(l);
+  };
   // which agent's account folder a launcher can have: null = none
   function accountAgent(l) {
     if ((l.kind || "claude") === "claude") return "claude";
@@ -251,6 +264,131 @@
     w.append(i);
     return w;
   }
+  // "Choose…" beside a folder field: the system's own folder dialog (app/StartHost.cs); its answer comes back as startFolder
+  let picking = null;
+  function folderField(label, ph, val, fn) {
+    const w = field(label, ph, val, fn, true),
+      input = w.lastChild,
+      line = el("div", "lpick"),
+      b = el("button", "pill", "Choose…");
+    b.type = "button";
+    b.setAttribute("aria-label", "Choose: " + label);
+    b.onclick = e => {
+      e.preventDefault();
+      picking = path => {
+        input.value = path;
+        fn(path);
+        b.focus();
+      };
+      J({ t: "start", op: "pick", path: input.value, go: "launchPick" });
+    };
+    w.append(line);
+    line.append(input, b);
+    return w;
+  }
+
+  /* ---------- another account: a name is all it takes; the folder is made by app/StartHost.cs ---------- */
+  const ACCOUNT_NAME = /^[a-z0-9][a-z0-9-]{0,29}$/;
+  let making = null;
+  function accountRow(box) {
+    const w = el("div", "lc lacc"),
+      line = el("div", "lpick"),
+      who = document.createElement("select"),
+      name = document.createElement("input"),
+      go = el("button", "pill go", "Create and sign in"),
+      err = el("div", "lerr");
+    for (const [v, t] of [
+      ["claude", "Claude Code"],
+      ["codex", "Codex"],
+    ]) {
+      const o = document.createElement("option");
+      o.value = v;
+      o.textContent = t;
+      who.append(o);
+    }
+    who.setAttribute("aria-label", "Agent of the new account");
+    name.type = "text";
+    name.maxLength = 30;
+    name.placeholder = "Name, e.g. work";
+    name.setAttribute("aria-label", "Name of the new account");
+    name.spellcheck = false;
+    err.setAttribute("role", "alert");
+    go.type = "button";
+    go.onclick = () => {
+      const n = name.value.trim().toLowerCase().replace(/\s+/g, "-");
+      if (!ACCOUNT_NAME.test(n)) {
+        err.textContent = "Type a short name with letters, digits or -, for example work.";
+        name.focus();
+        return;
+      }
+      err.textContent = "";
+      go.disabled = true;
+      const agent = who.value,
+        mine = o => {
+          clearTimeout(wait);
+          making = null;
+          go.disabled = false;
+          if (!o || !o.ok) {
+            err.textContent = "The folder for this account could not be made. Try another name.";
+            return;
+          }
+          const dir = active && !active.machine && isLocalDrivePath(active.cwd || "") ? active.cwd : "",
+            l = {
+              name: (agent === "codex" ? "Codex " : "Claude ") + n,
+              folder: dir,
+              kind: agent === "codex" ? "command" : "claude",
+              cmd: agent === "codex" ? "codex" : "",
+              prompt: "",
+              group: "",
+              account: String(o.path),
+            },
+            old = load().find(x => x.account === l.account && accountAgent(x) === agent);
+          if (!old) addLauncher(l);
+          closeOverlays();
+          // one with its own command or first message is not what was asked for here: the account opens plain
+          const plain = old && (old.cmd || "").trim() === l.cmd && !(old.prompt || "").trim();
+          if (runLauncher(plain ? old : l))
+            toast("Sign in here with the other account. It is kept for this launcher.", "ok");
+        },
+        wait = setTimeout(() => making === mine && mine(null), SEAL_ANSWER_MS);
+      making = mine;
+      J({ t: "start", op: "account", agent, name: n, go: "launchAccount" });
+    };
+    name.onkeydown = e => {
+      e.stopPropagation();
+      if (e.key === "Enter") go.click();
+    };
+    line.append(who, name, go);
+    w.append(
+      el("b", "", "Use another account"),
+      el(
+        "p",
+        "lhint",
+        "For example one for work and one for yourself, side by side. Give it a name and sign in once: it becomes a launcher in the + menu. Your usual account stays as it is.",
+      ),
+      line,
+      err,
+    );
+    return w;
+  }
+  // also for a launcher that an agent suggested and the user accepted
+  function addLauncher(l) {
+    list = load();
+    list.push({
+      id: Date.now() + list.length,
+      name: "",
+      folder: "",
+      kind: "claude",
+      cmd: "",
+      prompt: "",
+      group: "",
+      ...l,
+    });
+    save();
+    if (window.settingsRefresh) settingsRefresh();
+  }
+  window.addLauncher = addLauncher;
+
   function editor(l, i, box) {
     const c = el("div", "lc");
     const head = el("div", "lh");
@@ -300,18 +438,12 @@
         check();
       }),
       kw,
-      field(
-        "Folder",
-        osT("e.g. C:\\code\\my-project  (empty = home)"),
-        l.folder,
-        v => {
-          l.folder = v;
-          unseal();
-          save();
-          check();
-        },
-        true,
-      ),
+      folderField("Folder", osT("e.g. C:\\code\\my-project  (empty = home)"), l.folder, v => {
+        l.folder = v;
+        unseal();
+        save();
+        check();
+      }),
     );
     const err = el("div", "lerr");
     err.setAttribute("role", "alert");
@@ -395,28 +527,23 @@
       },
       true,
     );
-    const acc = field(
-      "Account folder (optional)",
-      "",
-      l.account,
-      v => {
-        l.account = v;
-        save();
-        check();
-      },
-      true,
-    );
+    const acc = folderField("Account folder (optional)", "", l.account, v => {
+      l.account = v;
+      save();
+      check();
+    });
     const accHint = el(
       "div",
       "lhint",
-      "A folder of its own for another account. Make it, start this launcher and sign in there once. Settings, sign-in and conversations of the agent are kept in it. Empty = your usual account.",
+      'Empty = your usual account. For a new one, use "Use another account" below. Settings, sign-in and conversations of that account are kept in the folder.',
     );
     accHint.style.cssText = hint.style.cssText;
     const syncAccount = () => {
       const who = accountAgent(l);
       // also shown when the command no longer fits, so the folder can be emptied
       acc.style.display = accHint.style.display = who || (l.account || "").trim() ? "" : "none";
-      acc.lastChild.placeholder = osT(who === "codex" ? "e.g. ~\\.codex-work" : "e.g. ~\\.claude-work");
+      acc.querySelector("input").placeholder =
+        "e.g. ~" + (Os.mac ? "/" : "\\") + (who === "codex" ? ".codex-work" : ".claude-work");
     };
     const sync = () => {
       const k = sel.value;
@@ -463,6 +590,13 @@
       }
       return;
     }
+    if (o && o.t === "startFolder" && o.go === "launchPick") {
+      const f = picking;
+      picking = null;
+      if (f && o.ok && !o.cancelled) f(String(o.path));
+      return;
+    }
+    if (o && o.t === "startFolder" && o.go === "launchAccount") return void (making && making(o));
     return route0.apply(this, arguments);
   };
   const lcss = document.createElement("style");
@@ -476,6 +610,10 @@
 #cards .card .skipb{font-size:9px;padding:0 5px}#cards .card .b .skipb{margin-right:5px;vertical-align:1px}
 body.tabs-top #cards .card:has(.skipb) .a{min-width:0}body.tabs-top #cards .card:has(.skipb) .a>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .chip.skipchip{background:var(--bad);color:#1b1b1b;font-weight:600}
+#set .lpick{display:flex;gap:8px;align-items:stretch}#set .lpick input{flex:1;min-width:0}#set .lpick .pill{flex:none}
+#set .lacc{display:flex;flex-direction:column;gap:8px}#set .lacc b{font-size:13px}#set .lacc .lhint{margin:0;color:var(--muted);font-size:11.5px;line-height:1.4}#set .lacc .lerr{color:var(--bad);font-size:12px}
+#set .lacc select,#set .lacc input{background:var(--bg);color:var(--fg);border:1px solid var(--line2);border-radius:6px;padding:7px 9px;font:13px Inter,sans-serif}
+@media(max-width:560px){#set .lacc .lpick{flex-wrap:wrap}#set .lacc .lpick input{flex-basis:100%;order:-1}}
 #set .lg{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#set .lc .lf{min-width:0}#set .lc .lf input,#set .lc .lf select{min-width:0;width:100%;box-sizing:border-box}`;
   document.head.appendChild(lcss);
   // Sessions that skip permissions or have extra folders get a badge and a status bar chip. The window or the session host
@@ -581,7 +719,7 @@ body.tabs-top #cards .card:has(.skipb) .a{min-width:0}body.tabs-top #cards .card
       save();
       render(box);
     };
-    box.append(add);
+    box.append(add, accountRow(box));
     if (window.claudeKeepRow) box.append(claudeKeepRow());
   }
   settingsPages.launch = () => {

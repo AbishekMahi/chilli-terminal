@@ -4,7 +4,9 @@
 "use strict";
 const fs = require("fs"),
   path = require("path");
-const t = require("./mac-app.js").create("prompt", { config: { startPage: false, help: { tourDone: true } } });
+const t = require("./mac-app.js").create("prompt", {
+  config: { startPage: false, help: { tourDone: true }, prompt: {} },
+});
 const { ok, step, ev, until, click, sees, put, cli } = t;
 const J = JSON.stringify;
 const shots = process.argv[3];
@@ -16,6 +18,7 @@ const EMPTY = {
   clean: new RegExp("^[~/\u2026](?:[^" + NB + "]*[^ " + NB + "])?" + NB + "\u203a$"),
   arrows: new RegExp("^\uf179 [^" + NB + "]+(?:\u2713|\u2717 \\d+)" + NB + ARROW + "$"),
   twolines: new RegExp("^\u2570\u2500" + NB + "\u276f$"),
+  blocks: new RegExp("^\u2570\u2500" + NB + "\u276f$"),
 };
 const STYLES = Object.keys(EMPTY);
 
@@ -181,7 +184,7 @@ async function narrow(shell, style, dir) {
   const rows = (await t.screen(id)).split("\n");
   ok(
     name + cols + " columns, the prompt fits",
-    rows.length <= (style === "twolines" ? 2 : 1) && EMPTY[style].test(rows.at(-1).trim()),
+    rows.length <= (/twolines|blocks/.test(style) ? 2 : 1) && EMPTY[style].test(rows.at(-1).trim()),
     rows,
   );
   await pictures(shell + "-" + style + "-narrow", [[400, 700]]);
@@ -260,7 +263,13 @@ async function main() {
   agent = await ev("active.id");
   await t.prompt(agent);
 
-  await step("off is the default", async () => {
+  await step("Arrows is the default", async () => {
+    const id = await open(nice);
+    ok("a new shell has the arrows", await idle(id, "arrows"), await t.screen(id));
+    await end(id);
+    await setStyle("off");
+  });
+  await step("off", async () => {
     const id = await open(nice);
     ok("off: the prompt of macOS", await sees(id, /chilli-terminal %$/), await t.screen(id));
     await end(id);

@@ -720,10 +720,20 @@
     popups: () => !!toastOn(),
     setPopups: v => store.set("toast", v == null ? true : v),
     pages: () => settingsSections.map(s => s[0]).filter(k => k !== "remote"),
-    settings: p => {
+    pageName: k => (settingsSections.find(s => s[0] === k) || [k, k])[1],
+    memWarn: () => store.get("memWarn", true),
+    setMemWarn: v => store.set("memWarn", v),
+    updates: k => ({
+      get: () => at("updates." + k) !== false,
+      set: v => setPrefExt(["updates", k].join("."), v),
+    }),
+    picture: () => (window.Wallpaper ? Wallpaper.settings() : {}),
+    setPicture: (k, v) => Wallpaper.set({ [k]: v == null ? { strength: 0.3, blur: 0 }[k] : v }),
+    dropPicture: () => Wallpaper.remove(),
+    settings: (p, row) => {
       if (p === "remote") return { error: "the phone link is the owner's" };
       if (p && !settingsSections.some(s => s[0] === p)) return { error: 'no Settings page "' + p + '"' };
-      openSettings(p || settingsSections[0][0]);
+      openSettings(p || settingsSections[0][0], row || undefined, true);
     },
     run: a => {
       run(a);

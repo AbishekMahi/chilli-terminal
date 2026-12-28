@@ -103,7 +103,11 @@ function create(area, options = {}) {
   // the prompt stays the one macOS gives: Chilli has to know it when it looks whether a session is idle
   fs.writeFileSync(path.join(home, ".zshrc"), "unsetopt beep\n");
   fs.writeFileSync(path.join(home, ".gitconfig"), "[user]\n\tname = Test\n\temail = test@example.invalid\n");
-  if (options.config) fs.writeFileSync(path.join(roaming, "config.json"), JSON.stringify(options.config, null, 1));
+  if (options.config)
+    fs.writeFileSync(
+      path.join(roaming, "config.json"),
+      JSON.stringify({ prompt: { style: "off" }, ...options.config }, null, 1),
+    );
 
   // only what a shell needs: no variable of the Chilli or the agent that runs the test
   const env = {
@@ -246,7 +250,7 @@ function create(area, options = {}) {
     return found || false;
   }
   // a prompt of the shell in this session
-  const prompt = (id, ms) => sees(id, /[%#] *$/, ms);
+  const prompt = (id, ms) => sees(id, /[%#❯\ue0b0] *$/, ms);
   async function newShell(cwd = work) {
     const id = await ev(
       `(()=>{const t=newTab("shell",{cwd:${JSON.stringify(cwd)}});activate(t);termFocus();return t.id})()`,

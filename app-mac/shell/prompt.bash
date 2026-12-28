@@ -123,6 +123,9 @@ _chilli_styled() {
   case $_chilli_style_name in
     arrows) used=$((12 + (${#branch} ? ${#branch} + 5 : 0) + (cols >= 60 ? 16 : 1))) ;;
     twolines) used=$((8 + (${#branch} ? ${#branch} + 4 : 0))) ;;
+    blocks)
+      [ $cols -lt 44 ] && branch=
+      used=$((21 + ${#mark} + (${#branch} ? ${#branch} + 5 : 0))) ;;
     *) used=$((4 + (${#branch} ? ${#branch} + 3 : 0) + (cols >= 60 ? 24 : 4))) ;;
   esac
   max=$((cols - used))
@@ -145,15 +148,19 @@ _chilli_styled() {
         _chilli_ps+="$blue$next$e"
       fi
       _chilli_ps+="$nobg$state$rev $mark$nb$plain$e$off " ;;
-    twolines)
+    twolines | blocks)
+      local time=7
       _chilli_node
       node=$REPLY
       clock=1
       used=$((3 + ${#dir} + (${#branch} ? ${#branch} + 4 : 0)))
       right=$(((${#node} ? ${#node} + 8 : 0) + ${#mark} + 7))
+      if [ $_chilli_style_name = blocks ]; then
+        time=11 right=$((right + 10)) used=$((used + 9 + (${#branch} ? 1 : 0)))
+      fi
       if [ $((cols - used - right - 1)) -lt 2 ]; then
         clock=
-        right=$((right - 7))
+        right=$((right - time))
       fi
       if [ $((cols - used - right - 1)) -lt 2 ] && [ -n "$node" ]; then
         right=$((right - ${#node} - 8))
@@ -162,8 +169,22 @@ _chilli_styled() {
       max=$((cols - used - right - 1))
       [ $max -lt 1 ] && max=1
       printf -v gap "%${max}s" ''
-      _chilli_top="${dim}╭─$off $bold$blue$dir$off${branch:+  $pink$b $branch$off}$gap${node:+${green}node $node$off   }$state$mark$off$dim"
       _chilli_clock=$clock
-      _chilli_ps="$off"$'\n'"${dim}╰─$off$nb${state}❯$off " ;;
+      _chilli_ps="$off"$'\n'"${dim}╰─$off$nb${state}❯$off "
+      if [ $_chilli_style_name = blocks ]; then
+        # \A stands between the two texts, so the block of the time begins in the first and ends in the second
+        local l=$'\xee\x82\xb2' to=$'\xee\x82\xb4' os=$'\xef\x85\xb9' white=${o}37$z result=$dim under=${o}100$z
+        [ "$code" != 0 ] && result=$red under=${o}41$z
+        case $OSTYPE in linux*) os=$'\xef\x85\xbc' ;; esac
+        _chilli_top="${dim}╭─$white"$'\xee\x82\xb6'"$rev $os $plain${o}44$z$e$nobg$blue$rev "$'\xef\x81\xbc'" $dir $plain"
+        [ -n "$branch" ] && _chilli_top+="${o}43$z$e$nobg${o}33$z$rev $b $branch $plain"
+        _chilli_top+="$e$off$gap"
+        [ -n "$node" ] && _chilli_top+="$green$l$rev node $node $plain${o}42$z"
+        _chilli_top+="$result$l$nobg$rev $mark $plain"
+        [ -n "$clock" ] && _chilli_top+="$under$white$l$nobg$rev" _chilli_ps=" "$'\xef\x80\x97'" $plain$to$dim─╮$_chilli_ps"
+        [ -n "$clock" ] || _chilli_ps="$to$dim─╮$_chilli_ps"
+        return
+      fi
+      _chilli_top="${dim}╭─$off $bold$blue$dir$off${branch:+  $pink$b $branch$off}$gap${node:+${green}node $node$off   }$state$mark$off$dim" ;;
   esac
 }

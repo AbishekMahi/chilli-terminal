@@ -41,6 +41,19 @@
       asked.delete(o.rid);
     }
   };
+  // Claude has ended and the shell is back: icon, state and status bar follow (app.js onKinds)
+  window.claudeGone = t => {
+    const now = performance.now();
+    if (now - (t.claudeMissedAt || -1e9) < 3000) return false; // two answers at the same moment count once
+    t.claudeMissedAt = now;
+    t.claudeMissed = (t.claudeMissed || 0) + 1;
+    return S.claudeLeft({
+      missed: t.claudeMissed,
+      seen: t.claudeSeen,
+      fresh: Date.now() - (t.glyphAt || 0) < 20000,
+      rows: t.claudeMissed >= 2 ? rows(t) : [],
+    });
+  };
   const listNow = () =>
     new Promise(res => {
       const n = ++rid;

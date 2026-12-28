@@ -293,11 +293,12 @@ A launcher can keep an agent's sign-in, settings and conversations in a folder o
 
 How to use:
 
-1. Make an empty folder, for example "~/.claude-work".
-2. Settings > Launchers: put it in Account folder of a Claude launcher, or of a command launcher that starts claude or codex.
-3. Start the launcher and sign in there once with the agent itself. Chilli never reads or copies sign-in files.
-4. The session shows the folder on its card and in the status bar, and comes back with the same account. When the folder is gone the session is not started; another account is never used instead.
-5. A saved workspace keeps only the folder of such a session, not its conversation.
+1. Settings > Launchers > Use another account: choose Claude Code or Codex, type a name such as "work" and press Create and sign in.
+2. A session opens. Sign in there once with the agent itself. Chilli never reads or copies sign-in files.
+3. The account is now a launcher in the + menu. Its folder is in your home folder, for example "~/.claude-work".
+4. To use a folder you already have, choose it as Account folder of a launcher.
+5. The session shows the folder on its card and in the status bar, and comes back with the same account. When the folder is gone the session is not started; another account is never used instead.
+6. A saved workspace keeps only the folder of such a session, not its conversation.
 
 **Where:** Settings > Launchers  
 **Help link:** `help:account-folder`
@@ -1388,15 +1389,15 @@ How to use:
 
 ### Prompt styles
 
-A nicer shell prompt with nothing to set up: Clean (folder and branch), Arrows (coloured segments with the last result) or Two lines (also the Node version and the time).
+A nicer shell prompt with nothing to set up: Clean (folder and branch), Arrows (coloured segments with the last result), Two lines (also the Node version and the time) or Blocks (the same in coloured blocks from both ends of the line).
 
 How to use:
 
-1. Settings > Appearance > Prompt, or chilli-cli ui set prompt.style twolines, or "prompt": {"style": "clean"} in config.json. Off is the default.
+1. Settings > Appearance > Prompt, or chilli-cli ui set prompt.style twolines, or "prompt": {"style": "clean"} in config.json. Arrows is the default; Off brings back the plain prompt.
 2. It counts for new shells: zsh and bash on a Mac, PowerShell on Windows. fish and cmd keep their own prompt.
 3. A prompt you set up yourself (a theme, Oh My Posh, Starship, Powerlevel10k, Pure) stays as it is, and no file of yours is changed.
 4. The branch is read from the repository as text, without running git. Counts of changed files are not shown.
-5. Arrows and the branch sign use symbol characters of Nerd Fonts.
+5. Arrows, Blocks and the branch sign use symbol characters of Nerd Fonts.
 
 **Where:** Settings > Appearance  
 **Setting:** `prompt.style`  
@@ -1559,7 +1560,8 @@ How to use:
 1. Claude sessions started by Chilli know the command chilli-cli. Ask in plain words: "show me what runs in the other sessions", "put the tests in a split on the right", "make the text bigger".
 2. "Agent access" in the status bar shows what agents may do. Click it to switch single parts, or turn everything off. Off stays off, also after a restart.
 3. "agent": {"uiControl": false} in config.json keeps it off for good.
-4. Only you: the agent switches themselves, the phone link, other machines, closing a running session, the questions before closing and pasting. Limits: 30 actions a minute, 20 new sessions an hour. Every call is logged without names, paths or content (logs\ui-agent-audit.log).
+4. Settings: chilli-cli ui settings lists every one with its value and the steps to change it by hand. chilli-cli ui set KEY VALUE changes it. chilli-cli ui action settings KEY opens the page at that setting, also for those only you may change.
+5. Only you: the agent switches themselves, the phone link, other machines, closing a running session, the questions before closing and pasting. Limits: 30 actions a minute, 20 new sessions an hour. Every call is logged without names, paths or content (logs\ui-agent-audit.log).
 
 **Where:** Settings > System; status bar chip  
 **Setting:** `agent.uiControl`  
@@ -2005,6 +2007,13 @@ Fixed keys (cannot be changed):
 Pane focus, resize and zoom keys only act inside a split; elsewhere they reach your program. `F1` goes to full-screen programs (htop, mc, vim) while they run.
 
 ## What's new
+
+### Unreleased (undefined)
+
+- A nicer prompt from the start: new shells show folder, git branch and the last result as coloured arrows. Settings > Appearance > Prompt style has more, also the new Blocks and Off.
+- Another account in one step: Settings > Launchers > Use another account.
+- Launchers have a Choose… button for folders.
+- Agents can change more settings for you, and tell you the steps to do it by hand.
 
 ### 1.7.0 (2026-12-28)
 

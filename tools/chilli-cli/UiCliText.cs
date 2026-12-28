@@ -45,9 +45,14 @@ static partial class UiCli
                             : N(s, "min") != "-" ? "  [" + N(s, "min") + " to " + N(s, "max") + "]"
                             : ""
                         )
+                        .Append("  by hand: " + Clean(S(s, "where") ?? "", 120))
                         .Append('\n');
                 }
-                o.Append("Only the user changes: agent access, phone link, other machines, ask before closing, ask before pasting");
+                o.Append(
+                    "\nOnly the user changes these. Tell them the steps, or open the page (not for the phone): chilli-cli ui action settings KEY\n"
+                );
+                foreach (var x in Arr(d, "ownerOnly"))
+                    o.Append(Clean(S(x, "key") ?? "", 60).PadRight(26)).Append(Clean(S(x, "where") ?? "", 120)).Append('\n');
                 break;
             case "actions":
                 foreach (var x in Arr(d, "actions"))

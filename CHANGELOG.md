@@ -2,6 +2,14 @@
 
 What changed for you in each version, newest first. Versions before 1.7.0 were not published.
 
+## Unreleased
+
+- **A nicer prompt from the start:** new shells show folder, git branch and the last result as coloured arrows. The new style Blocks adds Node version and time. A prompt you set up yourself stays as it is. Settings > Appearance > Prompt style has the others and "Off".
+- **Another account in one step:** Settings > Launchers > Use another account. Type a name, sign in once, and it is in the + menu. Works for Claude Code and Codex.
+- **Ask an agent to change settings:** it can now also reach updates, stay awake, the memory warning, the background picture and where localhost links open. It knows the steps by hand for every setting and can open the page at the right place. What protects you, such as the agent switches, is still changed only by you.
+- **The icon follows the program:** when Claude ends in a session, the session shows as a shell a few seconds later, and as Claude again when you start it.
+- **Choose folders with a click:** launchers have a "Choose…" button for their folder and their account folder.
+
 ## 1.7.0 - 2026-12-28
 
 The first public version, for Windows and macOS. The highlights: Chilli on the Mac does what it does on Windows, a browser beside every session with "Pick and ask", a Style page with ready-made looks and prompt styles, two accounts side by side, this computer's numbers in the memory panel, and updates that are ready when you are.

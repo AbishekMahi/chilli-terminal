@@ -183,9 +183,10 @@ Setting: projects, launchers
 
 === account-folder | A second account for Claude Code or Codex | Sessions
 A launcher can keep an agent's sign-in, settings and conversations in a folder of its own, so two accounts run side by side.
-- Make an empty folder, for example "~/.claude-work".
-- Settings > Launchers: put it in Account folder of a Claude launcher, or of a command launcher that starts claude or codex.
-- Start the launcher and sign in there once with the agent itself. Chilli never reads or copies sign-in files.
+- Settings > Launchers > Use another account: choose Claude Code or Codex, type a name such as "work" and press Create and sign in.
+- A session opens. Sign in there once with the agent itself. Chilli never reads or copies sign-in files.
+- The account is now a launcher in the + menu. Its folder is in your home folder, for example "~/.claude-work".
+- To use a folder you already have, choose it as Account folder of a launcher.
 - The session shows the folder on its card and in the status bar, and comes back with the same account. When the folder is gone the session is not started; another account is never used instead.
 - A saved workspace keeps only the folder of such a session, not its conversation.
 Where: Settings > Launchers
@@ -819,12 +820,12 @@ In the command palette: Theme: *
 Setting: theme, themes, accent
 
 === prompt-style | Prompt styles | Terminal
-A nicer shell prompt with nothing to set up: Clean (folder and branch), Arrows (coloured segments with the last result) or Two lines (also the Node version and the time).
-- Settings > Appearance > Prompt, or chilli-cli ui set prompt.style twolines, or "prompt": {"style": "clean"} in config.json. Off is the default.
+A nicer shell prompt with nothing to set up: Clean (folder and branch), Arrows (coloured segments with the last result), Two lines (also the Node version and the time) or Blocks (the same in coloured blocks from both ends of the line).
+- Settings > Appearance > Prompt, or chilli-cli ui set prompt.style twolines, or "prompt": {"style": "clean"} in config.json. Arrows is the default; Off brings back the plain prompt.
 - It counts for new shells: zsh and bash on a Mac, PowerShell on Windows. fish and cmd keep their own prompt.
 - A prompt you set up yourself (a theme, Oh My Posh, Starship, Powerlevel10k, Pure) stays as it is, and no file of yours is changed.
 - The branch is read from the repository as text, without running git. Counts of changed files are not shown.
-- Arrows and the branch sign use symbol characters of Nerd Fonts.
+- Arrows, Blocks and the branch sign use symbol characters of Nerd Fonts.
 Where: Settings > Appearance
 Setting: prompt.style
 
@@ -913,6 +914,7 @@ Claude and other agents in Chilli can see the window (sessions, tabs, splits, pa
 - Claude sessions started by Chilli know the command chilli-cli. Ask in plain words: "show me what runs in the other sessions", "put the tests in a split on the right", "make the text bigger".
 - "Agent access" in the status bar shows what agents may do. Click it to switch single parts, or turn everything off. Off stays off, also after a restart.
 - "agent": {"uiControl": false} in config.json keeps it off for good.
+- Settings: chilli-cli ui settings lists every one with its value and the steps to change it by hand. chilli-cli ui set KEY VALUE changes it. chilli-cli ui action settings KEY opens the page at that setting, also for those only you may change.
 - Only you: the agent switches themselves, the phone link, other machines, closing a running session, the questions before closing and pasting. Limits: 30 actions a minute, 20 new sessions an hour. Every call is logged without names, paths or content (logs\ui-agent-audit.log).
 Where: Settings > System; status bar chip
 In the command palette: Let an agent control the window: on, Let an agent control the window: off
@@ -1212,7 +1214,7 @@ chilli-cli ui - see and control the Chilli window (docs\CLI-UI.md). Needs Chilli
   chilli-cli ui group ID NAME | --none
   chilli-cli ui open-file PATH [--line N] [--editor]
   chilli-cli ui panel explorer|viewer|activity|help on|off
-  chilli-cli ui settings                              every setting: name, value, what it can be
+  chilli-cli ui settings                              every setting: name, value, what it can be, and the steps by hand
   chilli-cli ui set KEY VALUE | --default             change one (theme, font.size, list.arrange, tabs.position ...)
   chilli-cli ui actions                               the buttons and menus you can use
   chilli-cli ui action NAME [ARG]                     use one (settings notify, palette, zen, sidebar, zoomIn, close ...)
@@ -1304,6 +1306,13 @@ the user are not for pages or agents.
 All take --json and --out FILE. Exit codes: 0 ok, 1 error, 2 timeout, 3 refused.
 
 === whats-new | What is new (this is version 1.7.0) | Start
+Version Unreleased
+
+- A nicer prompt from the start: new shells show folder, git branch and the last result as coloured arrows. The new style Blocks adds Node version and time. A prompt you set up yourself stays as it is. Settings > Appearance > Prompt style has the others and "Off".
+- Another account in one step: Settings > Launchers > Use another account. Type a name, sign in once, and it is in the + menu. Works for Claude Code and Codex.
+- Ask an agent to change settings: it can now also reach updates, stay awake, the memory warning, the background picture and where localhost links open. It knows the steps by hand for every setting and can open the page at the right place. What protects you, such as the agent switches, is still changed only by you.
+- The icon follows the program: when Claude ends in a session, the session shows as a shell a few seconds later, and as Claude again when you start it.
+- Choose folders with a click: launchers have a "Choose…" button for their folder and their account folder.
 Version 1.7.0 - 2026-12-28
 
 The first public version, for Windows and macOS. The highlights: Chilli on the Mac does what it does on Windows, a browser beside every session with "Pick and ask", a Style page with ready-made looks and prompt styles, two accounts side by side, this computer's numbers in the memory panel, and updates that are ready when you are.
@@ -1386,21 +1395,3 @@ The first public version, for Windows and macOS. The highlights: Chilli on the M
 - Preview, agents see the console again: closing the console just before agents were allowed could hide the messages of later pages from them until the tab was closed.
 - Links open once: Ctrl+click on a link while Claude Code runs in fullscreen opened it in the preview and in the browser. Right-click a web link to choose where it opens.
 - Lighter: at most three previews stay loaded; the others keep their address and load again when you show them.
-Version 1.6.0 - 2026-12-24
-
-- Updates in the app: "Update" appears in the status bar when a new version is out. Settings > Updates lists all versions with their notes and download counts. On Windows one click installs a version, newer or older, and your sessions keep running. On a Mac the button opens the download page. Chilli asks GitHub once a day; you can switch that off.
-- Git view: see the history with a commit graph, the differences of each commit, the history of one file, and who changed each line. The Changes tab compares a file with the last commit, and the file list marks changed files. It only reads.
-- One name: renaming a Claude Code session in Chilli renames it in Claude Code too, and the other way round.
-- Local models: start OpenCode, Codex or Claude Code with a model that runs on your computer (Ollama, LM Studio or llama.cpp). Choose + > Local model…. Chilli installs nothing by itself and does not change your agent settings.
-- Phone, more ways to connect: Tailscale (only your devices, or a public address that stays), your own Cloudflare tunnel, your own server, or the free address. Chilli shows the next step for each.
-- The free phone address is faster: usually ready in under half a minute.
-- Lighter: sessions you do not look at are no longer drawn, so several busy sessions need much less processor time. Reading long Claude Code conversations needs far less memory, and memory that is no longer needed goes back to the system.
-- Fixes: A path with spaces in a folder or file name is one link in the terminal and opens the right file. Enter on Cancel no longer closes a session, and typing in the command list no longer goes to the session behind it.
-- Phone: a Claude Code session opens as a chat. Write, speak, and add photos and files, also while Claude Code works. Pictures show in the chat. Every session has its own link.
-- Phone password: every phone needs it on top of the code, and again after 5 minutes away.
-- Phone connection: connect with one button. The code appears only when the address works, and switching phone access off and on keeps the address.
-- Message box: attach files, and speak with the voice input of Windows or macOS.
-- Built-in manual for agents: Claude Code sessions can look up every feature, shortcut and setting with chilli-cli guide, and explain them to you.
-- Launchers from config.json: a tool can add a launcher for you.
-- Removed: the card "While you were away". It read long conversations again and again and used a lot of memory.
-- The menu for the look of the session list has icons and opens beside the list.

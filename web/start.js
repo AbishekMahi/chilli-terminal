@@ -628,6 +628,7 @@
         }
         return;
       case "startFolder":
+        if (/^launch/.test(o.go)) break; // asked by Settings > Launchers
         onFolder(o);
         return;
       case "agentMissing":

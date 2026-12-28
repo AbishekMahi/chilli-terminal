@@ -25,7 +25,7 @@ async function main() {
   const dialog = () => ev("$('#qov')?.innerText || ''");
   // The dialog also closes by itself when its session ends. A button that is there and cannot be hit is an error.
   const shut = async () => {
-    const close = "$('#qov .ib[title^=\"Close\"]')"; // the dialog may be drawn again at this moment
+    const close = "$('#qov .ib[aria-label^=\"Close\"]')"; // the dialog may be drawn again at this moment
     try {
       if (await until(`!$('#qov')||!!${close}`)) if (await ev("!!$('#qov')")) await click(close);
     } catch (e) {
@@ -187,7 +187,7 @@ async function main() {
       await until("$('#qov').innerText.includes('kept task')", 5000),
       await dialog(),
     );
-    await click("$('#qov .ib[title^=Remove]')");
+    await click("$('#qov .ib[aria-label^=Remove]')");
     await shut();
   });
 

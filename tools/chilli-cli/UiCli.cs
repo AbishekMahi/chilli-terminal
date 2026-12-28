@@ -29,7 +29,7 @@ static partial class UiCli
   chilli-cli ui group ID NAME | --none
   chilli-cli ui open-file PATH [--line N] [--editor]
   chilli-cli ui panel explorer|viewer|activity|help on|off
-  chilli-cli ui settings                              every setting: name, value, what it can be
+  chilli-cli ui settings                              every setting: name, value, what it can be, and the steps by hand
   chilli-cli ui set KEY VALUE | --default             change one (theme, font.size, list.arrange, tabs.position ...)
   chilli-cli ui actions                               the buttons and menus you can use
   chilli-cli ui action NAME [ARG]                     use one (settings notify, palette, zen, sidebar, zoomIn, close ...)

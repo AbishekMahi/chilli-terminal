@@ -188,6 +188,18 @@ T(
     S.notice(9, "9;C:\\work") === null &&
     S.notice(9, "4") === null,
 );
+{
+  const shell = ["Bye", "me@mac web-shop %"],
+    other = ["Bye", "starship >"];
+  T("Claude ended: two lists and the shell prompt", S.claudeLeft({ missed: 2, rows: shell }));
+  T("Claude ended: one list is not enough", !S.claudeLeft({ missed: 1, seen: true, rows: shell }));
+  T("Claude ended: another prompt needs three lists", S.claudeLeft({ missed: 3, seen: true, rows: other }));
+  T("Claude never seen and no prompt: it may still start", !S.claudeLeft({ missed: 9, rows: other }));
+  T(
+    "Claude just changed its title: it is still there",
+    !S.claudeLeft({ missed: 3, seen: true, fresh: true, rows: other }),
+  );
+}
 T("OSC 777", S.notice(777, "notify;Agent;needs your input").waiting === true && S.notice(777, "other;x") === null);
 const own = S.compile(A, [
   {

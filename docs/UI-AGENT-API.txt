@@ -44,7 +44,8 @@ WITH "LET AN AGENT CONTROL THE WINDOW"
   state          window, sessions, groups, split views, panels. Never terminal text. Only names the user typed are given;
                  titles set by programs are replaced by the kind and the folder.
   processes {session?}            names of the programs of a session, never their arguments
-  settings, set {key, value}      settings from a fixed list; value null = default
+  settings, set {key, value}      settings from a fixed list; value null = default. Each has "where", the steps by hand;
+                                   ownerOnly = what only the user changes, also with its steps
   actions, action {name, arg?}    buttons and menu entries from a fixed list
   split {session, side:"right|down", kind:"claude|shell", cwd?}   gives newSession and view
     cwd must be on a fixed local disk, and inside the folder in which the source session was started

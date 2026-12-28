@@ -55,7 +55,17 @@ const ctx = {
   popups: () => true,
   setPopups: () => {},
   pages: () => ["appearance"],
-  settings: p => (p === "nope" ? { error: "no page" } : undefined),
+  pageName: k => k,
+  memWarn: () => true,
+  setMemWarn: v => calls.push(["memWarn", v]),
+  updates: k => ({ get: () => true, set: v => calls.push(["updates." + k, v]) }),
+  picture: () => ({ on: true, strength: 0.3, blur: 0 }),
+  setPicture: (k, v) => calls.push(["picture." + k, v]),
+  dropPicture: () => calls.push(["dropPicture"]),
+  settings: (p, row) => {
+    calls.push(["settings", p, row]);
+    return p === "nope" ? { error: "no page" } : undefined;
+  },
   run: a => calls.push(["run", a]),
   click: s => calls.push(["click", s]),
   listLook() {},
@@ -81,6 +91,34 @@ const X = (op, a) => C.exec(op, a || {}, ctx);
     "settings: each has a key, a name, a value and a type",
     L.length >= 24 && L.every(s => s.key && s.name && s.value !== undefined && s.type),
   );
+  const words = require("fs")
+    .readdirSync(__dirname + "/../web")
+    .filter(f => f.endsWith(".js") && f !== "uiagent-control.js" && f !== "help-data.js")
+    .map(f => raw("web/" + f))
+    .join("\n");
+  for (const s of L) {
+    const at = C.WHERE[s.key];
+    T("settings: " + s.key + " says where it is by hand", at && s.where === "Settings > " + at.join(" > "));
+    T("settings: the page has the row of " + s.key, at && words.includes('"' + at[1] + '"'));
+  }
+  T(
+    "settings: no steps for a setting that is gone",
+    Object.keys(C.WHERE).every(k => L.some(s => s.key === k)),
+  );
+  for (const [key, page, row] of C.OWNER) {
+    const r = await X("set", { key, value: true });
+    T(
+      "owner only: " + key + " is refused with the steps",
+      r.error === "refused" && r.message.includes("Settings > " + page),
+    );
+    T("owner only: the page has the row of " + key, !row || words.includes('"' + row + '"'));
+  }
+  await X("action", { name: "settings", arg: "closing.ask" });
+  T("a setting opens at its row", calls.at(-1).join() === "settings,terminal,Ask before closing a session");
+  T("off is a word for a choice", (await X("set", { key: "prompt.style", value: false })).data?.value === "off");
+  T("updates: an agent can turn them on", (await X("set", { key: "updates.check", value: true })).ok);
+  T("updates: and never off", /Only the user/.test((await X("set", { key: "updates.check", value: false })).message));
+  T("a picture can only be removed", !(await X("set", { key: "picture.on", value: true })).ok);
   T("settings: names are unique", new Set(L.map(s => s.key)).size === L.length);
   for (const k of [
     "noConfirmClose",
