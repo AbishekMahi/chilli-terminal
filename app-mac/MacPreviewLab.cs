@@ -176,7 +176,8 @@ partial class MainForm
                 return;
             var u = pv.Configuration.UserContentController;
             u.RemoveAllUserScripts();
-            foreach (string x in new[] { PvNoPeer, PvCapture }.Concat(pvPageScripts.Select(x => x.Value)))
+            var own = pvLab ? new[] { PvNoPeer, PvCapture, PvLabGuard, PvNetScriptNow() } : new[] { PvNoPeer, PvCapture };
+            foreach (string x in own.Concat(pvPageScripts.Select(x => x.Value)))
                 u.AddUserScript(new WKUserScript(new NSString(x), WKUserScriptInjectionTime.AtDocumentStart, false));
         }
 
@@ -198,7 +199,10 @@ partial class MainForm
                         else
                         {
                             pvMedia.Remove(Js(x, "name"));
-                            throw new ActFailed(NotOnMac + "less motion, more contrast and forced colours");
+                            throw new ActFailed(
+                                NotOnMac
+                                    + "less motion, more contrast and forced colours (WebKit takes them from the settings of the Mac, with no way to set them for one page)"
+                            );
                         }
                     string media = Js(a, "media");
                     c.View.MediaType = media.Length > 0 ? media : null;
@@ -212,7 +216,9 @@ partial class MainForm
                     if (!Tb(a, "enabled"))
                         PvDropScript("touch");
                     else if (!pvLab)
-                        throw new ActFailed(NotOnMac + "touch outside an incognito tab of your own");
+                        throw new ActFailed(
+                            NotOnMac + "touch outside an incognito tab of your own (it takes a script in the page, which runs only there)"
+                        );
                     else
                         await PvSetNow(
                             c,
@@ -225,7 +231,8 @@ partial class MainForm
                     await PvSetNow(
                         c,
                         "place",
-                        "(()=>{const at=()=>({coords:{latitude:"
+                        pvPlaceScript =
+                            "(()=>{const at=()=>({coords:{latitude:"
                             + Jo(a, "latitude").GetRawText()
                             + ",longitude:"
                             + Jo(a, "longitude").GetRawText()

@@ -25,6 +25,7 @@
     loadMs: -1,
     blocked: 0,
     blockedHosts: [],
+    blockedSome: false,
     external: true,
     web: false, // it shows a website
     before: "", // the page of this PC that led to it
@@ -833,11 +834,13 @@
     els.dbg.classList.toggle("on", S.panel);
     els.dbg.hidden = !S.panel && (S.web || !S.errN); // else in the … menu
     els.blk.hidden = !S.blocked;
-    els.blk.textContent = S.blocked + " request" + (S.blocked > 1 ? "s" : "") + " blocked";
+    els.blk.textContent = S.blocked + (S.blockedSome ? "+" : "") + " request" + (S.blocked > 1 ? "s" : "") + " blocked";
     els.blk.title =
       S.web || S.external
         ? "Blocked, to protect this computer and your network: " + S.blockedHosts.join(", ")
         : "Files from other sites were blocked: " + S.blockedHosts.join(", ") + ". Allow them in the … menu.";
+    if (S.blockedSome)
+      els.blk.title += " Counted are pictures, scripts and styles: macOS does not tell about the others.";
     els.eng.textContent = S.open
       ? (S.lab
           ? "Incognito of an agent, it sees everything here"
@@ -1341,6 +1344,7 @@
         S.loadMs = o.loadMs;
         S.blocked = o.blocked;
         S.blockedHosts = o.blockedHosts || [];
+        S.blockedSome = !!o.blockedSome;
         S.external = o.external !== false;
         if (o.web && !S.web) S.before = was;
         S.web = !!o.web;

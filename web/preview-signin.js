@@ -324,7 +324,9 @@
       mk(
         "p",
         "note",
-        "While a page of this PC is signed in, agents cannot see it unless you allow it in the preview. They never get your cookies.",
+        osT(
+          "While a page of this PC is signed in, agents cannot see it unless you allow it in the preview. They never get your cookies.",
+        ),
       ),
     );
   };

@@ -16,8 +16,10 @@ static class PreviewCli
 
     public const string NotOnMac =
         @"
-NOT IN THE MAC VERSION (WebKit cannot do it, the call says so): route, request, online, permission, emulate --motion, --contrast,
---forced, --locale and --timezone, pdf --landscape, screenshot --type webp. 'headers' counts for pages opened with 'open' only.
+ON A MAC (the call says what it cannot do): route --stop and online off hold for everything; other routes and request N only for
+fetch and XHR; --locale only for the page's scripts. Not there: online slow, permission notifications, emulate --motion,
+--contrast, --forced and --timezone, screenshot --type webp. 'headers' counts for pages opened with 'open' only. A left click in
+your own incognito tab is a real one; other clicks and all keys are made inside the page (isTrusted false).
 Clicks and keys are made inside the page: a page that takes only a real mouse or keyboard does not react to them.";
 
     public const string Usage =
@@ -937,6 +939,9 @@ All take --json and --out FILE. Exit codes: 0 ok, 1 error, 2 timeout, 3 refused.
                     b.Append("ok");
                 break;
         }
+        // what only works in part on this system; request and route print it with the rest
+        if (sub != "request" && sub != "route" && Text(r, "note").Length > 0)
+            b.Append("\nnote: ").Append(Text(r, "note"));
         string error = Text(r, "error");
         if (error.Length > 0)
             b.Append('\n').Append(error);

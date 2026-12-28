@@ -751,6 +751,7 @@ partial class MainForm
                     break;
                 case "lab":
                     res = await PvLabCall(t, r);
+                    PvOnThisSystem(t, r, ref res);
                     break;
                 case "preview.fill":
                 case "preview.check":

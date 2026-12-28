@@ -62,6 +62,11 @@ partial class MainForm
 
         // ---- The calls ----
 
+        // What a system adds to the answer of these calls (app-mac/MacPreviewNet.cs).
+        partial void PvOnThisSystem(string call, JsonElement r, ref string answer);
+
+        partial void PvPermitHere(string name, bool off, ref string no);
+
         async Task<string> PvLabCall(string t, JsonElement r)
         {
             if (!pvLab)
@@ -497,6 +502,10 @@ partial class MainForm
                 return Err(
                     "geolocation or notifications. The camera, the microphone and the clipboard belong to the user and are never given to a page here"
                 );
+            string no = null;
+            PvPermitHere(name, Tb(r, "off"), ref no);
+            if (no != null)
+                return Err(no, "not_available");
             if (Tb(r, "off"))
                 pvPermits.Remove(name);
             else
