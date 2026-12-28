@@ -127,7 +127,7 @@ static class SessionHostTests
 #if MAC
         "[\"/bin/sh\",\"-c\",\"read x; head -c 1500000 /dev/zero | tr '\\\\0' a; echo; echo END-OF-FLOOD; sleep 30\"]";
 #else
-        "cmd.exe /v:off /c \"set /p x= & for /l %i in (1,1,9000) do @echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa& echo END-OF-FLOOD& ping -n 30 127.0.0.1 >nul\"";
+        "cmd.exe /v:off /c \"set /p x= & (for /l %i in (1,1,9000) do @echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)& echo END-OF-FLOOD& ping -n 30 127.0.0.1 >nul\"";
 #endif
 
     static string Echo =>
