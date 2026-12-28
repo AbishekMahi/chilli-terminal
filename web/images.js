@@ -13,6 +13,7 @@ function scanImages(t, data) {
     if (t.images.has(p.toLowerCase())) continue;
     t.images.add(p.toLowerCase());
     capSet(t.images, 2000);
+    (t.shotsDue = t.shotsDue || new Set()).add(p.toLowerCase());
     n++;
     J({ t: "thumb", path: p });
   }
@@ -72,9 +73,9 @@ function dropInline(item) {
   if (item.dec) item.dec.dispose();
 }
 function onThumb(o) {
-  if (!o.ok) return;
   for (const t of tabs) {
-    if (!t.images.has(o.path.toLowerCase())) continue;
+    // the activity list asks for the same picture: its answer must not bring back one that was cleared
+    if (!t.shotsDue || !t.shotsDue.delete(o.path.toLowerCase()) || !o.ok) continue;
     if (t.shots.some(x => x.path === o.path)) continue;
     const it = { path: o.path, data: o.data };
     t.shots.push(it);
