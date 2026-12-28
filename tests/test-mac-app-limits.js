@@ -5,7 +5,8 @@
 const fs = require("fs"),
   path = require("path"),
   cp = require("child_process");
-const t = require("./mac-app.js").create("limits", { config: { startPage: false, help: { tourDone: true } } });
+const { create, copyNode } = require("./mac-app.js");
+const t = create("limits", { config: { startPage: false, help: { tourDone: true } } });
 const { ok, step, ev, until, type, click, button, sees, put } = t;
 const J = JSON.stringify;
 
@@ -22,7 +23,11 @@ async function main() {
   const home = await ev("active.id");
   await t.prompt(home);
   const dialog = () => ev("$('#qov')?.innerText || ''");
-  const shut = () => click("$('#qov .ib[title^=\"Close\"]')");
+  const shut = async () => {
+    const close = "$('#qov .ib[title^=\"Close\"]')"; // the dialog may be drawn again at this moment
+    await until("!!" + close);
+    await click(close);
+  };
 
   // ---- continue after the limit, over a restart of the window ----
   await step("continue after the limit", async () => {
@@ -200,8 +205,7 @@ async function main() {
     );
     const work = path.join(t.root, "codex agent");
     fs.mkdirSync(work);
-    fs.copyFileSync(process.execPath, path.join(work, "codex"));
-    fs.chmodSync(path.join(work, "codex"), 0o755);
+    copyNode(path.join(work, "codex"));
     fs.copyFileSync(path.join(__dirname, "fake-codex.js"), path.join(work, "fake-codex.js"));
     // a hidden window reports itself as hidden: nothing may be asked then
     const hidden = (await ev("document.visibilityState")) !== "visible";

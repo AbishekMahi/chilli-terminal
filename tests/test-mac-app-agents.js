@@ -5,7 +5,8 @@
 const fs = require("fs"),
   path = require("path"),
   cp = require("child_process");
-const t = require("./mac-app.js").create("agents", { config: { startPage: false, help: { tourDone: true } } });
+const { create, copyNode } = require("./mac-app.js");
+const t = create("agents", { config: { startPage: false, help: { tourDone: true } } });
 const { ok, step, ev, until, key, type, click, button, sees, put } = t;
 const J = JSON.stringify;
 
@@ -27,8 +28,7 @@ async function main() {
   await step("needs you", async () => {
     const work = path.join(t.root, "agents");
     fs.mkdirSync(work);
-    fs.copyFileSync(process.execPath, path.join(work, "claude"));
-    fs.chmodSync(path.join(work, "claude"), 0o755);
+    copyNode(path.join(work, "claude"));
     fs.copyFileSync(path.join(__dirname, "fake-agent.js"), path.join(work, "fake-agent.js"));
     const keys = name =>
       read(path.join(work, name + ".keys"))
