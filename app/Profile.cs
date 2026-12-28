@@ -91,11 +91,19 @@ static class Profile
         var pids = new List<int>();
         string me = Environment.ProcessPath ?? "",
             name = Path.GetFileNameWithoutExtension(me);
+#if MAC
+        var copies = MacHostCopy.Exes(); // the session host runs from a copy of the app
+#endif
         foreach (var process in Process.GetProcessesByName(name.Length > 0 ? name : "Chilli"))
             using (process)
                 try
                 {
-                    if (string.Equals(process.MainModule?.FileName, me, StringComparison.OrdinalIgnoreCase))
+                    if (
+                        string.Equals(process.MainModule?.FileName, me, StringComparison.OrdinalIgnoreCase)
+#if MAC
+                        || copies.Contains(MacNative.PathOf(process.Id))
+#endif
+                    )
                         pids.Add(process.Id);
                 }
                 catch { } // it just ended, or belongs to an administrator

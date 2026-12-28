@@ -159,10 +159,11 @@ static class PipeTrust
         return Peer(p.SafePipeHandle);
     }
 
-    // stricter than on Windows: the window must be exactly the program file this session host runs from
+    // stricter than on Windows: the window must be exactly the program file this session host was started by. A host runs
+    // from a copy of the app (MacHostCopy.cs) and is told that file once, at its start; an update replaces it in place.
     public static string CheckWindowClient(Facts f, SecurityIdentifier me)
     {
-        return Check(f, me, MacNative.PathOf(Environment.ProcessId));
+        return Check(f, me, MacHostCopy.WindowExe ?? MacNative.PathOf(Environment.ProcessId));
     }
 #else
     public static Facts Read(NamedPipeClientStream p)
@@ -299,7 +300,12 @@ static class PipeTrust
             && MacNative.PathOf(Environment.ProcessId) is string own
             && Path.GetFileName(own) == "Chilli"
         )
-            return new[] { own };
+        {
+            // the session host of this user runs from a copy of the app
+            var all = MacHostCopy.Exes();
+            all.Insert(0, own);
+            return all.ToArray();
+        }
 #endif
         if (Os.Mac)
         {

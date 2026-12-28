@@ -83,6 +83,7 @@ static class Program
             var one = Only("host");
             if (one == null)
                 return 0;
+            MacHostCopy.WindowExe = MacHostCopy.WindowFrom(args, MacNative.PathOf(Environment.ProcessId));
             CleanEnvironment();
             ProgPath.LeaveStartFolder();
             var trim = new System.Threading.Timer(
@@ -159,6 +160,7 @@ sealed class AppDelegate : NSApplicationDelegate
     public override void WillTerminate(NSNotification n)
     {
         CrashLog.WindowEnded();
+        MacUpdate.Finish(MainForm.TakeRelaunch() != null);
     }
 
     public override void WillFinishLaunching(NSNotification n)
@@ -186,6 +188,7 @@ sealed class AppDelegate : NSApplicationDelegate
     {
         f = MainForm.Current = new MainForm(first);
         f.Open();
+        System.Threading.Tasks.Task.Run(() => MacUpdate.Tidy(MacHostCopy.BundleOf(MacNative.PathOf(Environment.ProcessId))));
     }
 
     public override bool ApplicationShouldTerminateAfterLastWindowClosed(NSApplication a)

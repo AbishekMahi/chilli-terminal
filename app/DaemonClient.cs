@@ -20,6 +20,7 @@ sealed class DaemonClient
     public event Action<byte, int, byte[]> Received; // on the reader thread
     public event Action Lost;
     public readonly string HostImage; // program file of the session host, null = could not be read
+    public int HostPid; // of the session host, 0 = not known (only filled in on a Mac)
     public static string LastError; // why the last connection was refused
 
     DaemonClient(NamedPipeClientStream p, string image)
@@ -50,7 +51,11 @@ sealed class DaemonClient
                 if (Trusted(p, exePath, out string image))
                 {
                     LastError = null;
-                    return new DaemonClient(p, image);
+                    var client = new DaemonClient(p, image);
+#if MAC
+                    client.HostPid = (int)(PipeTrust.Read(p).Pid ?? 0);
+#endif
+                    return client;
                 }
             }
             catch { } // not there yet
@@ -66,12 +71,14 @@ sealed class DaemonClient
         MacNative.StartHost(exePath);
     }
 
-    // the session host must be exactly this program file, run by this user; anything that cannot be told is refused
+    // the session host must be this program file or a host copy of the app (MacHostCopy.cs), run by this user; anything that
+    // cannot be told is refused
     static bool Trusted(NamedPipeClientStream p, string exePath, out string image)
     {
         var facts = PipeTrust.Read(p);
         image = facts.Image;
-        string why = PipeTrust.Check(facts, WindowsIdentity.GetCurrent().User, MacNative.PathOf(Environment.ProcessId));
+        string expected = MacHostCopy.IsCopy(image) ? image : MacNative.PathOf(Environment.ProcessId),
+            why = PipeTrust.Check(facts, WindowsIdentity.GetCurrent().User, expected);
         if (why != null)
             LastError = why;
         return why == null;

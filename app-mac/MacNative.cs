@@ -106,11 +106,19 @@ static class MacNative
     public static extern int pipe(int[] fds);
 
     [DllImport(Lib)]
-    static extern int chilli_detach([MarshalAs(UnmanagedType.LPUTF8Str)] string path, [MarshalAs(UnmanagedType.LPUTF8Str)] string arg);
+    static extern int chilli_detach(
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string path,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string arg,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string more
+    );
 
+    // from a private copy of the app, told which window it serves; from the app itself when no copy can be made
     public static void StartHost(string exe)
     {
-        int pid = chilli_detach(exe, "--daemon");
+        string window = PathOf(Environment.ProcessId),
+            copy = MacHostCopy.Prepare(window, typeof(MacNative).Assembly.GetName().Version.ToString(3));
+        int pid =
+            copy != null ? chilli_detach(copy, "--daemon", MacHostCopy.WindowArgument + window) : chilli_detach(exe, "--daemon", null);
         if (pid <= 0)
             return;
         // somebody has to wait for it, or it stays in the process list after it ends
@@ -127,6 +135,14 @@ static class MacNative
     {
         long b = chilli_free();
         return b < 0 ? -1 : (int)Math.Min(int.MaxValue, b >> 20);
+    }
+
+    // the words a process was started with; null = not readable
+    public static string[] Words(int pid)
+    {
+        var b = new byte[MaxArguments];
+        int n = chilli_args(pid, b, b.Length);
+        return n <= 0 ? null : Encoding.UTF8.GetString(b, 0, n).Split('\0', StringSplitOptions.RemoveEmptyEntries);
     }
 
     // The words a process was started with, each in double quotes as the shared rules expect; null = not readable.

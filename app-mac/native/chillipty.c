@@ -228,7 +228,7 @@ API int chilli_plugged(void)
 
 // ---- Session host ----
 // Starts it in its own session, without a terminal and without the open files of the window.
-API int chilli_detach(const char *path, const char *arg)
+API int chilli_detach(const char *path, const char *arg, const char *more)
 {
     posix_spawnattr_t a;
     posix_spawn_file_actions_t f;
@@ -244,7 +244,7 @@ API int chilli_detach(const char *path, const char *arg)
     posix_spawn_file_actions_addopen(&f, 0, "/dev/null", O_RDONLY, 0);
     posix_spawn_file_actions_addopen(&f, 1, "/dev/null", O_WRONLY, 0);
     posix_spawn_file_actions_addopen(&f, 2, "/dev/null", O_WRONLY, 0);
-    char *const argv[] = { (char *)path, (char *)arg, NULL };
+    char *const argv[] = { (char *)path, (char *)arg, (char *)more, NULL };
     int r = posix_spawn(&pid, path, &f, &a, argv, environ);
     posix_spawn_file_actions_destroy(&f);
     posix_spawnattr_destroy(&a);

@@ -165,4 +165,40 @@ partial class MainForm
         drive.Start();
     }
 }
+
+// For tests only: with CHILLI_TEST_UPDATES=<folder> and a test profile, the releases come from that folder instead of GitHub:
+// releases.json for the list, v<version>/<name> for each file. Everything after the download is the same.
+sealed class MacTestFeed : System.Net.Http.HttpMessageHandler
+{
+    readonly string dir;
+
+    MacTestFeed(string dir)
+    {
+        this.dir = dir;
+    }
+
+    public static MacTestFeed Handler()
+    {
+        string dir = Profile.Name.Length > 0 ? Environment.GetEnvironmentVariable("CHILLI_TEST_UPDATES") : null;
+        return string.IsNullOrEmpty(dir) ? null : new MacTestFeed(dir);
+    }
+
+    protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(
+        System.Net.Http.HttpRequestMessage request,
+        System.Threading.CancellationToken ct
+    )
+    {
+        var parts = request.RequestUri.AbsolutePath.Split('/');
+        string file =
+            request.RequestUri.AbsoluteUri == UpdateCore.ListUrl
+                ? Path.Combine(dir, "releases.json")
+                : Path.Combine(dir, parts[^2], parts[^1]);
+        var answer = new System.Net.Http.HttpResponseMessage(
+            File.Exists(file) ? System.Net.HttpStatusCode.OK : System.Net.HttpStatusCode.NotFound
+        );
+        if (File.Exists(file))
+            answer.Content = new System.Net.Http.StreamContent(File.OpenRead(file));
+        return Task.FromResult(answer);
+    }
+}
 #endif
