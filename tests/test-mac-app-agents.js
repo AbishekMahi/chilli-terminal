@@ -222,6 +222,40 @@ async function main() {
     await ev(`(setPrefExt('keepAwake.on',true),closeTab(byId[${id}]),true)`);
   });
 
+  await step("an agent suggests a launcher", async () => {
+    const id = await t.newShell(),
+      add = "[...document.querySelectorAll('button')].find(b=>b.textContent==='Add launcher')",
+      saved = () => ev("store.get('launchers',[]).filter(l=>l.name==='Shop tests')");
+    await put(id, "chilli-cli ui suggest-launcher --name 'Shop tests' --kind command --command 'echo LAUNCHED-1'\r");
+    ok("it is shown to the user", await until("!!" + add, 15000), await t.screen(id));
+    await t.sleep(900);
+    ok("nothing is added before the click", (await saved()).length === 0);
+    await click(add);
+    await until("store.get('launchers',[]).some(l=>l.name==='Shop tests')");
+    const l = await saved();
+    ok("a click adds it", l.length === 1 && l[0].cmd === "echo LAUNCHED-1" && l[0].kind === "command", l);
+    ok("it is not started by that", !(await ev("tabs.some(x=>x.name==='Shop tests')")));
+    await ev("(plusMenu($('#bNew')),true)");
+    ok("it is in the + menu", await ev("$('#menu').textContent.includes('Shop tests')"));
+    await ev("(document.querySelector('#menu').classList.remove('on'),true)");
+    const run = await ev("runLauncher(store.get('launchers',[]).find(l=>l.name==='Shop tests')).id");
+    ok("and it starts", await sees(run, "LAUNCHED-1"), await t.screen(run));
+    await ev(`(closeTab(byId[${run}]),closeTab(byId[${id}]),true)`);
+  });
+
+  await step("an agent suggests a watcher", async () => {
+    const id = await t.newShell();
+    await t.sleep(2200);
+    await put(id, "chilli-cli ui suggest-watcher --name 'Night watch' --goal 'Keep the tests green'\r");
+    ok(
+      "the form opens filled in",
+      await until("[...document.querySelectorAll('input,textarea')].some(x=>x.value==='Keep the tests green')", 15000),
+      await t.screen(id),
+    );
+    ok("no watcher runs", !(await ev("tabs.some(x=>/Night watch/.test(x.name||''))")));
+    await ev("(closeOverlays(),true)");
+  });
+
   await step("notifications", async () => {
     await ev("(run('notify-test'),true)");
     ok(
