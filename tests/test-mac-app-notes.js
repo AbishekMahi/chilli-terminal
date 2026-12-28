@@ -1,0 +1,89 @@
+// The real Mac app and the quick notes: real keys and clicks, the files on the disk, a new start.
+//   node tests/test-mac-app-notes.js "<folder>/Chilli Terminal.app"     (a test build, see tests/mac-app.js)
+"use strict";
+const fs = require("fs"),
+  path = require("path");
+const { create } = require("./mac-app.js");
+const t = create("notes", { config: { startPage: false, help: { tourDone: true } } });
+const { ok, step, ev, until, click, key, type } = t;
+const J = JSON.stringify;
+const label = (l, n = 0) => `document.querySelectorAll('#notes [aria-label=${J(l)}]')[${n}]`;
+const texts = "[...document.querySelectorAll('#notes textarea')].map(a=>a.value)";
+const typing = "document.activeElement.matches('#notes textarea')&&document.activeElement.value===''";
+const dir = path.join(t.root, "notes");
+const disk = () =>
+  fs.existsSync(dir)
+    ? fs
+        .readdirSync(dir)
+        .filter(f => f.endsWith(".json"))
+        .map(f => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")))
+    : [];
+const onDisk = (text, more = () => true) => t.waitFor(async () => disk().some(n => n.text === text && more(n)), 8000);
+
+async function main() {
+  await t.start();
+  await t.prompt(await ev("active.id"));
+
+  await step("the shortcut", async () => {
+    await key("cmd+shift+n");
+    ok(
+      "opens a new note that has the keyboard",
+      await until(typing),
+      await ev("document.activeElement.outerHTML.slice(0,99)"),
+    );
+    await type("milk and bread");
+    ok("what is typed is on the disk by itself", await onDisk("milk and bread"), disk());
+    ok("and the note says so", await until("/Saved/.test(document.querySelector('#notes .sy').textContent)"));
+    ok("the page holds nothing back", await ev("Object.keys(store.get('noteDrafts',{})).length===0"));
+  });
+
+  await step("several notes", async () => {
+    await click(label("New note"));
+    ok("+ gives another one", await until(typing));
+    await type("second note");
+    ok("both are kept", (await onDisk("second note")) && (await onDisk("milk and bread")), disk());
+    await key("cmd+w");
+    ok("Cmd+W closes the notes, not the session", await until("!document.querySelector('#notes')&&tabs.length===1"));
+    await click("$('#bNote')");
+    ok(
+      "the button shows them again",
+      await until(`${texts}.includes('second note')&&${texts}.includes('milk and bread')`),
+      await ev(texts),
+    );
+  });
+
+  await step("nothing is deleted", async () => {
+    const at = await ev(`${texts}.indexOf('milk and bread')`);
+    await click(label("Archive (never deletes)", at));
+    ok("an archived note stays on the disk", await onDisk("milk and bread", n => n.archived), disk());
+    ok("and leaves the list", await until(`!${texts}.includes('milk and bread')`));
+    await click(t.button("#notes", "Archived (1)"));
+    await click(label("Put back to the notes"));
+    ok("it can be put back", await onDisk("milk and bread", n => !n.archived), disk());
+    await click(t.button("#notes", "Back to notes"));
+    const second = await ev(`${texts}.indexOf('second note')`);
+    await click(`document.querySelectorAll('#notes textarea')[${second}]`);
+    await key("cmd+a");
+    await type("x");
+    ok("text can be replaced", await onDisk("x"), disk());
+  });
+
+  await step("the window ends while a note is written", async () => {
+    await click(label("New note"));
+    await until(typing);
+    await type("last words");
+    await t.close();
+    await t.start();
+    ok("its text is on the disk after the next start", await onDisk("last words"), disk());
+    await key("cmd+shift+n");
+    ok(
+      "all notes are there",
+      await until(`["last words","x","milk and bread"].every(w=>${texts}.includes(w))`),
+      await ev(texts),
+    );
+    await key("escape");
+    ok("Escape closes them", await until("!document.querySelector('#notes')"));
+  });
+}
+
+t.run(main);

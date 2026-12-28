@@ -402,6 +402,7 @@ static class MacMenu
             null,
             Item("Sidebar", "toggleSidebar", "b"),
             Item("Explorer", "toggleExplorer", "E", Cmd | Shift),
+            Item("Quick Notes", "notes", "N", Cmd | Shift),
             null,
             Item("Zoom In", "zoomIn", "="),
             Item("Zoom Out", "zoomOut", "-"),

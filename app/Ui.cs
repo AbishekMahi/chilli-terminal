@@ -113,6 +113,7 @@ partial class MainForm : Form
             return;
         }
         closing = true;
+        NotesFinish();
         SaveWindow();
         StopWatchers();
         PreviewShutdown();

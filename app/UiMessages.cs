@@ -140,6 +140,9 @@ partial class MainForm
             case "vault":
                 OnVault(r);
                 break;
+            case "notes":
+                OnNotes(r);
+                break;
             case "start":
                 OnStart(r);
                 break;

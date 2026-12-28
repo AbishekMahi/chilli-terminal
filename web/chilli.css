@@ -2157,6 +2157,10 @@ body.tabs-top .ghead.sec {
 
 /* the title bar in a very narrow window */
 @media (max-width: 420px) {
+  /* no room for it beside the buttons; the shortcut opens the same search */
+  #title #sbox {
+    display: none;
+  }
   #title .l,
   #title .r {
     gap: 0;

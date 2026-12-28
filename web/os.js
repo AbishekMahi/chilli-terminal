@@ -26,6 +26,7 @@
     settings: ["ctrl+,", "cmd+,"],
     zen: ["ctrl+\\", "cmd+\\"],
     nextAsking: ["ctrl+shift+j", "cmd+shift+j"],
+    notes: ["ctrl+shift+n", "cmd+shift+n"],
     needsYou: ["ctrl+shift+y", "cmd+shift+y"],
     activity: ["ctrl+shift+a", "cmd+shift+a"],
     preview: ["ctrl+shift+u", "cmd+shift+u"],

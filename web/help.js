@@ -21,6 +21,7 @@
     activity: "Activity",
     files: "Files in this session",
     bell: "notifications",
+    notes: "Quick notes",
     memory: "the memory panel",
     explorer: "the file explorer",
     rich: "the rich input box",
@@ -448,6 +449,9 @@
           return openFile(CHATP);
         case "bell":
           return $("#bBell").click();
+        case "notes":
+          if ($("#bNote").getAttribute("aria-pressed") !== "true") run("notes");
+          return;
         case "memory":
           return $("#cMem").click();
         case "explorer":

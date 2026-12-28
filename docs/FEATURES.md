@@ -4,7 +4,7 @@ Every feature of Chilli 1.8.0 (Chilli Terminal): what it is, how to use it, its 
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
-140 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
+141 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
 
 ## Contents
 
@@ -13,7 +13,7 @@ Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-fe
 - [Files & editor](#files--editor) (25)
 - [Splits](#splits) (8)
 - [Tab strip & layout](#tab-strip--layout) (7)
-- [Search & palette](#search--palette) (4)
+- [Search & palette](#search--palette) (5)
 - [Terminal](#terminal) (22)
 - [Safety & privacy](#safety--privacy) (13)
 - [Settings](#settings) (6)
@@ -1349,6 +1349,23 @@ How to use:
 **Palette:** *Find in terminal*  
 **Help link:** `help:find-terminal`
 
+### Quick notes
+
+Sticky notes above your sessions, for anything you want to remember. A note is never deleted, only archived.
+
+How to use:
+
+1. Press the shortcut or click the note in the title bar, and type. Every note saves itself.
+2. Click + for another note. The dot changes its color. Drag the panel at its top; double-click there puts it back.
+3. Archive puts a note away. Archived at the top shows those notes, and each can be put back.
+4. The clock shows earlier versions of a note, also of text that you removed.
+5. The notes are files in a folder of their own, which stays when you remove Chilli. Open folder shows it.
+
+**Where:** Title bar, note button  
+**Shortcut:** `not set`  
+**Palette:** *Quick notes*, *Quick notes: archived notes*  
+**Help link:** `help:notes`
+
 ### Help: features and how to use them
 
 This panel: every feature, what it does, how to use it, its shortcut and setting, with a Try it button.
@@ -2141,6 +2158,7 @@ Pane focus, resize and zoom keys only act inside a split; elsewhere they reach y
 - API keys: save the keys of Coolify, PostHog and others in Settings. Agents use them without seeing them, and you are asked first.
 - Ask Claude to set up an API key, for example for Umami: a box opens with everything filled in, and you only paste the key.
 - The chat can search the web with your own Tavily, Brave or SearXNG, and use your own service, such as OpenRouter or Ollama.
+- Quick notes: a note button in the title bar and a shortcut. Notes save themselves and are never deleted, only archived.
 - Long Claude chats need much less memory while the Activity panel is open.
 - Less memory: graphics of hidden sessions and an unused engine for local models are given back.
 

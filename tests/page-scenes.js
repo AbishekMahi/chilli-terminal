@@ -1842,4 +1842,39 @@ async function chatPage(p) {
   await p.wait(400);
 }
 
+const NOTE = (n, text, color, archived) => ({
+  id: "0000000" + n + "-0000-4000-8000-000000000000",
+  text,
+  color,
+  made: 1766000000000 + n * 1e7,
+  archived: !!archived,
+});
+const NOTES = [
+  NOTE(4, "Ask about the invoice from March", "pink"),
+  NOTE(3, "Before the release:\n- run all tests\n- look at the page at 400 px\n- write the changelog", ""),
+  NOTE(2, "Server room code is on the board, not here", "blue"),
+  NOTE(1, "Averylongwordwithoutanyspacesthatmustnotmakethenotewiderthanthepanelwhatever", "green"),
+  NOTE(5, "An old one", "plain", true),
+];
+const notesScene = (name, list, hidden, more) => ({
+  name,
+  before: `__reply.notes=o=>o.op==="list"?{t:"notesAll",notes:${JSON.stringify(list)},hidden:${hidden},max:100000}:o.op==="versions"?{t:"noteVersions",id:o.id,versions:[{at:1766000000000,text:"Before the release:\\n- run all tests"}]}:null`,
+  go: async p => {
+    await p.ev(`document.querySelector("#bNote").click()`);
+    await p.wait(500);
+    if (more) await p.ev(more);
+    await p.wait(300);
+  },
+});
+SCENES.push(
+  notesScene("notes", NOTES, 0),
+  notesScene("notes-empty", [], 0),
+  notesScene(
+    "notes-versions",
+    NOTES,
+    2,
+    `document.querySelectorAll('#notes [aria-label="Earlier versions"]')[2].click()`,
+  ),
+);
+
 module.exports = { SCENES, setup };
