@@ -2,7 +2,7 @@
 
 What changed for you in each version, newest first. Versions before 1.7.0 were not published.
 
-## Unreleased
+## 1.8.0 - 2026-12-28
 
 - **Built-in local models:** download a model from Hugging Face or add a `.gguf` file, and start Claude Code or OpenCode with it. The search shows the size of each model and if it runs well on your computer. Models you already have from LM Studio, Hugging Face, llama.cpp, Jan or GPT4All are found by themselves. No other program to install. Chilli says before the download whether it fits your computer.
 - **Switch the local model in a running session:** click its name in the status bar. The session and its conversation stay. A switch waits until the current answer is finished.

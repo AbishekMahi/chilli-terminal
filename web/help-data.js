@@ -22,7 +22,7 @@
 (function (root) {
   "use strict";
   const Os = typeof module !== "undefined" && module.exports ? require("./os.js") : root.Os;
-  const VERSION = "1.7.0";
+  const VERSION = "1.8.0";
   const CATEGORIES = [
     ["sessions", "Sessions"],
     ["claude", "Claude"],
@@ -2165,8 +2165,16 @@
   // "What's new", from CHANGELOG.md
   const WHATS_NEW = [
     {
-      v: "Unreleased",
+      v: "1.8.0",
+      date: "2026-12-28",
       items: [
+        "Built-in local models: download a model or add a .gguf file, and start Claude Code or OpenCode with it. You see its size and if it runs well on your computer.",
+        "Switch the local model in a running session: click its name in the status bar.",
+        "Home: click the Chilli logo for your open sessions, recent folders and local models.",
+        "Phone: read the whole chat, open pictures, and type in shells if you turn it on.",
+        "Pictures like in a gallery: next, zoom and a full view. Previews stay off the input line.",
+        "All git projects in a folder: Changes shows each with its branch.",
+        "Panels keep their size, and each session has its own.",
         "A nicer prompt from the start: new shells show folder, git branch and the last result as coloured arrows. Settings > Appearance > Prompt style has more, also the new Blocks and Off.",
         "Another Claude account in one step: + menu, Claude with another account…",
         "Launchers have a Choose… button for folders.",

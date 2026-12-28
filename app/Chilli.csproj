@@ -7,7 +7,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>Chilli</AssemblyName>
-    <Version>1.7.0</Version>
+    <Version>1.8.0</Version>
     <Product>Chilli</Product>
     <AssemblyTitle>Chilli Terminal</AssemblyTitle>
     <Authors>Abishek Mahi</Authors>

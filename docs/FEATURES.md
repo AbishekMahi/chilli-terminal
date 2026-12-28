@@ -1,6 +1,6 @@
 # Chilli Terminal features
 
-Every feature of Chilli 1.7.0 (Chilli Terminal): what it is, how to use it, its shortcut and its setting.
+Every feature of Chilli 1.8.0 (Chilli Terminal): what it is, how to use it, its shortcut and its setting.
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
@@ -2066,8 +2066,15 @@ Pane focus, resize and zoom keys only act inside a split; elsewhere they reach y
 
 ## What's new
 
-### Unreleased (undefined)
+### 1.8.0 (2026-12-28)
 
+- Built-in local models: download a model or add a .gguf file, and start Claude Code or OpenCode with it. You see its size and if it runs well on your computer.
+- Switch the local model in a running session: click its name in the status bar.
+- Home: click the Chilli logo for your open sessions, recent folders and local models.
+- Phone: read the whole chat, open pictures, and type in shells if you turn it on.
+- Pictures like in a gallery: next, zoom and a full view. Previews stay off the input line.
+- All git projects in a folder: Changes shows each with its branch.
+- Panels keep their size, and each session has its own.
 - A nicer prompt from the start: new shells show folder, git branch and the last result as coloured arrows. Settings > Appearance > Prompt style has more, also the new Blocks and Off.
 - Another Claude account in one step: + menu, Claude with another account…
 - Launchers have a Choose… button for folders.
