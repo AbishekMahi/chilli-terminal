@@ -51,6 +51,7 @@ partial class MainForm
     // ---------------- window ----------------
     void MakeWindow()
     {
+        GuardedContext.Install();
         var style =
             NSWindowStyle.Titled
             | NSWindowStyle.Closable
@@ -76,6 +77,7 @@ partial class MainForm
         Text = "Chilli";
         BackColor = System.Drawing.Color.FromArgb(10, 10, 10);
         SetTitleBarDark(true);
+        AddEditKeys();
         downMonitor = NSEvent.AddLocalMonitorForEventsMatchingMask(
             NSEventMask.LeftMouseDown,
             e =>
@@ -114,6 +116,9 @@ partial class MainForm
     // the lights only comes when the mouse is at the top of the screen, together with the menu bar
     protected override void FullScreenBar(bool on)
     {
+        // on the way in: the size to come back to when the window is closed in full screen
+        if (on && (win.StyleMask & NSWindowStyle.FullScreenWindow) == 0)
+            beforeFullScreen = win.Frame;
         win.Toolbar = on ? null : new NSToolbar("chilli") { ShowsBaselineSeparator = false };
     }
 
@@ -123,11 +128,14 @@ partial class MainForm
             Post("{\"t\":\"win\",\"full\":" + (on ? "true" : "false") + "}");
     }
 
+    CGRect beforeFullScreen;
+
     void SaveWindow()
     {
-        if ((win.StyleMask & NSWindowStyle.FullScreenWindow) != 0 || TestHidden)
+        bool full = (win.StyleMask & NSWindowStyle.FullScreenWindow) != 0;
+        if (TestHidden || full && beforeFullScreen.IsEmpty)
             return;
-        var f = win.Frame;
+        var f = full ? beforeFullScreen : win.Frame;
         WindowPlace.Save((int)f.X, (int)f.Y, (int)f.Width, (int)f.Height, false);
     }
 
@@ -242,8 +250,21 @@ partial class MainForm
             Action<UNNotificationPresentationOptions> done
         )
         {
-            done(UNNotificationPresentationOptions.Banner | UNNotificationPresentationOptions.List);
+            done(
+                UNNotificationPresentationOptions.Banner | UNNotificationPresentationOptions.List | UNNotificationPresentationOptions.Sound
+            );
         }
+    }
+
+    bool saidNotesOff;
+
+    // the delegate is there from the start, so a click on a pop-up from before the window was closed opens its session too
+    UNUserNotificationCenter Notifications()
+    {
+        var c = UNUserNotificationCenter.Current;
+        if (notes == null)
+            c.Delegate = notes = new NoteDelegate(this);
+        return c;
     }
 
     // macOS asks the user once, when the first notification is wanted. One per tab: a newer one replaces it.
@@ -253,20 +274,24 @@ partial class MainForm
             return;
         try
         {
-            var c = UNUserNotificationCenter.Current;
-            if (notes == null)
-                c.Delegate = notes = new NoteDelegate(this);
+            var c = Notifications();
             var n = new UNMutableNotificationContent
             {
                 Title = TextClean.Clip(TextClean.Clean(title, 240), MaxTitle),
                 Body = TextClean.Clip(string.IsNullOrWhiteSpace(text) ? "Open Chilli to see it" : TextClean.Clean(text, 800), MaxNote),
+                Sound = UNNotificationSound.Default, // the pop-up of Windows has one too
             };
             c.RequestAuthorization(
-                UNAuthorizationOptions.Alert,
+                UNAuthorizationOptions.Alert | UNAuthorizationOptions.Sound,
                 (ok, e) =>
                 {
                     if (ok)
                         c.AddNotificationRequest(UNNotificationRequest.FromIdentifier("tab-" + id, n, null), null);
+                    else if (!saidNotesOff)
+                    {
+                        saidNotesOff = true;
+                        PostLater(new { t = "toast", text = "Notifications are off for Chilli: System Settings > Notifications" });
+                    }
                 }
             );
         }
@@ -325,6 +350,10 @@ Object.defineProperty(window,'__chilliIn',{value:d=>{for(const f of list.slice()
         if (TestHidden)
             MacNative.KeepDrawing(web.Handle);
         var nav = new PageNav(this);
+        if (CfgBool("engine.devtools", false) && OperatingSystem.IsMacOSVersionAtLeast(13, 3))
+            web.Inspectable = true; // Safari > Develop lists the page; the page has no menu of its own for it
+        if (!TestHidden)
+            Notifications();
         web.NavigationDelegate = nav;
         web.UIDelegate = nav;
         win.ContentView.AddSubview(web);
@@ -360,6 +389,7 @@ Object.defineProperty(window,'__chilliIn',{value:d=>{for(const f of list.slice()
         if (ready)
             return;
         ready = true;
+        WatchErrors();
         PostConfig();
         WatchConfig();
         PvCleanShots(true); // left over if the last window crashed
@@ -716,6 +746,10 @@ Object.defineProperty(window,'__chilliIn',{value:d=>{for(const f of list.slice()
         {
             get { return !TestHidden; }
         }
+
+        // Esc belongs to the terminal and to the page's panels: unused, it would end full screen
+        [Export("cancelOperation:")]
+        public void CancelOperation(NSObject sender) { }
     }
 
     // ---------------- other programs ----------------
@@ -1108,7 +1142,44 @@ Object.defineProperty(window,'__chilliIn',{value:d=>{for(const f of list.slice()
 
     internal static void Menu(string action)
     {
-        Current?.PostAction(action);
+        Current?.OnMenu(action);
+    }
+
+    // Without these items Cmd+X and Cmd+Z do nothing in a text field: macOS sends them through the menu bar.
+    static void AddEditKeys()
+    {
+        var edit = NSApplication.SharedApplication.MainMenu?.ItemWithTitle("Edit")?.Submenu;
+        if (edit == null)
+            return;
+        edit.InsertItem(MacMenu.Item("Undo", "undo", "z"), 0);
+        edit.InsertItem(MacMenu.Item("Redo", "redo", "Z", NSEventModifierMask.CommandKeyMask | NSEventModifierMask.ShiftKeyMask), 1);
+        edit.InsertItem(NSMenuItem.SeparatorItem, 2);
+        edit.InsertItem(MacMenu.Item("Cut", "cut", "x"), 3);
+    }
+
+    // Copy and Paste are the terminal's only while it has the keyboard. In a text field, in selected text of the page, in
+    // the preview and in a panel of macOS they, and Cut, Undo and Redo, are the usual ones of that place.
+    async void OnMenu(string action)
+    {
+        // the menu bar and the Dock menu work while the window is in the Dock; what they open has to be seen
+        if (win.IsMiniaturized)
+            Reveal();
+        if (action is not ("copy" or "paste" or "cut" or "undo" or "redo"))
+        {
+            PostAction(action);
+            return;
+        }
+        var at = (NSApplication.SharedApplication.KeyWindow ?? win).FirstResponder;
+        if (action is "copy" or "paste" && web != null && at is NSView v && v.IsDescendantOf(web))
+        {
+            var mine = await web.EvaluateJavaScriptAsync("Os.nativeEdit('" + action + "',document)");
+            if (mine?.ToString() != "1")
+            {
+                PostAction(action);
+                return;
+            }
+        }
+        at?.TryToPerformwith(new Selector(action + ":"), null);
     }
 
     internal static MainForm Current;

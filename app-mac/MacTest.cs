@@ -2,6 +2,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -127,6 +128,21 @@ partial class MainForm
                                 det = MacNative.Ask(web.Handle, "_windowOcclusionDetectionEnabled"),
                             }
                         );
+                    // as a click on the item in the menu bar
+                    else if (js.StartsWith("MENU "))
+                    {
+                        Menu(js.Substring(5).Trim());
+                        r = "true";
+                    }
+                    // the page's process, to end it as a crash would
+                    else if (js.StartsWith("WEBPID"))
+                        r = JsonSerializer.Serialize(WebProcs().Select(p => p.Key).FirstOrDefault());
+                    // THROW timer|call|async: an error that nothing catches, on the window thread
+                    else if (js.StartsWith("THROW "))
+                    {
+                        Fail(js.Substring(6).Trim());
+                        r = "true";
+                    }
                     else if (js.StartsWith("ALPHA "))
                     {
                         win.AlphaValue = float.Parse(js.Substring(6), CultureInfo.InvariantCulture);
@@ -163,6 +179,31 @@ partial class MainForm
             }
         };
         drive.Start();
+    }
+
+    void Fail(string how)
+    {
+        void Now() => throw new InvalidOperationException("test");
+        if (how == "call")
+            BeginInvoke(new Action(Now));
+        else if (how == "async")
+            BeginInvoke(
+                new Action(async () =>
+                {
+                    await Task.Delay(1);
+                    Now();
+                })
+            );
+        else
+        {
+            var once = new System.Windows.Forms.Timer { Interval = 1 };
+            once.Tick += (s, e) =>
+            {
+                once.Dispose();
+                Now();
+            };
+            once.Start();
+        }
     }
 }
 #endif

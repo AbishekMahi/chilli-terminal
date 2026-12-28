@@ -92,6 +92,14 @@
   }
   // the key for commands inside a text field or panel (save, send, find)
   const mod = e => (mac ? !!e.metaKey && !e.ctrlKey : e.ctrlKey);
+  // Copy and Paste of the menu bar, also ⌘C and ⌘V that no script took. true: the text field that has the keyboard, or the
+  // selected text of the page, does it itself. false: the terminal does (run).
+  function nativeEdit(op, doc) {
+    const a = doc.activeElement;
+    if (a && a.closest && a.closest(".term")) return false;
+    if (a && (a.isContentEditable || /^(?:INPUT|TEXTAREA)$/.test(a.tagName))) return true;
+    return op === "copy" && String(doc.getSelection() || "") !== "";
+  }
   // What a Mac user expects in a terminal: start and end of the line, words, clear, select all. term.input is the terminal's own way in,
   // so text the user typed but did not send stays known (ui-agent.js).
   const type = s => t => t.input(s, true);
@@ -241,6 +249,7 @@
     norm,
     moreKeys,
     mod,
+    nativeEdit,
     termKey,
     keyText,
     text,
