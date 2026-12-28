@@ -45,6 +45,7 @@ static class SystemReader
 
 #if MAC
     const string Startup = "Startup disk";
+    const int MaxDiskName = 60;
 
     public static (long Busy, long Total)? CpuTicks()
     {
@@ -69,7 +70,7 @@ static class SystemReader
         var list = new List<DiskNow>();
         foreach (var d in MacNative.Disks())
         {
-            string name = d.Mount == "/" ? Startup : Path.GetFileName(d.Mount);
+            string name = d.Mount == "/" ? Startup : TextClean.Clean(Path.GetFileName(d.Mount), MaxDiskName);
             string plain = d.Mount == "/" ? Startup : "Disk " + (list.Count + 1);
             list.Add(new DiskNow(name, plain, d.Total, Math.Max(0, d.Total - d.Free)));
         }
