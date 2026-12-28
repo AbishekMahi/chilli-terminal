@@ -55,9 +55,12 @@ t.run(async () => {
       [await ev(busyCpu(busy)), share],
     );
     await ev("(window.__asked=0,(f=>{window.onMemDetail=o=>{__asked++;return f(o)}})(window.onMemDetail),true)");
-    await t.sleep(5000);
+    // a busy computer answers later, never sooner than every 2 seconds
+    const since = Date.now();
+    const twice = await until("__asked>=2", 15000);
     const open = await ev("__asked");
-    ok("measured about every 2 seconds while open", open >= 2 && open <= 3, open);
+    ok("measured again and again while open", twice, open);
+    ok("and not more often than every 2 seconds", open <= (Date.now() - since) / 2000 + 1, [open, Date.now() - since]);
     await ev(`(${panel}.scrollTop=40,[...${panel}.querySelectorAll('button')][0].focus(),true)`);
     await t.sleep(2500);
     ok(

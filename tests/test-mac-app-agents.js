@@ -111,6 +111,10 @@ async function main() {
       await click("$('#qov textarea[aria-label=\"New task\"]')");
       await type(text);
       await click(button("#qov", "Add task"));
+      // the button moves when the line above it grows at this moment: the text is still there then
+      if (!(await until("!$('#qov textarea[aria-label=\"New task\"]').value", 3000)))
+        await click(button("#qov", "Add task"));
+      if (!(await until(`$('#qov ol').innerText.includes(${J(text)})`, 5000))) throw new Error("not added: " + text);
     };
     await add("first task");
     await add("ask for the tests");
