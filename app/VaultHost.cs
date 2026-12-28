@@ -101,6 +101,9 @@ partial class MainForm
             case "envAdd":
                 VaultSaved(VaultGate() ?? VaultImport(r));
                 break;
+            case "notNow":
+                vaultAgent?.NotNow(id);
+                break;
             case "answer":
                 string why = VaultGate() ?? vaultAgent?.Decide(id, Str(r, "decision"));
                 PostLater(

@@ -15,6 +15,7 @@
 .vk .vhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.vk .vhead>span{flex:1 1 200px;min-width:0;display:flex;flex-direction:column}
 .vk .vgr{display:flex;gap:8px;align-items:center;margin-top:6px;font-size:12px}.vk .vgr span{flex:1;min-width:0;overflow-wrap:anywhere}
 .vk .vbar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.vk .vchk{display:flex;gap:8px;align-items:flex-start;margin:6px 0;font-size:13px}
+.vk .vgoes{margin:6px 0 10px;overflow-wrap:anywhere}.vk .vgoes b{display:block;font-size:15px}.vk .vgoes:empty{display:none}
 .vk .lerr{color:var(--bad);font-size:12px;margin:6px 0}.vk .lerr:empty{display:none}
 .vk textarea{width:100%;min-height:90px;box-sizing:border-box;background:var(--bg);color:var(--fg);border:1px solid var(--line2);border-radius:6px;padding:8px;font:12px ui-monospace,Consolas,monospace}
 @media(max-width:560px){#set .vk .lg{grid-template-columns:1fr}}`;
@@ -23,6 +24,8 @@
   const root = el("div", "vk");
   let data = null, // {broken, keys}
     draft = null, // the key in the form
+    from = null, // {by, note} when a session prepared it
+    said = "",
     env = null, // {paste, names, chosen, folder, error}
     error = "",
     busy = false,
@@ -126,6 +129,7 @@
           if (d.name === s.name) d.name = C.SERVICES[v].name;
           if (!d.url || d.url === s.url) d.url = v === "posthog" ? C.SERVICES.posthog.url : "";
           d.service = v;
+          if (v !== "other") d.header = ""; // its field is gone, so it must not count
           draw();
         },
       ),
@@ -135,7 +139,15 @@
         secret: true,
         hint: d.id ? "Saved. Type to replace it" : "Paste it here",
       }),
-      field("Address", d.url, v => (d.url = v), { wide: true, hint: s.url }),
+      field(
+        "Address",
+        d.url,
+        v => {
+          d.url = v;
+          route();
+        },
+        { wide: true, hint: s.url },
+      ),
     );
     if (d.service === "other")
       grid.append(
@@ -144,8 +156,26 @@
           hint: "X-Api-Key",
         }),
       );
+    box.append(el("b", "", d.id ? "Edit key" : "Add a key"));
+    if (from)
+      box.append(el("p", "lhint", "Session " + from.by + " filled this in. Check it before you paste the key."));
+    // a long address hides its end in the field below
+    const goes = el("div", "vgoes");
+    const route = () => {
+      goes.textContent = "";
+      const server = C.serverOf(d.url);
+      if (server)
+        goes.append(
+          el("small", "", "Your key is sent to this server"),
+          el("b", "", C.plain(server)),
+          el("small", "", C.plain(d.url)),
+        );
+      if (C.openAddress(d.url))
+        goes.append(el("small", "", "This address starts with http://, so others in the network can read the key."));
+    };
+    route();
+    box.append(goes);
     box.append(
-      el("b", "", d.id ? "Edit key" : "Add a key"),
       el("p", "lhint", s.hint),
       grid,
       check(
@@ -155,6 +185,8 @@
         v => (d.run = v),
       ),
     );
+    if (from && from.note)
+      box.append(el("p", "lhint", "Note of session " + from.by + ', not of Chilli: "' + C.plain(from.note) + '"'));
     const err = el("div", "lerr", error);
     err.setAttribute("role", "alert");
     const save = button(
@@ -172,7 +204,7 @@
     bar.append(
       save,
       button("Cancel", () => {
-        draft = null;
+        draft = from = null;
         say("");
       }),
     );
@@ -180,6 +212,7 @@
     return box;
   }
   const say = why => {
+    said = "";
     error = why ? C.problemText(why) : "";
     draw();
   };
@@ -270,7 +303,7 @@
       "pill danger",
     );
     const edit = button("Edit", () => {
-      env = null;
+      env = from = null;
       draft = {
         id: k.id,
         service: k.service,
@@ -341,6 +374,7 @@
           label,
           () => {
             draft = fresh(service);
+            from = null;
             say("");
           },
           cls,
@@ -356,6 +390,11 @@
       );
       root.append(bar);
       if (error) root.append(el("div", "lerr", error));
+      if (said) {
+        const p = el("p", "note", said);
+        p.setAttribute("role", "status");
+        root.append(p);
+      }
     }
     if (!data.keys.length && !draft && !env)
       root.append(
@@ -366,6 +405,7 @@
   }
 
   function show(box) {
+    said = "";
     box.append(root);
     if (!data) draw();
     J({ t: "vault", op: "list" });
@@ -389,13 +429,38 @@
       return draw();
     }
     if (o.t === "vaultSaved") {
+      // deleting a key or its "always" is answered in the same way; a form that is open stays
+      const by = busy && !o.why && draft && from ? from.by : 0;
+      if (busy && !o.why) draft = env = from = null;
       busy = false;
-      if (!o.why) draft = env = null;
-      return say(o.why || "");
+      say(o.why || "");
+      if (by) {
+        said = "Key saved. Tell session " + by + " that it can go on.";
+        draw();
+      }
+      return;
     }
     // typing goes on while a list arrives: the form is drawn from the draft
     data = { broken: !!o.broken, keys: Array.isArray(o.keys) ? o.keys : [] };
     draw();
   }
-  window.VaultUI = { show, message };
+  // a: what a session asked for, checked by app/VaultAgent.cs. The key itself is never in it
+  function prepare(a) {
+    env = null;
+    busy = false;
+    from = { by: a.by, note: String(a.note || "") };
+    draft = {
+      id: "",
+      service: a.service,
+      name: a.names[0],
+      value: "",
+      url: a.address || "",
+      header: a.header || "",
+      folder: a.folder,
+      run: a.run === true,
+    };
+    say("");
+    setTimeout(() => root.querySelector('[data-f="Key"]')?.focus(), 0);
+  }
+  window.VaultUI = { show, message, prepare };
 })();

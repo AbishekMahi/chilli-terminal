@@ -132,7 +132,7 @@ static class AgentHint
         + "chilli-cli ui actions lists the buttons and menus you can use with chilli-cli ui action NAME; chilli-cli ui help lists the rest. "
         + "When the user wants a launcher or a watcher, propose it with chilli-cli ui suggest-launcher or suggest-watcher: the user confirms it in the window. "
         + "For web pages, of this PC or any website, use the browser beside your session, it can do what Playwright can: chilli-cli preview open URL, then text, click, fill, type, key, upload, screenshot, console, network, tab, size, verify, video and more after chilli-cli preview; chilli-cli preview help lists all. "
-        + "When a service needs an API key, never ask for it in the chat: chilli-cli keys list shows the keys saved for this project, chilli-cli keys help says how to use them. "
+        + "When a service needs an API key, never ask for it in the chat: chilli-cli keys list shows the keys saved for this project, chilli-cli keys help says how to use them. If the key is missing, prepare it with chilli-cli keys setup: the user pastes the key in the window. "
         + "To test with a clean start, or to run scripts, set cookies or fake answers: chilli-cli preview tab new URL --incognito. "
         + "You know how Chilli works through chilli-cli guide: it explains every feature, shortcut and setting, and chilli-cli guide WORDS finds one topic, for example chilli-cli guide phone. "
         + "Read it before you explain Chilli, before you say that Chilli cannot do something, and before you use a part of it for the first time. The user has nothing to install or set up for this. "

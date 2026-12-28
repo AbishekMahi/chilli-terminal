@@ -1468,6 +1468,28 @@ const SCENES = [
       await p.wait(400);
     },
   },
+  ...["ask", "form"].map(part => ({
+    name: "api-keys-setup-" + part,
+    before: `__reply.vault=()=>({t:"vault",broken:false,keys:[]})`,
+    go: async p => {
+      const a = {
+        id: "x",
+        by: 1,
+        use: "setup",
+        names: ["UMAMI_API_KEY"],
+        service: "other",
+        folder: "C:\\work\\shop-app",
+        address: "https://umami.example.com/api",
+        header: "",
+        run: false,
+        note: "Umami > Settings > API keys > Create key",
+        seconds: 100,
+      };
+      if (part === "ask") await p.host({ t: "uiAgent", rid: 1, op: "keys-ask", args: a });
+      else await p.ev(`(vaultPrepare(${JSON.stringify(a)}),true)`);
+      await p.wait(600);
+    },
+  })),
   {
     name: "api-keys-ask-run",
     go: async p => {

@@ -52,6 +52,15 @@
   const openAddress = url =>
     /^http:\/\//i.test(url) && !/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/i.test(url);
 
+  // the server that gets the key, without the rest of the address; "" = no address yet
+  const serverOf = url => {
+    try {
+      return /^https?:\/\//i.test(url) ? new URL(url).host : "";
+    } catch {
+      return "";
+    }
+  };
+
   function question(a) {
     const names = (a.names || []).map(n => plain(n)),
       list = names.join(", ");
@@ -76,6 +85,23 @@
         alwaysNote:
           "Always: every command in this project gets " + (names.length === 1 ? "it" : "them") + " without a question.",
       };
+    if (a.use === "setup")
+      return {
+        title: "Set up a new API key?",
+        about:
+          "Chilli opens the settings with this filled in, and you paste the key there. The session does not see it.",
+        rows: [
+          ["Name", list],
+          ["Your key is sent to this server", plain(serverOf(a.address))],
+          ["Full address", a.address ? plain(a.address) : ""],
+          ["Header", a.header ? plain(a.header) : ""],
+          ["Project", plain(a.folder)],
+          ["Commands", a.run ? "May use the key and can read it" : ""],
+          ["The session's note", a.note ? plain(a.note) : ""],
+        ],
+        no: "Not now",
+        once: "Open settings",
+      };
     const change = a.use !== "read";
     return {
       title: change ? "Send this request? It can change something." : "Let this session read with your key?",
@@ -95,7 +121,7 @@
     };
   }
 
-  const api = { SERVICES, PROBLEMS, problemText, serviceOf, plain, commandText, openAddress, question };
+  const api = { SERVICES, PROBLEMS, problemText, serviceOf, plain, commandText, openAddress, serverOf, question };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.VaultCore = api;
 })(typeof window !== "undefined" ? window : this);

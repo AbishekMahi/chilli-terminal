@@ -69,6 +69,13 @@
     const send = decision => {
       if (sent) return;
       sent = true;
+      if (a.use === "setup") {
+        end();
+        // nobody waits for this answer: the key is saved in the settings or not at all
+        if (decision === "once") window.vaultPrepare(a);
+        else J({ t: "vault", op: "notNow", id: a.id });
+        return;
+      }
       J({ t: "vault", op: "answer", id: a.id, decision });
     };
     const button = (text, cls, decision) => {
@@ -93,7 +100,7 @@
       more.hidden = !unread.size;
       for (const b of buttons) if (b !== no) b.disabled = !!unread.size;
     };
-    const no = el("button", "pill", "Don't allow");
+    const no = el("button", "pill", q.no || "Don't allow");
     no.onclick = () => send("no");
     const buttons = [no];
     if (a.always) buttons.push(button(q.always, "pill", "always"));
@@ -145,7 +152,8 @@
         note.textContent = text;
       },
     };
-    if (t && !document.hasFocus() && window.notify) notify("ask", t, "wants to use a saved API key");
+    if (t && !document.hasFocus() && window.notify)
+      notify("ask", t, a.use === "setup" ? "wants to set up an API key" : "wants to use a saved API key");
     return { ok: true, data: { shown: true } };
   }
 

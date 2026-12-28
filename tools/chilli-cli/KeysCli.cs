@@ -77,6 +77,13 @@ static partial class Cli
             KeysPrint(data);
             return 0;
         }
+        if ((string)request["what"] == "setup")
+        {
+            Console.WriteLine(
+                "The owner sees the setup in the Chilli window, opens the settings there and pastes the key. Wait until they say it is saved; then chilli-cli keys list shows it."
+            );
+            return 0;
+        }
         int status = data.GetProperty("status").GetInt32();
         Console.WriteLine(KeysRun.Plain(data.GetProperty("text").GetString()));
         if (data.GetProperty("cut").GetBoolean())

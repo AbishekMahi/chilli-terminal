@@ -225,6 +225,50 @@ ok("line breaks and emoji stay", C.plain("a\nb \u{1f336}") === "a\nb \u{1f336}")
   );
 }
 
+/* ---------- a key that a session prepares ---------- */
+{
+  const prepared = [];
+  ctx.vaultPrepare = a => prepared.push(a);
+  const setup = {
+    id: "s1",
+    by: 1,
+    use: "setup",
+    names: ["UMAMI_API_KEY"],
+    service: "other",
+    folder: "/work/shop",
+    address: "http://umami.example.com/api",
+    header: "",
+    run: false,
+    note: "Settings > API keys",
+    seconds: 100,
+  };
+  sent.length = 0;
+  ok("a setup is shown", show(setup).ok);
+  const text = top().textContent;
+  ok("with the address and the note", /umami\.example\.com\/api/.test(text) && /Settings > API keys/.test(text), text);
+  ok("an open address is said", /others in the network/.test(text));
+  ok("it has no Always", !button("Always for this project"));
+  click("Open settings");
+  ok("a click in the first moment opens nothing", !prepared.length);
+  now += 5000;
+  click("Open settings", { isTrusted: false });
+  ok("a click of a script opens nothing", !prepared.length);
+  click("Open settings");
+  ok("the user's click opens the form", prepared.length === 1 && prepared[0] === setup && !top().isConnected);
+  show({ ...setup, id: "s2" });
+  now += 5000;
+  click("Not now");
+  ok("Not now opens nothing", prepared.length === 1 && !top().isConnected);
+  ok("only the no is told", sent.length === 1 && sent[0].op === "notNow" && sent[0].id === "s2", sent);
+  ok(
+    "the server is shown by itself",
+    C.question({ ...setup, address: "https://umami.example.com.gateway.evil.example/api" }).rows[1][1] ===
+      "umami.example.com.gateway.evil.example" &&
+      C.serverOf("umami") === "" &&
+      C.serverOf("https://") === "",
+  );
+}
+
 /* ---------- rules as text ---------- */
 const pages = ["vault.js", "vault-ask.js", "vault-boot.js", "vault-core.js"].map(f => read("web/" + f)).join("\n");
 ok("foreign text never becomes HTML", !/innerHTML|insertAdjacentHTML|outerHTML|document\.write/.test(pages));

@@ -15,6 +15,15 @@ static class KeysRun
                      PATH starts with / and comes after that address. BODY is JSON; - reads it from the input
   chilli-cli keys run NAME[,NAME2] -- PROGRAM [ARGUMENTS]
                      starts one program with the keys as environment variables and hides them in what it prints
+  chilli-cli keys setup NAME --url ADDRESS [--header NAME] [--run] [--note TEXT]
+                     prepares a new key: the owner sees it, opens the settings and pastes the key there. You never get it.
+                     ADDRESS is the start of the service's API; NAME, for example UMAMI_API_KEY
+                     --header  for a service that does not take ""Authorization: Bearer"", for example X-Api-Key
+                     --run     commands may use the key (keys run); without --url this is needed
+                     --note    where the owner finds or creates the key, in a few words
+
+When a service has no key yet: look up its API address and how it takes a key, run keys setup, then wait until the owner says
+that the key is saved. If you do not know the address of their own server, ask them first.
 
 The owner allows each key once or for the project in the Chilli window; a request that changes something is asked every time.
 A question waits up to 100 seconds. Works only inside a Chilli session.
@@ -22,7 +31,8 @@ A question waits up to 100 seconds. Works only inside a Chilli session.
 Examples:
   chilli-cli keys call COOLIFY_TOKEN GET /api/v1/applications
   chilli-cli keys call POSTHOG_KEY GET /api/projects/
-  chilli-cli keys run STRIPE_TEST_KEY -- npm test";
+  chilli-cli keys run STRIPE_TEST_KEY -- npm test
+  chilli-cli keys setup UMAMI_API_KEY --url https://umami.example.com/api --note ""Umami > Settings > API keys > Create key""";
 
     // null = show the help; ArgumentException = wrong use. program: what "run" starts
     public static Dictionary<string, object> Parse(List<string> a, Func<string> input, out List<string> program)
@@ -57,9 +67,33 @@ Examples:
                 q["names"] = a[1].Split(',', StringSplitOptions.RemoveEmptyEntries);
                 q["command"] = program;
                 return q;
+            case "setup":
+                return Setup(a, q);
             default:
-                throw new ArgumentException("keys needs list, call or run (chilli-cli keys help)");
+                throw new ArgumentException("keys needs list, call, run or setup (chilli-cli keys help)");
         }
+    }
+
+    static Dictionary<string, object> Setup(List<string> a, Dictionary<string, object> q)
+    {
+        if (a.Count < 2 || a[1].StartsWith('-'))
+            throw new ArgumentException("setup needs a NAME, for example UMAMI_API_KEY");
+        q["name"] = a[1];
+        for (int i = 2; i < a.Count; i++)
+        {
+            string option = a[i];
+            if (option == "--run")
+            {
+                q["run"] = true;
+                continue;
+            }
+            if (option != "--url" && option != "--header" && option != "--note")
+                throw new ArgumentException("setup takes --url, --header, --run and --note. The owner pastes the key in the window");
+            if (++i >= a.Count)
+                throw new ArgumentException(option + " needs a value");
+            q[option.Substring(2)] = a[i];
+        }
+        return q;
     }
 
     // The full path of a program: as given with a folder, else from PATH. Never from the current folder by itself. null = not found

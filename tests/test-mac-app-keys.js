@@ -6,7 +6,7 @@ const fs = require("fs"),
   http = require("http");
 const { create } = require("./mac-app.js");
 const t = create("keys", { config: { startPage: false, help: { tourDone: true } } });
-const { ok, step, ev, until, click, sees, put } = t;
+const { ok, step, ev, until, click, sees, put, type, key } = t;
 const J = JSON.stringify,
   SECRET = "test-value-4711-0815";
 
@@ -130,6 +130,55 @@ async function main() {
     ok("its exit code comes back", await sees(second, "CODE-7"), await t.screen(second));
     const screen = await t.screen(second);
     ok("the printed key is hidden", screen.includes("VALUE=[") && !screen.includes(SECRET), screen);
+  });
+
+  await step("a key that the session prepares", async () => {
+    const NEW = "pasted-by-the-user-99";
+    await put(
+      second,
+      `clear; chilli-cli keys setup UMAMI_API_KEY --url ${url}/api --note 'Umami > Settings > API keys'\r`,
+    );
+    ok("the user is asked", await until("!!" + word("Open settings"), 15000), await t.screen(second));
+    ok("with the address", (await ev("$('#cfm').textContent")).includes(url + "/api"));
+    ok("the session is told to wait", await sees(second, "Wait until they say it is saved"), await t.screen(second));
+    await answer("Open settings");
+    const field = f => `document.querySelector('.vk [data-f="${f}"]')`;
+    ok("the settings open with the form", await until(`!!${field("Key")}`, 10000));
+    ok(
+      "filled in, without a key",
+      (await ev(`JSON.stringify([${field("Name")}.value,${field("Address")}.value,${field("Key")}.value])`)) ===
+        J(["UMAMI_API_KEY", url + "/api", ""]),
+    );
+    ok("the key has the keyboard", await until(`document.activeElement===${field("Key")}`));
+    ok(
+      "the server that gets the key is shown",
+      (await ev("document.querySelector('.vk .vgoes b').textContent")) === new URL(url).host,
+    );
+    const drafts = await ev("document.querySelectorAll('.vk .vgr button').length");
+    if (drafts) await click("document.querySelector('.vk .vgr button')");
+    await t.sleep(600);
+    ok("changing another key keeps the form", drafts > 0 && (await ev(`!!${field("Key")}`)), drafts);
+    await click(field("Key"));
+    await type(NEW);
+    await click("[...document.querySelectorAll('.vk button')].find(b=>b.textContent==='Save key')");
+    ok(
+      "it is saved",
+      await until("/Key saved. Tell session/.test(document.querySelector('.vk').textContent)", 10000),
+      await ev("document.querySelector('.vk').textContent"),
+    );
+    ok("and not in plain text", !files(t.root).some(f => fs.readFileSync(f).includes(NEW)));
+    await key("escape");
+    await until("!$('#set')||!$('#set').classList.contains('on')");
+    await put(second, "clear; chilli-cli keys call UMAMI_API_KEY GET /websites\r");
+    await answer("Allow this time");
+    ok(
+      "the session can use it",
+      await t.waitFor(async () => got.at(-1).url === "/api/websites" && got.at(-1).key === "Bearer " + NEW, 15000),
+      got.at(-1),
+    );
+    ok("and never saw it", !(await t.screen(second)).includes(NEW));
+    await put(second, `clear; chilli-cli keys setup UMAMI_API_KEY --url http://localhost:1/x\r`);
+    ok("it cannot be sent elsewhere later", await sees(second, "already a key", 15000), await t.screen(second));
   });
 
   await step("another project", async () => {

@@ -712,12 +712,13 @@ How to use:
 
 1. Settings > API keys: add a key for one project or for all, or import a .env file. Chilli keeps them encrypted for your user account.
 2. Then ask, for example: "Look at my Coolify applications". The agent uses chilli-cli keys.
-3. With an address, Chilli sends the request itself, only to that address, and gives the agent the answer.
-4. For tests and scripts turn on "Commands may use it": one command gets the key as a variable. Chilli hides it in what the command prints, but the command itself can read it.
-5. Chilli asks you before a key is used: this time, always for this project, or not. A request that looks like a change, such as a deploy, is asked every time.
-6. Always counts for the whole project: also for another agent that you let type into a session of that project.
-7. This stops a key from getting into a chat by accident. It does not stop a program on this computer that really tries. Use keys with few rights, and replace keys you already pasted in a chat.
-8. Sessions with a local model, watchers, sessions they steer and sessions that an agent started and you have not opened get no keys.
+3. Or let Claude prepare a new key: "Set up the API key for Umami". It fills in the name and address, you click "Open settings", check the address and paste the key. Claude does not see it.
+4. With an address, Chilli sends the request itself, only to that address, and gives the agent the answer.
+5. For tests and scripts turn on "Commands may use it": one command gets the key as a variable. Chilli hides it in what the command prints, but the command itself can read it.
+6. Chilli asks you before a key is used: this time, always for this project, or not. A request that looks like a change, such as a deploy, is asked every time.
+7. Always counts for the whole project: also for another agent that you let type into a session of that project.
+8. This stops a key from getting into a chat by accident. It does not stop a program on this computer that really tries. Use keys with few rights, and replace keys you already pasted in a chat.
+9. Sessions with a local model, watchers, sessions they steer and sessions that an agent started and you have not opened get no keys.
 
 **Where:** Settings > API keys  
 **Help link:** `help:api-keys`
@@ -2136,6 +2137,7 @@ Pane focus, resize and zoom keys only act inside a split; elsewhere they reach y
 - Chats have cards below your sessions. Attach text files, change a question, search, export and import.
 - Settings > Keep awake: keep the screen on too, and let agents go on with the lid closed.
 - API keys: save the keys of Coolify, PostHog and others in Settings. Agents use them without seeing them, and you are asked first.
+- Ask Claude to set up an API key, for example for Umami: it fills in the form, and you paste the key in Settings.
 - The chat can search the web with your own Tavily, Brave or SearXNG, and use your own service, such as OpenRouter or Ollama.
 - Long Claude chats need much less memory while the Activity panel is open.
 - Less memory: graphics of hidden sessions and an unused engine for local models are given back.

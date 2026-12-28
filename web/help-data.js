@@ -1916,6 +1916,7 @@
       how: [
         "Settings > API keys: add a key for one project or for all, or import a .env file. Chilli keeps them encrypted for your user account.",
         'Then ask, for example: "Look at my Coolify applications". The agent uses chilli-cli keys.',
+        'Or let Claude prepare a new key: "Set up the API key for Umami". It fills in the name and address, you click "Open settings", check the address and paste the key. Claude does not see it.',
         "With an address, Chilli sends the request itself, only to that address, and gives the agent the answer.",
         'For tests and scripts turn on "Commands may use it": one command gets the key as a variable. Chilli hides it in what the command prints, but the command itself can read it.',
         "Chilli asks you before a key is used: this time, always for this project, or not. A request that looks like a change, such as a deploy, is asked every time.",
@@ -2238,6 +2239,7 @@
         "Chats have cards below your sessions. Attach text files, change a question, search, export and import.",
         "Settings > Keep awake: keep the screen on too, and let agents go on with the lid closed.",
         "API keys: save the keys of Coolify, PostHog and others in Settings. Agents use them without seeing them, and you are asked first.",
+        "Ask Claude to set up an API key, for example for Umami: it fills in the form, and you paste the key in Settings.",
         "The chat can search the web with your own Tavily, Brave or SearXNG, and use your own service, such as OpenRouter or Ollama.",
         "Long Claude chats need much less memory while the Activity panel is open.",
         "Less memory: graphics of hidden sessions and an unused engine for local models are given back.",

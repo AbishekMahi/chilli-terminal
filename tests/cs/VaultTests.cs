@@ -450,6 +450,105 @@ static class VaultTests
                 return sent && sends == 1 && Data(Do(Get())).GetProperty("state").GetString() == "asking" && asked != null;
             }
         );
+        object New(string name = "UMAMI_API_KEY", string url = "https://umami.example.com/api", string header = "", bool run = false) =>
+            new
+            {
+                what = "setup",
+                name,
+                url,
+                header,
+                run,
+                note = "Settings\u202e > API keys",
+            };
+        T(
+            "agent setup: the user sees where the key goes, and nothing is saved",
+            () =>
+            {
+                Fresh();
+                string a = Do(New(header: "X-Api-Key"));
+                return Err(a) == "ok"
+                    && Data(a).GetProperty("shown").GetBoolean()
+                    && (string)asked["use"] == "setup"
+                    && (string)asked["names"][0] == "UMAMI_API_KEY"
+                    && (string)asked["address"] == "https://umami.example.com/api"
+                    && (string)asked["header"] == "X-Api-Key"
+                    && (string)asked["service"] == "other"
+                    && (string)asked["folder"] == Shop
+                    && !((string)asked["note"]).Contains('\u202e')
+                    && !asked.ContainsKey("value")
+                    && store.Read().Keys.Count == 3;
+            }
+        );
+        T(
+            "agent setup: a header is never set for a service whose form does not show it",
+            () =>
+            {
+                Fresh();
+                Do(New("POSTHOG_KEY", header: "X-Other"));
+                bool other = (string)asked["service"] == "other";
+                Do(New("POSTHOG_KEY"));
+                return other && (string)asked["service"] == "posthog";
+            }
+        );
+        foreach (
+            var (why, bad) in new (string, object)[]
+            {
+                ("a name of the system", New("PATH")),
+                ("no use", New(url: "")),
+                ("a sign-in in the address", New(url: "https://a@umami.example.com")),
+                ("a header of the connection", New(header: "Host")),
+                ("letters of another alphabet", New(url: "https://um\u0430mi.example.com")),
+                ("the same, written another way", New(url: "https://XN--umami-abc.example.com")),
+            }
+        )
+            T(
+                "agent setup refused: " + why,
+                () =>
+                {
+                    Fresh();
+                    return Err(Do(bad)) == "bad_request" && asked == null;
+                }
+            );
+        T(
+            "agent setup refused: a key that is there, a busy window, a local model",
+            () =>
+            {
+                Fresh();
+                bool there = Err(Do(New("SHOP_KEY"))) == "refused" && Err(Do(New("shop_key"))) == "refused" && asked == null;
+                free = false;
+                bool busy = Err(Do(New())) == "window_busy";
+                free = true;
+                asked = null;
+                local = true;
+                return there && busy && Err(Do(New())) == "refused" && asked == null;
+            }
+        );
+        T(
+            "agent setup: Not now counts for a few minutes, and only for what was shown",
+            () =>
+            {
+                Fresh();
+                Do(New());
+                v.NotNow("");
+                v.NotNow("other");
+                bool still = Err(Do(New())) == "ok";
+                v.NotNow((string)asked["id"]);
+                bool no = Err(Do(New("B_KEY", url: "https://b.example.com"))) == "refused";
+                now = now.AddSeconds(VaultAgent.NoSeconds + 1);
+                return still && no && Err(Do(New())) == "ok";
+            }
+        );
+        T(
+            "agent setup: only a few in ten minutes",
+            () =>
+            {
+                Fresh();
+                for (int i = 0; i < VaultAgent.SetupsPerWindow; i++)
+                    if (Err(Do(New("KEY_" + i))) != "ok")
+                        return false;
+                return Err(Do(New())) == "rate_limited";
+            }
+        );
         T(
             "agent: always counts for this project, this key and reading only",
             () =>
@@ -700,7 +799,18 @@ static class VaultTests
             "keys command: run keeps the program's own arguments",
             () => P("run A,B -- npm test --json -- x", out var p) is var q && string.Join(" ", p) == "npm test --json -- x" && ((string[])q["names"]).Length == 2
         );
-        foreach (string s in new[] { "show A", "run A npm test", "run A --", "run -- x", "call A GET", "call A GET x", "list x" })
+        T(
+            "keys command: setup",
+            () =>
+                P("setup A --url https://x.y/api --run --note hello", out var p) is var q
+                && p == null
+                && (string)q["name"] == "A"
+                && (string)q["url"] == "https://x.y/api"
+                && (bool)q["run"]
+                && (string)q["note"] == "hello"
+                && !q.ContainsKey("header")
+        );
+        foreach (string s in new[] { "setup", "setup --run", "setup A --url", "setup A --value x", "setup A x", "show A", "run A npm test", "run A --", "run -- x", "call A GET", "call A GET x", "list x" })
             T("keys command: wrong: " + s, () => Wrong(s));
         string dir = Path.Combine(Path.GetTempPath(), "chilli-find-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
