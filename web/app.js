@@ -739,7 +739,7 @@ function route(o) {
         t.endAt = Date.now();
         t.asking = t.busy = false;
         if (window.agentEnded) agentEnded(t);
-        t.term.write("\r\n\x1b[2m[process exited with code " + o.code + " - press any key to close]\x1b[0m");
+        t.term.write("\r\n\x1b[2m[process exited with code " + o.code + " - press Enter to close]\x1b[0m");
         notify("exit", t, "Exit code " + o.code);
       }
       break;

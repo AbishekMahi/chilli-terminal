@@ -178,6 +178,16 @@ static class GitSafe
         return e is Win32Exception w && w.NativeErrorCode == FileNotFound;
     }
 
+    const string AppleGit = "/usr/bin/git";
+
+    // Every Mac has /usr/bin/git. Without Apple's developer tools it only opens a dialog that offers to install them.
+    static bool HasAppleTools()
+    {
+        return Directory.Exists("/Library/Developer/CommandLineTools/usr/bin")
+            || Directory.Exists("/var/db/xcode_select_link/usr/bin")
+            || Directory.Exists("/Applications/Xcode.app/Contents/Developer/usr/bin");
+    }
+
     // Runs git with a time and size limit. The result is null with exit -1 after too long, and with TooBig after too
     // much output. avoid = a folder whose git.exe never counts.
     public static string Run(
@@ -191,7 +201,7 @@ static class GitSafe
     {
         exit = -1;
         string git = ProgPath.Find("git", avoid);
-        if (git == null)
+        if (git == null || Os.Mac && git == AppleGit && !HasAppleTools())
             throw ProgPath.Missing();
         var psi = new ProcessStartInfo(git)
         {

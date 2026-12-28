@@ -161,6 +161,7 @@ function ask(label, initial, cb) {
   $("#pq").value = initial || "";
   const pl = $("#pl");
   pl.textContent = "";
+  $("#pq").removeAttribute("aria-activedescendant");
   for (const x of [label, "Enter to confirm, Esc to cancel"]) {
     const d = document.createElement("div");
     d.className = "pe";
@@ -191,6 +192,7 @@ function drawPal() {
   palList = l;
   const box = $("#pl");
   box.textContent = "";
+  $("#pq").removeAttribute("aria-activedescendant");
   if (!l.length) {
     const e = document.createElement("div");
     e.className = "pe";
@@ -202,6 +204,9 @@ function drawPal() {
     const d = document.createElement("div");
     d.className = "pi" + (n === palSel ? " sel" : "");
     d.dataset.n = n;
+    d.id = "pi" + n;
+    d.setAttribute("role", "option");
+    d.setAttribute("aria-selected", String(n === palSel));
     const a = document.createElement("span");
     a.className = "l";
     a.textContent = it.label;
@@ -211,6 +216,7 @@ function drawPal() {
     d.append(a, b);
     box.appendChild(d);
   });
+  $("#pq").setAttribute("aria-activedescendant", "pi" + palSel);
 }
 $("#pq").addEventListener("input", () => {
   palSel = 0;
@@ -248,9 +254,14 @@ function palMove(step) {
   palSel = Math.max(0, Math.min(palSel + step, palList.length - 1));
   const old = $("#pl .sel"),
     now = $('#pl .pi[data-n="' + palSel + '"]');
-  if (old) old.classList.remove("sel");
+  if (old) {
+    old.classList.remove("sel");
+    old.setAttribute("aria-selected", "false");
+  }
   if (!now) return;
   now.classList.add("sel");
+  now.setAttribute("aria-selected", "true");
+  $("#pq").setAttribute("aria-activedescendant", now.id);
   now.scrollIntoView({ block: "nearest" });
 }
 $("#pl").addEventListener("click", e => {

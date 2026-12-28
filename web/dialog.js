@@ -25,6 +25,11 @@ function showDialog(title, parts, buttons, start, onEnd) {
     box = make("div", "cfb"),
     row = make("div", "cfr");
   back.id = "cfm";
+  const head = make("h4", "", title);
+  head.id = "cfmt";
+  box.setAttribute("role", "alertdialog");
+  box.setAttribute("aria-modal", "true");
+  box.setAttribute("aria-labelledby", head.id);
   const drop = () => {
     document.removeEventListener("keydown", onKey, true);
     back.remove();
@@ -41,6 +46,15 @@ function showDialog(title, parts, buttons, start, onEnd) {
   });
   const onKey = e => {
     if (!back.isConnected) return drop(); // another part of the page took the question away
+    if (e.key === "Tab") {
+      // the keyboard stays in the question
+      const stops = [...box.querySelectorAll("button,input")],
+        here = stops.indexOf(document.activeElement);
+      e.preventDefault();
+      e.stopPropagation();
+      stops[(here + (e.shiftKey ? -1 : 1) + stops.length + (here < 0 && e.shiftKey ? 1 : 0)) % stops.length].focus();
+      return;
+    }
     if (e.key !== "Escape" && e.key !== "Enter") return;
     e.preventDefault();
     e.stopPropagation();
@@ -48,7 +62,7 @@ function showDialog(title, parts, buttons, start, onEnd) {
     end(e.key === "Escape" ? 0 : at < 0 ? start : at);
   };
   row.append(...els);
-  box.append(make("h4", "", title), ...parts, row);
+  box.append(head, ...parts, row);
   back.appendChild(box);
   back.onclick = e => {
     if (e.target === back) end(0);

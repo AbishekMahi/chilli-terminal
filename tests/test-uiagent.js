@@ -464,7 +464,16 @@ function page(opts) {
   sb.drawCards = () => {};
   sb.document.hasFocus = () => true;
   vm.runInContext(
-    ["ATTN_RE", "FENCE_RE", "FENCE_SECRET", "screenLines", "checkAttention", "fenceSelector", "fenceSecret"]
+    [
+      "ATTN_RE",
+      "FENCE_RE",
+      "FENCE_SECRET",
+      "screenLines",
+      "questionStart",
+      "checkAttention",
+      "fenceSelector",
+      "fenceSecret",
+    ]
       .map(fnSrc)
       .join("\n"),
     sb,

@@ -99,6 +99,9 @@ function run(a) {
     case "newClaudeTab":
       return newTab("claude", { cwd: active && active.cwd });
     case "closeTab":
+      // the panel in front closes, never the session behind it
+      if (document.querySelector(".b5dlg,#cfm,#qov")) return;
+      if ($("#veil").classList.contains("on")) return closeOverlays();
       return active && (window.askClose ? askClose([active], () => closeTab(active)) : closeTab(active));
     case "nextTab":
       return cycle(1);
@@ -133,6 +136,8 @@ function run(a) {
     case "needsYou":
       return window.NeedsYou && NeedsYou.toggle(); // only shows the list, answers nothing
     case "richInput":
+      // Cmd+G is "find next" on a Mac while the search is open
+      if (Os.mac && $("#find").classList.contains("on")) return findStep(1);
       return toggleRich();
     case "voice":
       return speak();

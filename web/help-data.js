@@ -122,7 +122,7 @@
         'When a new version is out, "Update to ..." appears in the status bar. Click it, then "Restart and update": Chilli downloads the version, checks it and opens its window again.',
         "Settings > Updates lists every version with its notes. You can also go back to an older one there.",
         'Chilli asks GitHub once a day. Turn that off in Settings > Updates ("updates": {"check": false}).',
-        "On a Mac the app has to be in a folder you may write to, such as Applications. If Chilli says that the part keeping your sessions running was started from the app itself, choose \"Quit and End All Sessions\" once, open Chilli again and update.",
+        'On a Mac the app has to be in a folder you may write to, such as Applications. If Chilli says that the part keeping your sessions running was started from the app itself, choose "Quit and End All Sessions" once, open Chilli again and update.',
         '"Finish update" in the status bar means the background part is still the older version. Click it to see which sessions a restart would end; you can also wait until you have closed them all.',
         "A copy you unpacked yourself is not replaced: the update installs Chilli for your Windows account and opens that one.",
       ],

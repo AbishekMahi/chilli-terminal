@@ -25,7 +25,7 @@ const told = [],
   };
 sb.window = sb;
 vm.createContext(sb);
-vm.runInContext(declaration(app, "ATTN_RE") + "\n" + declaration(app, "checkAttention"), sb);
+vm.runInContext(["ATTN_RE", "questionStart", "checkAttention"].map(n => declaration(app, n)).join("\n"), sb);
 const TRUST = [
     "Trust this folder?",
     "C:\\work\\a",
@@ -82,5 +82,39 @@ ok(
 );
 see(["Allow this edit? (y/n)"]);
 ok("general words, then a prompt: gone", t.asking && !see(["Allow this edit? (y/n)", "PS C:\\x>"]));
+const printed = ["Do you want to continue? (y/n)", ...Array(9).fill("text of a file"), "me host ❯"];
+see([""]);
+ok("shell: a question that a command printed further up is none", !see(printed));
+t.agentExe = "some-agent";
+ok("agent: the whole screen counts", see(printed));
+t.agentExe = "";
+ok("shell: a question at the end is seen", see([...printed.slice(1, 9), "Overwrite? (y/n)"]));
+
+// a program that draws without a pause: looked at all the same
+{
+  let now = 0,
+    timer = null,
+    seen = 0;
+  const box = {
+    performance: { now: () => now },
+    setTimeout: (f, ms) => (timer = { f, at: now + ms }) && 1,
+    clearTimeout: () => (timer = null),
+    checkAttention: () => seen++,
+    ATTN_SETTLE_MS: 350,
+    ATTN_LATEST_MS: 1500,
+  };
+  vm.createContext(box);
+  vm.runInContext(declaration(app, "scanAttention"), box);
+  const s = {};
+  for (; now < 3200; now += 100) {
+    if (timer && timer.at <= now) {
+      const f = timer.f;
+      timer = null;
+      f();
+    }
+    box.scanAttention(s, "x");
+  }
+  ok("output without a pause: looked at every 1.5 s", seen === 2, seen);
+}
 console.log(pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);

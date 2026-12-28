@@ -38,10 +38,28 @@ function fenceSecret(t) {
   for (let i = L.length - 1; i >= 0; i--) if (L[i].trim()) return FENCE_SECRET.test(L[i]);
   return false;
 }
+const ATTN_SETTLE_MS = 350,
+  ATTN_LATEST_MS = 1500; // a program that keeps drawing is looked at anyway
 function scanAttention(t, data) {
   if (t.replay) return;
+  const now = performance.now();
+  if (!t.attnT) t.attnSince = now;
   clearTimeout(t.attnT);
-  t.attnT = setTimeout(() => checkAttention(t), 350);
+  t.attnT = setTimeout(
+    () => {
+      t.attnT = 0;
+      checkAttention(t);
+    },
+    Math.max(0, Math.min(ATTN_SETTLE_MS, t.attnSince + ATTN_LATEST_MS - now)),
+  );
+}
+// The first row where a question counts. In a plain shell only the end of the screen: text further up was printed by a command.
+function questionStart(t, lines) {
+  const SHELL_QUESTION_ROWS = 8;
+  if (t.agentExe || t.kind === "claude") return 0;
+  let i = lines.length;
+  for (let n = 0; i > 0 && n < SHELL_QUESTION_ROWS; i--) if (lines[i - 1]) n++;
+  return i;
 }
 // The whole screen and at least the last 24 lines (a small pane can have the question just above its screen), with wrapped rows
 // joined. both: also the buffer that is not shown, because a full-screen program has its own. Throws when it cannot be read.
@@ -78,7 +96,11 @@ function checkAttention(t) {
     t.attnErr = false;
     // {waiting, sig, text} when the program is known, else null
     const look = window.agentLook ? agentLook(t) : null;
-    const idx = look || (window.AgentStatus && AgentStatus.atShell(lines)) ? -1 : lines.findIndex(x => ATTN_RE.test(x));
+    const from = questionStart(t, lines);
+    const idx =
+      look || (window.AgentStatus && AgentStatus.atShell(lines))
+        ? -1
+        : lines.findIndex((x, i) => i >= from && ATTN_RE.test(x));
     if (look ? !look.waiting : idx < 0) {
       if (t.asking) {
         t.asking = false;

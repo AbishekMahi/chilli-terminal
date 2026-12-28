@@ -78,6 +78,30 @@ async function main() {
   ok("Cmd+Z takes back what was typed in a text field", await until("probe.value===''", 5000), await ev("probe.value"));
   await ev("(probe.remove(),active.term.focus(),1)");
 
+  // ---- Cmd+W closes what is in front, not the session behind it ----
+  const settingsOpen = "!!document.querySelector('#set.on')";
+  await ev("(store.set('noConfirmClose',true),openSettings(),1)");
+  ok("Settings are open", await until(settingsOpen, 5000));
+  await ev("MENU closeTab");
+  ok("Cmd+W closes Settings", await until("!document.querySelector('#set.on')", 5000));
+  await sleep(500);
+  ok("and the session is still there", await ev("tabs.length===1&&!active.ended"));
+  await ev("(choose('Question','Text',[['Cancel',null],['Go',null]]),1)");
+  await ev("MENU closeTab");
+  await sleep(500);
+  ok("Cmd+W leaves a question and the session alone", await ev("!!document.querySelector('#cfm')&&tabs.length===1"));
+  ok(
+    "a question is a dialog for VoiceOver",
+    await ev("!!document.querySelector('#cfm [role=alertdialog][aria-labelledby]')"),
+  );
+  await ev("(document.querySelector('#cfm button').click(),1)");
+
+  // ---- Cmd+G is "find next" while the search is open ----
+  await ev("(openFind(),window.steps=0,window.realStep=findStep,window.findStep=()=>steps++,1)");
+  await ev("MENU richInput");
+  ok("Cmd+G finds the next match", await until("steps===1", 5000));
+  await ev("(window.findStep=realStep,closeOverlays(),1)");
+
   // ---- errors that nothing catches: the window goes on, says so and logs them ----
   for (const how of ["timer", "call", "async"]) {
     await ev("THROW " + how);
@@ -111,11 +135,11 @@ main()
       await Promise.race([ended, sleep(8000)]);
       if (win.exitCode === null) win.kill();
     }
-    // the session host of this test, and nothing else: its program path is that of the build under test
-    const found = cp
-      .spawnSync("pgrep", ["-f", app + "/Contents/MacOS/Chilli --daemon"], { windowsHide: true })
-      .stdout.toString();
-    for (const id of found.split("\n").filter(Boolean)) process.kill(Number(id));
+    // the session host of this test, and nothing else: it runs from the build under test or from a copy in the data of this test
+    for (const place of [app + "/Contents/MacOS/Chilli", path.join(root, "data") + "/.*/Chilli"]) {
+      const found = cp.spawnSync("pgrep", ["-f", place + " --daemon"], { windowsHide: true }).stdout.toString();
+      for (const id of found.split("\n").filter(Boolean)) process.kill(Number(id));
+    }
     console.log(count - bad + "/" + count + " passed");
     process.exit(bad ? 1 : 0);
   });

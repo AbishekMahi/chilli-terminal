@@ -1532,8 +1532,17 @@
     </div>
     <div id="veil"></div>
     <div id="pal">
-      <input id="pq" placeholder="Type a command…" autocomplete="off" spellcheck="false" />
-      <div id="pl"></div>
+      <input
+        id="pq"
+        placeholder="Type a command…"
+        autocomplete="off"
+        spellcheck="false"
+        role="combobox"
+        aria-expanded="true"
+        aria-controls="pl"
+        aria-label="Search sessions, files and commands"
+      />
+      <div id="pl" role="listbox" aria-label="Results"></div>
     </div>
     <div id="np"></div>
     <div id="menu"></div>

@@ -98,11 +98,15 @@
     } catch (e) {}
     if (!ok) showCount(-1, 0);
   }
+  window.findStep = go;
   fq.addEventListener("input", () => go(1, true));
   fq.addEventListener("keydown", e => {
     if (e.key === "Enter") {
       e.preventDefault();
       go(e.shiftKey ? -1 : 1);
+    } else if (Os.mac && e.metaKey && e.shiftKey && e.key.toLowerCase() === "g") {
+      e.preventDefault();
+      go(-1);
     }
   });
   $("#fn").onclick = () => go(1);
