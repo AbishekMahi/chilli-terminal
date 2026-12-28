@@ -1531,6 +1531,25 @@
       tryIt: { k: "settings", sec: "appearance", row: "" },
     },
     {
+      id: "effects",
+      cat: "terminal",
+      name: "Effects",
+      what: "Dim the panes you are not in, a soft colour fade, or a retro screen. Each is off until you switch it on.",
+      how: [
+        "Settings > Appearance > Effects.",
+        "Retro screen stays off while your computer asks for less motion.",
+        'Agents: "chilli-cli ui set effects.panes true".',
+      ],
+      where: "Settings > Appearance",
+      config: ["effects.panes", "effects.fade", "effects.retro"],
+      settings: [
+        ["appearance", "Dim the other panes"],
+        ["appearance", "Colour fade"],
+        ["appearance", "Retro screen"],
+      ],
+      tryIt: { k: "settings", sec: "appearance", row: "Colour fade" },
+    },
+    {
       id: "daynight",
       cat: "terminal",
       name: "Day and night",

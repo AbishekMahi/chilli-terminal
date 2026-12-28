@@ -576,8 +576,27 @@
       byHand(p);
     });
   }
-  // other parts add their own section: { title, build(into) }, drawn after "Text and cursor" (the prompt styles will)
-  const sections = [];
+  /* ---------- effects ---------- */
+  function effectRows(into) {
+    const add = (key, r) => {
+      keyed(r.querySelector("button"), "effect-" + key);
+      into.append(r);
+    };
+    const flag = key =>
+      toggle(!!(CFG.effects && CFG.effects[key] === true), v => setPrefExt(["effects", key].join("."), v));
+    add(
+      "panes",
+      row("Dim the other panes", "In a split, the pane you type in stands out with a soft glow", flag("panes")),
+    );
+    add("fade", row("Colour fade", "A soft wash of the accent colour over the terminal", flag("fade")));
+    add(
+      "retro",
+      row("Retro screen", "Fine lines and darker corners. Off while your computer asks for less motion", flag("retro")),
+    );
+  }
+  // Other parts add their own section: push { title, build(into) } on window.styleSections, at any time. They are drawn after
+  // "Effects"; Undo and Back to normal already cover the setting "prompt.style".
+  const sections = window.styleSections || (window.styleSections = []);
   function page() {
     const root = el("div", "stylepage"),
       top = el("div", "stop"),
@@ -607,6 +626,8 @@
       dayNight(root);
       root.append(el("h3", "", "Text and cursor"));
       textRows(root, holder);
+      root.append(el("h3", "", "Effects"));
+      effectRows(root);
       for (const s of sections) {
         root.append(el("h3", "", s.title));
         s.build(root);

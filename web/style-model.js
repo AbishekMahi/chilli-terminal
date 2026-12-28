@@ -6,9 +6,20 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   // page preferences that change how Chilli looks; Undo takes them back
-  const LOOK_KEYS = ["theme", "accent", "font", "cursor", "daynight", "themes", "folderLooks", "pz", "prompt"];
+  const LOOK_KEYS = [
+    "theme",
+    "accent",
+    "font",
+    "cursor",
+    "daynight",
+    "themes",
+    "folderLooks",
+    "pz",
+    "prompt",
+    "effects",
+  ];
   // "Back to normal" keeps the user's own themes, the looks of folders and the size of the panels
-  const RESET_KEYS = ["theme", "accent", "font", "cursor", "daynight", "prompt"];
+  const RESET_KEYS = ["theme", "accent", "font", "cursor", "daynight", "prompt", "effects"];
   const UNDO_STEPS = 50,
     MAX_RULES = 40,
     MAX_FOLDER = 1024;

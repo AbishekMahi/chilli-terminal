@@ -49,12 +49,37 @@
     const inner = window[name];
     window[name] = make(inner);
   };
+  /* ---------- effects: each off until chosen; plain CSS on top, the text is drawn as before ---------- */
+  let effectsCss = false;
+  function effects() {
+    const on = CFG.effects || {};
+    for (const name of ["panes", "fade", "retro"]) document.body.classList.toggle("fx-" + name, on[name] === true);
+    if (effectsCss || !(on.panes === true || on.fade === true || on.retro === true)) return;
+    effectsCss = true;
+    const css = document.createElement("link");
+    css.rel = "stylesheet";
+    css.href = "effects.css";
+    document.head.appendChild(css);
+  }
+  // in a split, the pane with the keyboard (web/effects.css dims the others)
+  const current = () => tabs.forEach(x => x.el.classList.toggle("fx-current", x === active));
+  wrap(
+    "activate",
+    inner =>
+      function () {
+        const r = inner.apply(this, arguments);
+        current();
+        return r;
+      },
+  );
   wrap(
     "applyConfig",
     inner =>
       function () {
         generation++;
         const r = inner.apply(this, arguments);
+        effects();
+        current();
         const had = tabs.some(t => t.look);
         tabs.forEach(apply);
         // the list and the status bar were drawn before the looks were worked out

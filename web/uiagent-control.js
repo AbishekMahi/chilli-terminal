@@ -126,6 +126,9 @@
         get: c.style.folders,
         set: c.style.folder,
       },
+      P("effects.panes", "Dim the other panes", yes, false),
+      P("effects.fade", "Colour fade", yes, false),
+      P("effects.retro", "Retro screen", yes, false),
       P("copyOnSelect", "Copy on select", yes, false),
       P("closeOnExit", "Close a session when its program ends", yes, true),
       {

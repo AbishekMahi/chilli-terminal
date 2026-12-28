@@ -198,6 +198,57 @@ async function main() {
     await ev("(closeTab(active),StyleBoot.reset(),setPrefExt('folderLooks',null),true)");
   });
 
+  await step("effects", async () => {
+    ok(
+      "every effect is off",
+      await ev("!/fx-/.test(document.body.className)&&![...document.styleSheets].some(x=>/effects/.test(x.href))"),
+    );
+    const second = await ev("active.id");
+    await ev("(openPalette(),true)");
+    await type("split right");
+    await key("enter");
+    ok("there is a split", await until("termsEl.classList.contains('split')"));
+    await open();
+    for (const k of ["panes", "fade", "retro"]) {
+      await show("effect-" + k);
+      await click(card("effect-" + k));
+      ok(`effect "${k}" is on after one click`, await until(`document.body.classList.contains('fx-${k}')`));
+      await shut();
+      await t.sleep(600);
+      await shot(`effect-${k}`);
+      if (k === "panes")
+        ok(
+          "the other pane is dimmed, the current one is not",
+          await until(
+            `(()=>{const o=x=>+getComputedStyle(x.el).opacity;return o(active)===1&&o(byId[${second}])<0.7})()`,
+          ),
+          await ev("[...document.querySelectorAll('.term.pane')].map(e=>e.className+' '+getComputedStyle(e).opacity)"),
+        );
+      await ev(`(setPrefExt('effects.${k}',false),true)`);
+      await open();
+    }
+    await ev("(StyleBoot.reset(),true)");
+    await shut();
+    await ev("(Panes.dissolve(active.view),closeTab(tabs[tabs.length-1]),true)");
+  });
+
+  // how long it takes to draw a busy session and to show a typed letter, without and with each effect
+  await step("speed", async () => {
+    const id = await ev("active.id");
+    const measure = () =>
+      t.evAsync(
+        `(async()=>{const term=byId[${id}].term,frame=()=>new Promise(r=>requestAnimationFrame(()=>r()));const line='\\x1b[32mbuild\\x1b[0m step '.repeat(6)+'\\r\\n';const scroll=[],typing=[];for(let i=0;i<60;i++){const a=performance.now();await new Promise(r=>term.write(line.repeat(20),r));await frame();scroll.push(performance.now()-a)}for(let i=0;i<60;i++){const a=performance.now();await new Promise(r=>term.write('x',r));await frame();typing.push(performance.now()-a)}const mid=v=>Math.round(v.sort((a,b)=>a-b)[30]*10)/10;return [mid(scroll),mid(typing)]})()`,
+        60000,
+      );
+    for (const k of ["", "fade", "retro"]) {
+      if (k) await ev(`(setPrefExt('effects.${k}',true),true)`);
+      await t.sleep(500);
+      console.log("speed " + (k || "no effect") + ": [scroll, typing] ms per frame " + J(await measure()));
+      if (k) await ev(`(setPrefExt('effects.${k}',false),true)`);
+    }
+    await ev("(StyleBoot.reset(),true)");
+  });
+
   await step("day and night", async () => {
     await open();
     await show("follow");

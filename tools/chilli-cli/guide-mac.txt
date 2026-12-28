@@ -786,6 +786,14 @@ One click sets theme, accent, font, spacing and cursor together. Undo takes ever
 - Agents: "chilli-cli ui set look paper", "chilli-cli ui action styleUndo", "chilli-cli ui action surpriseLook".
 Where: Settings > Appearance
 
+=== effects | Effects | Terminal
+Dim the panes you are not in, a soft colour fade, or a retro screen. Each is off until you switch it on.
+- Settings > Appearance > Effects.
+- Retro screen stays off while your computer asks for less motion.
+- Agents: "chilli-cli ui set effects.panes true".
+Where: Settings > Appearance
+Setting: effects.panes, effects.fade, effects.retro
+
 === daynight | Day and night | Terminal
 A light and a dark theme that follow the system's setting while Chilli runs. Off until you switch it on.
 - Settings > Appearance > Day and night.

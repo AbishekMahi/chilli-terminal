@@ -4,7 +4,7 @@ Every feature of Chilli 1.6.0 (Chilli Terminal): what it is, how to use it, its 
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
-124 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
+125 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
 
 ## Contents
 
@@ -14,7 +14,7 @@ Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-fe
 - [Splits](#splits) (8)
 - [Tab strip & layout](#tab-strip--layout) (7)
 - [Search & palette](#search--palette) (4)
-- [Terminal](#terminal) (16)
+- [Terminal](#terminal) (17)
 - [Safety & privacy](#safety--privacy) (13)
 - [Settings](#settings) (5)
 - [Shortcuts](#shortcuts) (2)
@@ -1332,6 +1332,20 @@ How to use:
 
 **Where:** Settings > Appearance  
 **Help link:** `help:looks`
+
+### Effects
+
+Dim the panes you are not in, a soft colour fade, or a retro screen. Each is off until you switch it on.
+
+How to use:
+
+1. Settings > Appearance > Effects.
+2. Retro screen stays off while your computer asks for less motion.
+3. Agents: "chilli-cli ui set effects.panes true".
+
+**Where:** Settings > Appearance  
+**Setting:** `effects.panes`, `effects.fade`, `effects.retro`  
+**Help link:** `help:effects`
 
 ### Day and night
 
