@@ -501,6 +501,13 @@ static class PreviewUrl
         return !Check(raw, allow).Ok && Check(raw, null, true).Ok;
     }
 
+    // May a click of an agent be a real one here (app-mac/MacPreviewInput.cs)? Only in an incognito tab of its own, and only
+    // on a page of this computer: a real click gives a page the rights of a click of the user.
+    public static bool RealClickMay(bool lab, bool web, string at, List<string> allow)
+    {
+        return lab && !web && !string.IsNullOrEmpty(at) && !IsWebsite(at, allow);
+    }
+
     // While Claude may read the page on top, that page must not pull in a host that only the user may open: it would
     // show up in the screenshot or the text. True = block this request. Everything Check refuses is blocked anyway.
     public static bool AgentSubBlocked(string url, List<string> allow)

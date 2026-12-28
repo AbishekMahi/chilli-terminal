@@ -8,8 +8,8 @@ using Foundation;
 
 // A click of an agent that is a real one for the page (isTrusted). The events are made here and given to this web view alone:
 // no permission of the Mac is needed, the pointer of the user does not move, and nothing goes through the queue of the app.
-// Only the left button, and only in an incognito tab of an agent's own: a real click gives the page the rights of a click of
-// the user. Everything else is made inside the page as before (app-mac/preview-page.js), also keys: what a page does not take
+// Only the left button, only in an incognito tab of an agent's own and only on a page of this Mac: a real click gives the page
+// the rights of a click of the user. Everything else is made inside the page as before (app-mac/preview-page.js), also keys: what a page does not take
 // of a real key, WebKit hands on to the app, where it would reach the terminal or a menu of Chilli.
 partial class MainForm
 {
@@ -73,12 +73,19 @@ partial class MainForm
             {
                 pvRealDown = false;
                 // ctrl+click is the context menu of macOS
-                if (pvLab && !pvDragging && pvHeldButton == null && button == "left" && (mods & PreviewWords.Ctrl) == 0)
+                bool here = PreviewUrl.RealClickMay(pvLab, pvWeb, pvAt, f.PvAllowHosts());
+                if (here && !pvDragging && pvHeldButton == null && button == "left" && (mods & PreviewWords.Ctrl) == 0)
                 {
+                    long nav = pvNavSeq;
                     bool real;
                     using (var d = JsonDocument.Parse(await PvInPage(c, "realAt", json)))
                         real = Tb(d.RootElement, "real");
-                    if (real && pcore == c && pv.Window != null)
+#if TESTDRIVE
+                    await PvTestPause("slow-click");
+#endif
+                    // the page, the permission or a pick of the user may have changed while the page was asked
+                    PvStillMay(c, nav);
+                    if (real && pv.Window != null && PreviewUrl.RealClickMay(pvLab, pvWeb, pvAt, f.PvAllowHosts()))
                     {
                         pvClickNote = null;
                         pvRealDown = true;
@@ -86,10 +93,12 @@ partial class MainForm
                         return "{}";
                     }
                     pvClickNote =
-                        "the click was made inside the page (isTrusted is false): what lies there could open a window of macOS, or cannot be looked into";
+                        "the click was made inside the page (isTrusted is false): a real one is made only on a button, a link, a text field or a box";
                 }
                 else if (!pvDragging && pvHeldButton == null && button == "left")
-                    pvClickNote = "the click was made inside the page (isTrusted is false)";
+                    pvClickNote =
+                        "the click was made inside the page (isTrusted is false)"
+                        + (here ? "" : ": real clicks are only made on pages of this Mac");
             }
             else if (type == "mouseReleased" && pvRealDown)
             {
@@ -153,6 +162,22 @@ partial class MainForm
             }
             catch (Exception e) when (e is InvalidOperationException || e is ActFailed) { } // the click led to another page
         }
+
+#if TESTDRIVE
+        // For the live test: a file of this name in the folder of the test holds a step back.
+        static bool PvTestFile(string name)
+        {
+            return TestHidden
+                && Environment.GetEnvironmentVariable("CHILLI_TEST_DRIVE") is string dir
+                && File.Exists(Path.Combine(dir, name));
+        }
+
+        static async Task PvTestPause(string name)
+        {
+            if (PvTestFile(name))
+                await Task.Delay(1500);
+        }
+#endif
 
         // For the answer of a call that clicked.
         partial void PvOnThisSystem(string call, JsonElement r, System.Collections.Generic.Dictionary<string, object> answer)

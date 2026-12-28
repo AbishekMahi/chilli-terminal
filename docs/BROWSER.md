@@ -182,7 +182,7 @@ The preview uses WebKit, the engine of macOS, instead of WebView2. Everything ab
 | Language of an agent's tab | holds for the scripts of the page; the server and form fields keep the language of the Mac |
 | Smooth pages | no switch: a Mac always draws with the graphics card |
 | Not possible | a slow network, permission for notifications, another time zone, less motion, more contrast, forced colours, WebP pictures. Each says so |
-| Clicks and keys of an agent | a left click in the agent's own incognito tab is a real one (not on dropdowns and pickers). All other clicks and all keys are made inside the page, so a page that takes only real input does not react |
+| Clicks and keys of an agent | a left click is a real one only in the agent's own incognito tab, on a page of this Mac, and on a button, link, text field, checkbox or radio button. All other clicks and all keys are made inside the page, so a page that takes only real input does not react |
 
 ## Settings (`%APPDATA%\Chilli\config.json`)
 

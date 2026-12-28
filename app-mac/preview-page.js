@@ -731,6 +731,18 @@ if (!Object.hasOwn(globalThis, "chilliPage"))
     const opens = x =>
       /^(SELECT|OPTION|VIDEO|AUDIO)$/.test(x.tagName) ||
       (x.tagName === "INPUT" && (/^(color|date|month|week|time|datetime-local|password)$/.test(x.type) || !!x.list));
+    // Only what is surely a control that opens nothing: a page can hide any of the above in a closed part of a div or a span,
+    // which nothing can look into. So the element that is hit, or the one around it, is a button, a link or a simple field.
+    const control = x =>
+      x.tagName === "BUTTON" ||
+      x.tagName === "TEXTAREA" ||
+      (x.tagName === "A" && x.hasAttribute("href")) ||
+      (x.tagName === "INPUT" && /^(text|search|url|tel|email|number|checkbox|radio|button|submit|reset)$/.test(x.type));
+    // the elements of HTML that can have such a closed part
+    const hides = x =>
+      x.namespaceURI === "http://www.w3.org/1999/xhtml" &&
+      (x.tagName.includes("-") ||
+        /^(ARTICLE|ASIDE|BLOCKQUOTE|BODY|DIV|FOOTER|H[1-6]|HEADER|MAIN|NAV|P|SECTION|SPAN)$/.test(x.tagName));
     let seen = false;
     const heard = new WeakSet();
     const hear = e => {
@@ -739,7 +751,7 @@ if (!Object.hasOwn(globalThis, "chilliPage"))
     const realAt = a => {
       const h = hit(a.x, a.y);
       seen = false;
-      if (!h || /^(IFRAME|FRAME|OBJECT|EMBED)$/.test(h.e.tagName) || (h.e.tagName.includes("-") && !h.e.shadowRoot))
+      if (!h || !(control(h.e) || (!hides(h.e) && h.e.parentElement && control(h.e.parentElement))))
         return { real: false };
       for (const x of parents(h.e))
         if (opens(x) || (x.tagName === "LABEL" && x.control && opens(x.control))) return { real: false };

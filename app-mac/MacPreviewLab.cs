@@ -417,6 +417,10 @@ partial class MainForm
                 if (p == this || p.Awake)
                     return;
                 p.PvBecomeChildOf(this);
+                // what is stopped, answered or offline here is so there too, before it loads anything
+                p.pvRoutes.Clear();
+                p.pvRoutes.AddRange(pvRoutes);
+                p.pvOffline = pvOffline;
                 p.PvTake(w, nav);
                 p.pvNavigated = true;
                 p.pvWaiting = false;

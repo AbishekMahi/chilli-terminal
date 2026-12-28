@@ -373,11 +373,30 @@ static class PreviewWords
         return Parts.Contains(x.type) && x.error.Length == 0 && !x.blocked && x.status < 400;
     }
 
+    // A stop pattern of a Mac is matched by WebKit for every request, so it may have only a few stars.
+    public const int MaxStopStars = 4;
+
+    public static int Stars(string s)
+    {
+        int n = 0;
+        for (int i = 0; i < (s ?? "").Length; i++)
+            if (s[i] == '*' && (i == 0 || s[i - 1] != '*'))
+                n++;
+        return n;
+    }
+
+    // The name of a compiled block list of WebKit: another text, another name, so that no tab can get the list of another.
+    public static string RuleName(string rules)
+    {
+        return "chilli-preview-"
+            + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(rules))).Substring(0, 32);
+    }
+
     // The same pattern for the block list of WebKit (app-mac/MacPreviewNet.cs), which knows only a part of the expressions and
     // only plain ASCII. Null: it cannot be written so.
     public static string UrlFilter(string s)
     {
-        if (Glob(s) == null)
+        if (Glob(s) == null || Stars(s) > MaxStopStars)
             return null;
         var b = new StringBuilder("^");
         for (int i = 0; i < s.Length; i++)

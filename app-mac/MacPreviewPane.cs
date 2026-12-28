@@ -849,34 +849,96 @@ partial class MainForm
                 then();
                 return;
             }
-            // Always the same name, so nothing piles up on the disk.
-            WKContentRuleListStore.DefaultStore.CompileContentRuleList(
-                "chilli-preview",
+            PvCompile(
+                w,
                 text,
                 (list, err) =>
-                    f.BeginInvoke(
-                        new Action(() =>
-                        {
-                            if (pv != w || gen != pvRuleGen)
-                                return;
-                            var u = w.Configuration.UserContentController;
-                            if (list == null)
-                            {
-                                w.Rules = null;
-                                MacLog.Write("preview", new InvalidOperationException(err?.LocalizedDescription ?? "no rule list"));
-                                PvClose();
-                                pvLastError = "The preview could not set its block list, so nothing was opened";
-                                PvState();
-                                return;
-                            }
-                            u.RemoveAllContentRuleLists();
-                            u.AddContentRuleList(list);
-                            w.Rules = text;
-                            w.RuleList = list;
-                            then();
-                        })
-                    )
+                {
+                    if (pv != w || gen != pvRuleGen)
+                        return;
+                    var u = w.Configuration.UserContentController;
+                    if (list == null)
+                    {
+                        w.Rules = null;
+                        MacLog.Write("preview", new InvalidOperationException(err?.LocalizedDescription ?? "no rule list"));
+                        PvClose();
+                        pvLastError = "The preview could not set its block list, so nothing was opened";
+                        PvState();
+                        return;
+                    }
+                    u.RemoveAllContentRuleLists();
+                    u.AddContentRuleList(list);
+                    w.Rules = text;
+                    w.RuleList = list;
+                    then();
+                }
             );
+        }
+
+        const int CompileMs = 10000;
+        static Task pvCompiling = Task.CompletedTask; // lists are made one after the other
+        static readonly HashSet<string> pvListNames = new HashSet<string>(StringComparer.Ordinal); // those in the store
+        static WKContentRuleListStore pvListStore;
+
+        // A store of this profile's own. What a run before left in it goes.
+        static WKContentRuleListStore PvListStore()
+        {
+            if (pvListStore != null)
+                return pvListStore;
+            string dir = Path.Combine(Profile.LocalDir, "preview-rules");
+            try
+            {
+                if (Directory.Exists(dir))
+                    Directory.Delete(dir, true);
+                Directory.CreateDirectory(dir);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+            using (var url = NSUrl.CreateFileUrl(dir, true, null))
+                return pvListStore = WKContentRuleListStore.FromUrl(url);
+        }
+
+        async void PvCompile(PvView w, string text, Action<WKContentRuleList, NSError> done)
+        {
+            var before = pvCompiling;
+            var mine = new TaskCompletionSource<bool>();
+            pvCompiling = mine.Task;
+            await Task.WhenAny(before, Task.Delay(CompileMs));
+            string name = PreviewWords.RuleName(text);
+            pvListNames.Add(name);
+            PvListStore()
+                .CompileContentRuleList(
+                    name,
+                    text,
+                    (list, err) =>
+                        f.BeginInvoke(
+                            new Action(() =>
+                            {
+                                try
+                                {
+                                    done(list, err);
+                                }
+                                finally
+                                {
+                                    PvDropLists();
+                                    mine.TrySetResult(true);
+                                }
+                            })
+                        )
+                );
+        }
+
+        // Lists that no page has any more. A page keeps the one it was given, also without the file.
+        void PvDropLists()
+        {
+            var used = f
+                .pvPanes.Values.Where(p => p.pv?.Rules != null)
+                .Select(p => PreviewWords.RuleName(p.pv.Rules))
+                .ToHashSet(StringComparer.Ordinal);
+            foreach (string name in pvListNames.Where(x => !used.Contains(x)).ToList())
+            {
+                pvListNames.Remove(name);
+                PvListStore().RemoveContentRuleList(name, _ => { });
+            }
         }
 
         // ---- The view ----
@@ -1189,18 +1251,16 @@ partial class MainForm
                 if (bad)
                     p.pvHttp = (int)h.StatusCode;
                 string url = h.Url?.AbsoluteString ?? "";
-                p.PvAddNet(
-                    new NetEntry
-                    {
-                        method = "",
-                        type = "Document",
-                        url = p.pvLab ? url : PreviewRedact.Url(url),
-                        status = (int)h.StatusCode,
-                        answered = headers.Length <= MaxHeadersKept ? headers : "",
-                        agentOk = p.PvAgentMayTag && p.PvAgentCheck(url).Ok,
-                    },
-                    bad
-                );
+                var page = new NetEntry
+                {
+                    method = "",
+                    type = "Document",
+                    url = p.pvLab ? url : PreviewRedact.Url(url),
+                    status = (int)h.StatusCode,
+                    answered = headers.Length <= MaxHeadersKept ? headers : "",
+                    agentOk = p.PvAgentMayTag && p.PvAgentCheck(url).Ok,
+                };
+                p.PvKeep(page, p.PvAddNet(page, bad), 0);
             }
 
             [Export("webView:didStartProvisionalNavigation:")]
@@ -1444,7 +1504,7 @@ partial class MainForm
                     return;
                 string s = (m.Body as NSString)?.ToString();
                 // the content of a request is longer than a line of the console, and only incognito tabs of agents tell it
-                if (s == null || s.Length > (p.pvLab ? MaxToldRequest : MaxTold))
+                if (s == null || s.Length > (p.pvLab ? MaxToldRequest : MaxTold) || !p.pvGate.Let(s.Length, Environment.TickCount64))
                     return;
                 if (m.Name == "pvstep")
                 {
@@ -1570,15 +1630,19 @@ partial class MainForm
         }
 
         // Agents can ask for all of them, the panel shows only those that were slow or went wrong.
-        void PvAddNet(NetEntry e, bool notable)
+        // Gives back the entry of the list of all requests.
+        NetEntry PvAddNet(NetEntry e, bool notable)
         {
             e.time = DateTime.Now.ToString("HH:mm:ss.fff");
             pvNetAt = Environment.TickCount64;
-            pvAll.Add(e.Copy(), (x, q) => x.seq = q);
-            if (!notable)
-                return;
-            pvNet.Add(e, (x, q) => x.seq = q);
-            PvPushSoon();
+            var all = e.Copy();
+            pvAll.Add(all, (x, q) => x.seq = q);
+            if (notable)
+            {
+                pvNet.Add(e, (x, q) => x.seq = q);
+                PvPushSoon();
+            }
+            return all;
         }
 
         void PvBlockedNav(string url, string why, bool popup)

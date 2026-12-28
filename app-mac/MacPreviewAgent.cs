@@ -798,6 +798,7 @@ partial class MainForm
         }
 
         const int PrintMs = 30000;
+        static readonly HashSet<PvPrinted> pvPrinting = new HashSet<PvPrinted>(); // AppKit does not hold them
 
         sealed class PvPrinted : NSObject
         {
@@ -805,10 +806,15 @@ partial class MainForm
                 TaskCreationOptions.RunContinuationsAsynchronously
             );
 
+            public string Late; // the file, when the call gave up
+
             [Export("printOperationDidRun:success:contextInfo:")]
             public void Ran(NSPrintOperation op, bool success, IntPtr context)
             {
                 Done.TrySetResult(success);
+                pvPrinting.Remove(this);
+                if (Late != null)
+                    PvDrop(Late); // nobody waits for this file any more
             }
         }
 
@@ -834,10 +840,19 @@ partial class MainForm
                 op.ShowsProgressPanel = false;
                 op.View.Frame = w.Bounds; // without a size the pages are empty
                 var ran = new PvPrinted();
+                pvPrinting.Add(ran);
+                int wait = PrintMs;
+#if TESTDRIVE
+                if (PvTestFile("slow-print"))
+                    wait = 0;
+#endif
                 op.RunOperationModal(window, ran, new ObjCRuntime.Selector("printOperationDidRun:success:contextInfo:"), IntPtr.Zero);
-                bool ok = await Task.WhenAny(ran.Done.Task, Task.Delay(PrintMs)) == ran.Done.Task && ran.Done.Task.Result;
-                GC.KeepAlive(ran);
-                return ok && File.Exists(file);
+                if (await Task.WhenAny(ran.Done.Task, Task.Delay(wait)) != ran.Done.Task)
+                {
+                    ran.Late = file;
+                    return false;
+                }
+                return ran.Done.Task.Result && File.Exists(file);
             }
         }
 
