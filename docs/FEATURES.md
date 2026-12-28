@@ -360,7 +360,7 @@ How to use:
 
 ### Captured images
 
-When a session prints the path of an image (a screenshot Claude took), a small preview appears next to that line and in a strip at the top right.
+When a session prints the path of an image (a screenshot Claude took), a small preview appears in a strip at the top right. In a shell it is also beside the line that names the image.
 
 How to use:
 

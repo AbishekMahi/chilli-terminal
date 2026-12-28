@@ -104,6 +104,36 @@ async function main() {
     await ev("(closeView(true),true)");
   });
 
+  await step("picture previews", async () => {
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    const pics = path.join(t.root, "pics"); // no space in it: pictures are looked for in plain paths only
+    fs.mkdirSync(pics);
+    // only the output may name the file: a path in the typed line would be found before "clear" runs
+    const pic = name => {
+      fs.writeFileSync(path.join(pics, name + ".png"), png);
+      return `ls ${pics}/${name}.p*`;
+    };
+    await put(sh, `clear; seq 1 12; ${pic("shot-one")}\r`);
+    ok("a shell shows a preview beside the line", await until("!!document.querySelector('.ipv img')"));
+    const gap = await ev(
+      "(()=>{const t=active.term,s=t.element.querySelector('.xterm-screen').getBoundingClientRect(),h=s.height/t.rows;" +
+        "return s.top+t.buffer.active.cursorY*h-document.querySelector('.ipv').getBoundingClientRect().bottom})()",
+    );
+    ok("it ends above the input line", gap >= -1, gap);
+    await ev("($('#shots .hd button').click(),true)");
+    ok("Clear takes it away", await until("!document.querySelector('.ipv')&&!$('#shots').classList.contains('on')"));
+    // as if an agent ran in this session; fixed, because the app looks again which program runs
+    await ev("(Object.defineProperty(active,'agentExe',{get:()=>'codex',set(){},configurable:true}),true)");
+    await put(sh, `clear; ${pic("shot-two")}\r`);
+    ok("an agent's picture is in the corner", await until("$('#shots').classList.contains('on')"));
+    ok("and not over its text", !(await ev("!!document.querySelector('.ipv')")));
+    await ev("($('#shots .hd button').click(),delete active.agentExe,true)");
+    await put(sh, "clear\r");
+  });
+
   await step("explorer", async () => {
     ok(
       "the explorer lists the session's folder",
