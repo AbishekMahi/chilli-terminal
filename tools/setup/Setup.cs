@@ -154,6 +154,9 @@ static class App
         bool quiet = args.Contains("--quiet");
         if (!File.Exists(Path.Combine(Here, "current.txt")))
             return Fail(quiet, "This copy of Chilli was not installed.", "To remove it, close Chilli and delete its folder.");
+        // winget reads the exit code of this program, so a quiet refusal is decided here and not by the copy it starts
+        if (quiet && !args.Contains("--end-sessions") && new Uninstall(Here).Running().Count > 0)
+            return Refuse();
         string tmp = Path.Combine(Path.GetTempPath(), "chilli-uninstall-" + Guid.NewGuid().ToString("N").Substring(0, 8));
         Directory.CreateDirectory(tmp);
         string copy = Path.Combine(tmp, "Chilli.exe");
@@ -176,6 +179,11 @@ static class App
         }
     }
 
+    static int Refuse()
+    {
+        return Fail(true, "Chilli is running.", "Close it and end its sessions first, or add --end-sessions.");
+    }
+
     static int Remove(string[] args)
     {
         bool quiet = args.Contains("--quiet");
@@ -190,7 +198,7 @@ static class App
             if (quiet)
             {
                 if (uninstall.Running().Count > 0 && !args.Contains("--end-sessions"))
-                    return Fail(true, "Chilli is running.", "Close it and end its sessions first, or add --end-sessions.");
+                    return Refuse();
                 Thread.Sleep(StarterEndsMs); // until the starter that called this has ended
                 var left = uninstall.Run(args.Contains("--delete-data"));
                 foreach (string what in left)
@@ -457,7 +465,8 @@ sealed class Install
         using (var k = user.CreateSubKey(UninstallKey))
         {
             k.SetValue("DisplayName", "Chilli Terminal");
-            k.SetValue("DisplayVersion", name);
+            // without the "-r2" of a repair folder: winget compares this text and would offer the same version again
+            k.SetValue("DisplayVersion", Regex.Replace(name, @"-r\d+$", ""));
             k.SetValue("Publisher", "Abishek Mahi");
             k.SetValue("DisplayIcon", exe);
             k.SetValue("InstallLocation", root);
