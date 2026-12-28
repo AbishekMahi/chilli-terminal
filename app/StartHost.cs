@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -105,9 +106,52 @@ partial class MainForm
                     );
                     break;
                 }
+            case "account": // a folder for another account of an agent; one that is there already is used again
+            {
+                string made = NewAccountFolder(
+                    Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                    Str(r, "agent"),
+                    Str(r, "name")
+                );
+                PostLater(
+                    new
+                    {
+                        t = "startFolder",
+                        path = made ?? "",
+                        ok = made != null,
+                        go = Str(r, "go"),
+                    }
+                );
+                break;
+            }
             case "hostRestart": // only from the question in the page: ends every session, then the page starts them again
                 client?.Send('Q', 0, "");
                 break;
+        }
+    }
+
+    // ".claude-work" in the home folder, or null. Only the user can read what the agent keeps in it.
+    internal static string NewAccountFolder(string home, string agent, string name)
+    {
+        if (agent is not ("claude" or "codex") || !Regex.IsMatch(name ?? "", @"^[a-z0-9][a-z0-9-]{0,29}\z") || !FolderOk(home))
+            return null;
+        string path = Path.Combine(home, "." + agent + "-" + name);
+        try
+        {
+            var there = new DirectoryInfo(path);
+            if (there.Exists)
+                return there.LinkTarget == null ? path : null;
+            if (Os.Mac)
+#pragma warning disable CA1416 // not on Windows
+                Directory.CreateDirectory(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+#pragma warning restore CA1416
+            else
+                Directory.CreateDirectory(path); // the home folder of Windows is private already
+            return path;
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        {
+            return null;
         }
     }
 
@@ -208,7 +252,7 @@ partial class MainForm
             + StartPrefix("claude", agent != null ? agent.Exe : program ?? typed)
             + LocalVariables(id)
             + PromptHook
-            + PromptStyle.PowerShell(PromptStyle.Chosen(CfgStr("prompt.style", null)))
+            + PromptStyle.PowerShell(PromptStyle.Chosen(CfgStr("prompt.style", null)), PromptStyle.ScriptFile(Profile.LocalDir))
             + "; "
             + (note.Length > 0 ? note + "; " : "")
             + AgentStart.GuardPs(local != null ? LocalModels.PowerShellCommand(local) : program ?? AgentStart.TypedCommand(typed));

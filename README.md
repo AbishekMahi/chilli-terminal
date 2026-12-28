@@ -41,7 +41,8 @@ With one coding agent, any terminal will do. With four, you keep switching betwe
 | **Your phone as a second screen** | Read, answer and send photos from the phone's browser. No app and no Chilli account. |
 | **The same on Windows and Mac** | One program with the same features. The few things macOS does not allow are [listed](docs/BROWSER.md). |
 | **You decide what agents may do** | A switch for each part of agent access, and a sign in the status bar. Answering permission questions is off. |
-| **Work and personal, side by side** | Give a launcher its own account folder, and two Claude Code or Codex accounts run at the same time. |
+| **Work and personal, side by side** | Click + and "Claude with another account…", type a name, sign in once. Both accounts run at the same time and stay signed in. Codex works too. |
+| **All your git projects at once** | Open a folder with several projects inside. Each shows its branch and changes, even when the main folder has no git. |
 | **Your conversations stay** | Claude Code deletes conversations after 30 days. In the sessions Chilli starts, it keeps them for a year. |
 | **Private and free** | No account, no analytics, no tracking. Open source under the MIT license. |
 
@@ -207,6 +208,12 @@ Agents can see and arrange the window, and read and type into other sessions. Th
 
 **Is it safe to run agents in it?**
 Chilli is not a sandbox. Shells and agents have the same rights as your user account, as in any terminal. [SECURITY.md](SECURITY.md) describes what Chilli protects and what it does not.
+
+**How do I use two Claude accounts?**
+Click **+**, choose **Claude with another account…**, type a name such as `work` and sign in once. From then on it is in the + menu. Your usual account stays signed in, and there are no folders, aliases or shell settings to edit. For Codex: **Settings > Launchers > Use another account**.
+
+**Can Claude set up Chilli for me?**
+Yes. Ask it to change a setting, make a launcher or prepare a watcher. It shows a launcher or watcher to you first, and nothing is added or started until you click. What protects you, such as what agents may do, only you can change; it tells you the steps.
 
 **Can I run a coding agent with a local model, without a cloud account?**
 Yes, with OpenCode or Codex and a model program such as Ollama, LM Studio or llama.cpp. Choose *Local model* under **+**. The model must be able to use tools and needs a large context, 64k tokens or more is best. Claude Code can also be chosen, but Anthropic does not support it with other models.

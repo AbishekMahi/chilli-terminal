@@ -411,6 +411,32 @@ static class LocalModelTests
             }
         );
         T(
+            "in the shell: the built-in engine's key, and never an empty one",
+            () =>
+            {
+                string before = LocalModels.KeyFile,
+                    file = Path.Combine(Path.GetTempPath(), "chilli key's " + Guid.NewGuid().ToString("N"));
+                string Said()
+                {
+                    return Shell(Variables(Start("claude", LocalModels.BuiltIn)) + PrintVariables("ANTHROPIC_AUTH_TOKEN"));
+                }
+                try
+                {
+                    LocalModels.KeyFile = file;
+                    bool gone = Said().Contains("ANTHROPIC_AUTH_TOKEN=[chilli-local]");
+                    File.WriteAllText(file, "");
+                    bool empty = Said().Contains("ANTHROPIC_AUTH_TOKEN=[chilli-local]");
+                    File.WriteAllText(file, "abc123");
+                    return gone && empty && Said().Contains("ANTHROPIC_AUTH_TOKEN=[abc123]");
+                }
+                finally
+                {
+                    LocalModels.KeyFile = before;
+                    File.Delete(file);
+                }
+            }
+        );
+        T(
             "in the shell: the OpenCode settings arrive as they are",
             () =>
                 Shell(Variables(Start("opencode")) + PrintVariables("OPENCODE_CONFIG_CONTENT"))

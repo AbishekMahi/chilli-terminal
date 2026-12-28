@@ -17,9 +17,11 @@ function scanImages(t, data) {
     J({ t: "thumb", path: p });
   }
 }
-// a preview beside the line that names the picture; it scrolls with the text
+// a preview beside the line that names the picture; it scrolls with the text. Not for an agent: it draws its screen again and
+// again, so the preview would stay behind on top of its input. Its pictures are in the corner
 function placeInline(t, item) {
   if (CFG.ui && CFG.ui.inlineImages === false) return;
+  if (t.kind === "claude" || t.agentExe) return;
   try {
     const term = t.term,
       b = term.buffer.active,
@@ -37,7 +39,10 @@ function placeInline(t, item) {
       cellH = term.element.clientHeight / term.rows || 20;
     const W = Math.min(Math.ceil(170 / cellW), Math.floor(term.cols / 3)),
       H = Math.max(3, Math.ceil(96 / cellH));
-    const marker = term.registerMarker(y - (b.baseY + b.cursorY));
+    // it ends on the line that names the picture, so the prompt below stays free
+    const top = Math.max(0, y - H + 1);
+    if (t.shots.some(x => x !== item && x.dec && !x.dec.isDisposed && Math.abs(x.dec.marker.line - top) < H)) return;
+    const marker = term.registerMarker(top - (b.baseY + b.cursorY));
     if (!marker) return;
     const dec = term.registerDecoration({
       marker,
@@ -63,6 +68,9 @@ function placeInline(t, item) {
     // the picture is still in the corner
   }
 }
+function dropInline(item) {
+  if (item.dec) item.dec.dispose();
+}
 function onThumb(o) {
   if (!o.ok) return;
   for (const t of tabs) {
@@ -71,7 +79,7 @@ function onThumb(o) {
     const it = { path: o.path, data: o.data };
     t.shots.push(it);
     placeInline(t, it);
-    if (t.shots.length > 12) t.shots.shift();
+    if (t.shots.length > 12) dropInline(t.shots.shift());
   }
   drawShots();
 }
@@ -89,6 +97,7 @@ function drawShots() {
   cl.textContent = "Clear";
   cl.title = "Hide these previews";
   cl.onclick = () => {
+    active.shots.forEach(dropInline);
     active.shots = [];
     drawShots();
   };
@@ -106,6 +115,7 @@ function drawShots() {
     d.append(i, x);
     d.onclick = e => {
       if (e.target === x) {
+        dropInline(it);
         active.shots = active.shots.filter(y => y !== it);
         drawShots();
       } else openFile(it.path);

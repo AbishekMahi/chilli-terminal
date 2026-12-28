@@ -24,6 +24,36 @@ async function main() {
   const home = await ev("active.id");
   await t.prompt(home);
 
+  await step("the icon follows the program", async () => {
+    const work = path.join(t.root, "icon");
+    fs.mkdirSync(work);
+    copyNode(path.join(work, "claude"));
+    const id = await t.newShell(work);
+    await t.prompt(id);
+    // the page notes the time itself: asking it from here is slower than the change
+    await ev(
+      `(()=>{const x=byId[${id}];window.__kinds=[];let k=x.kind;setInterval(()=>{if(x.kind!==k){k=x.kind;__kinds.push([k,performance.now()])}},10);return true})()`,
+    );
+    for (const round of [1, 2]) {
+      await ev(
+        `(__kinds.length=0,window.__at=performance.now(),active.term.input("./claude -e 'setTimeout(()=>{},60000)'\\r",true),true)`,
+      );
+      ok(`Claude starts: the tab shows it (${round})`, await until("__kinds.length===1&&__kinds[0][0]==='claude'"));
+      const start = await ev("Math.round(__kinds[0][1]-__at)");
+      ok(`within two seconds (${round})`, start < 2000, start + " ms");
+      await t.sleep(500);
+      await ev(`(__kinds.length=0,window.__at=performance.now(),active.term.input("\\x03",true),true)`);
+      ok(
+        `Claude ends: the tab is a shell again (${round})`,
+        await until("__kinds.length===1&&__kinds[0][0]==='shell'"),
+      );
+      const end = await ev("Math.round(__kinds[0][1]-__at)");
+      ok(`within two seconds as well (${round})`, end < 2000, end + " ms");
+      console.log(`     icon: start ${start} ms, end ${end} ms`);
+    }
+    await ev(`(closeTab(byId[${id}]),activate(byId[${home}]),true)`);
+  });
+
   // ---- needs you: programs called like the real agents, drawing what they draw ----
   await step("needs you", async () => {
     const work = path.join(t.root, "agents");
@@ -220,6 +250,40 @@ async function main() {
     await ev("(setPrefExt('keepAwake.on',false),true)");
     ok("switched off, the Mac may sleep again", await t.waitFor(async () => !asked(), 20000));
     await ev(`(setPrefExt('keepAwake.on',true),closeTab(byId[${id}]),true)`);
+  });
+
+  await step("an agent suggests a launcher", async () => {
+    const id = await t.newShell(),
+      add = "[...document.querySelectorAll('button')].find(b=>b.textContent==='Add launcher')",
+      saved = () => ev("store.get('launchers',[]).filter(l=>l.name==='Shop tests')");
+    await put(id, "chilli-cli ui suggest-launcher --name 'Shop tests' --kind command --command 'echo LAUNCHED-1'\r");
+    ok("it is shown to the user", await until("!!" + add, 15000), await t.screen(id));
+    await t.sleep(900);
+    ok("nothing is added before the click", (await saved()).length === 0);
+    await click(add);
+    await until("store.get('launchers',[]).some(l=>l.name==='Shop tests')");
+    const l = await saved();
+    ok("a click adds it", l.length === 1 && l[0].cmd === "echo LAUNCHED-1" && l[0].kind === "command", l);
+    ok("it is not started by that", !(await ev("tabs.some(x=>x.name==='Shop tests')")));
+    await ev("(plusMenu($('#bNew')),true)");
+    ok("it is in the + menu", await ev("$('#menu').textContent.includes('Shop tests')"));
+    await ev("(document.querySelector('#menu').classList.remove('on'),true)");
+    const run = await ev("runLauncher(store.get('launchers',[]).find(l=>l.name==='Shop tests')).id");
+    ok("and it starts", await sees(run, "LAUNCHED-1"), await t.screen(run));
+    await ev(`(closeTab(byId[${run}]),closeTab(byId[${id}]),true)`);
+  });
+
+  await step("an agent suggests a watcher", async () => {
+    const id = await t.newShell();
+    await t.sleep(2200);
+    await put(id, "chilli-cli ui suggest-watcher --name 'Night watch' --goal 'Keep the tests green'\r");
+    ok(
+      "the form opens filled in",
+      await until("[...document.querySelectorAll('input,textarea')].some(x=>x.value==='Keep the tests green')", 15000),
+      await t.screen(id),
+    );
+    ok("no watcher runs", !(await ev("tabs.some(x=>/Night watch/.test(x.name||''))")));
+    await ev("(closeOverlays(),true)");
   });
 
   await step("notifications", async () => {

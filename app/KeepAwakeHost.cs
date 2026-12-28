@@ -89,7 +89,7 @@ partial class MainForm
             if (!awake.On)
                 act.Clear();
             int n = 0;
-            bool run = awake.On && awake.AnyWorking;
+            bool run = awake.On && awake.AnyWorking || awake.Phone;
             AwakeArm(run);
             if (!run && awake.On && awake.AnyWorking)
                 AwakeArm(true); // one began in between
@@ -116,6 +116,9 @@ partial class MainForm
 #endif
             var d = awake.Decide(n, plugged);
             bool held = awakeHold.Set(d.hold);
+            // the sign in the status bar is about agents: a hold for the phone does not show there
+            if (d.why == "phone")
+                (held, d) = (false, (false, "idle"));
             string why = d.hold && !held ? "failed" : d.why,
                 sig = held + why + n;
             if (sig == awakeSent)

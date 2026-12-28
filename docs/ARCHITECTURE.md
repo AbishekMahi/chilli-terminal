@@ -47,6 +47,7 @@ Plain scripts without a bundler, loaded in the order of `index.html`. `app.js` m
 | Localhost preview | `app/PreviewList.cs`, `app/PreviewPane.cs`, `app/PreviewRules.cs`, `app/PreviewUrl.cs`, `web/preview.js` ([BROWSER-DESIGN.txt](BROWSER-DESIGN.txt)) |
 | Phone access | `app/RemoteServer.cs`, `app/RemoteCrypto.cs`, `app/RemoteLink.cs`, `app/PhoneCloudflare.cs`, `app/PhoneTailscale.cs`, `web/remote-page.js`, `web/remote-phone/` ([REMOTE-SECURITY.txt](REMOTE-SECURITY.txt)) |
 | Local models | `app/LocalModels.cs` (rules and commands), `app/LocalProbe.cs` (asks the model programs), `app/LocalHost.cs`, `web/local.js` ([LOCAL-MODELS.md](LOCAL-MODELS.md)) |
+| Built-in models | `app/EngineCore.cs` (rules), `app/EngineRun.cs` (the process), `app/EngineFiles.cs` (its download), `app/ModelHub.cs`, `app/ModelDownload.cs`, `app/ModelLibrary.cs`, `app/GgufFile.cs`, `app/ModelFit.cs`, `app/ModelsHost.cs`, `web/models.js` |
 | Machines | `app/Machines.cs`, `app/MachineHub.cs`, `app/Sftp.cs` ([MACHINES-DESIGN.txt](MACHINES-DESIGN.txt)) |
 | Memory panel | `app/Mem.cs`, `web/memory.js`: private memory of the window, each WebView2 process, the host and each session's programs |
 

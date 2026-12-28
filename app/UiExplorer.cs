@@ -243,52 +243,116 @@ partial class MainForm
     // ---------------- git ----------------
     // Asked again and again while the Changes panel is open. Git runs only in a repository the user allowed (GitTrust), and then
     // with its hooks, filters, file monitor and network switched off (GitSafe).
-    void GitStatus(int rid, string cwd)
+    const int MaxNestedItems = 500,
+        GitAtOnce = 3;
+    static readonly TimeSpan ProjectsLife = TimeSpan.FromMinutes(1);
+    static readonly TimeSpan GitPassTime = TimeSpan.FromSeconds(20);
+    readonly System.Threading.SemaphoreSlim gitPass = new System.Threading.SemaphoreSlim(1);
+
+    // only touched while gitPass is held
+    (string cwd, DateTime at, List<(string name, GitTrust.Repo repo)> list, bool more) projects;
+
+    sealed class GitState
     {
-        var items = new List<object>();
-        string branch = "",
-            why = null,
-            top = "";
-        bool ok = false,
-            noGit = false;
-        object ask = null;
+        public string Branch = "",
+            Why,
+            Top = "";
+        public bool Ok,
+            NoGit;
+        public object Ask;
+        public List<object> Items = new List<object>();
+    }
+
+    GitState GitStateOf(string cwd)
+    {
+        var g = new GitState();
         try
         {
-            if (SafePath.IsLocalDrivePath(cwd))
-            {
-                string status = GitSafe.Status(cwd, GitTrust.Has, out why, out var repo);
-                if (repo != null)
-                    top = repo.Top;
-                if (why == "ask")
-                    ask = new { top, nonce = GitAskTicket(repo) };
-                if (status != null)
-                {
-                    ok = true;
-                    if (status.StartsWith("## ", StringComparison.Ordinal))
-                        branch = status.Split('\0')[0].Substring(3).Split("...")[0];
-                    var dirs = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
-                    foreach (var entry in GitSafe.Entries(status))
-                        if (GitSafe.Inside(top, entry.path, dirs) != null)
-                            items.Add(new { s = entry.s, p = entry.path }); // a name outside the folder is never shown
-                }
-            }
+            if (!SafePath.IsLocalDrivePath(cwd))
+                return g;
+            string status = GitSafe.Status(cwd, GitTrust.Has, out g.Why, out var repo);
+            if (repo != null)
+                g.Top = repo.Top;
+            if (g.Why == "ask")
+                g.Ask = new { top = g.Top, nonce = GitAskTicket(repo) };
+            if (status == null)
+                return g;
+            g.Ok = true;
+            if (status.StartsWith("## ", StringComparison.Ordinal))
+                g.Branch = status.Split('\0')[0].Substring(3).Split("...")[0];
+            var dirs = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+            foreach (var entry in GitSafe.Entries(status))
+                if (GitSafe.Inside(g.Top, entry.path, dirs) != null)
+                    g.Items.Add(new { s = entry.s, p = entry.path }); // a name outside the folder is never shown
         }
         catch (Exception e)
         {
-            noGit = GitSafe.IsMissing(e);
+            g.NoGit = GitSafe.IsMissing(e);
         }
+        return g;
+    }
+
+    // One folder at a time: with many slow projects the passes would pile up. fresh = the user pressed refresh: look for the
+    // projects again.
+    async Task GitStatus(int rid, string cwd, bool fresh)
+    {
+        await gitPass.WaitAsync();
+        try
+        {
+            GitStatusNow(rid, cwd, fresh);
+        }
+        finally
+        {
+            gitPass.Release();
+        }
+    }
+
+    void GitStatusNow(int rid, string cwd, bool fresh)
+    {
+        var end = DateTime.UtcNow + GitPassTime;
+        var main = GitStateOf(cwd);
+        if (fresh || projects.list == null || projects.cwd != cwd || DateTime.UtcNow - projects.at > ProjectsLife)
+        {
+            var found = GitProjects.Under(cwd, out bool m);
+            projects = (cwd, DateTime.UtcNow, found, m);
+        }
+        var (_, _, list, more) = projects;
+        var states = new GitState[list.Count];
+        Parallel.For(
+            0,
+            list.Count,
+            new ParallelOptions { MaxDegreeOfParallelism = GitAtOnce },
+            i => states[i] = DateTime.UtcNow < end ? GitStateOf(list[i].repo.Top) : new GitState { Top = list[i].repo.Top, Why = "late" }
+        );
         PostLater(
             new
             {
                 t = "git",
                 rid,
-                ok,
-                branch,
-                items,
-                noGit,
-                why,
-                top,
-                ask,
+                cwd,
+                ok = main.Ok,
+                branch = main.Branch,
+                items = main.Items,
+                noGit = main.NoGit || states.Any(x => x.NoGit),
+                why = main.Why,
+                top = main.Top,
+                ask = main.Ask,
+                // a project that was moved since the search is in another repository now, or in none
+                repos = states
+                    .Select((g, i) => (g, list[i].name, list[i].repo.Top))
+                    .Where(x => x.g.Top == x.Top)
+                    .Select(x => new
+                    {
+                        x.name,
+                        top = x.Top,
+                        ok = x.g.Ok,
+                        branch = x.g.Branch,
+                        items = x.g.Items.Take(MaxNestedItems),
+                        count = x.g.Items.Count,
+                        why = x.g.Why,
+                        ask = x.g.Ask,
+                    }),
+                more,
             }
         );
     }

@@ -8,6 +8,18 @@ function openFile(path, line) {
   if (!V.tabs.includes(path)) V.tabs.push(path);
   selectFile(path, line);
 }
+// the next picture takes the place of this one in its tab; a tab it already has is used instead
+window.showInTab = (from, to) => {
+  if (V.path !== from || from === to) return;
+  const there = V.tabs.includes(to);
+  V.tabs = V.tabs.filter(p => !there || p !== from).map(p => (p === from ? to : p));
+  if (V.row) V.row = V.row.filter(p => !there || p !== from).map(p => (p === from ? to : p));
+  V.path = to;
+  V.line = 0;
+  V.rid = EX.rid++;
+  drawVTabs();
+  J({ t: "read", rid: V.rid, path: to, edit: 0 }); // the old picture stays until this one is there
+};
 function drawVTabs() {
   const bar = $("#vtabs");
   if (tabDrag) return void (tabDrag.late = true); // a click or a drag would lose its tab: drawn when the button is up
@@ -294,6 +306,7 @@ $("#vtabs").addEventListener(
 // keepMedia: the program has just prepared a video or PDF for the file that is about to be shown
 function leaveView(keepMedia) {
   if (window.Edit) Edit.unmount();
+  if (window.Gallery && !keepMedia) Gallery.close();
   if (V.media && !keepMedia) {
     V.media = false;
     J({ t: "unmedia" });
@@ -348,7 +361,23 @@ function selectFile(path, line) {
   J({ t: "read", rid: V.rid, path, edit: editing(path) ? 1 : 0 });
   requestAnimationFrame(fitAll);
 }
+const VIEW_MIN = 280,
+  TERM_MIN = 300; // what a dragged viewer leaves of the terminal
+const viewEnd = () => $("#view").getBoundingClientRect().right;
+const viewWidth = px =>
+  Math.round(Math.max(VIEW_MIN, Math.min(px, viewEnd() - termsEl.getBoundingClientRect().left - TERM_MIN)));
+// the room changed: a chosen width is cut to it, and comes back when there is room again
+window.refitView = () => {
+  if (!NARROW() && $("#view").classList.contains("on") && panelSize.get("vw")) fitView();
+};
 function fitView() {
+  // a width the user chose stays, whatever is opened
+  const own = panelSize.get("vw");
+  if (own) {
+    document.documentElement.style.setProperty("--vw", viewWidth(own) + "px");
+    requestAnimationFrame(fitAll);
+    return;
+  }
   // the terminal keeps at least 480 px: the viewer gets narrower first, then the sessions panel goes away
   const wd = q => $(q).getBoundingClientRect().width,
     pw = () => (showSide ? wd("#side") : 0) + (showExp ? wd("#exp") : 0); // measured, because they can be dragged
@@ -493,6 +522,13 @@ const vwLib = () =>
     vwReady = null;
     throw e;
   }));
+let galReady = null;
+const galLib = () =>
+  galReady ||
+  (galReady = loadScript("gallery.js").catch(e => {
+    galReady = null;
+    throw e;
+  }));
 const NEEDS_VIEWS = /\.(csv|tsv|tab|json)$/i;
 // a "%" that belongs to the name ("100%.md") is no code
 const decodeLink = s => {
@@ -515,6 +551,7 @@ async function showFile(o) {
     b.appendChild(n);
   };
   applyHeader(o);
+  if (window.Gallery && o.kind !== "img") Gallery.close();
   V.media = !!o.url;
   // opening it would connect to the machine, so only on a click
   if (o.kind === "err" && o.code === "ask") return Machines.askCard(b, o);
@@ -560,11 +597,12 @@ async function showFile(o) {
       "File is large (" + (o.size / 1048576).toFixed(1) + " MB). Use the buttons above to open it with another app.",
     );
   if (o.kind === "img") {
-    const i = document.createElement("img");
-    i.className = "pic";
-    i.src = o.text;
-    i.alt = leaf(o.path);
-    b.appendChild(i);
+    try {
+      await galLib();
+    } catch (e) {
+      return note("Cannot show this picture: " + e);
+    }
+    if (my === showTok) Gallery.show(b, o);
     return;
   }
   if (o.kind !== "text" || (!o.raw && !o.part && NEEDS_VIEWS.test(o.path))) {
@@ -837,23 +875,30 @@ function fileMenu(e, path, extra) {
 window.fileMenu = fileMenu;
 (() => {
   const g = $("#vgrip");
-  let drag = false;
+  let drag = false,
+    width = 0;
   g.addEventListener("mousedown", e => {
     drag = true;
+    width = 0;
     e.preventDefault();
     document.body.style.userSelect = "none";
   });
   addEventListener("mousemove", e => {
     if (!drag) return;
-    const w = Math.max(280, Math.min(innerWidth - 420, innerWidth - e.clientX));
-    document.documentElement.style.setProperty("--vw", w + "px");
+    width = viewWidth(viewEnd() - e.clientX);
+    document.documentElement.style.setProperty("--vw", width + "px");
   });
   addEventListener("mouseup", () => {
     if (drag) {
       drag = false;
       document.body.style.userSelect = "";
+      if (width) panelSize.set("vw", width);
       fitAll();
     }
+  });
+  g.addEventListener("dblclick", () => {
+    panelSize.set("vw", 0);
+    fitView();
   });
 })();
 

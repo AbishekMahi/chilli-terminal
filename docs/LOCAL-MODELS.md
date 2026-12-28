@@ -2,14 +2,31 @@
 
 A local model runs on your own computer. Chilli can start an agent that uses one, so you do not need an account with a model company.
 
-## Start a session
+## Built-in models
+
+Chilli can run the model itself. You need no other program, only an agent (Claude Code or OpenCode).
+
+1. Choose **+ > Local model… > Models…**.
+2. Search for a model, paste a link from Hugging Face, or choose **Add a file…** for a `.gguf` file you have. An added file stays where it is. Models you already have in `~/models` or from LM Studio, Hugging Face, llama.cpp, Jan and GPT4All are in the list already. **Remove…** takes such a model off the list and never deletes it.
+3. Look at the label: **fits**, **tight** or **too big** for this computer. One version is marked as suggested.
+4. Press **Start…**, then choose a folder and an agent.
+
+The first time, Chilli downloads its engine, a fixed release of [llama.cpp](https://github.com/ggml-org/llama.cpp), and checks it.
+
+**Switch the model:** click its name in the status bar. The session and its conversation stay. The new model has to load and read the conversation again, so its first answer takes longer. One model is loaded at a time, so all sessions with a built-in model change together. A model that holds less text than the running sessions need is refused.
+
+**Memory:** after 10 minutes without work the model leaves the memory and comes back with the next message.
+
+**Limits:** only GGUF models in one file. No Codex yet, and no Macs with Intel chips. Windows needs the Visual C++ runtime of Microsoft, which most computers have.
+
+## Start a session with another model program
 
 1. Install a model program: [Ollama](https://ollama.com/download) or [LM Studio](https://lmstudio.ai/download). llama.cpp works too.
 2. Get a model that can **use tools**. Ollama has [a list](https://ollama.com/search?c=tools).
 3. Install an agent: OpenCode, Codex or Claude Code. The start page shows how.
 4. In Chilli choose **+ > Local model…**, then a folder, a model and an agent, and press **Start**.
 
-Chilli installs and downloads nothing by itself.
+Chilli installs no other model program and downloads nothing without your click.
 
 ## Which agent
 
@@ -33,7 +50,8 @@ The first answer can take a minute or more. A model that needs most of your memo
 
 ## Privacy and safety
 
-- Chilli talks only to model programs on this computer (`127.0.0.1`).
+- Chilli talks only to model programs on this computer (`127.0.0.1`). It asks huggingface.co only when you search for or download a model.
+- The built-in engine answers only requests with its key. Every session with a built-in model knows this key and could load or unload the model with it.
 - The settings are for that one session. Your own agent settings and logins are not changed, and a saved login is not sent to the model program.
 - A session that was started with a local model stays local. If the model program does not answer after a restart, Chilli starts nothing and tells you.
 - Chilli never starts a local model together with the option that skips permission questions.

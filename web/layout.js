@@ -1,9 +1,31 @@
 // The frame of the window: panels and their edges, title bar, buttons of the status bar.
 "use strict";
+// Each session keeps the width of its file explorer ("ew") and of its viewer with files, pictures and Activity ("vw").
+// 0 = by itself. The last width that was dragged is the one a new session starts with.
+const panelSize = {
+  get(key) {
+    const own = active && (store.get("sizes", {})[active.id] || {})[key];
+    return own === undefined || own === null ? store.get(key, 0) : own;
+  },
+  set(key, px) {
+    const old = store.get("sizes", {}),
+      all = {};
+    // the other open sessions keep what they have now; those that are gone are forgotten
+    for (const t of tabs) all[t.id] = { [key]: store.get(key, 0), ...old[t.id] };
+    if (active) all[active.id] = { ...all[active.id], [key]: px };
+    store.set("sizes", all);
+    store.set(key, px);
+  },
+  explorer() {
+    const px = panelSize.get("ew") || (CFG.ui && CFG.ui.explorerWidth) || 250;
+    document.documentElement.style.setProperty("--ew", px + "px");
+  },
+};
+window.panelSize = panelSize;
 function applyLayout() {
   const ui = CFG.ui || {};
   document.documentElement.style.setProperty("--sw", (store.get("sw", 0) || ui.sidebarWidth || 250) + "px");
-  document.documentElement.style.setProperty("--ew", (store.get("ew", 0) || ui.explorerWidth || 250) + "px");
+  panelSize.explorer();
   setTips();
   if (showSide === null) showSide = NARROW() ? false : ui.sidebar !== false;
   if (showExp === null) showExp = NARROW() ? false : ui.explorer !== false;
@@ -23,6 +45,7 @@ function applyLayout() {
     } catch (e) {
       // at the start the explorer is not ready yet
     }
+  if (window.refitView) refitView();
   requestAnimationFrame(fitAll);
 }
 function toggleSide() {
@@ -66,6 +89,8 @@ function setTips() {
   T("#eX", "Close the file explorer", K.toggleExplorer);
   T("#vX", "Close all tabs (closes the viewer)");
 }
+// the list of sessions is one for all of them
+const saveWidth = (key, px) => (key === "ew" ? panelSize.set(key, px) : store.set(key, px));
 // drag the edge of a panel to change its width, double-click for the default
 $$(".grip").forEach(g => {
   g.addEventListener("mousedown", e => {
@@ -81,7 +106,7 @@ $$(".grip").forEach(g => {
       document.documentElement.style.setProperty("--" + key, width + "px");
     };
     const up = () => {
-      if (width) store.set(key, Math.round(width));
+      if (width) saveWidth(key, Math.round(width));
       removeEventListener("mousemove", mv);
       removeEventListener("mouseup", up);
       g.classList.remove("on");
@@ -92,7 +117,7 @@ $$(".grip").forEach(g => {
     addEventListener("mouseup", up);
   });
   g.addEventListener("dblclick", () => {
-    store.set(g.dataset.w, 0);
+    saveWidth(g.dataset.w, 0);
     applyLayout();
   });
 });

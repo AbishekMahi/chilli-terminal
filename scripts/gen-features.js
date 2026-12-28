@@ -96,6 +96,7 @@ What you can do yourself (only what the user asks for)
 - Web page of this PC, beside your session: chilli-cli preview open URL, then text, screenshot --width phone, console, click. Use it to check
   what you build before you say it works. Exact words: chilli-cli preview help.
 - Other sessions: chilli-cli ui manage-status, type, wait, read.
+- A launcher or watcher for the user: chilli-cli ui suggest-launcher, suggest-watcher. The window shows it and the user decides.
 - Settings: chilli-cli ui settings, chilli-cli ui set KEY VALUE. Buttons and menus: chilli-cli ui actions, chilli-cli ui action NAME.
 - Exact words and options: chilli-cli ui help.
 

@@ -26,9 +26,29 @@
   /* ---------- which agent runs in a session ---------- */
   const asked = new Map();
   let rid = 0;
+  // A program starts or ends right after these moments, so the icon need not wait for the next regular look
+  let looks = [];
+  const lookSoon = waits => {
+    looks.forEach(clearTimeout);
+    looks = waits.map(ms => setTimeout(() => J({ t: "kinds", names: agentNames() }), ms));
+  };
+  // the shell shows its prompt again: the agent that ran there has ended
+  let promptAsked = -1e9;
+  const promptBack = t => {
+    if (t.replay || t._replaying || !(t.agentExe || (t.kind === "claude" && t.claudeSeen))) return;
+    t.promptAt = performance.now();
+    if (t.promptAt - promptAsked < 1000) return; // a program can print this in a loop
+    promptAsked = t.promptAt;
+    lookSoon([100, 450]);
+  };
+  // Enter in a shell without an agent: it may start one
+  window.agentEnter = t => {
+    if (!t.machine && t.kind !== "claude" && !t.agentExe) lookSoon([300, 1200]);
+  };
   window.agentKinds = o => {
     const A = o.agents || {};
     for (const t of tabs) {
+      if ((o.ids || []).includes(t.id)) t.promptAt = 0;
       const exe = A[t.id] || "",
         changed = exe !== (t.agentExe || "");
       t.agentExe = exe;
@@ -40,6 +60,21 @@
       asked.get(o.rid)();
       asked.delete(o.rid);
     }
+  };
+  // Claude has ended and the shell is back: icon, state and status bar follow (app.js onKinds)
+  window.claudeGone = t => {
+    const now = performance.now();
+    const gap = t.promptAt && now - t.promptAt < 3000 ? 200 : 3000;
+    if (now - (t.claudeMissedAt || -1e9) < gap) return false; // two answers at the same moment count once
+    t.claudeMissedAt = now;
+    t.claudeMissed = (t.claudeMissed || 0) + 1;
+    return S.claudeLeft({
+      missed: t.claudeMissed,
+      seen: t.claudeSeen,
+      back: !!t.promptAt,
+      fresh: Date.now() - (t.glyphAt || 0) < 20000,
+      rows: t.claudeMissed >= 2 ? rows(t) : [],
+    });
   };
   const listNow = () =>
     new Promise(res => {
@@ -249,6 +284,7 @@
     });
     // at the shell prompt again
     const back = () => {
+      promptBack(t);
       if (t.ps.size) S.atPrompt(t.ps);
       t._tm = "";
       t.note = null;

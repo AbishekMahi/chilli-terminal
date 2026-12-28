@@ -28,6 +28,11 @@ static partial class UiCli
             case "state":
                 State(o, d);
                 break;
+            case "suggest-launcher":
+            case "suggest-watcher":
+                o.Append("Shown to the user, waiting for their decision.\n")
+                    .Append("Nothing is added or started unless they confirm it in the window; do not send it again.");
+                break;
             case "split":
                 o.Append(N(d, "newSession"));
                 break;
@@ -45,9 +50,14 @@ static partial class UiCli
                             : N(s, "min") != "-" ? "  [" + N(s, "min") + " to " + N(s, "max") + "]"
                             : ""
                         )
+                        .Append("  by hand: " + Clean(S(s, "where") ?? "", 120))
                         .Append('\n');
                 }
-                o.Append("Only the user changes: agent access, phone link, other machines, ask before closing, ask before pasting");
+                o.Append(
+                    "\nOnly the user changes these. Tell them the steps, or open the page (not for the phone): chilli-cli ui action settings KEY\n"
+                );
+                foreach (var x in Arr(d, "ownerOnly"))
+                    o.Append(Clean(S(x, "key") ?? "", 60).PadRight(26)).Append(Clean(S(x, "where") ?? "", 120)).Append('\n');
                 break;
             case "actions":
                 foreach (var x in Arr(d, "actions"))
@@ -301,6 +311,16 @@ static partial class UiCli
                 if (S(e, "url") is string url)
                     o.Append("  ").Append(Clean(url, 260));
                 o.Append('\n');
+                foreach (var g in Arr(e, "projects"))
+                    o.Append(Ind(2))
+                        .Append("git  ")
+                        .Append(Clean(S(g, "folder") ?? "?", 260))
+                        .Append(
+                            B(g, "allowed")
+                                ? "  " + Clean(S(g, "branch") ?? "-", 200) + "  changes: " + N(g, "changes")
+                                : "  not allowed yet"
+                        )
+                        .Append('\n');
                 int i = 0;
                 string act = N(e, "active");
                 foreach (var vt in Arr(e, "tabs"))

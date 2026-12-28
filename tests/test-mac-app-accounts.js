@@ -62,13 +62,28 @@ int main(int argc, char **argv) {
 `;
 fs.writeFileSync(path.join(bin, "fake-claude.js"), fakeClaude);
 fs.writeFileSync(path.join(bin, "codex.c"), fakeCodex);
+// Chilli knows Claude by the name of its program, so the script runs below one that is called claude
+fs.writeFileSync(
+  path.join(bin, "claude.c"),
+  `#include <unistd.h>
+#include <sys/wait.h>
+int main(int argc, char **argv) {
+  char *a[64] = {${J(process.execPath)}, ${J(path.join(bin, "fake-claude.js"))}};
+  for (int i = 1; i < argc && i < 60; i++) a[i + 1] = argv[i];
+  int p = fork();
+  if (!p) { execv(a[0], a); _exit(1); }
+  waitpid(p, 0, 0);
+  return 0;
+}`,
+);
+cp.execFileSync("/usr/bin/cc", ["-o", path.join(bin, "claude"), path.join(bin, "claude.c")], { windowsHide: true });
 cp.execFileSync("/usr/bin/cc", ["-o", path.join(bin, "codex"), path.join(bin, "codex.c")], { windowsHide: true });
 fs.writeFileSync(
   path.join(t.roaming, "config.json"),
   J({
     startPage: false,
     help: { tourDone: true },
-    claude: { command: `'${process.execPath}' '${path.join(bin, "fake-claude.js")}'`, args: "" },
+    claude: { command: `'${path.join(bin, "claude")}'`, args: "" },
   }),
 );
 
@@ -115,6 +130,14 @@ async function main() {
       await t.waitFor(() => entry(work).account === claudeWork && entry(work).sid === sid, 30000),
       entry(work),
     );
+    const icon = `sessIcon(byId[${other}])`;
+    ok("a Claude session has Claude's icon", (await ev(icon)) === "claude");
+    await until(`byId[${other}].claudeSeen===true`, 15000);
+    await put(other, "\x03");
+    ok("Claude has ended: it is a shell now", await until(icon + '==="term"', 25000), await ev(icon));
+    ok("and the list says Shell", await until(`ListView.state(byId[${other}])[1]==="Shell"`, 5000));
+    await put(other, "claude --session-id " + OWN_ID + "\r");
+    ok("Claude runs again: its icon is back", await until(icon + '==="claude"', 15000), await ev(icon));
     gone = await launch({ name: "Old", folder: cwd, kind: "claude", cmd: "", account: claudeGone });
     ok("a second account beside it", await sees(gone, "FAKECLAUDE account=claude-gone new "));
     await t.waitFor(() => entry(gone).sid, 30000);
@@ -158,6 +181,27 @@ async function main() {
     await ev(`(closeTab(byId[${id}]),true)`);
     fs.writeFileSync(config, text);
     await until("CFG.shell!=='/bin/tcsh'");
+  });
+
+  await step("another account from the + menu", async () => {
+    await ev("(plusMenu($('#bNew')),true)");
+    await click("[...document.querySelectorAll('#menu>div')].find(x=>x.textContent==='Claude with another account…')");
+    await until("$('#pal').classList.contains('on')");
+    await t.type("Side Job");
+    await t.key("enter");
+    ok("a name is enough: Claude opens with it", await until("active&&active.name==='Claude side-job'", 10000));
+    const id = await ev("active.id"),
+      made = path.join(t.home, ".claude-side-job");
+    ok("with an account of its own", await sees(id, "FAKECLAUDE account=.claude-side-job new "), await t.screen(id));
+    ok("only the user can read its folder", (fs.statSync(made).mode & 0o777) === 0o700);
+    ok(
+      "the folder of the usual account is no other account",
+      (await ev("launcherProblem({kind:'claude',account:'~/.claude'})")).includes("usual account"),
+    );
+    ok("nothing dims the window", !(await ev("$('#veil').classList.contains('on')")));
+    await ev("(plusMenu($('#bNew')),true)");
+    ok("it stays in the + menu", await ev("$('#menu').textContent.includes('Claude side-job')"));
+    await ev(`(document.querySelector('#menu').classList.remove('on'),closeTab(byId[${id}]),true)`);
   });
 
   await step("codex", async () => {

@@ -146,7 +146,15 @@ static class Tests
         G("PhonePairingTests", () => PhonePairingTests.Run(T));
         G("PhoneLinkTests", () => PhoneLinkTests.Run(T));
         G("LocalModelTests", () => LocalModelTests.Run(T));
+        G("EngineTests", () => EngineTests.Run(T));
+        G("GgufTests", () => GgufTests.Run(T));
+        G("ModelFitTests", () => ModelFitTests.Run(T));
+        G("ModelHubTests", () => ModelHubTests.Run(T));
+        G("ModelDownloadTests", () => ModelDownloadTests.Run(T));
+        G("ModelLibraryTests", () => ModelLibraryTests.Run(T));
+        G("ModelFinderTests", () => ModelFinderTests.Run(T));
         G("PhoneServerTests", () => PhoneServerTests.Run(T));
+        G("PhoneShellTests", () => PhoneShellTests.Run(T));
         G("PreviewTests", () => PreviewTests.Run(dir, T));
         G("CookieTests", () => CookieTests.Run(dir, T));
         G("FirstMessageTests", () => FirstMessageTests.Run(T));
@@ -164,6 +172,8 @@ static class Tests
         G("KeyAndLogTests", () => KeyAndLogTests.Run(T));
         G("UiAgentTests", () => UiAgentTests.Run(T));
         G("UiDriveTests", () => UiDriveTests.Run(T));
+        G("GitProjectsTests", () => GitProjectsTests.Run(T));
+        G("UiSuggestTests", () => UiSuggestTests.Run(T));
         G("WatcherTests", () => WatcherTests.Run(T));
         G("WatcherRunTests", () => WatcherRunTests.Run(T));
         G("WatchPolicyTests", () => WatchPolicyTests.Run(T));

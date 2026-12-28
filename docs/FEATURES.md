@@ -1,16 +1,16 @@
 # Chilli Terminal features
 
-Every feature of Chilli 1.7.0 (Chilli Terminal): what it is, how to use it, its shortcut and its setting.
+Every feature of Chilli 1.8.0 (Chilli Terminal): what it is, how to use it, its shortcut and its setting.
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
-134 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
+137 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
 
 ## Contents
 
-- [Sessions](#sessions) (27)
+- [Sessions](#sessions) (29)
 - [Claude](#claude) (13)
-- [Files & editor](#files--editor) (24)
+- [Files & editor](#files--editor) (25)
 - [Splits](#splits) (8)
 - [Tab strip & layout](#tab-strip--layout) (7)
 - [Search & palette](#search--palette) (4)
@@ -39,33 +39,42 @@ How to use:
 **Palette:** *Quit and end all sessions*  
 **Help link:** `help:persistent-sessions`
 
-### Start page
+### Home
 
-Choose a folder, then start Claude Code, Codex, OpenCode, any other command or a plain shell in it. It opens by itself when Chilli starts with no session.
+See your open sessions, those that need you first, and start a new one in a folder. It opens by itself when Chilli starts with no session.
 
 How to use:
 
-1. Choose a folder, then click what you want to start. Agents found on this PC say "Ready".
-2. Recent folders start again with one click, with the agent you used there.
-3. The box at the bottom of the page turns it off ("startPage": false in config.json): Chilli then starts with a plain shell.
+1. Click the Chilli logo at the top left to open Home; click it again or press Esc to go back.
+2. Click a session to go to it.
+3. Choose a folder, then click what you want to start. Agents found on this PC say "Ready".
+4. Recent folders start again with one click, with the agent you used there.
+5. The box at the bottom of the page turns it off ("startPage": false in config.json): Chilli then starts with a plain shell.
 
-**Where:** + > Choose folder and agent…; palette "Start page"  
+**Where:** Chilli logo; + > Choose folder and agent…; palette "Home"  
 **Setting:** `startPage`  
-**Palette:** *Start page*  
+**Palette:** *Home*  
 **Help link:** `help:start-page`
 
 ### Local models
 
-Start an agent with a model that runs on this computer, from Ollama, LM Studio or llama.cpp.
+Start an agent with a model that runs on this computer: a built-in one that Chilli runs for you, or one from Ollama, LM Studio or llama.cpp.
 
 How to use:
 
-1. + > Local model…, choose a folder, a model and an agent, then Start.
-2. The model must be able to use tools and hold at least 25k tokens of text, better 64k.
-3. If the model program does not answer after a restart, nothing is started and nothing goes to a cloud model.
+1. + > Local model… > Models…: search Hugging Face, paste a link, or add a .gguf file you have. Chilli says before the download whether a model fits this computer.
+2. Find a model shows the size of the best file for this computer and if it runs well here, is a tight fit, or is too big.
+3. Models you already have are listed by themselves: from the folder models in your home folder, LM Studio, Hugging Face, llama.cpp, Jan and GPT4All. They stay where they are. Models of Ollama are listed while Ollama runs.
+4. The engine for built-in models (llama.cpp) is downloaded once, on first use.
+5. Switch the model: click its name in the status bar. The session and its conversation stay; the new model reads the conversation again, so the first answer takes longer.
+6. One built-in model is loaded at a time, so a switch changes all sessions that use one. After 10 minutes without work it gives its memory back.
+7. Built-in models work with Claude Code and OpenCode. A Mac needs an Apple chip for them.
+8. + > Local model…, choose a folder, a model and an agent, then Start.
+9. The model must be able to use tools and hold at least 25k tokens of text, better 64k.
+10. If the model program does not answer after a restart, nothing is started and nothing goes to a cloud model.
 
-**Where:** + > Local model…; palette "New session with a local model"  
-**Palette:** *New session with a local model*  
+**Where:** + > Local model…; palette "New session with a local model" and "Models: download, add or remove"  
+**Palette:** *New session with a local model*, *Models: download, add or remove*  
 **Help link:** `help:local-model`
 
 ### When an agent is not installed
@@ -227,8 +236,9 @@ A dot on each session: yellow pulsing = working, green = finished, red pulsing =
 
 How to use:
 
-1. Look at the dot next to each session name, pane header or group header.
-2. "Finished" means no output for a few seconds after a burst of work (Settings > Notifications).
+1. The icon shows the program that runs now: when Claude ends, the session shows as a shell a few seconds later, and as Claude again when you start it.
+2. Look at the dot next to each session name, pane header or group header.
+3. "Finished" means no output for a few seconds after a burst of work (Settings > Notifications).
 
 **Where:** Sessions panel, tab strip, pane headers  
 **Setting:** `notifyOnIdle`, `idleSeconds`  
@@ -277,10 +287,11 @@ Your own one-click starters: a Claude session, a shell or a command, in a folder
 How to use:
 
 1. Settings > Launchers > + Add launcher. Fill in Name, Type, Folder and the optional fields.
-2. "Run now" tests it; your launchers appear in the + menu.
-3. Older "projects" in config.json become launchers once, automatically.
-4. A tool can add one for you: "launchers": [{"name": "App", "folder": "C:\\code\\app", "kind": "claude"}] in config.json; each is added once.
-5. Claude options are limited to an allow-list (see "Launcher Claude options allow-list"); --add-dir and --dangerously-skip-permissions work only here, in your own launchers.
+2. Each launcher is one row in Settings: click it to open or close it.
+3. "Run now" tests it; your launchers appear in the + menu.
+4. Older "projects" in config.json become launchers once, automatically.
+5. A tool can add one for you: "launchers": [{"name": "App", "folder": "C:\\code\\app", "kind": "claude"}] in config.json; each is added once.
+6. Claude options are limited to an allow-list (see "Launcher Claude options allow-list"); --add-dir and --dangerously-skip-permissions work only here, in your own launchers.
 
 **Where:** + menu; Settings > Launchers  
 **Setting:** `projects`, `launchers`  
@@ -293,13 +304,17 @@ A launcher can keep an agent's sign-in, settings and conversations in a folder o
 
 How to use:
 
-1. Make an empty folder, for example "~/.claude-work".
-2. Settings > Launchers: put it in Account folder of a Claude launcher, or of a command launcher that starts claude or codex.
-3. Start the launcher and sign in there once with the agent itself. Chilli never reads or copies sign-in files.
-4. The session shows the folder on its card and in the status bar, and comes back with the same account. When the folder is gone the session is not started; another account is never used instead.
-5. A saved workspace keeps only the folder of such a session, not its conversation.
+1. Click + and choose "Claude with another account…". Type a name such as "work" and press Enter. For Codex: Settings > Launchers > Use another account.
+2. A session opens. Sign in there once with the agent itself. Chilli never reads or copies sign-in files.
+3. The account is now a launcher in the + menu. Its folder is in your home folder, for example "~/.claude-work".
+4. It starts with its own settings, plugins, MCP servers and conversations. Nothing is copied from your usual account.
+5. Your usual account stays signed in: each account keeps its own sign-in. Only a key you set yourself for every shell, such as ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN, is used by all of them.
+6. To use a folder you already have, choose it as Account folder of a launcher.
+7. The session shows the folder on its card and in the status bar, and comes back with the same account. When the folder is gone the session is not started; another account is never used instead.
+8. A saved workspace keeps only the folder of such a session, not its conversation.
 
-**Where:** Settings > Launchers  
+**Where:** + menu; Settings > Launchers  
+**Palette:** *Claude with another account…*  
 **Help link:** `help:account-folder`
 
 ### Codex conversations come back
@@ -345,7 +360,7 @@ How to use:
 
 ### Captured images
 
-When a session prints the path of an image (a screenshot Claude took), a small preview appears next to that line and in a strip at the top right.
+When a session prints the path of an image (a screenshot Claude took), a small preview appears in a strip at the top right. In a shell it is also beside the line that names the image.
 
 How to use:
 
@@ -381,15 +396,40 @@ How to use:
 2. On the phone a Claude session opens as a chat; Terminal shows its screen. The ... button copies the link of the session, its ID, the command to continue it and all links in it. Every session has its own address.
 3. Open on phone… in the menu of a session shows a code that opens exactly this session.
 4. With answers allowed: write or speak a message and add up to 5 photos or files (15 MB each). They are kept in a private folder on the computer for 7 days. Speech is turned into text by the phone's browser, not by Chilli.
-5. Lock now on the phone, or Lock all phones in Chilli, asks for the password again. So do 5 minutes away. Five wrong tries remove the phone.
-6. Ways to connect: a free Cloudflare address (no account, new after Chilli closes), Tailscale for your own devices only, Tailscale with a public address, or your own address through a Cloudflare tunnel or server. With all but the first, the address and your phones stay. Chilli shows what is missing and installs nothing by itself. How: docs/REMOTE.md.
-7. A new phone can look, not answer. Allow answers… gives it Yes and No as buttons and short messages to a waiting Claude, until phone access stops. Other choices, like "don't ask again", stay on the PC.
-8. Alerts and sound on the phone work only while the page is open. Nothing arrives when it is closed.
-9. While it is on, the status bar shows "Phone access on" with Stop. It also switches itself off after the time you set. Risks: docs/REMOTE-SECURITY.txt.
+5. Scroll to the top or press Show earlier messages to read the whole conversation; Show all opens a long text. Pictures show in the chat on a phone that may answer.
+6. Lock now on the phone, or Lock all phones in Chilli, asks for the password again. So do 5 minutes away. Five wrong tries remove the phone.
+7. Ways to connect: a free Cloudflare address (no account, new after Chilli closes), Tailscale for your own devices only, Tailscale with a public address, or your own address through a Cloudflare tunnel or server. With all but the first, the address and your phones stay. Chilli shows what is missing and installs nothing by itself. How: docs/REMOTE.md.
+8. A new phone can look, not answer. Allow answers… gives it Yes and No as buttons and short messages to a waiting Claude, until phone access stops. Other choices, like "don't ask again", stay on the PC.
+9. Alerts and sound on the phone work only while the page is open. Nothing arrives when it is closed.
+10. While it is on, the status bar shows "Phone access on" with Stop. It also switches itself off after the time you set. Risks: docs/REMOTE-SECURITY.txt.
 
 **Where:** Settings > Phone  
 **Palette:** *Phone access…*, *Phone access: stop now*  
 **Help link:** `help:phone-remote`
+
+### Shells on the phone
+
+Type commands into your plain shells from a paired phone. Off by default.
+
+How to use:
+
+1. Settings > Phone > Type commands in shells: Turn on…, and confirm. Anyone with a paired phone and its password can then run any command on this computer.
+2. On the phone: a command box, extra keys and recent commands. Several lines ask first.
+3. Turn off works at once. It is off again after phone access stops.
+
+**Where:** Settings > Phone  
+**Help link:** `help:phone-shell`
+
+### Stay awake for the phone
+
+Keeps the computer awake while phone access is on, so that the phone can reach it. Off by default, and only on mains power.
+
+How to use:
+
+1. Settings > Phone > Keep awake while phone access is on.
+
+**Where:** Settings > Phone  
+**Help link:** `help:phone-awake`
 
 ### chilli-cli (script your sessions) *(config / command line only)*
 
@@ -662,7 +702,8 @@ How to use:
 2. Click a commit to see its message and files; click a file to see its changed lines.
 3. Click a changed file in the Changes tab to compare it with the last commit.
 4. Right-click a file and choose File history (git) or Who changed each line (git).
-5. Pick a branch or type in "Find a commit" at the top.
+5. With several projects in the folder, choose the project at the top left.
+6. Pick a branch or type in "Find a commit" at the top.
 
 **Where:** File explorer > Changes > History; right-click a file  
 **Palette:** *Git history*, *Git: history of this file*, *Git: who changed each line*  
@@ -676,8 +717,10 @@ How to use:
 
 1. Open the file explorer and click the git icon (Changes).
 2. The first time in a repository Chilli asks: "Show changes in this folder?". Git runs there only after you press the button.
-3. The Files tab then shows a letter behind changed files (M changed, A added, U new) and a dot on their folders.
-4. Settings > Git folders lists the folders you allowed; Remove makes Chilli ask again.
+3. A folder with several projects inside: each one has its own section with branch and changes, also when the folder itself has no git. Chilli looks two folders deep, for up to 30 projects.
+4. For several projects there is one question. Take the tick away from a project you do not trust.
+5. The Files tab then shows a letter behind changed files (M changed, A added, U new) and a dot on their folders.
+6. Settings > Git folders lists the folders you allowed; Remove makes Chilli ask again.
 
 **Where:** File explorer > Changes; Settings > Git folders  
 **Help link:** `help:changes`
@@ -719,11 +762,26 @@ How to use:
 4. Drag a tab to another place, or press Ctrl+Shift+Left or Right while the tab has the keyboard. Escape puts a dragged tab back.
 5. The header x closes all viewer tabs and the viewer; a tab's own x (or middle click) closes only that tab. Unsaved edits are asked about first.
 6. Right-click a tab: Close tab, Close other tabs, Close all tabs. Ctrl+W closes the active tab while the focus is in the viewer (in the terminal Ctrl+W stays delete-word).
-7. Drag the viewer's left edge to resize.
+7. Drag the viewer's left edge to resize. The width stays, whatever you open, and each session has its own. Double-click the edge to reset it.
 
 **Where:** Right of the terminal  
 **Shortcut:** `Ctrl+W (in the viewer)`, `Middle-click a viewer tab`  
 **Help link:** `help:viewer`
+
+### Pictures: next, zoom, full view
+
+A picture in the viewer has the other pictures of its folder beside it, zoom, and a view that fills the window.
+
+How to use:
+
+1. Arrows at the sides, or Left and Right, show the previous and the next picture of the folder in the same tab.
+2. - and + zoom; pinch, or Ctrl+wheel, zooms at the pointer. Drag a big picture to move it.
+3. Double-click the picture, or click the percentage: full size and back. 0 = fit, 1 = full size.
+4. F or the last button fills the whole window; Esc goes back.
+5. The keys work after a click on the picture.
+
+**Where:** File viewer, with a picture open  
+**Help link:** `help:gallery`
 
 ### Open with, reveal, copy path
 
@@ -1388,15 +1446,15 @@ How to use:
 
 ### Prompt styles
 
-A nicer shell prompt with nothing to set up: Clean (folder and branch), Arrows (coloured segments with the last result) or Two lines (also the Node version and the time).
+A nicer shell prompt with nothing to set up: Clean (folder and branch), Arrows (coloured segments with the last result), Two lines (also the Node version and the time) or Blocks (the same in coloured blocks from both ends of the line).
 
 How to use:
 
-1. Settings > Appearance > Prompt, or chilli-cli ui set prompt.style twolines, or "prompt": {"style": "clean"} in config.json. Off is the default.
+1. Settings > Appearance > Prompt, or chilli-cli ui set prompt.style twolines, or "prompt": {"style": "clean"} in config.json. Arrows is the default; Off brings back the plain prompt.
 2. It counts for new shells: zsh and bash on a Mac, PowerShell on Windows. fish and cmd keep their own prompt.
 3. A prompt you set up yourself (a theme, Oh My Posh, Starship, Powerlevel10k, Pure) stays as it is, and no file of yours is changed.
 4. The branch is read from the repository as text, without running git. Counts of changed files are not shown.
-5. Arrows and the branch sign use symbol characters of Nerd Fonts.
+5. Arrows, Blocks and the branch sign use symbol characters of Nerd Fonts.
 
 **Where:** Settings > Appearance  
 **Setting:** `prompt.style`  
@@ -1559,7 +1617,9 @@ How to use:
 1. Claude sessions started by Chilli know the command chilli-cli. Ask in plain words: "show me what runs in the other sessions", "put the tests in a split on the right", "make the text bigger".
 2. "Agent access" in the status bar shows what agents may do. Click it to switch single parts, or turn everything off. Off stays off, also after a restart.
 3. "agent": {"uiControl": false} in config.json keeps it off for good.
-4. Only you: the agent switches themselves, the phone link, other machines, closing a running session, the questions before closing and pasting. Limits: 30 actions a minute, 20 new sessions an hour. Every call is logged without names, paths or content (logs\ui-agent-audit.log).
+4. Ask a Claude session for a launcher or a watcher: it shows you the launcher, or opens the watcher form filled in. Nothing is added or started until you click. What a watcher may decide, its sessions, hours and never-allowed list are set by you only. At most 3 suggestions in 10 minutes; a watcher cannot make one.
+5. Settings: chilli-cli ui settings lists every one with its value and the steps to change it by hand. chilli-cli ui set KEY VALUE changes it. chilli-cli ui action settings KEY opens the page at that setting, also for those only you may change.
+6. Only you: the agent switches themselves, the phone link, other machines, closing a running session, the questions before closing and pasting. Limits: 30 actions a minute, 20 new sessions an hour. Every call is logged without names, paths or content (logs\ui-agent-audit.log).
 
 **Where:** Settings > System; status bar chip  
 **Setting:** `agent.uiControl`  
@@ -2005,6 +2065,21 @@ Fixed keys (cannot be changed):
 Pane focus, resize and zoom keys only act inside a split; elsewhere they reach your program. `F1` goes to full-screen programs (htop, mc, vim) while they run.
 
 ## What's new
+
+### 1.8.0 (2026-12-28)
+
+- Built-in local models: download a model or add a .gguf file, and start Claude Code or OpenCode with it. You see its size and if it runs well on your computer.
+- Switch the local model in a running session: click its name in the status bar.
+- Home: click the Chilli logo for your open sessions, recent folders and local models.
+- Phone: read the whole chat, open pictures, and type in shells if you turn it on.
+- Pictures like in a gallery: next, zoom and a full view. Previews stay off the input line.
+- All git projects in a folder: Changes shows each with its branch.
+- Panels keep their size, and each session has its own.
+- A nicer prompt from the start: new shells show folder, git branch and the last result as coloured arrows. Settings > Appearance > Prompt style has more, also the new Blocks and Off.
+- Another Claude account in one step: + menu, Claude with another account…
+- Launchers have a Choose… button for folders.
+- Agents can change more settings for you, and tell you the steps to do it by hand.
+- Agents can suggest a launcher or a watcher. You see it in the window, and nothing is added or started until you click.
 
 ### 1.7.0 (2026-12-28)
 

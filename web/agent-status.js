@@ -153,6 +153,12 @@
       /^(?:\([^()]*\) )?[\w.-]+@[\w.-]+ [^%]{1,200} %$/.test(x)
     ); // the last one: zsh on a Mac (me@mac folder %)
   }
+  // Has Claude ended in a session that is marked as Claude? missed = how many lists of running programs in a row had no Claude
+  // there; seen = an earlier list had it. Without the shell prompt on screen one more list has to agree, and a session where
+  // Claude was never seen stays as it is: Claude may be about to start, or runs under another name.
+  // back = the shell has reported a new prompt since Claude was last seen, whatever that prompt looks like.
+  const claudeLeft = s =>
+    (s.missed >= 2 && ((!!s.seen && !!s.back) || atShell(s.rows || []))) || (!!s.seen && s.missed >= 3 && !s.fresh);
   // rows: the rows of the screen shown now. -> { state: waiting | working | resting | null, limit, error, from }
   function look(def, s) {
     if (s.report)
@@ -266,6 +272,7 @@
     compile,
     find,
     look,
+    claudeLeft,
     notice,
     brief,
     entries,

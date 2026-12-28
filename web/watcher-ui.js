@@ -16,6 +16,8 @@
     if (x != null) e.textContent = x;
     return e;
   };
+  const CLICK_GUARD_MS = 500;
+  const KEY_GUARD_MS = 1500; // the button of a suggested form takes a key only after a pause
   let LIST = [],
     ACTIVE = false,
     AUTOW = 0;
@@ -286,10 +288,29 @@
     );
   }
   /* ---------- the brief form ---------- */
-  function startForm() {
-    B().then(WB => {
-      const b = overlay();
+  // pre = what a session suggested (web/suggest.js): texts and folders only, everything else keeps its default
+  function startForm(pre) {
+    return B().then(WB => {
+      const b = overlay(),
+        shown = performance.now();
+      let keyAt = shown;
+      if (pre)
+        b.addEventListener("keydown", e => {
+          if (e.key !== "Enter" && e.key !== " ") keyAt = performance.now();
+        });
       b.append(el("h3", "", "Start a watcher"));
+      if (pre) {
+        const n = el(
+          "div",
+          "warn",
+          "Session " +
+            pre.by +
+            (byId[pre.by] ? ', named "' + String(nameOf(pre.by)).slice(0, 40) + '",' : "") +
+            " suggested this. Check every field: nothing starts until you confirm.",
+        );
+        n.id = "wBy";
+        b.append(n);
+      }
       b.append(
         el(
           "p",
@@ -512,6 +533,18 @@
         au.onchange();
         if (!f.name.value) f.name.value = t.id;
       };
+      if (pre) {
+        // a template gives texts only: its hours are not taken
+        const t = WB.TEMPLATES[pre.template - 1];
+        if (t) {
+          ts.value = String(pre.template - 1);
+          for (const [k] of WB.FIELDS) f[k].value = t[k] || "";
+        }
+        for (const [k] of WB.FIELDS) if (pre.texts[k]) f[k].value = pre.texts[k];
+        f.name.value = pre.name;
+        tf.value = pre.tasks || "";
+        if (pre.folders.length) fo.value = pre.folders.join("\n");
+      }
       // the user's click for git in these folders is part of the form (git-trust.js); not needed to start
       const gt = el("div");
       gt.id = "wGit";
@@ -539,7 +572,9 @@
       r.append(cn, go);
       b.append(r);
       go.onclick = e => {
-        if (!e.isTrusted) return;
+        // a form that opened by itself: a click meant for something else does not count
+        if (!e.isTrusted || (pre && performance.now() - shown < CLICK_GUARD_MS)) return;
+        if (pre && e.detail === 0 && performance.now() - keyAt < KEY_GUARD_MS) return; // Shift+Tab, Enter meant for a session
         const name = f.name.value.trim(),
           folders = f.folders.value
             .split(/\r?\n/)
@@ -651,6 +686,7 @@
                 (nWork || "an automatic number of") +
                 " workers at once, and after a usage pause it goes on by itself"
               : "you get a pop-up for each answer") +
+            (pre ? ". Folders it may touch: " + folders.join("; ") : "") +
             ". You can stop it any time. Needs the switches in Settings > System (control, type, answer, read)." +
             (au.value === "trusted" ? ' "Allows almost everything" is best effort: type the name to confirm.' : "");
           if (au.value === "trusted") {
@@ -663,15 +699,28 @@
             });
             return;
           }
-          choose("Start the watcher?", text, [
-            ["Cancel", null],
-            ["Start watcher", "go", () => send(n)],
-          ]);
+          choose(
+            "Start the watcher?",
+            text,
+            [
+              ["Cancel", null],
+              ["Start watcher", "go", () => send(n)],
+            ],
+            !!pre,
+          ); // Cancel has the keyboard when a session suggested it
         });
       };
+      if (pre) showAll(b);
     });
   }
-  window.watcherStartForm = startForm;
+  // every line of a suggested text is on screen, none waits below the edge of its box
+  function showAll(box) {
+    const all = [...box.querySelectorAll("textarea")],
+      heights = all.map(t => t.scrollHeight);
+    all.forEach((t, i) => (t.style.height = heights[i] + 2 + "px"));
+  }
+  window.watcherStartForm = () => startForm();
+  window.watcherSuggestForm = pre => startForm(pre);
   window.watcherPanel = () => panel();
 
   /* ---------- escalation: the user decides ---------- */

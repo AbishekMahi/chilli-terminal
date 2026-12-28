@@ -74,19 +74,81 @@ window.GitView = (() => {
   }
 
   /* ---------- pages ---------- */
+  // The folder itself when it is in a repository, otherwise the project chosen last or the first one in it.
+  const picked = new Map();
+  let home = "";
+  function start(here) {
+    const l = gitRepos(here);
+    if (!l) {
+      if (here) J({ t: "git", rid: EX.rid++, cwd: here });
+      return here;
+    }
+    const last = l.find(r => r.top === picked.get(here));
+    return last ? last.top : !l.length || l[0].main ? here : l[0].top;
+  }
+  const low = p => (Os.mac ? p : p.toLowerCase());
+  // the project the shown folder belongs to: the innermost one
+  function shownRepo() {
+    const at = low(base);
+    return (gitRepos(home) || [])
+      .filter(r =>
+        [r.top, r.dir].some(t => at === low(t) || /^[\\/]/.test(at.startsWith(low(t)) ? at.slice(t.length) : "")),
+      )
+      .sort((x, y) => y.top.length - x.top.length)[0];
+  }
+  function picker() {
+    const l = gitRepos(home) || [],
+      now = shownRepo();
+    if (l.length < 2 || !now) return null;
+    const s = el("select", "gvrepo");
+    s.setAttribute("aria-label", "Project");
+    s.title = cleanText(now.top, 600);
+    for (const r of l) {
+      const o = el("option", "", cleanText(r.name, 200));
+      o.value = r.top;
+      o.selected = r === now;
+      s.append(o);
+    }
+    s.onchange = () => {
+      picked.set(home, s.value);
+      base = s.value;
+      page = { page: "log" };
+      back = [];
+      draw();
+      const again = root.querySelector(".gvrepo");
+      if (again) again.focus();
+    };
+    return s;
+  }
+  // the projects of a folder are known now
+  function onRepos(cwd) {
+    if (V.path !== GITP || !root || cwd !== home) return;
+    const bar = root.querySelector(".gvbar");
+    if (base === home && page.page === "log" && start(home) !== base) {
+      base = start(home);
+      draw();
+    } else if (page.page === "log" && bar && !bar.querySelector(".gvrepo")) {
+      const p = picker();
+      if (p) bar.prepend(p);
+    }
+  }
+
   function show(go) {
     const here = cwd();
     if (go) {
-      const file = go.path && /^([a-z]:[\\/]|\/)/i.test(go.path) ? dirOf(go.path) : "";
-      if (root && root.isConnected && !file && here === base) back.push(page);
+      const file = go.path && /^([a-z]:[\\/]|\/)/i.test(go.path) ? dirOf(go.path) : "",
+        want = file || go.repo || start(here);
+      if (go.repo) picked.set(here, go.repo);
+      if (root && root.isConnected && !file && want === base) back.push(page);
       else back = [];
-      base = file || here;
+      base = want;
       page = go;
-    } else if (here !== base && !(page.path && base)) {
-      base = here;
+    } else if (here !== home && !(page.path && base)) {
+      base = start(here);
       page = { page: "log" };
       back = [];
     }
+    home = here;
     draw();
   }
   function open(go) {
@@ -115,6 +177,8 @@ window.GitView = (() => {
     root.append(bar, body, askBox);
     box.append(root);
     if (back.length || page.page !== "log") bar.append(button("pill", back.length ? "Back" : "All commits", goBack));
+    const p = page.page === "log" && picker();
+    if (p) bar.append(p);
     bar.append(el("h3", "", title()));
     bar.lastChild.title = bar.lastChild.textContent;
     if (!base) {
@@ -507,5 +571,5 @@ window.GitView = (() => {
       restore();
     });
   }
-  return { show, reload, onHost };
+  return { show, reload, onRepos, onHost };
 })();

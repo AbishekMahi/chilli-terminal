@@ -606,6 +606,7 @@
     const plain = d.replace(/\x1b\[20[01]~/g, "");
     if (sub && d !== "\x03" && /^\r/.test(plain) && (t._ownerTail === "\\" || t._ownerTail === "?")) sub = false;
     t._ownerDirty = !sub;
+    if (sub) t._lineUnknown = false;
     t._dirtyAt = performance.now();
     if (sub) t._ownerTail = "";
     else if (/^\r$/.test(plain) && t._ownerTail === "?") t._ownerTail = "";
@@ -710,9 +711,13 @@
     list: k => ListView.get(k),
     listOptions: k => ListView.OPT[k].map(o => o[0]),
     setList: (k, v) => (v == null ? setPrefExt(["list", k].join("."), null) : ListView.set(k, v)),
-    width: k => store.get(k, 0) || (CFG.ui && CFG.ui[k === "sw" ? "sidebarWidth" : "explorerWidth"]) || 250,
+    width: k =>
+      (k === "ew" ? panelSize.get(k) : store.get(k, 0)) ||
+      (CFG.ui && CFG.ui[k === "sw" ? "sidebarWidth" : "explorerWidth"]) ||
+      250,
     setWidth: (k, v) => {
-      store.set(k, v || 0);
+      if (k === "ew") panelSize.set(k, v || 0);
+      else store.set(k, v || 0);
       applyLayout();
     },
     top: () => !!window.__top,
@@ -720,10 +725,20 @@
     popups: () => !!toastOn(),
     setPopups: v => store.set("toast", v == null ? true : v),
     pages: () => settingsSections.map(s => s[0]).filter(k => k !== "remote"),
-    settings: p => {
+    pageName: k => (settingsSections.find(s => s[0] === k) || [k, k])[1],
+    memWarn: () => store.get("memWarn", true),
+    setMemWarn: v => store.set("memWarn", v),
+    updates: k => ({
+      get: () => at("updates." + k) !== false,
+      set: v => setPrefExt(["updates", k].join("."), v),
+    }),
+    picture: () => (window.Wallpaper ? Wallpaper.settings() : {}),
+    setPicture: (k, v) => Wallpaper.set({ [k]: v == null ? { strength: 0.3, blur: 0 }[k] : v }),
+    dropPicture: () => Wallpaper.remove(),
+    settings: (p, row) => {
       if (p === "remote") return { error: "the phone link is the owner's" };
       if (p && !settingsSections.some(s => s[0] === p)) return { error: 'no Settings page "' + p + '"' };
-      openSettings(p || settingsSections[0][0]);
+      openSettings(p || settingsSections[0][0], row || undefined, true);
     },
     run: a => {
       run(a);
@@ -811,6 +826,15 @@
       reply(o.rid, r);
       return;
     }
+    if (o.op === "suggest-launcher" || o.op === "suggest-watcher") {
+      (window.Suggest ? Promise.resolve() : loadScript("suggest.js"))
+        .then(() => Suggest.show(o.op, o.args || {}, suggestCtx))
+        .then(
+          r => reply(o.rid, r),
+          e => reply(o.rid, { ok: false, error: "internal", message: String((e && e.message) || e).slice(0, 200) }),
+        );
+      return;
+    }
     model()
       .then(m => m.exec(o.op, o.args || {}, ctx))
       .then(
@@ -819,6 +843,12 @@
       );
   }
 
+  const suggestCtx = {
+    enabled: () => ON,
+    busy: () => busy(),
+    // a real key in the last 2 s: a dialog now would take the keys meant for a session
+    typing: () => performance.now() - lastOwnerKey < 2000,
+  };
   // a dialog, prompt or inline editor the user is using: control ops wait (window_busy); fence never does
   function busy() {
     if (document.querySelector(".b5dlg")) return "a dialog is open";
@@ -998,7 +1028,16 @@
           tabStripPosition: CFG.tabs && CFG.tabs.position,
         },
         panels: {
-          explorer: { open: !!showExp, root: EX.root },
+          explorer: {
+            open: !!showExp,
+            root: EX.root,
+            projects: ((EX.git && gitRepos(EX.root)) || []).map(r => ({
+              folder: r.dir,
+              allowed: r.ok || r.why === "big" || r.why === "failed" || r.why === "late",
+              branch: r.ok ? cleanText(r.branch, 200) : null,
+              changes: r.ok ? r.count : null,
+            })),
+          },
           viewer: { open: $("#view").classList.contains("on"), path: V.path, tabs: V.tabs.slice() },
           activity: { open: V.path === window.ACTP && $("#view").classList.contains("on") },
           preview: { open: V.tabs.includes(window.PVP) },

@@ -12,6 +12,7 @@ function items() {
   for (const t of tabs) A(tabTitle(t) + " — " + short(t.cwd), "session", () => activate(t), "Sessions");
   A("New shell", CFG.keys.newTab, () => run("newTab"));
   A("New Claude session", CFG.keys.newClaudeTab, () => run("newClaudeTab"));
+  A("Claude with another account…", "work and personal side by side", () => anotherAccount());
   for (const p of CFG.projects || []) {
     A("Claude in " + p.name, p.path, () => newTab("claude", { cwd: p.path }));
     A("Shell in " + p.name, p.path, () => newTab("shell", { cwd: p.path }));

@@ -10,6 +10,7 @@ static class InfoCard
     public sealed class Facts
     {
         public string Title, // "name@computer", only when asked for
+            Version,
             Os,
             Model,
             Processor,
@@ -46,13 +47,26 @@ static class InfoCard
     };
 
     const int LogoWidth = 16,
-        Gap = 3,
+        Gap = 4,
+        RuleWidth = 40,
         SideBySide = 60,
-        LabelWidth = 10,
-        BarWidth = 12,
+        LabelWidth = 11,
+        BarWidth = 16,
         MaxDisks = 3,
         Busy = 75,
         Full = 90;
+
+    // the colours of the pepper, and a grey that can be read on dark and on light
+    const int Leaf = 70,
+        Amber = 178,
+        Skin = 160,
+        Grey = 245;
+    const string Reset = "\x1b[0m";
+
+    static string Paint(string text, int colour, bool bold = false)
+    {
+        return "\x1b[" + (bold ? "1;" : "") + "38;5;" + colour + "m" + text + Reset;
+    }
 
     static int Colour(char pixel)
     {
@@ -170,54 +184,51 @@ static class InfoCard
         return string.Join(" ", parts);
     }
 
-    // a filled part and the rest, green, then yellow, then red
+    // a thin line, filled and rest: green as the leaf, then amber, then red as the skin
     static (string Text, int Cells) Bar(int percent, int room, bool colour)
     {
         if (room < 4)
             return ("", 0);
         int filled = (int)Math.Round(room * percent / 100.0, MidpointRounding.AwayFromZero);
-        string on = new string(colour ? '█' : '#', filled),
-            off = new string(colour ? '░' : '-', room - filled);
-        if (colour)
-            on =
-                "\x1b["
-                + (
-                    percent >= Full ? 31
-                    : percent >= Busy ? 33
-                    : 32
-                )
-                + "m"
-                + on
-                + "\x1b[0m\x1b[2m";
-        return (colour ? on + off + "\x1b[0m" : "[" + on + off + "]", colour ? room : room + 2);
+        if (!colour)
+            return ("[" + new string('#', filled) + new string('-', room - filled) + "]", room + 2);
+        int level =
+            percent >= Full ? Skin
+            : percent >= Busy ? Amber
+            : Leaf;
+        string rest = "\x1b[2;38;5;" + Grey + "m" + new string('─', room - filled) + Reset;
+        return (Paint(new string('━', filled), level) + rest, room);
     }
 
     static List<string> Info(Facts f, int width, bool colour)
     {
         var lines = new List<string>();
-        string Bold(string s) => colour ? "\x1b[1;38;5;160m" + s + "\x1b[0m" : s;
+        string Quiet(string s) => colour ? Paint(s, Grey) : s;
         void Row(string label, string value)
         {
             if (string.IsNullOrWhiteSpace(value))
                 return;
-            lines.Add(Bold(label.PadRight(LabelWidth)) + Fit(value.Trim(), width - LabelWidth));
+            lines.Add(Quiet(label.PadRight(LabelWidth)) + Fit(value.Trim(), width - LabelWidth));
         }
         void Usage(string label, long? used, long? total)
         {
             if (used == null || total == null || total <= 0)
                 return;
             int percent = SystemStats.Percent(used.Value, total.Value);
-            string numbers = SystemStats.Size(used.Value) + " / " + SystemStats.Size(total.Value) + " " + percent + "%";
+            string share = (percent + "%").PadLeft(4),
+                numbers = share + "  " + SystemStats.Size(used.Value) + " of " + SystemStats.Size(total.Value);
             var bar = Bar(percent, Math.Min(BarWidth, width - LabelWidth - Cells(numbers) - 3), colour);
             string value = bar.Cells > 0 ? bar.Text + " " : "";
-            lines.Add(Bold(label.PadRight(LabelWidth)) + value + Fit(numbers, width - LabelWidth - (bar.Cells > 0 ? bar.Cells + 1 : 0)));
+            string shown = Fit(numbers, width - LabelWidth - (bar.Cells > 0 ? bar.Cells + 1 : 0));
+            if (colour && shown.Length > share.Length)
+                shown = share + Quiet(shown.Substring(share.Length));
+            lines.Add(Quiet(label.PadRight(LabelWidth)) + value + shown);
         }
 
-        if (!string.IsNullOrWhiteSpace(f.Title))
-        {
-            lines.Add(Bold(Fit(f.Title, width)));
-            lines.Add(new string('-', Math.Min(width, Cells(Fit(f.Title, width)))));
-        }
+        string name = Fit("Chilli Terminal", width),
+            more = Fit((f.Version + "  " + f.Title).Trim(), width - Cells(name) - 2);
+        lines.Add((colour ? Paint(name, Skin, true) : name) + (more.Length > 0 ? "  " + Quiet(more) : ""));
+        lines.Add(Quiet(new string(colour ? '─' : '-', Math.Min(width, RuleWidth))));
         var now = f.Now;
         Row("System", f.Os);
         Row("Computer", f.Model);
@@ -233,13 +244,10 @@ static class InfoCard
         if (colour && width >= 24)
         {
             lines.Add("");
-            foreach (int first in new[] { 40, 100 })
-            {
-                var blocks = new StringBuilder();
-                for (int i = 0; i < 8; i++)
-                    blocks.Append("\x1b[").Append(first + i).Append("m   ");
-                lines.Add(blocks.Append("\x1b[0m").ToString());
-            }
+            var dots = new StringBuilder();
+            for (int i = 0; i < 8; i++)
+                dots.Append("\x1b[").Append(30 + i).Append("m●").Append(Reset).Append(i < 7 ? "  " : "");
+            lines.Add(dots.ToString());
         }
         return lines;
     }
@@ -259,9 +267,10 @@ static class InfoCard
             lines.AddRange(info);
             return lines;
         }
-        for (int i = 0; i < Math.Max(logo.Count, info.Count); i++)
+        int above = Math.Max(0, (info.Count - logo.Count) / 2); // the pepper stands in the middle of the facts
+        for (int i = 0; i < Math.Max(logo.Count + above, info.Count); i++)
         {
-            string left = i < logo.Count ? logo[i] : new string(' ', LogoWidth);
+            string left = i >= above && i - above < logo.Count ? logo[i - above] : new string(' ', LogoWidth);
             lines.Add((left + new string(' ', Gap) + (i < info.Count ? info[i] : "")).TrimEnd());
         }
         return lines;

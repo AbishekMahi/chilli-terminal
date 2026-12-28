@@ -67,33 +67,60 @@
 
   const route0 = window.route;
   window.route = function (o) {
+    if (o && o.t === "git" && o.cwd) keepRepos(o);
     if (o && o.t === "gitView") {
       if (window.GitView) GitView.onHost(o);
       return;
     }
     const r = route0.apply(this, arguments);
     if (o && o.t === "gitTrusted" && o.ok && window.GitView) GitView.reload();
-    if (o && o.t === "git") mark();
+    if (o && o.t === "git") {
+      mark();
+      if (window.GitView) GitView.onRepos(o.cwd);
+    }
     return r;
   };
 
+  /* The projects of a folder: [{name, top, dir, branch, items, count, ok, why, ask, main}], undefined = not asked yet.
+     dir = the same folder the way the explorer writes it, top = its real path. */
+  const known = new Map(),
+    KNOWN = 10;
+  function keepRepos(o) {
+    const l = [];
+    if (o.top)
+      l.push({
+        ...{ name: leaf(o.top), top: o.top, dir: o.top, branch: o.branch, items: o.items, count: o.items.length },
+        ...{ ok: o.ok, why: o.why, ask: o.ask, main: true },
+      });
+    for (const r of o.repos || []) l.push({ ...r, items: r.items || [], dir: joinP(o.cwd, Os.native(r.name)) });
+    known.delete(o.cwd);
+    known.set(o.cwd, l);
+    if (known.size > KNOWN) known.delete(known.keys().next().value);
+  }
+  window.gitRepos = cwd => known.get(cwd);
+
   /* Letters behind changed files in the explorer. Only where git is already allowed: this never asks. */
   let marks = new Map(),
+    branches = new Map(),
     sig = "";
   const low = p => (Os.mac ? p : p.toLowerCase());
   function mark() {
-    const g = EX.git,
-      now = g && g.ok ? JSON.stringify([g.top, g.items]) : "";
+    const l = ((EX.git && gitRepos(EX.root)) || []).filter(r => r.ok),
+      now = JSON.stringify(l.map(r => [r.dir, r.branch, r.items]));
     if (now === sig) return;
     sig = now;
     marks = new Map();
-    if (now)
-      for (const it of g.items) {
+    branches = new Map();
+    for (const r of l) {
+      const stop = r.main ? r.dir.length : EX.root.length;
+      if (!r.main) branches.set(low(r.dir), r.branch);
+      for (const it of r.items) {
         const s = it.s === "??" ? "U" : it.s[0],
-          full = joinP(g.top, Os.native(it.p)).replace(/[\\/]$/, "");
+          full = joinP(r.dir, Os.native(it.p)).replace(/[\\/]$/, "");
         marks.set(low(full), s);
-        for (let d = dirOf(full); d.length > g.top.length && !marks.has(low(d)); d = dirOf(d)) marks.set(low(d), "•");
+        for (let d = dirOf(full); d.length > stop && !marks.has(low(d)); d = dirOf(d)) marks.set(low(d), "•");
       }
+    }
     if (EX.panel === "files") exRender();
   }
   const WORDS = {
@@ -105,6 +132,13 @@
     "•": "Something in here changed",
   };
   window.gitMark = (row, full) => {
+    const br = branches.size && branches.get(low(full));
+    if (br) {
+      const b = document.createElement("span");
+      b.className = "gbr";
+      b.textContent = b.title = cleanText(br, 100);
+      row.append(b);
+    }
     const s = marks.size && marks.get(low(full));
     if (!s) return;
     const m = document.createElement("span");

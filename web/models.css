@@ -1,0 +1,493 @@
+/* Built-in local models: the Models dialog and the switch menu. Same look as the dialog of local.css. */
+#models {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  color-scheme: dark;
+}
+body.light #models,
+body.light #mdmenu {
+  color-scheme: light;
+}
+.mdbox {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(640px, 100%);
+  height: min(600px, 100%);
+  overflow: hidden;
+  background: var(--panel);
+  color: var(--fg);
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  box-shadow: 0 18px 50px var(--shade);
+  font:
+    13px/1.5 Inter,
+    sans-serif;
+}
+.mdbox header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 16px 8px 20px;
+}
+.mdbox h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.mdbox h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.mdbox p,
+#mdmenu p {
+  margin: 0;
+}
+.mdbox [hidden],
+#mdmenu [hidden] {
+  display: none;
+}
+.mdnote,
+.mdbox small,
+#mdmenu small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.mdbox small.mdbad,
+.mdbox .mdbad,
+#mdmenu .mdbad {
+  color: var(--bad);
+}
+.mdgrow {
+  flex: 1;
+  min-width: 0;
+}
+.mdname {
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.mdtabs {
+  display: flex;
+  gap: 8px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+.mdtabs button {
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.mdtabs button[aria-selected="true"] {
+  color: var(--fg);
+  font-weight: 600;
+  border-bottom-color: var(--accent);
+}
+.mdbody {
+  flex: 1;
+  overflow: auto;
+  padding: 16px 20px;
+  scrollbar-width: thin;
+}
+.mdbox footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+}
+.mdsaid {
+  flex: 1 1 200px;
+  font-size: 12.5px;
+}
+.mdbox .pill {
+  flex: none;
+  min-height: 32px;
+  padding: 4px 12px;
+  border-color: var(--line2);
+  white-space: nowrap;
+}
+.mdbox .pill.go {
+  border-color: transparent;
+}
+.mdbox .pill[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: default;
+}
+.mdbox .pill.mdquiet {
+  border-color: transparent;
+  color: var(--muted);
+}
+.mdbox .pill.mdquiet:hover {
+  color: var(--fg);
+  border-color: var(--line2);
+}
+.mdline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mdline .mdgrow {
+  flex-basis: 180px;
+}
+.mdline input {
+  flex: 1 1 180px;
+  min-width: 0;
+  height: 32px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font:
+    13px Inter,
+    sans-serif;
+}
+.mdline input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.mdsmall {
+  margin: 4px 0 12px !important;
+}
+.mdacts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.mdlist,
+.mdfiles {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mdlist {
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+}
+.mdrow + .mdrow,
+.mdfile + .mdfile {
+  border-top: 1px solid var(--line);
+}
+#mdMine .mdrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 12px;
+}
+#mdMine .mdrow > * {
+  grid-column: 1;
+}
+#mdMine .mdrow > .mdacts {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+}
+.mdrow.new {
+  background: var(--sel);
+}
+.mdrow b {
+  font-weight: 500;
+}
+.mdfacts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 12px;
+}
+.mduse,
+.mdbest,
+.mdfit {
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.mduse,
+.mdbest {
+  padding: 0 8px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  color: var(--fg);
+}
+.mdfit.good {
+  color: var(--ok);
+}
+.mdfit.tight {
+  color: var(--work);
+}
+.mdfit.no {
+  color: var(--bad);
+}
+.mdfit.unknown {
+  color: var(--muted);
+}
+.mdjobs {
+  margin-bottom: 16px;
+}
+.mdjob {
+  padding: 8px 12px 12px;
+}
+.mdjob small {
+  display: block;
+  margin: 4px 0;
+}
+.mdbar {
+  height: 4px;
+  border-radius: 4px;
+  background: var(--line2);
+  overflow: hidden;
+}
+.mdbar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.mdnotice {
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--work) 45%, transparent);
+  border-radius: 8px;
+  font-size: 12.5px;
+}
+.mdnotice.bad {
+  border-color: color-mix(in srgb, var(--bad) 60%, transparent);
+}
+.mdnotice .mdbar {
+  margin-top: 8px;
+}
+.mdempty {
+  padding: 32px 16px;
+  text-align: center;
+  border: 1px dashed var(--line2);
+  border-radius: 8px;
+}
+.mdempty p {
+  margin: 4px 0 16px;
+  color: var(--muted);
+}
+.mdempty .mdacts {
+  justify-content: center;
+}
+.mdmemory {
+  margin-top: 8px !important;
+}
+.mdrepo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mdrepo:hover {
+  background: var(--hover);
+}
+.mdrepo b,
+.mdrepo small {
+  display: block;
+}
+.mdrepo b {
+  display: -webkit-box;
+}
+.mdmark {
+  display: grid;
+  flex: none;
+  color: var(--muted);
+}
+.mdmark svg {
+  width: 16px;
+  height: 16px;
+}
+.mdrepo[aria-expanded="true"] .mdmark {
+  transform: rotate(90deg);
+}
+.mdopen {
+  padding: 0 12px 8px 36px;
+}
+.mdfile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+}
+.mdfile b {
+  font:
+    600 12px "JetBrains Mono",
+    monospace;
+}
+#mdmenu {
+  position: fixed;
+  z-index: 61;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(320px, calc(100vw - 16px));
+  padding: 4px;
+  background: var(--panel);
+  color: var(--fg);
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px var(--shade);
+  font:
+    13px/1.4 Inter,
+    sans-serif;
+  color-scheme: dark;
+}
+.mditems {
+  overflow: auto;
+  min-height: 0;
+  scrollbar-width: thin;
+}
+.mditems > p {
+  padding: 8px 12px;
+}
+.mdmi {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mdmi:hover,
+.mdmi:focus-visible {
+  background: var(--hover);
+}
+.mdmi[aria-disabled="true"] {
+  cursor: default;
+  color: var(--muted);
+}
+.mdmi small {
+  display: block;
+}
+.mdcheck {
+  flex: none;
+  width: 16px;
+  color: var(--accent);
+  text-align: center;
+}
+.mdmore {
+  padding-left: 32px;
+  border-top: 1px solid var(--line);
+}
+.mdstatus {
+  margin: 4px 4px 8px;
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.mdstatus .mdbar {
+  margin-top: 8px;
+}
+.mdask {
+  overflow: auto;
+  padding: 8px;
+}
+.mdask p {
+  margin: 8px 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+#mdmenu .pill {
+  min-height: 32px;
+  padding: 4px 12px;
+  border-color: var(--line2);
+}
+#mdmenu .pill.go {
+  border-color: transparent;
+}
+.mdbox:focus,
+#mdmenu:focus {
+  outline: 0;
+}
+#models .mdbox button:focus-visible,
+#models .mdbox input:focus-visible,
+#mdmenu button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+#models .mdbox .pill:focus-visible {
+  outline-offset: 2px;
+}
+@media (max-width: 480px) {
+  #models {
+    padding: 8px;
+  }
+  .mdbox {
+    height: 100%;
+  }
+  .mdbox header {
+    padding: 12px 8px 8px 16px;
+  }
+  .mdtabs {
+    padding: 0 8px;
+  }
+  #mdMine .mdrow > .mdacts .mdquiet:first-child {
+    margin-left: -12px;
+  }
+  .mdbody {
+    padding: 12px 16px;
+  }
+  .mdbox footer {
+    padding: 12px 16px;
+  }
+  #mdMine .mdrow > .mdacts {
+    grid-column: 1;
+    grid-row: auto;
+    justify-content: flex-start;
+    margin-top: 4px;
+  }
+  .mdopen {
+    padding-left: 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mdbox {
+    animation: mdin 0.12s ease-out;
+  }
+  @keyframes mdin {
+    from {
+      opacity: 0;
+    }
+  }
+}
+/* "Loading…" appears only when it takes a moment */
+.mdlater {
+  animation: mdlater 0s 0.2s backwards;
+}
+@keyframes mdlater {
+  from {
+    visibility: hidden;
+  }
+}

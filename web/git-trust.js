@@ -12,13 +12,20 @@
   };
   let since = 0,
     shownFor = "";
+  // the list above the question grew: the button is somewhere else now, so the wait starts again
+  let lastTop;
+  const moved = b => {
+    const was = lastTop;
+    lastTop = b.offsetTop;
+    return was !== lastTop;
+  };
   window.gitTrustAsk = (box, ask, why) => {
     if (!why && shownFor !== ask.top) {
       shownFor = ask.top;
       since = performance.now();
     }
     // why = drawn in a list (watcher form): the buttons move when one goes away, so each drawing waits again
-    const from = why ? performance.now() : since;
+    const drawn = performance.now();
     const w = el("div", "gta"),
       b = el("button", why ? "pill" : "pill go", why ? "Allow git in this folder" : "Show changes for this folder");
     w.append(
@@ -30,11 +37,62 @@
     w.querySelector(".gtp").title = cleanText(ask.top, 600);
     // a click meant for something else must not land here: the button counts from half a second after it appeared
     b.onclick = e => {
-      if (!e.isTrusted || performance.now() - from < CLICK_GUARD_MS || b.disabled) return;
+      if (!e.isTrusted || performance.now() - (why ? drawn : since) < CLICK_GUARD_MS || b.disabled) return;
       b.disabled = true;
       J({ t: "gitTrust", nonce: ask.nonce });
     };
     box.appendChild(w);
+    if (!why && moved(b)) since = performance.now();
+  };
+  // several projects in one folder: one question with a box for each
+  const MANY_FOLDERS = 30;
+  const left = new Set(); // folders the user took the tick away from
+  let manyFor = "",
+    manySince = 0;
+  window.gitTrustMany = (box, repos) => {
+    const l = repos.slice(0, MANY_FOLDERS),
+      key = l.map(r => r.ask.top).join("\n");
+    // other names in the list: the click guard starts again
+    if (manyFor !== key) {
+      manyFor = key;
+      manySince = performance.now();
+    }
+    const w = el("div", "gta"),
+      b = el("button", "pill go"),
+      list = el("div", "gtmany"),
+      chosen = () => l.filter(r => !left.has(r.ask.top));
+    const label = () => {
+      const n = chosen().length;
+      b.textContent = n === 1 ? "Allow git in 1 project" : "Allow git in " + n + " projects";
+      b.disabled = !n;
+    };
+    for (const r of l) {
+      const row = el("label", "gtrow"),
+        c = el("input");
+      c.type = "checkbox";
+      c.checked = !left.has(r.ask.top);
+      c.onchange = () => {
+        c.checked ? left.delete(r.ask.top) : left.add(r.ask.top);
+        label();
+      };
+      row.append(c, el("span", "", cleanText(r.name, 200)));
+      row.title = cleanText(r.ask.top, 600);
+      list.append(row);
+    }
+    label();
+    w.append(
+      el("b", "", "Allow git in these " + l.length + " projects?"),
+      list,
+      el("p", "", "Git can start programs that a folder's own settings name. Do this only for folders you trust."),
+      b,
+    );
+    b.onclick = e => {
+      if (!e.isTrusted || performance.now() - manySince < CLICK_GUARD_MS || b.disabled) return;
+      b.disabled = true;
+      J({ t: "gitTrust", nonces: chosen().map(r => r.ask.nonce) });
+    };
+    box.appendChild(w);
+    if (moved(b)) manySince = performance.now();
   };
   // the start form of a watcher: at the level "safe" Chilli compares the code with what you approved, which needs git
   let form = null;

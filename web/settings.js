@@ -371,12 +371,13 @@
           "For new shells: folder, git branch and last result. A prompt you set up yourself stays as it is",
           select(
             [
-              ["off", "Off (default)"],
-              ["clean", "Clean"],
-              ["arrows", "Arrows"],
+              ["arrows", "Arrows (default)"],
+              ["blocks", "Blocks"],
               ["twolines", "Two lines"],
+              ["clean", "Clean"],
+              ["off", "Off: the plain prompt of the system"],
             ],
-            (CFG.prompt && CFG.prompt.style) || "off",
+            (CFG.prompt && CFG.prompt.style) || "arrows",
             v => setPref("prompt.style", v),
           ),
         ),
@@ -462,17 +463,19 @@
     }
     return box;
   }
-  function showRow(label, tries = 20) {
+  function showRow(label, quiet, tries = 20) {
     const r = [...panel.querySelectorAll(".sb .sr")].find(x => x.querySelector("b")?.textContent === label);
     if (!r) {
       // the script of the page may still be loading
-      if (tries && panel.classList.contains("on")) setTimeout(() => showRow(label, tries - 1), 100);
+      if (tries && panel.classList.contains("on")) setTimeout(() => showRow(label, quiet, tries - 1), 100);
       return;
     }
     for (let d = r.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;
     r.scrollIntoView({ block: "center" });
     r.classList.add("hflash");
     setTimeout(() => r.classList.remove("hflash"), 2200);
+    // opened by an agent: the next Enter or Space of the user must not press a switch they did not go to themselves
+    if (quiet) return panel.querySelector(".sfind").focus({ preventScroll: true });
     const c = r.querySelector("button, select, input");
     if (c) c.focus({ preventScroll: true });
   }
@@ -666,10 +669,10 @@
             160,
             500,
             10,
-            store.get("ew", 0) || (CFG.ui && CFG.ui.explorerWidth) || 250,
+            panelSize.get("ew") || (CFG.ui && CFG.ui.explorerWidth) || 250,
             v => v + " px",
             v => {
-              store.set("ew", v);
+              panelSize.set("ew", v);
               applyLayout();
             },
           ),
@@ -785,6 +788,8 @@
         savePrefs({ themes, folderLooks });
         store.set("sw", 0);
         store.set("ew", 0);
+        store.set("vw", 0);
+        store.set("sizes", {});
         reapply();
         applyLayout();
         draw();
@@ -871,7 +876,7 @@
     if (active) termFocus();
   }
   // row: the name of a setting to show on that page
-  window.openSettings = function (sec, row) {
+  window.openSettings = function (sec, row, quiet) {
     if (typeof sec === "string" && sec) nav = sec;
     if (!panel) {
       panel = el("div");
@@ -899,7 +904,7 @@
     draw();
     $("#veil").classList.add("on");
     panel.classList.add("on");
-    if (typeof row === "string" && row) showRow(row);
+    if (typeof row === "string" && row) showRow(row, quiet === true);
   };
   const oc = window.closeOverlays;
   window.closeOverlays = function () {

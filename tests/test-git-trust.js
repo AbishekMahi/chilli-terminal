@@ -110,6 +110,51 @@ ok(
   b3.all(k => k.tag === "button")[0].onclick({ isTrusted: true });
   ok("another folder waits again", sent.length === 2);
 }
+{
+  const b4 = new El("div"),
+    three = ["a", "b", "c"].map(n => ({ name: n + "/<i>", ask: { top: "C:\\m\\" + n, nonce: "m" + n } })),
+    go = b => b.all(k => k.tag === "button")[0],
+    n0 = sent.length;
+  ctx.gitTrustMany(b4, three);
+  ok(
+    "several projects: one question, every name as text, a tick for each",
+    /Allow git in these 3 projects\?/.test(b4.textContent) &&
+      b4.textContent.includes("b/<i>") &&
+      b4.all(k => k.tag === "input" && k.checked).length === 3 &&
+      go(b4).textContent === "Allow git in 3 projects",
+  );
+  go(b4).onclick({ isTrusted: true });
+  now += 600;
+  go(b4).onclick({ isTrusted: false });
+  ok("several projects: no early click, no click by a script", sent.length === n0);
+  const second = b4.all(k => k.tag === "input")[1];
+  second.checked = false;
+  second.onchange();
+  const b5 = new El("div");
+  ctx.gitTrustMany(b5, three);
+  ok("a tick that was taken away stays away when drawn again", go(b5).textContent === "Allow git in 2 projects");
+  go(b5).onclick({ isTrusted: true });
+  go(b5).onclick({ isTrusted: true });
+  ok(
+    "only the ticked ones are sent, once",
+    sent.length === n0 + 1 && JSON.stringify(sent[n0]) === '{"t":"gitTrust","nonces":["ma","mc"]}',
+    sent[n0],
+  );
+  now += 600;
+  const b7 = new El("div"),
+    put = b7.appendChild;
+  b7.appendChild = w => {
+    go(w).offsetTop = 300;
+    put.call(b7, w);
+  };
+  ctx.gitTrustMany(b7, three);
+  go(b7).onclick({ isTrusted: true });
+  ok("the button moved: waits again", sent.length === n0 + 1);
+  const b6 = new El("div");
+  ctx.gitTrustMany(b6, [...three, { name: "d", ask: { top: "C:\\m\\d", nonce: "md" } }]);
+  go(b6).onclick({ isTrusted: true });
+  ok("another project in the list: waits again", sent.length === n0 + 1);
+}
 ctx.route({ t: "gitTrusted", ok: false, why: "the folder has changed" });
 ok("refused: said why, asked again", /the folder has changed/.test(toasts[0][0]) && gits === 1);
 ctx.route({ t: "other" });
@@ -193,9 +238,11 @@ ok(
   on.indexOf("!uiMsgFromApp") > 0 &&
     [
       "!uiMsgFromApp",
-      'gitAsk.Remove(S("nonce"))',
       "remoteDebug && !TestHidden",
       "!OwnerIsHere()",
+      "GitAllow(nonce, gate)",
+      "gitAsk.Remove(nonce)",
+      "gate ?? (",
       "now.Id != a.r.Id",
       "!GitTrust.Add(",
     ].every((k, i, l) => on.indexOf(k) > (i ? on.indexOf(l[i - 1]) : -1)),

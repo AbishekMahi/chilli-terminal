@@ -114,20 +114,27 @@ _chilli_fill() {
     arrows) # all the rest of the line but the other segments and room to type
       (( used = 12 + (${#branch} ? ${(m)#branch} + 5 : 0) + (cols >= 60 ? 16 : 1) )) ;;
     twolines) (( used = 8 + (${#branch} ? ${(m)#branch} + 4 : 0) )) ;;
+    blocks) # both ends of the line and the result always stay
+      (( cols < 44 )) && branch=
+      (( used = 22 + (${#code} ? ${#code} + 1 : 0) + (${#branch} ? ${(m)#branch} + 5 : 0) )) ;;
     *) (( used = 4 + (${#branch} ? ${(m)#branch} + 3 : 0) + (cols >= 60 ? 24 : 4) )) ;;
   esac
   (( max = cols - used, max = max > 48 ? 48 : max < 6 ? 6 : max ))
   _chilli_short $dir $max
   dir=$REPLY
-  if [[ $_chilli_style_name == twolines ]]; then
+  if [[ $_chilli_style_name == (twolines|blocks) ]]; then
+    local -i time=7
     _chilli_node
     node=$REPLY
     clock=1
     (( used = 3 + ${(m)#dir} + (${#branch} ? ${(m)#branch} + 4 : 0) ))
-    (( right = (${#node} ? ${#node} + 8 : 0) + (${#code} ? ${#code} + 2 : 1) + 7 ))
+    (( right = (${#node} ? ${#node} + 8 : 0) + (${#code} ? ${#code} + 2 : 1) + time ))
+    if [[ $_chilli_style_name == blocks ]]; then
+      (( time = 10, right += 9, used += 9 + (${#branch} ? 1 : 0) ))
+    fi
     if (( cols - used - right - 1 < 2 )); then
       clock=
-      (( right -= 7 ))
+      (( right -= time ))
     fi
     if (( cols - used - right - 1 < 2 )) && [[ -n $node ]]; then
       (( right -= ${#node} + 8 ))
@@ -154,6 +161,13 @@ _chilli_text() {
     twolines)
       _chilli_ps='%F{8}╭─%f %B%F{4}%1v%f%b%(2V.  %F{5}'$b' %2v%f.)%5v%(4V.%F{2}node %4v%f   .)'
       _chilli_ps+='%(3V.%F{1}✗ %3v.%F{2}✓)%f%(6V.  %F{8}%D{%H:%M}%f.)'$'\n''%F{8}╰─%f'$nb'%(3V.%F{1}.%F{2})❯%f ' ;;
+    blocks)
+      # coloured blocks from both ends of the line; a block is a colour in reverse, as in arrows
+      local l=$'%{\ue0b2%G%}' from=$'%{\ue0b6%G%}' to=$'%{\ue0b4%G%}' open=$'%{\uf07c%G%}' time=$'%{\uf017%G%}'
+      _chilli_ps='%F{8}╭─%F{7}'$from'%S '$sys' %s%K{4}'$e'%k%F{4}%S '$open' %1v %s%(2V.%K{3}'$e'%k%F{3}%S '$b' %2v %s.)'$e'%f%5v'
+      _chilli_ps+='%(4V.%F{2}'$l'%S node %4v %s.)%(3V.%F{1}.%F{8})%(4V.%K{2}.)'$l'%k%S %(3V.✗ %3v.✓) %s'
+      _chilli_ps+='%(6V.%(3V.%K{1}.%K{8})%F{7}'$l'%k%S %D{%H:%M} '$time' %s.)'$to'%F{8}─╮%f'
+      _chilli_ps+=$'\n''%F{8}╰─%f'$nb'%(3V.%F{1}.%F{2})❯%f ' ;;
   esac
 }
 

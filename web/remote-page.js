@@ -308,7 +308,21 @@ window.PhonePage = (function () {
       ssh: saved("phoneSsh", ""),
       minutes: +saved("phoneMinutes", DEFAULT_MINUTES) || DEFAULT_MINUTES,
       fetch,
+      awake: keepsAwake(),
     });
+  }
+  const keepsAwake = () => saved("phoneAwake", "") === "1";
+  function awakeRow() {
+    const on = keepsAwake();
+    return row(
+      "Keep awake while phone access is on",
+      osT((on ? "On" : "Off") + ". Only on mains power, so the battery is not drained. The screen can still turn off."),
+      button(on ? "Turn off" : "Turn on", () => {
+        store.set("phoneAwake", on ? "" : "1");
+        send("awake", { on: !on });
+        redraw();
+      }),
+    );
   }
 
   function connect() {
@@ -435,6 +449,37 @@ window.PhonePage = (function () {
       ),
     );
     return group("pairbox two", qr(link, "QR code to pair a phone"), side);
+  }
+
+  /* ---------------- typing in plain shells ---------------- */
+  const SHELLS_WARNING = "Anyone with a paired phone and its password can then run any command on this computer.";
+  // only a real click here turns it on: never a script, an agent or a phone
+  const trusted = () => !!window.event && window.event.isTrusted === true;
+  function askShells() {
+    if (!trusted()) return;
+    window.choose("Type commands in shells?", osT(SHELLS_WARNING + " It ends when phone access stops."), [
+      ["Cancel", ""],
+      [
+        "Turn on",
+        "danger",
+        () => {
+          if (trusted()) send("shells", { on: true });
+        },
+      ],
+    ]);
+    // the harmless button has the focus
+    setTimeout(() => {
+      const cancel = document.querySelector("#cfm button");
+      if (cancel) cancel.focus();
+    }, 0);
+  }
+  function shellsRow() {
+    const on = !!state().shells;
+    return row(
+      "Type commands in shells",
+      osT((on ? "On. " : "Off. ") + SHELLS_WARNING),
+      on ? button("Turn off", () => send("shells", { on: false }), "danger") : button("Turn on…", askShells),
+    );
   }
 
   /* ---------------- phones ---------------- */
@@ -613,7 +658,7 @@ window.PhonePage = (function () {
     const s = state();
     return JSON.stringify([
       [s.on, s.mode, s.host, s.note, s.helper, s.kept, s.fetch, s.link, s.open, s.token, s.pass, s.tail],
-      [s.devices, s.connected, Math.ceil((s.left || 0) / 60)],
+      [s.devices, s.connected, s.shells, Math.ceil((s.left || 0) / 60)],
       [changingPassword, changingToken, wantCode, mode(), targetTab() && targetTab().id],
     ]);
   };
@@ -648,8 +693,9 @@ window.PhonePage = (function () {
       parts.push(el("h3", "", "Your phones"));
       if (!(s.devices || []).length) parts.push(el("p", "note lead", "No phones yet."));
       parts.push(...(s.devices || []).map(phoneRow));
+      if (s.on) parts.push(shellsRow());
       if (s.pass) parts.push(changingPassword ? passwordForm(false) : passwordRow());
-      parts.push(details(), trustNote());
+      parts.push(awakeRow(), details(), trustNote());
     }
     box.replaceChildren(...parts);
   }

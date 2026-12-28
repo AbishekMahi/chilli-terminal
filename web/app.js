@@ -177,6 +177,7 @@ function newTab(kind, opts = {}) {
     ended: false,
     replay: !!opts.restore,
     _replaying: !!opts.restore,
+    _lineUnknown: !!opts.restore, // text may stand in its line since before this window: known again after Enter or Ctrl+C
   };
   if (opts.local) t.local = {}; // a local model: local-boot.js fills in the details
   if (opts.machine) t.machine = opts.machine;
@@ -210,6 +211,7 @@ function newTab(kind, opts = {}) {
       return;
     }
     post("I" + id + "\n" + d);
+    if (d.endsWith("\r") && window.agentEnter) agentEnter(t);
   });
   term.onResize(({ cols, rows }) => post("R" + id + "\n" + cols + "," + rows));
   term.parser.registerOscHandler(9, d => {
@@ -231,7 +233,7 @@ function newTab(kind, opts = {}) {
     raw = cleanText(raw, 256);
     if (/^[✳✴✠-❧◐-◓⠂⠐]/.test(raw)) {
       t.glyphAt = Date.now();
-      if (t.kind !== "claude") setKind(t, "claude", true);
+      if (t.kind !== "claude") setKind(t, "claude");
     }
     if (t.kind !== "claude") return;
     const clean = raw.replace(/^[\s\u2733\u2734\u2720-\u2767\u25d0-\u25d3\u2800-\u28ff\u00b7\u2022*]+/, "").trim();
@@ -429,6 +431,7 @@ function activate(t) {
   const vsw = active !== t;
   if (vsw) exLeave(active);
   active = t;
+  if (vsw) panelSize.explorer(); // before the viewer, whose room depends on it
   if (vsw && typeof V !== "undefined") restoreView(t);
   if (vsw) exEnter(t);
   if (typeof V !== "undefined" && V.path === CHATP) startChat();
@@ -527,10 +530,9 @@ var drawCards = () => {};
 $("#tq").addEventListener("input", () => drawCards());
 $("#bNew").onclick = e => plusMenu(e.currentTarget);
 
-function setKind(t, k, auto) {
+function setKind(t, k) {
   if (t.kind === k) return;
   t.kind = k;
-  t.auto = !!auto;
   refreshTab(t);
   if (t === active && k === "claude") J({ t: "usage", id: t.id, cwd: t.cwd, ttl: t.title || "" });
   drawCtx();
@@ -542,10 +544,13 @@ function onKinds(o) {
   const set = new Set(o.ids || []);
   for (const t of tabs) {
     if (set.has(t.id)) {
-      if (t.kind !== "claude") setKind(t, "claude", true);
-    } else if (t.auto && t.kind === "claude" && Date.now() - (t.glyphAt || 0) > 20000) {
+      t.claudeSeen = true;
+      t.claudeMissed = 0;
+      if (t.kind !== "claude") setKind(t, "claude");
+    } else if (t.kind === "claude" && !t.machine && !t.ended && window.claudeGone && claudeGone(t)) {
       t.title = "";
-      setKind(t, "shell", false);
+      t.claudeSeen = false;
+      setKind(t, "shell");
     }
   }
 }
@@ -553,7 +558,7 @@ function onKinds(o) {
 let kindsTurn = 0;
 setInterval(() => {
   if (++kindsTurn % 2 && !document.hasFocus()) return;
-  if (tabs.some(t => t.kind === "shell" || t.auto)) J({ t: "kinds", names: window.agentNames ? agentNames() : [] });
+  if (tabs.some(t => !t.machine && !t.ended)) J({ t: "kinds", names: window.agentNames ? agentNames() : [] });
 }, 4000);
 // Messages wait until the fonts are there: a terminal measures its letters once, when it opens.
 let fontsOk = false;
@@ -870,6 +875,7 @@ function route(o) {
         }
         break;
       }
+      if (window.Gallery) Gallery.listed(o);
       const j = JSON.stringify(o.items),
         same = EX.cache[o.path] && EX.sig[o.path] === j;
       EX.sig[o.path] = j;
@@ -884,8 +890,7 @@ function route(o) {
       break;
     }
     case "git":
-      EX.git = o;
-      if (EX.panel === "changes") exRender();
+      onGitState(o);
       break;
     case "search":
       if (o.rid === palRid) {
@@ -982,6 +987,7 @@ new ResizeObserver(() => {
 }).observe(termsEl);
 addEventListener("resize", () => {
   $("#body").classList.toggle("narrow", NARROW());
+  refitView();
 });
 termsEl.addEventListener("mousedown", () => setTimeout(() => active && termFocus(), 0));
 addEventListener("focus", () => {

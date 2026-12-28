@@ -24,6 +24,7 @@ static class PromptTests
         ("arrows", Windows + "  " + Arrow + " C:\\w " + Arrow + " ✗" + Nb + Arrow),
         ("arrows", Windows + "  " + Arrow + " C:\\w " + Arrow + " ✗ -1073741510" + Nb + Arrow),
         ("twolines", "╰─" + Nb + "❯"),
+        ("blocks", "╰─" + Nb + "❯"),
     };
 
     static List<string> Screen(params string[] rows) => new List<string>(rows);
@@ -33,7 +34,13 @@ static class PromptTests
         foreach (var (style, row) in Idle)
         {
             string name = "prompt " + style + " " + row.Replace(Nb, "_") + ": ";
-            var idle = Screen("output", style == "twolines" ? "╭─ ~/work  " + Branch + " main        ✓  12:00" : "", row, "", "");
+            var idle = Screen(
+                "output",
+                style is "twolines" or "blocks" ? "╭─ ~/work  " + Branch + " main        ✓  12:00" : "",
+                row,
+                "",
+                ""
+            );
             T(name + "idle", () => UiFence.ScreenIdleStrict(idle) && UiFence.ScreenIdle(idle) && !UiFence.ScreenAsks(idle));
             T(name + "running", () => !UiFence.ScreenIdleStrict(Screen(row + " sleep 5")) && !UiFence.ScreenIdle(Screen(row + " sleep 5")));
             T(name + "its output", () => !UiFence.ScreenIdleStrict(Screen(row + " make", "compiling")));
@@ -95,6 +102,30 @@ static class PromptTests
         }
 
         T("style: only the known ones", () => PromptStyle.Of("arrows") == "arrows" && PromptStyle.Of("x';rm") == "off");
+        T(
+            "style: from a file it leaves room for the note of an agent",
+            () =>
+            {
+                string folder = Path.Combine(Path.GetTempPath(), "chilli-style-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(folder);
+                try
+                {
+                    string file = PromptStyle.ScriptFile(folder),
+                        line = PromptStyle.PowerShell("arrows", file);
+                    // 6400 = the other parts of a Claude session
+                    return File.ReadAllText(file).Contains("function global:prompt")
+                        && line.Length < 600
+                        && AgentHint
+                            .WithPowerShell(new string('x', 6400 - AgentHint.WithPowerShell("").Length) + line)
+                            .Contains("global:claude")
+                        && PromptStyle.PowerShell("arrows", "C:\\o'b\\x").Contains("o''b");
+                }
+                finally
+                {
+                    Directory.Delete(folder, true);
+                }
+            }
+        );
         T("style: off adds nothing to PowerShell", () => PromptStyle.PowerShell("off") == "" && PromptStyle.PowerShell(null) == "");
         string ps = PromptStyle.PowerShell("twolines");
         T(
@@ -122,8 +153,9 @@ static class PromptTests
             PromptStyle.FileName = Path.Combine(folder, "prompt-style");
             T(
                 "style: config.json counts without a choice",
-                () => PromptStyle.Chosen("clean") == "clean" && PromptStyle.Chosen(null) == "off"
+                () => PromptStyle.Chosen("clean") == "clean" && PromptStyle.Chosen("off") == "off"
             );
+            T("style: without any choice it is Arrows", () => PromptStyle.Chosen(null) == "arrows" && PromptStyle.Chosen("") == "arrows");
             PromptStyle.Save("twolines");
             T("style: the choice in Settings goes first", () => PromptStyle.Chosen("clean") == "twolines");
             PromptStyle.Save("off");

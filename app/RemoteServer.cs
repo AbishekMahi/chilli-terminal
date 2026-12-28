@@ -9,6 +9,7 @@ using System.Net.WebSockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -35,6 +36,18 @@ sealed class RemoteServer
         // "sent" | "typed" | "changed" | "late" | "unsure" | null (no answer in time)
         // files: paths SaveFile returned to this phone, put behind the text
         Task<string> Answer(int id, string hash, int n, string text, int ms, string[] files);
+
+        // a plain shell, only with "Type commands in shells" on. The defaults refuse
+        PhoneShell.Seen ShellSee(int id) => PhoneShell.Seen.Unknown;
+
+        // "sent" or why not; commit runs the write only if this phone may still type
+        Task<string> Shell(string device, PhoneShell.Ask ask, Func<Action, string> commit) => Task.FromResult("off");
+        Task<List<string>> ShellHistory(int id) => Task.FromResult<List<string>>(null);
+        Task<string> PictureSmall(int id, string key) => Picture(id, key); // for the chat; the large one on a tap
+
+        // an older block of the chat, and one item's whole text; the position is the phone's word and is checked there
+        Task<string> ChatOlderJson(int id, string sid, long before) => Task.FromResult<string>(null);
+        Task<string> ChatFullJson(int id, string sid, long at, int n) => Task.FromResult<string>(null);
         void Changed(); // devices / connections changed (redraw Settings, sign)
         void Paired(string name); // tell the user that a phone was just paired
         void Stopped(RemoteServer s, string why); // after Stop, whoever called it
@@ -68,6 +81,9 @@ sealed class RemoteServer
     readonly CancellationTokenSource stop = new CancellationTokenSource();
     public readonly RemotePairing Pairing = new RemotePairing();
     readonly ConcurrentDictionary<WebSocket, RemoteDevice> sockets = new ConcurrentDictionary<WebSocket, RemoteDevice>();
+
+    // the logged-in connections, to say goodbye to
+    readonly ConcurrentDictionary<WebSocket, Line> lines = new ConcurrentDictionary<WebSocket, Line>();
 
     // open connections; paired = a phone that logged in. When all places are taken, the oldest one that has not logged in goes
     sealed class Conn
@@ -212,6 +228,40 @@ sealed class RemoteServer
             if (CanAnswer(kv.Value.id))
                 return true;
         return false;
+    }
+
+    // "Type commands in shells": off at every start, gone with Stop, and only the window's page sets it
+    bool shells;
+
+    public bool ShellsOn
+    {
+        get
+        {
+            lock (rightsLock)
+                return shells && Running;
+        }
+    }
+
+    public void SetShells(bool on)
+    {
+        lock (rightsLock)
+            shells = on && Running;
+    }
+
+    // the last step before a phone's keys reach a shell: nothing can take the right away while it writes
+    internal string Commit(string id, int lockAt, long seenAt, Action write)
+    {
+        lock (rightsLock)
+        {
+            if (!Running || removed.Contains(id) || (NeedPass && LockNo != lockAt))
+                return "not_allowed";
+            if (!shells)
+                return "off";
+            if (Environment.TickCount64 - seenAt > ScreenMs)
+                return "late";
+            write();
+            return null;
+        }
     }
 
     public bool CanAnswer(string id)
@@ -378,13 +428,34 @@ sealed class RemoteServer
         }
     }
 
+    // Phones are told why, inside the encrypted channel, so they do not take it for a bad network. Never waits long
+    void Bye()
+    {
+        var all = lines.Values.Where(l => l.WantsBye).ToList(); // the page asks for it at login
+        if (all.Count == 0)
+            return;
+        try
+        {
+            if (Task.Run(() => Task.WhenAll(all.Select(l => l.Write(new { t = "bye", why = "stopped" })))).Wait(500))
+                Thread.Sleep(100); // on its way before the connection is cut
+        }
+        catch { }
+    }
+
+    int stopping;
+
     public void Stop(string why)
     {
-        if (stop.IsCancellationRequested)
+        if (stop.IsCancellationRequested || Interlocked.Exchange(ref stopping, 1) == 1)
             return;
-        stop.Cancel();
+        // the rights go first
         lock (rightsLock)
+        {
             answerers.Clear();
+            shells = false;
+        }
+        Bye();
+        stop.Cancel();
         if (!KeepPhones)
             CloseDoor(); // else the port stays held: the host takes Door over, or closes it
         DisconnectAll();
@@ -611,7 +682,7 @@ sealed class RemoteServer
     const string NoWorker =
         "self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.registration.unregister().then(()=>self.clients.matchAll({type:'window'})).then(l=>l.forEach(c=>c.navigate(c.url)))));";
     const string Csp =
-        "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+        "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' blob:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
     static async Task Send(Stream s, int code, string type, byte[] body, CancellationToken ct, string extra = "")
     {
@@ -691,7 +762,15 @@ sealed class RemoteServer
             }
             if (
                 q.Method == "GET"
-                && (path == "/" || path == "/phone.js" || path == "/text.js" || path == "/phone.css" || path == "/favicon.svg")
+                && (
+                    path == "/"
+                    || path == "/phone.js"
+                    || path == "/core.js"
+                    || path == "/text.js"
+                    || path == "/phone.css"
+                    || path == "/favicon.svg"
+                    || path == "/symbols.woff2"
+                )
             )
             {
                 string file = path == "/" ? "index.html" : path.Substring(1);
@@ -707,6 +786,7 @@ sealed class RemoteServer
                     file.EndsWith(".js") ? "text/javascript; charset=utf-8"
                         : file.EndsWith(".css") ? "text/css; charset=utf-8"
                         : file.EndsWith(".svg") ? "image/svg+xml"
+                        : file.EndsWith(".woff2") ? "font/woff2"
                         : "text/html; charset=utf-8",
                     b,
                     answer.Token
@@ -806,6 +886,7 @@ sealed class RemoteServer
         public WebSocket Ws;
         public RemoteServer S;
         public string Transcript;
+        public bool WantsBye;
         public PhoneCrypto.Half In,
             Out;
 
@@ -820,9 +901,20 @@ sealed class RemoteServer
             return Write(JsonSerializer.SerializeToUtf8Bytes(o));
         }
 
-        public Task Write(byte[] json)
+        // one message at a time: each has its number, and a goodbye can come while an answer is on its way
+        readonly SemaphoreSlim turn = new SemaphoreSlim(1, 1);
+
+        public async Task Write(byte[] json)
         {
-            return S.Raw(Ws, Out.Seal(json), WebSocketMessageType.Binary);
+            await turn.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                await S.Raw(Ws, Out.Seal(json), WebSocketMessageType.Binary).ConfigureAwait(false);
+            }
+            finally
+            {
+                turn.Release();
+            }
         }
 
         public void Dispose()
@@ -936,6 +1028,7 @@ sealed class RemoteServer
                 var dev = id == null ? null : Devices().Find(x => x.id == id);
                 if (dev != null && RemoteCore.SignatureOk(dev.key, PhoneCrypto.PhoneText(line.Transcript, id), sig))
                 {
+                    line.WantsBye = r.TryGetProperty("bye", out var bv) && bv.ValueKind == JsonValueKind.True;
                     if (d.RootElement.TryGetProperty("lock", out var lk) && lk.ValueKind == JsonValueKind.True)
                         Lock(id); // locked on the phone while it had no connection
                     if (Unlocked(id) || await AskPass(line, id))
@@ -1010,6 +1103,39 @@ sealed class RemoteServer
         }
     }
 
+    // before a shell request reaches the window: the switch, a number used once, a screen seen just now
+    internal static string ShellRefusal(bool on, long n, ref long last, long age, int screenMs)
+    {
+        if (!on)
+            return "off";
+        if (n <= last)
+            return "replay";
+        last = n;
+        return age > screenMs ? "late" : null;
+    }
+
+    // the terminal's lines get a version; a phone that has them already gets "same" instead of all of them again
+    internal static string SameLines(string json, string have)
+    {
+        try
+        {
+            if (JsonNode.Parse(json) is not JsonObject o || o["lines"] is not JsonArray lines)
+                return json;
+            string ver = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(lines.ToJsonString())), 0, 8);
+            if (have == ver)
+            {
+                o.Remove("lines");
+                o["same"] = true;
+            }
+            o["ver"] = ver;
+            return o.ToJsonString();
+        }
+        catch (JsonException)
+        {
+            return json;
+        }
+    }
+
     async Task Socket(WebSocket ws, string origin, Conn me)
     {
         Line line = null;
@@ -1070,6 +1196,7 @@ sealed class RemoteServer
             int number = 0;
             var shown = new Dictionary<int, (int id, long at)>(); // the screens this phone may still answer
             Upload up = null;
+            long lastShell = 0; // each request of a shell has a higher number than the one before: none counts twice
             var files = new Dictionary<string, string>(); // the file on its way, and those that arrived: key -> path. Keys mean nothing to other phones
             await line.Write(
                 new
@@ -1079,6 +1206,7 @@ sealed class RemoteServer
                     can = CanAnswer(dev.id),
                 }
             );
+            lines[ws] = line;
             while (ws.State == WebSocketState.Open && Running)
             {
                 using (var d = await line.Read(IdleMs, up == null ? MaxWsMessage : MaxPart))
@@ -1099,8 +1227,8 @@ sealed class RemoteServer
                         count = 0;
                     }
                     count++;
-                    if (!Known(dev.id))
-                        break; // removed or expired since connecting
+                    if (!Known(dev.id) || Volatile.Read(ref stopping) == 1)
+                        break; // removed or expired since connecting, or Stop was pressed
                     var r = d.RootElement;
                     string t = Str(r, "t");
                     if (t == "chat")
@@ -1113,6 +1241,28 @@ sealed class RemoteServer
                             break;
                         await line.Write(
                             Encoding.UTF8.GetBytes("{\"t\":\"chat\",\"id\":" + Int(r, "id") + ",\"chat\":" + (j ?? "null") + "}")
+                        );
+                    }
+                    else if (t == "older" || t == "full")
+                    {
+                        int id = Int(r, "id"),
+                            n = Int(r, "i");
+                        string sid = Str(r, "sid");
+                        long at =
+                            r.TryGetProperty(t == "older" ? "before" : "a", out var bv)
+                            && bv.ValueKind == JsonValueKind.Number
+                            && bv.TryGetInt64(out long v)
+                                ? v
+                                : -1;
+                        string j = null;
+                        if (Guid.TryParse(sid, out _) && at >= 0 && at < 1L << 53 && n >= 0 && n < 10000)
+                            j = t == "older" ? await host.ChatOlderJson(id, sid, at) : await host.ChatFullJson(id, sid, at, n);
+                        if (!Known(dev.id))
+                            break;
+                        await line.Write(
+                            Encoding.UTF8.GetBytes(
+                                "{\"t\":\"" + t + "\",\"id\":" + id + ",\"a\":" + at + ",\"i\":" + n + ",\"chat\":" + (j ?? "null") + "}"
+                            )
                         );
                     }
                     else if (t == "stop")
@@ -1144,7 +1294,10 @@ sealed class RemoteServer
                         {
                             try
                             {
-                                data = await host.Picture(id, key);
+                                data =
+                                    r.TryGetProperty("small", out var sv) && sv.ValueKind == JsonValueKind.True
+                                        ? await host.PictureSmall(id, key)
+                                        : await host.Picture(id, key);
                             }
                             catch { }
                         }
@@ -1269,6 +1422,30 @@ sealed class RemoteServer
                                     Int(r, "id"),
                                     r.TryGetProperty("lite", out var lt) && lt.ValueKind == JsonValueKind.True
                                 );
+                        if (t == "screen" && j != null)
+                            j = SameLines(j, Str(r, "have"));
+                        string shell = "";
+                        if (t == "screen")
+                        {
+                            PhoneShell.Seen s = null;
+                            try
+                            {
+                                s = host.ShellSee(Int(r, "id"));
+                            }
+                            catch { }
+                            bool on = ShellsOn;
+                            if (s != null)
+                                shell =
+                                    ",\"shell\":"
+                                    + JsonSerializer.Serialize(
+                                        new
+                                        {
+                                            on,
+                                            state = s.State,
+                                            name = on ? s.Name : "",
+                                        }
+                                    );
+                        }
                         if (!Known(dev.id))
                             break; // removed while the window was answering
                         await line.Write(
@@ -1278,6 +1455,7 @@ sealed class RemoteServer
                                     + "\",\"can\":"
                                     + (CanAnswer(dev.id) ? "true" : "false")
                                     + nr
+                                    + shell
                                     + ",\""
                                     + t
                                     + "\":"
@@ -1340,6 +1518,75 @@ sealed class RemoteServer
                             }
                         );
                     }
+                    else if (t == "shell")
+                    {
+                        int id = Int(r, "id"),
+                            s = Int(r, "s");
+                        long n =
+                            r.TryGetProperty("n", out var nv) && nv.ValueKind == JsonValueKind.Number && nv.TryGetInt64(out long l) ? l : 0;
+                        var ask = new PhoneShell.Ask(
+                            id,
+                            Str(r, "op"),
+                            Str(r, "text"),
+                            Str(r, "key"),
+                            Str(r, "expect"),
+                            r.TryGetProperty("many", out var mv) && mv.ValueKind == JsonValueKind.True
+                        );
+                        long at = shown.TryGetValue(s, out var seen) && seen.id == id ? seen.at : long.MinValue / 2;
+                        string res = ShellRefusal(ShellsOn, n, ref lastShell, Environment.TickCount64 - at, ScreenMs);
+                        if (res == null)
+                        {
+                            string device = dev.id;
+                            res = await host.Shell(device, ask, write => Commit(device, lockAt, at, write)) ?? "unsure";
+                        }
+                        // never what was typed
+                        string note = "device " + dev.id + " shell " + (ask.Op == "key" ? "key: " : "command: ");
+                        if (res == "sent")
+                            Audit(note + "sent");
+                        else
+                            AuditRefusal(note + "not sent");
+                        await line.Write(
+                            new
+                            {
+                                t = "shell",
+                                id,
+                                n,
+                                res,
+                            }
+                        );
+                    }
+                    else if (t == "history")
+                    {
+                        int id = Int(r, "id");
+                        List<string> lines = null;
+                        string res =
+                            !ShellsOn ? "off"
+                            : !(shown.TryGetValue(Int(r, "s"), out var seen) && seen.id == id) ? "late"
+                            : null;
+                        if (res == null)
+                        {
+                            try
+                            {
+                                lines = await host.ShellHistory(id);
+                            }
+                            catch { }
+                            if (!Known(dev.id))
+                                break;
+                            res =
+                                !ShellsOn ? "off"
+                                : lines == null ? "no"
+                                : "ok";
+                        }
+                        await line.Write(
+                            new
+                            {
+                                t = "history",
+                                id,
+                                res,
+                                lines = res == "ok" ? lines : null,
+                            }
+                        );
+                    }
                     else if (t == "lock")
                     {
                         locked = true;
@@ -1369,6 +1616,7 @@ sealed class RemoteServer
                 if (NeedPass && !locked && last && Unlocked(dev.id))
                     Unlock(dev.id, PauseMs, lockAt);
                 sockets.TryRemove(ws, out _);
+                lines.TryRemove(ws, out _);
             }
             line.Dispose();
             Audit("device " + dev.id + " disconnected");

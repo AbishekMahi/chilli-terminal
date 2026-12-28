@@ -31,7 +31,7 @@ const viewText = () => ev("$('#vb').textContent");
 const where = word =>
   `(()=>{const t=active.term,s=t.element.querySelector('.xterm-screen').getBoundingClientRect(),b=t.buffer.active,w=s.width/t.cols,h=s.height/t.rows;` +
   `for(let y=b.viewportY+t.rows-1;y>=b.viewportY;y--){const x=b.getLine(y)?.translateToString(true).indexOf(${J(word)});` +
-  `if(x>=0)return{x:s.left+(x+2.5)*w,y:s.top+(y-b.viewportY+.5)*h}}return null})()`;
+  `if(x>=0)return{x:s.left+(x+2.5)*w,y:s.top+(y-b.viewportY+.5)*h,h}}return null})()`;
 // rests the pointer on a word until it is a link, then clicks it
 async function clickWord(word) {
   const p = await until(where(word));
@@ -47,6 +47,7 @@ async function clickWord(word) {
   let link = null;
   for (let tries = 0; !link && tries < 5; tries++) {
     await hover(p.x + 40, p.y > 300 ? p.y - 80 : p.y + 80);
+    await hover(p.x + 40, p.y + p.h); // after "clear" there is no row above the text, only the prompt below it
     await hover(p.x + 40, p.y);
     await hover(p.x, p.y);
     link = await until("!!document.querySelector('.xterm-cursor-pointer')", 2000);
@@ -101,6 +102,36 @@ async function main() {
     ok("a relative path with a line number is a link", await clickWord("./main.js:1"));
     ok("and opens the file of the session's folder", await until(viewing(code)), await ev("V.path"));
     await ev("(closeView(true),true)");
+  });
+
+  await step("picture previews", async () => {
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    const pics = path.join(t.root, "pics"); // no space in it: pictures are looked for in plain paths only
+    fs.mkdirSync(pics);
+    // only the output may name the file: a path in the typed line would be found before "clear" runs
+    const pic = name => {
+      fs.writeFileSync(path.join(pics, name + ".png"), png);
+      return `ls ${pics}/${name}.p*`;
+    };
+    await put(sh, `clear; seq 1 12; ${pic("shot-one")}\r`);
+    ok("a shell shows a preview beside the line", await until("!!document.querySelector('.ipv img')"));
+    const gap = await ev(
+      "(()=>{const t=active.term,s=t.element.querySelector('.xterm-screen').getBoundingClientRect(),h=s.height/t.rows;" +
+        "return s.top+t.buffer.active.cursorY*h-document.querySelector('.ipv').getBoundingClientRect().bottom})()",
+    );
+    ok("it ends above the input line", gap >= -1, gap);
+    await ev("($('#shots .hd button').click(),true)");
+    ok("Clear takes it away", await until("!document.querySelector('.ipv')&&!$('#shots').classList.contains('on')"));
+    // as if an agent ran in this session; fixed, because the app looks again which program runs
+    await ev("(Object.defineProperty(active,'agentExe',{get:()=>'codex',set(){},configurable:true}),true)");
+    await put(sh, `clear; ${pic("shot-two")}\r`);
+    ok("an agent's picture is in the corner", await until("$('#shots').classList.contains('on')"));
+    ok("and not over its text", !(await ev("!!document.querySelector('.ipv')")));
+    await ev("($('#shots .hd button').click(),delete active.agentExe,true)");
+    await put(sh, "clear\r");
   });
 
   await step("explorer", async () => {
@@ -241,6 +272,91 @@ async function main() {
     await click(button("#set", "Remove"));
     ok("Remove takes the trust back", await until(`!$('#set .gtl')?.textContent.includes(${J(REPO)})`));
     await key("escape");
+  });
+
+  await step("a folder with several git projects", async () => {
+    const main = path.join(path.dirname(repo), "all projects"),
+      git = (dir, ...a) => cp.execFileSync("/usr/bin/git", a, { cwd: dir, env: t.env, windowsHide: true }),
+      text = () => ev("$('#eb').textContent"),
+      header = n => `[...document.querySelectorAll('#eb .gproj')].find(r=>r.textContent.includes(${J(n)}))`;
+    for (const [name, branch] of [
+      ["api", "main"],
+      ["clients/site", "design"],
+      ["shop", "main"],
+    ]) {
+      const dir = path.join(main, name);
+      fs.mkdirSync(dir, { recursive: true });
+      git(dir, "init", "-q", "-b", branch);
+      fs.writeFileSync(path.join(dir, "read.txt"), "one\n");
+      git(dir, "add", ".");
+      git(dir, "commit", "-q", "-m", "First of " + name);
+    }
+    fs.writeFileSync(path.join(main, "shop", "read.txt"), "one\ntwo changed\n");
+    await put(sh, `clear; cd "${main}"\r`);
+    ok("the session is in the main folder", await until(`active.cwd===${J(main)}`), await ev("active.cwd"));
+    await click(`document.querySelector('#eh [data-p="changes"]')`);
+    ok(
+      "one question names all three",
+      (await until("document.querySelectorAll('#eb .gtrow').length===3")) &&
+        (await text()).includes("Allow git in these 3 projects?"),
+      await text(),
+    );
+    ok("nothing about the projects shows before", !(await text()).includes("read.txt"));
+    await click("[...document.querySelectorAll('#eb .gtrow')].find(r=>r.textContent.includes('api')).firstChild");
+    await t.sleep(700);
+    await click("$('#eb .gta button')");
+    ok(
+      "the ticked ones show with branch and changes, the changed one first",
+      await until(
+        `document.querySelectorAll('#eb .gproj').length===2&&$('#eb .gproj').textContent.includes('shop')&&$('#eb').textContent.includes('read.txt')&&${header("site")}.textContent.includes('design')`,
+      ),
+      await text(),
+    );
+    ok("the one without a tick still asks", (await ev("$('#eb .gtp')?.textContent||''")).endsWith("api"), await text());
+    await ev(`(${header("site")}.focus(),true)`);
+    await key("enter");
+    ok(
+      "Enter opens a section",
+      await until(
+        `${header("site")}.getAttribute('aria-expanded')==='true'&&$('#eb').textContent.includes('No changes')`,
+      ),
+      await text(),
+    );
+    const st = await ev("JSON.stringify(UiAgentCtx.snapshot().panels.explorer)");
+    ok(
+      "agents see the projects, not more than that",
+      st.includes('"branch":"design"') && st.includes('"allowed":false'),
+      st,
+    );
+    await click(`${header("site")}.querySelector('.gitHist')`);
+    ok(
+      "History is that of the project",
+      await until("$('#vb').textContent.includes('First of clients/site')"),
+      await viewText(),
+    );
+    ok("the picker names it", (await ev("$('.gvrepo')?.selectedOptions[0].textContent")) === "clients/site");
+    await ev(
+      "(()=>{const s=$('.gvrepo');s.selectedIndex=[...s.options].findIndex(o=>o.textContent==='shop');s.onchange();return true})()",
+    );
+    ok(
+      "another project is one choice away",
+      await until("$('#vb').textContent.includes('First of shop')"),
+      await viewText(),
+    );
+    await ev("(closeView(true),true)");
+    await click(row("read.txt"));
+    ok(
+      "a changed file shows its difference",
+      await until("$('#vb').textContent.includes('two changed')"),
+      await viewText(),
+    );
+    await ev("(closeView(true),true)");
+    await click(`document.querySelector('#eh [data-p="files"]')`);
+    ok(
+      "the file list shows the branch of a project and its changes",
+      await until(`!!${row("shop")}?.querySelector('.gs')&&${row("shop")}.querySelector('.gbr')?.textContent==='main'`),
+      await text(),
+    );
   });
 
   await step("viewer header for a file that is gone", async () => {

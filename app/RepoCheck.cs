@@ -17,6 +17,7 @@ static class RepoCheck
     const int MaxDepth = 5,
         MaxFile = 1 << 20,
         MaxLinks = 8,
+        MaxAlternates = 50,
         MaxParsed = 200,
         ParseMs = 3000;
 
@@ -103,7 +104,7 @@ static class RepoCheck
         )
             if ((w = Link(Path.Combine(g, n))) != null || (w = Link(Path.Combine(c, n))) != null)
                 return w;
-        if ((w = Alternates(Path.Combine(c, "objects"), 0)) != null)
+        if ((w = Alternates(Path.Combine(c, "objects"), 0, new HashSet<string>(StringComparer.Ordinal))) != null)
             return w;
         git = g;
         common = c;
@@ -195,8 +196,13 @@ static class RepoCheck
         return null;
     }
 
-    static string Alternates(string objects, int depth)
+    static string Alternates(string objects, int depth, HashSet<string> seen)
     {
+        // files that name each other would be read again and again
+        if (!seen.Add(objects))
+            return null;
+        if (seen.Count > MaxAlternates)
+            return "unclear";
         string w = Link(objects);
         if (w != null)
             return w;
@@ -219,7 +225,7 @@ static class RepoCheck
             if (p[0] == '"')
                 // a quoted line can hide any path
                 return "unclear";
-            if ((w = Join(objects, p, out string o)) != null || (w = Alternates(o, depth + 1)) != null)
+            if ((w = Join(objects, p, out string o)) != null || (w = Alternates(o, depth + 1, seen)) != null)
                 return w;
         }
         return null;

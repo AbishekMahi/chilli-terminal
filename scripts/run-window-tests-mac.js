@@ -26,6 +26,7 @@ const TESTS = [
   ["preview", "test-mac-window.js"],
   ["commands", "test-mac-preview-window.js"],
   ["prompt", "test-mac-app-prompt.js"],
+  ["models", "test-mac-app-models.js"],
 ];
 const TIME_LIMIT_MS = 15 * 60000,
   END_MS = 30000;

@@ -43,7 +43,7 @@ partial class MainForm
                 + StartPrefix(kind, claude)
                 + LocalVariables(envId)
                 + PromptHook
-                + PromptStyle.PowerShell(PromptStyle.Chosen(CfgStr("prompt.style", null)))
+                + PromptStyle.PowerShell(PromptStyle.Chosen(CfgStr("prompt.style", null)), PromptStyle.ScriptFile(Profile.LocalDir))
                 + (claude != null ? "; " + AgentStart.GuardPs(claude) : "");
             if (uiOn && envId > 0)
                 script = AgentHint.WithPowerShell(script, NoteFile()); // last, so a claude typed later knows where it runs too

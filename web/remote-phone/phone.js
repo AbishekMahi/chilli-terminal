@@ -26,7 +26,8 @@
   const status = t => {
       $("status").textContent = t || "";
     },
-    PT = window.PhoneText;
+    PT = window.PhoneText,
+    C = window.PhoneCore;
   const say = t => {
     $("pairMsg").textContent = t || "";
   };
@@ -341,18 +342,26 @@
     if (line || locked || away) return;
     if ($("passForm").hidden) {
       if ($("pair").hidden === false) show("list");
-      status("Connecting…");
+      if (retry < TRIES && !byeSaid) status("Connecting…");
     }
     const who = me,
       l = (line = dial(
         who.pc,
-        async t => ({ t: "login", id: who.id, sig: await signed(who.key, t, who.id), lock: !!keep("lock", "") }),
+        async t => ({
+          t: "login",
+          id: who.id,
+          sig: await signed(who.key, t, who.id),
+          lock: !!keep("lock", ""),
+          bye: true,
+        }),
         async m => {
           if (line !== l) return;
           heard = Date.now();
           if (m.t === "hello") {
             on = l;
             retry = 0;
+            sending = message = false;
+            back();
             note("lock", "");
             status("");
             can = !!m.can;
@@ -372,6 +381,7 @@
             else if (cur === null) status("Chilli is busy. Trying again…");
           } else if (m.t === "screen") {
             can = !!m.can;
+            if (m.screen) m.screen.shell = m.shell;
             if (!m.screen || m.screen.id === cur) num = m.s;
             drawScreen(m.screen);
           } else if (m.t === "chat") {
@@ -380,7 +390,12 @@
               drawChat(m.chat);
               talk = l;
             }
-          } else if (m.t === "file" || m.t === "part") sentPart(m);
+          } else if (m.t === "older") gotOlder(m);
+          else if (m.t === "full") gotFull(m);
+          else if (m.t === "file" || m.t === "part") sentPart(m);
+          else if (m.t === "shell") shellDone(m);
+          else if (m.t === "history") gotHistory(m);
+          else if (m.t === "bye") switchedOff();
           else if (m.t === "pic") gotPic(m);
           else if (m.t === "stopped") {
             if (m.id === cur) {
@@ -413,9 +428,9 @@
         why => {
           if (line !== l) return;
           line = null;
-          sending = false;
           clearInterval(timer);
           lost();
+          sending = false;
           if (!me || locked || away) return;
           if (why === "pin") {
             status("Something else answered instead of your PC. Nothing was sent. Do not continue on this address.");
@@ -427,8 +442,40 @@
           }
           status("Disconnected. Trying again…");
           again = setTimeout(connect, Math.min(15000, 300 * Math.pow(2.5, retry++)));
+          troubled();
         },
       ));
+    quietLine(l);
+  }
+  /* ---- connection trouble ---- */
+  const SILENT_MS = 10000,
+    TRIES = 3;
+  let byeSaid = false;
+  // a line that never says hello is ended, so the next one starts; not while the password is asked for
+  function quietLine(l) {
+    let since = Date.now();
+    const look = () => {
+      if (line !== l || on === l) return;
+      if (passTo) since = Date.now();
+      else if (Date.now() - Math.max(since, heard) >= SILENT_MS) return l.close();
+      setTimeout(look, 1000);
+    };
+    setTimeout(look, 1000);
+  }
+  // after several failed tries: say what may be wrong, and grey what is old
+  function troubled() {
+    if (!byeSaid && retry < TRIES) return;
+    status(byeSaid ? "Phone access was switched off on your computer." : C.AWAY);
+    $("list").className = $("view").className = "stale";
+  }
+  function switchedOff() {
+    byeSaid = true;
+    troubled();
+  }
+  function back() {
+    byeSaid = false;
+    $("list").className = $("view").className = "";
+    shellWait = 0;
   }
   // back from another app or the photo picker: a line that does not answer within 3 s is dead, whatever the browser says
   function probe() {
@@ -450,21 +497,24 @@
   let beat = 0,
     chatAsked = false;
   function tick() {
-    if (!live() || (document.hidden && beat % 4)) {
-      beat++;
-      return;
-    }
-    beat++;
+    // one number for this round: the test and the list request below must see the same
+    const n = beat++;
+    if (!live() || (document.hidden && n % 4)) return;
     if (!document.hidden && Date.now() - heard > 25000) {
       const l = line;
       l.close();
       return;
     } // a line that died without a word: the page connects again
     if (cur !== null) {
-      line.send({ t: "screen", id: cur, lite: mode === "chat" && hasChat });
+      seeScreen();
       if (mode === "chat" && !chatAsked && (hasChat || beat % 2)) askChat();
     }
-    if (beat % 4 === 0) line.send({ t: "list" });
+    if (n % 4 === 0) line.send({ t: "list" });
+  }
+  // the terminal's lines come only when they differ from the version this page holds
+  function seeScreen() {
+    const lite = mode === "chat" && hasChat;
+    line.send({ t: "screen", id: cur, lite, have: lite ? undefined : screenVer });
   }
   function askChat() {
     if (!line || cur === null) return;
@@ -641,6 +691,7 @@
   });
   $("back").onclick = goList;
   function list() {
+    shellReset();
     cur = null;
     asked = "";
     listSig = "";
@@ -652,16 +703,35 @@
     if (line) line.send({ t: "list" });
   }
   let listSig = "",
+    order0 = "",
+    movedAt = 0,
     shown = null,
     all = [],
     filter = "all";
   const stateOf = s => (["needs you", "working", "finished"].includes(s.state) ? s.state : "");
+  // a row that just moved under the thumb is not opened by that tap
+  const TAP_MS = 600,
+    moved = () => Date.now() - movedAt < TAP_MS;
+  function nextBar() {
+    const n = cur === null ? null : C.nextNeed(all, cur),
+      b = $("next");
+    if (n && b.dataset.id !== String(n.id)) movedAt = Date.now();
+    b.hidden = !n;
+    b.dataset.id = n ? String(n.id) : "";
+    b.textContent = n ? "Needs you: " + String(n.title || "Session") : "";
+    b.onclick = () => {
+      if (moved() || !n) return;
+      history.replaceState(history.state, "", "#s-" + n.id);
+      open(n.id, n.title);
+    };
+  }
   function drawList(l) {
     watch(l);
     all = l;
+    nextBar();
     if (cur !== null) return;
     if (/busy/.test($("status").textContent)) status("");
-    const sig = can + filter + JSON.stringify(l);
+    const sig = can + filter + JSON.stringify(l.map(s => ({ ...s, waited: C.waited(s.waited) })));
     if (sig === listSig) return;
     listSig = sig; // a redraw must not swallow a tap
     const n = l.filter(s => s.state === "needs you").length,
@@ -683,6 +753,7 @@
     const ul = $("sessions"),
       order = { "needs you": 0, finished: 1, working: 2 },
       v = l.filter(s => filter === "all" || s.state === filter);
+    const had = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.id;
     ul.textContent = "";
     if (!v.length)
       ul.append(
@@ -696,17 +767,26 @@
               : "No session needs you.",
         ),
       );
-    for (const s of [...v].sort((a, b) => (order[a.state] ?? 3) - (order[b.state] ?? 3))) {
+    const sorted = [...v].sort((a, b) => (order[a.state] ?? 3) - (order[b.state] ?? 3)),
+      ids = sorted.map(s => s.id).join();
+    if (order0 && order0 !== ids) movedAt = Date.now();
+    order0 = ids;
+    for (const s of sorted) {
       const li = el("li"),
         b = el("button"),
         st = stateOf(s),
         c = st.replace(" ", "-");
       b.append(el("span", "dot " + c), el("b", "", String(s.title || "Session")), el("span", "st " + c, st));
       if (s.ask) b.append(el("small", "ask", String(s.ask)));
-      b.append(el("small", "", String(s.cwd || "")));
-      b.onclick = () => go(s.id, s.title);
+      const more = [C.waited(s.waited), s.model ? "local model: " + s.model : "", String(s.cwd || "")];
+      b.append(el("small", "", more.filter(Boolean).join(" · ")));
+      b.dataset.id = String(s.id);
+      b.onclick = () => {
+        if (!moved()) go(s.id, s.title);
+      };
       li.append(b);
       ul.append(li);
+      if (had === String(s.id)) b.focus({ preventScroll: true });
     }
   }
   for (const b of $("tabs").children)
@@ -734,11 +814,14 @@
       drawFiles();
       dropPics();
       ver = sid = state = "";
+      chatReset();
       items = [];
       rows = [];
       nodes = new Map();
       mode = "chat";
       hasChat = true;
+      unsure = null;
+      shellReset();
       $("chat").textContent = $("screen").textContent = "";
       $("chat").append(el("p", "empty", "Loading…"));
       quiet();
@@ -754,6 +837,7 @@
     $("ask").hidden = $("reply").hidden = $("ro").hidden = true;
     which();
     fit();
+    nextBar();
     if (line) {
       line.send({ t: "screen", id });
       askChat();
@@ -773,7 +857,7 @@
       which();
       toEnd();
       if (line && cur !== null) {
-        line.send({ t: "screen", id: cur, lite: mode === "chat" });
+        seeScreen();
         if (mode === "chat") askChat();
       }
     };
@@ -785,13 +869,15 @@
   window.addEventListener(
     "scroll",
     () => {
-      stick = atEnd();
+      stick = atEnd() && !detached;
       $("latest").hidden = stick || $("view").hidden;
+      if (scrollY < 60 && cur !== null && !$("chat").hidden) loadOlder();
     },
     { passive: true },
   );
   window.addEventListener("resize", () => toEnd()); // the keyboard opens or the phone turns: stay at the newest
   $("latest").onclick = () => {
+    if (detached) return toNewest();
     stick = true;
     toEnd();
   };
@@ -806,11 +892,13 @@
     if (/not open in Chilli any more/.test($("status").textContent)) status("");
     $("title").textContent = String(s.title || "Session");
     state = stateOf(s);
-    $("sub").textContent = state || "ready";
+    const row = all.find(x => x.id === cur);
+    $("sub").textContent = C.header(s, state, String((row && row.cwd) || ""));
     $("sub").className = state.replace(" ", "-");
     busy();
     if (!Array.isArray(s.lines)) return;
-    const l = s.lines.map(String);
+    screenVer = String(s.ver || "");
+    const l = s.lines.map(x => (noIcons ? C.stripIcons(x) : String(x)));
     if (l.join("\n") === rows.join("\n")) return;
     rows = l;
     const box = $("screen"),
@@ -833,7 +921,20 @@
   // files a phone sent stand in the record as paths of the PC's own folder: shown as their names
   const sentText = x =>
     x.replace(/ ?(?:"[^"\n]*|[^\s"]*)phone-files[\\/][0-9a-f]{8}-([\w-]{1,44}\.\w{1,5})"?/g, "\nFile: $1").trim();
+  let from0 = 0, // where the held items begin in the computer's record; 0 = the start of the conversation
+    detached = false, // the newest end was let go while reading far back
+    newest = null, // the newest block last heard
+    loading = 0, // when an older block was asked for
+    outbox = null; // { id, text, state, had }: what was just sent, shown until the record has it
+  const fulls = new Map(); // "a:i" -> whole text that was asked for
+  function chatReset() {
+    from0 = loading = 0;
+    detached = false;
+    newest = null;
+    fulls.clear();
+  }
   function drawChat(c) {
+    if (shellNow) return; // a plain shell shows its terminal only
     if (!c) {
       if (hasChat && !items.length) {
         hasChat = false;
@@ -843,10 +944,41 @@
       return;
     }
     if (c.same || !Array.isArray(c.items)) return;
+    const next = /^[0-9a-f-]{36}$/i.test(c.sid || "") ? c.sid : "";
     ver = String(c.ver || "");
-    sid = /^[0-9a-f-]{36}$/i.test(c.sid || "") ? c.sid : "";
-    items = c.items;
+    if (next !== sid) {
+      chatReset();
+      items = [];
+    }
+    sid = next;
     hasChat = true;
+    newest = { items: c.items, from: Number(c.from) || 0 };
+    if (!detached) {
+      const j = C.joinNewest(items, from0, newest.items, newest.from);
+      items = j.items;
+      from0 = j.from;
+    }
+    arrived();
+    render();
+    toEnd();
+  }
+  /* ---- what was just sent ---- */
+  const mineNow = text => ({ id: cur, text, had: C.countMine(items, text, sentText), state: "Sending…" });
+  function outboxSay(t) {
+    if (!outbox || outbox.id !== cur) return;
+    outbox.state = t;
+    render();
+  }
+  // gone as soon as the record has one more of these words than when it was sent
+  function outboxCheck() {
+    if (outbox && outbox.id === cur && C.countMine(newest ? newest.items : items, outbox.text, sentText) > outbox.had)
+      outbox = null;
+  }
+  const itemKey = i => (i.a === undefined ? "" : i.a + ":" + i.i);
+  const textOf = i => fulls.get(itemKey(i)) || String(i.x || "");
+  const waitSign = t => el("small", "wait", t);
+  function render() {
+    outboxCheck();
     const box = $("chat"),
       old = nodes,
       f = [];
@@ -879,8 +1011,24 @@
         }
       }
     };
+    const more = (key, label, act) =>
+      node(key, () => {
+        const b = el("button", "earlier", label);
+        b.type = "button";
+        b.onclick = act;
+        return b;
+      });
+    const mine = (key, x, sign) =>
+      node(key, () => {
+        const e = PT.raw(el("div", "me"), x);
+        if (sign) e.append(waitSign(sign));
+        return e;
+      });
+    if (from0 > 0) more("earlier", "Show earlier messages", loadOlder);
+    else if (items.length && items[0].a !== undefined)
+      node("start", () => el("p", "said", "Start of the conversation"));
     for (const i of items) {
-      const x = String(i.x || ""),
+      const x = textOf(i),
         n = String(i.n || "Step");
       if (i.k === "step") {
         steps.push({ n, x });
@@ -891,36 +1039,105 @@
         node("p" + i.p, () => picture(String(i.p), x));
         continue;
       }
-      if (i.k === "me") node("m" + x, () => PT.raw(el("div", "me"), sentText(x)));
+      const key = itemKey(i) + x;
+      if (i.k === "me") mine("m" + key + (i.w ? "w" : ""), sentText(x), i.w ? "Queued: Claude is still working" : "");
       else if (i.k === "ai")
-        node("a" + x, () => {
+        node("a" + key, () => {
           const e = el("div", "ai");
           PT.draw(e, x, copy);
           return e;
         });
-      else node("n" + x, () => el("p", "said", x));
+      else node("n" + key, () => el("p", "said", x));
+      if (i.more && !fulls.has(itemKey(i))) more("f" + key, "Show all", () => askFull(i));
     }
     flush();
+    if (detached) more("newer", "Show the newest messages", toNewest);
+    if (outbox && outbox.id === cur) mine("o" + outbox.state + outbox.text, outbox.text, outbox.state);
     if (!f.length) f.push(el("p", "empty", "Nothing has been said in this session yet."));
     box.replaceChildren(...f);
     which();
     busy();
+  }
+  const LOAD_MS = 8000;
+  function loadOlder() {
+    const l = live();
+    if (!l || !from0 || !sid || cur === null || Date.now() - loading < LOAD_MS) return;
+    loading = Date.now();
+    l.send({ t: "older", id: cur, sid, before: from0 });
+  }
+  // the words being read stay where they are when something is put in above them
+  function keepPlace(change) {
+    const high = document.documentElement.scrollHeight,
+      y = scrollY;
+    stick = false;
+    change();
+    scrollTo(0, y + document.documentElement.scrollHeight - high);
+  }
+  function gotOlder(m) {
+    if (m.id !== cur || m.a !== from0) return;
+    loading = 0;
+    const c = m.chat;
+    if (!c) return status("Earlier messages could not be read. Try again.");
+    if (c.changed || c.sid !== sid) return startAgain();
+    if (!Array.isArray(c.items)) return;
+    keepPlace(() => {
+      const j = C.joinOlder(items, from0, c.items);
+      items = j.items;
+      detached = detached || j.detached;
+      from0 = Number(c.from) || 0;
+      render();
+    });
+    if (!c.items.length && from0) loadOlder(); // a stretch with nothing said
+  }
+  // another conversation runs here now: its newest block is asked for from scratch
+  function startAgain() {
+    chatReset();
+    items = [];
+    ver = sid = "";
+    stick = true;
+    status("The conversation changed. Here is the newest.");
+    askChat();
+  }
+  function askFull(i) {
+    const l = live();
+    if (l && sid && cur !== null) l.send({ t: "full", id: cur, sid, a: i.a, i: i.i });
+  }
+  function gotFull(m) {
+    if (m.id !== cur) return;
+    const c = m.chat;
+    if (!c) return status("The whole text could not be read. Try again.");
+    if (c.changed || c.sid !== sid) return startAgain();
+    fulls.set(m.a + ":" + m.i, String(c.x || ""));
+    keepPlace(render);
+  }
+  function toNewest() {
+    detached = false;
+    if (newest) {
+      items = newest.items;
+      from0 = newest.from;
+      render();
+    }
+    stick = true;
     toEnd();
   }
 
   /* ---- pictures of the chat: asked for one by one when they come into view, only on a phone that may answer ---- */
   const pics = new Map();
+  const MAX_PICS = 16; // small versions held at once
   let picWait = null,
-    picCan = null; // key -> { box, url, state: "" | "want" | "gone" }
+    picLarge = false, // what is asked for is the large one
+    bigWant = "", // the picture that is open and should get its large version
+    picCan = null; // key -> { box, url, large, seen, state: "" | "want" | "gone" }
   const near =
     "IntersectionObserver" in window
       ? new IntersectionObserver(
           l => {
-            for (const x of l)
-              if (x.isIntersecting) {
-                const p = pics.get(x.target.dataset.p);
-                if (p && !p.url && !p.state) p.state = "want";
-              }
+            for (const x of l) {
+              const p = pics.get(x.target.dataset.p);
+              if (!p) continue;
+              p.seen = x.isIntersecting;
+              if (p.seen && !p.url && !p.state) p.state = "want";
+            }
             nextPic();
           },
           { rootMargin: "300px" },
@@ -942,23 +1159,29 @@
   function drawPic(p) {
     const b = p.box;
     b.textContent = "";
-    b.disabled = !p.url;
+    b.disabled = !p.url && !(can && p.state === "gone");
     if (p.url) {
       const i = el("img");
       i.alt = p.name;
       i.src = p.url;
-      i.onload = toEnd;
       b.append(i);
       b.setAttribute("aria-label", "Open picture: " + p.name);
       b.onclick = () => {
-        $("bigI").src = p.url;
+        bigWant = p.large ? "" : b.dataset.p;
+        $("bigI").src = p.large || p.url;
         $("bigI").alt = p.name;
         $("bigI").className = "";
         $("big").hidden = false;
         from = b;
         $("bigX").focus({ preventScroll: true });
+        nextPic();
       };
-    }
+    } else
+      b.onclick = () => {
+        p.state = "want";
+        drawPic(p);
+        nextPic();
+      };
     b.append(
       el(
         "small",
@@ -968,7 +1191,7 @@
           : !can
             ? p.name + ". To see it, press Allow answers for this phone in Chilli: Settings > Phone."
             : p.state === "gone"
-              ? p.name + ". It cannot be shown any more."
+              ? p.name + ". It could not be shown. Try again"
               : p.name + ". Loading…",
       ),
     );
@@ -976,25 +1199,58 @@
   function nextPic() {
     const l = live();
     if (picWait || !l || !can || cur === null) return;
+    if (bigWant && !$("big").hidden) {
+      picWait = bigWant;
+      picLarge = true;
+      bigWant = "";
+      l.send({ t: "pic", id: cur, key: picWait });
+      return;
+    }
     for (const [key, p] of pics)
       if (p.state === "want" && p.box.isConnected) {
         picWait = key;
-        l.send({ t: "pic", id: cur, key });
+        picLarge = false;
+        l.send({ t: "pic", id: cur, key, small: true });
         return;
       }
+  }
+  // the ones out of sight are let go first, and load again when they come back
+  function trimPics() {
+    let held = [...pics.values()].filter(p => p.url).length;
+    for (const p of pics.values()) {
+      if (held <= MAX_PICS) return;
+      if (!p.url || p.seen) continue;
+      URL.revokeObjectURL(p.url);
+      if (p.large) URL.revokeObjectURL(p.large);
+      p.url = p.large = p.state = "";
+      held--;
+      drawPic(p);
+    }
   }
   function gotPic(m) {
     const key = picWait,
       p = pics.get(key);
     picWait = null;
     if (p && m.key === key && m.id === cur) {
-      p.state = "";
+      let url = "";
       if (typeof m.data === "string") {
         const b = atob(m.data),
           a = new Uint8Array(b.length);
         for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i);
-        p.url = URL.createObjectURL(new Blob([a], { type: "image/jpeg" }));
-      } else p.state = can ? "gone" : "want";
+        url = URL.createObjectURL(new Blob([a], { type: "image/jpeg" }));
+      }
+      if (picLarge) {
+        if (url) {
+          // one large picture at a time
+          for (const x of pics.values()) if (x.large) (URL.revokeObjectURL(x.large), (x.large = ""));
+          p.large = url;
+          if (!$("big").hidden && $("bigI").alt === p.name) $("bigI").src = url;
+        }
+      } else {
+        p.url = url;
+        p.state = url ? "" : can ? "gone" : "want";
+        trimPics();
+      }
       drawPic(p);
     }
     nextPic();
@@ -1013,6 +1269,7 @@
     for (const p of pics.values()) {
       if (near) near.unobserve(p.box);
       if (p.url) URL.revokeObjectURL(p.url);
+      if (p.large) URL.revokeObjectURL(p.large);
     }
     pics.clear();
     picCan = null;
@@ -1117,12 +1374,12 @@
       cp("Copy command to continue it", "claude --resume " + sid, "claude --resume " + sid);
     }
     cp(
-      mode === "chat" && hasChat ? "Copy the chat as text" : "Copy the terminal text",
+      mode === "chat" && hasChat ? "Copy the chat as text" : shellNow ? "Copy the output" : "Copy the terminal text",
       "",
       mode === "chat" && hasChat
         ? items
             .filter(i => i.k === "me" || i.k === "ai")
-            .map(i => (i.k === "me" ? "You: " : "Claude: ") + i.x)
+            .map(i => (i.k === "me" ? "You: " : "Claude: ") + textOf(i))
             .join("\n\n")
         : rows.join("\n"),
     );
@@ -1184,7 +1441,21 @@
     waiter = null;
     if (w) w.res(m);
   }
+  let unsure = null; // a message that was on its way when the line broke
+  // the chat now shows it as the newest message of my own: it did go out, so the box is emptied
+  function arrived() {
+    if (!unsure || unsure.id !== cur || unsure.had || !C.newestIs(items, unsure.text, sentText)) return;
+    unsure = null;
+    $("text").value = "";
+    clearFiles();
+    fit();
+  }
   function lost() {
+    if (sending && message && tried) {
+      unsure = tried;
+      outboxSay("The connection broke. It may have gone out.");
+    }
+    shellLost();
     const w = waiter;
     waiter = null;
     if (w) w.rej(new Error("lost"));
@@ -1406,7 +1677,8 @@
     $("send").disabled = none;
     $("stop").hidden = !(none && state === "working");
     $("send").hidden = !$("stop").hidden;
-    $("held").hidden = !held;
+    $("held").hidden = !held && !unsure;
+    if (unsure) $("held").textContent = "The connection broke. It may have gone out: look before you send it again.";
     if (held)
       $("held").textContent =
         q && (q.kind === "tool" || q.kind === "open")
@@ -1458,7 +1730,7 @@
   let q = null,
     message = false;
   $("text").oninput = () => {
-    held = tried = null;
+    held = tried = unsure = null;
     fit();
   };
   function drawScreen(s) {
@@ -1471,10 +1743,14 @@
       return;
     }
     q = s.q || { kind: "none" };
+    if (typeof shellDraw === "function" && shellDraw(s)) return;
+    // Codex and others have no reply from the phone, working or not
+    const other = !!s.agent && s.agent !== "claude",
+      busyClaude = state === "working" && !other;
     const tool = q.kind === "tool",
       sig = JSON.stringify([q.kind, tool ? q : 0, can]);
     $("ask").hidden = !tool;
-    $("reply").hidden = !(can && (q.kind !== "none" || q.why || state === "working" || held));
+    $("reply").hidden = !(can && (q.kind !== "none" || q.why || busyClaude || held));
     fit();
     letOut();
     const ro =
@@ -1483,13 +1759,14 @@
         : ((q.kind === "idle" || (tool && q.full && q.known && !q.sent)) && !can) ||
             (q.kind === "none" && q.why && !can)
           ? "This phone can look, not answer. You can allow answers in Chilli on your computer: Settings > Phone."
-          : q.kind === "none" && !q.why && !held && state !== "working"
-            ? "No Claude is running here. From the phone you can only look at this terminal."
+          : q.kind === "none" && !q.why && !held && !busyClaude
+            ? "From the phone you can only look at this terminal."
             : "";
     $("ro").textContent = ro;
     $("ro").hidden = !ro;
     if (sig === asked) return;
     asked = sig;
+    $("say").textContent = tool ? "Claude asks: " + String(q.question || "") : "";
     if (!tool) return;
     $("q").textContent = String(q.question || "");
     $("about").textContent = [q.tool, q.about, q.note].filter(Boolean).join(" · ");
@@ -1514,7 +1791,8 @@
     for (const o of q.options || []) {
       const b = el("button", o.role === "yes" ? "pri" : "", String(o.label));
       b.onclick = () => {
-        if (sending || Date.now() < calm) return;
+        // without a live line nothing goes out, and nothing may stay "sending"
+        if (sending || Date.now() < calm || !live()) return;
         sending = true;
         message = false;
         status("Sending…");
@@ -1563,6 +1841,14 @@
     // a tapped Yes or No leaves a half-written message alone; it still belongs to the screen it was begun on
     const mine = message,
       was = tried;
+    if (mine && typeof outboxSay === "function")
+      outboxSay(
+        m.res === "sent" || m.res === "typed" || m.res === "unsure"
+          ? m.res === "sent"
+            ? "Sent"
+            : "Look on the computer: it may not have gone out"
+          : "Not sent. Your words are still in the box.",
+      );
     message = false;
     tried = null;
     if (mine && was && (m.res === "changed" || m.res === "late") && was.n++ < 6) {
@@ -1598,9 +1884,17 @@
       fit();
       return;
     }
-    held = null;
+    held = unsure = null;
+    h.text = text;
+    h.had = typeof C === "object" && C.newestIs(items, text, sentText);
     tried = h;
     sending = message = true;
+    // shown at once, so the words are always to be seen
+    if (typeof mineNow === "function") {
+      outbox = mineNow(text);
+      render();
+      toEnd();
+    }
     status("Sending…");
     fit();
     line.send({ t: "reply", id: cur, s: num, hash: q.hash, text, files });
@@ -1627,9 +1921,211 @@
     e.preventDefault();
     submit();
   };
+
   $("pairBtn").onclick = pair;
   $("dname").onkeydown = e => {
     if (e.key === "Enter") pair();
+  };
+  /* ---- a plain shell: commands and keys. The computer checks everything again (app/PhoneShell.cs) ---- */
+  let shellNow = null, // { state, name, on } of the session on screen while it is a plain shell
+    shellWait = 0, // the number of the command that is on its way
+    shellN = 0,
+    shellText = "",
+    shellSaid = "",
+    noIcons = false,
+    iconsAsked = false,
+    histAll = null,
+    screenVer = "";
+  const mine = new Map(); // session -> commands this phone sent; in memory only
+  const cmdBox = () => $("shIn");
+  function shellReset() {
+    shellNow = null;
+    shellWait = 0;
+    shellSaid = screenVer = "";
+    cmdBox().value = "";
+    $("shell").hidden = true;
+    $("screen").classList.remove("shell");
+  }
+  // true = this is a plain shell and it is drawn; false = the normal view of a session
+  function shellDraw(s) {
+    const kind = C.shellKind(s.shell);
+    if (!kind) {
+      if (shellNow) {
+        shellReset();
+        mode = "chat";
+        hasChat = true;
+        which();
+      }
+      return false;
+    }
+    if (!shellNow) {
+      mode = "term";
+      hasChat = false;
+      which();
+      $("screen").classList.add("shell");
+      loadIcons();
+    }
+    shellNow = s.shell;
+    $("ask").hidden = $("reply").hidden = true;
+    $("shell").hidden = kind !== "on";
+    $("ro").hidden = kind === "on";
+    $("ro").textContent = kind === "on" ? "" : C.OFF;
+    shellNote();
+    return true;
+  }
+  function shellNote() {
+    const run = C.running(shellNow),
+      note = [shellSaid, run && run + ". What you send goes to it."].filter(Boolean).join(" ");
+    $("shNote").textContent = note;
+    $("shNote").hidden = !note;
+    cmdBox().placeholder = run ? "Answer " + shellNow.name : "Command";
+    $("shGo").disabled = !!shellWait || !cmdBox().value.trim();
+  }
+  function shellSay(t) {
+    shellSaid = t;
+    shellNote();
+  }
+  // the symbols font, only for shells; without it the icons are left out instead of showing as empty boxes
+  function loadIcons() {
+    if (iconsAsked) return;
+    iconsAsked = true;
+    const none = () => {
+      noIcons = true;
+      rows = [];
+      screenVer = "";
+    };
+    if (!document.fonts || !document.fonts.load) return none();
+    document.fonts.load('12px "Chilli Symbols"', "\ue0b0").then(f => {
+      if (!f.length) none();
+    }, none);
+  }
+  function shellSend(op, more) {
+    if (!live() || !shellNow || cur === null) {
+      shellSay("Not connected, so nothing was sent.");
+      return 0;
+    }
+    const n = ++shellN;
+    line.send({ t: "shell", id: cur, s: num, n, expect: C.expect(shellNow), op, ...more });
+    return n;
+  }
+  function runCommand(many) {
+    const text = cmdBox().value;
+    if (shellWait || !text.trim()) return;
+    const all = C.lines(text);
+    if (all.length > 1 && !many) return confirmLines(all);
+    const prompt = !C.expect(shellNow),
+      n = shellSend("run", { text, many });
+    if (!n) return;
+    shellWait = n;
+    shellText = prompt ? text : ""; // an answer to a program may be a password: not remembered
+    shellSay("Sending…");
+  }
+  function confirmLines(all) {
+    const B = sheet("Run " + all.length + " lines?"),
+      b = el("button", "pri", "Run " + all.length + " lines");
+    b.type = "button";
+    b.onclick = () => {
+      shut();
+      runCommand(true);
+    };
+    B.append(el("pre", "lines", all.join("\n")), b);
+  }
+  function shellDone(m) {
+    if (m.id !== cur) return;
+    const run = m.n === shellWait;
+    if (run) shellWait = 0;
+    if (m.res !== "sent") shellSay(C.says(m.res));
+    else {
+      shellSay("");
+      if (run) {
+        if (shellText) mine.set(cur, C.remember(mine.get(cur) || [], shellText.replace(/\n+$/, "")));
+        if (!shellText || cmdBox().value === shellText) cmdBox().value = "";
+        growCommand();
+        stick = true;
+      }
+    }
+    if (live()) seeScreen();
+  }
+  function shellLost() {
+    if (shellWait) shellSaid = "The connection broke. It may have run: look at the output before you run it again.";
+    shellWait = 0;
+    if (shellNow) shellNote();
+  }
+  function sheet(title) {
+    const B = $("sheetB");
+    B.textContent = "";
+    $("sheetT").textContent = title;
+    from = document.activeElement;
+    $("sheet").hidden = false;
+    return B;
+  }
+  function openHistory() {
+    if (!live() || cur === null) return;
+    const B = sheet("Recent commands"),
+      search = el("input"),
+      ul = el("div", "hist");
+    search.type = "search";
+    search.placeholder = "Search";
+    search.setAttribute("aria-label", "Search commands");
+    for (const a of ["autocapitalize", "autocorrect", "autocomplete"]) search.setAttribute(a, "off");
+    search.oninput = () => drawHistory(ul, search.value);
+    B.append(search, el("p", "note", "Tap one to put it into the box. It does not run by itself."), ul);
+    histAll = { id: cur, lines: [], ul, search, note: "Loading…" };
+    drawHistory(ul, "");
+    line.send({ t: "history", id: cur, s: num });
+  }
+  function gotHistory(m) {
+    if (!histAll || m.id !== histAll.id) return;
+    histAll.lines = m.res === "ok" && Array.isArray(m.lines) ? m.lines : [];
+    histAll.note = m.res === "ok" ? "" : C.says(m.res);
+    drawHistory(histAll.ul, histAll.search.value);
+  }
+  function drawHistory(ul, search) {
+    const list = C.history(mine.get(histAll.id) || [], histAll.lines, search);
+    ul.textContent = "";
+    if (histAll.note) ul.append(el("p", "note", histAll.note));
+    else if (!list.length) ul.append(el("p", "empty", search ? "No command matches." : "No commands yet."));
+    for (const c of list) {
+      const b = el("button", "cmdline", c);
+      b.type = "button";
+      b.onclick = () => {
+        cmdBox().value = c;
+        shut();
+        growCommand();
+        shellNote();
+        cmdBox().focus();
+      };
+      ul.append(b);
+    }
+  }
+  function growCommand() {
+    const t = cmdBox();
+    t.style.height = "auto";
+    if (t.value) t.style.height = Math.min(132, t.scrollHeight) + "px";
+  }
+  for (const [key, label, name] of C.KEYS) {
+    const b = el("button", "", label);
+    b.type = "button";
+    b.setAttribute("aria-label", name);
+    b.onclick = () => shellSend("key", { key });
+    b.onpointerdown = b.onmousedown = e => e.preventDefault(); // the keyboard stays open
+    $("keys").append(b);
+  }
+  $("shHist").onclick = openHistory;
+  $("shell").onsubmit = e => {
+    e.preventDefault();
+    runCommand(false);
+  };
+  cmdBox().oninput = () => {
+    shellSaid = "";
+    growCommand();
+    shellNote();
+  };
+  cmdBox().onkeydown = e => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      runCommand(false);
+    }
   };
   $("forget").onclick = async () => {
     if (!confirm("Forget this computer? You need a new code from Chilli to connect again.")) return;

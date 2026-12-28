@@ -89,7 +89,7 @@ static class GitTrust
         }
     }
 
-    static bool Same(Repo a, Repo b)
+    internal static bool Same(Repo a, Repo b)
     {
         return a.Top == b.Top && a.Git == b.Git && a.Common == b.Common && a.Id == b.Id;
     }
