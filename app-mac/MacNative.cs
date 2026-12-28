@@ -108,6 +108,79 @@ static class MacNative
     [DllImport(Lib)]
     public static extern int chilli_plugged();
 
+    // ---- the computer (app/SystemReader.cs) ----
+    const int MaxDisks = 32;
+
+    [StructLayout(LayoutKind.Sequential)]
+    unsafe struct Disk
+    {
+        public long Total,
+            Free;
+        public fixed byte Mount[1024];
+    }
+
+    [DllImport(Lib)]
+    public static extern int chilli_cpu(out long busy, out long total);
+
+    [DllImport(Lib)]
+    public static extern int chilli_vm(long[] parts);
+
+    [DllImport(Lib)]
+    public static extern long chilli_number([MarshalAs(UnmanagedType.LPUTF8Str)] string name);
+
+    [DllImport(Lib)]
+    static extern int chilli_text([MarshalAs(UnmanagedType.LPUTF8Str)] string name, byte[] buf, int cap);
+
+    [DllImport(Lib)]
+    public static extern int chilli_swap(out long used, out long total);
+
+    [DllImport(Lib)]
+    public static extern long chilli_uptime();
+
+    [DllImport(Lib)]
+    public static extern int chilli_usage(int pid, out long cpuNs, out long startUs);
+
+    [DllImport(Lib)]
+    static extern unsafe int chilli_disks(Disk* list, int cap);
+
+    [DllImport(Lib)]
+    public static extern int chilli_battery(out int percent, out int state);
+
+    [DllImport(Lib)]
+    static extern int chilli_model(byte[] buf, int cap);
+
+    [DllImport(Lib)]
+    public static extern int chilli_gpu_cores();
+
+    const int MaxText = 256;
+
+    public static string SystemText(string name)
+    {
+        var b = new byte[MaxText];
+        int n = chilli_text(name, b, b.Length);
+        return n > 0 ? Encoding.UTF8.GetString(b, 0, n) : null;
+    }
+
+    public static string Model()
+    {
+        var b = new byte[MaxText];
+        int n = chilli_model(b, b.Length);
+        return n > 0 ? Encoding.UTF8.GetString(b, 0, n) : null;
+    }
+
+    public static unsafe List<(string Mount, long Total, long Free)> Disks()
+    {
+        var all = new List<(string, long, long)>();
+        var buf = new Disk[MaxDisks];
+        fixed (Disk* p = buf)
+        {
+            int n = chilli_disks(p, buf.Length);
+            for (int i = 0; i < n; i++)
+                all.Add((Marshal.PtrToStringUTF8((IntPtr)p[i].Mount), p[i].Total, p[i].Free));
+        }
+        return all;
+    }
+
     [DllImport("libc")]
     public static extern int getuid();
 
