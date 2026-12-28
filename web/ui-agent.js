@@ -678,6 +678,9 @@
     pref: (p, v) => setPrefExt(p, v),
     saved: k => (store.get("prefs", {}) || {})[k],
     themes: () => themeList(),
+    get style() {
+      return StylePage.agent; // loaded before the settings are asked for
+    },
     theme: () => themeId(CFG.theme),
     setTheme: v => {
       themeName = null;
@@ -738,6 +741,7 @@
     if ((op === "set" || op === "action") && !ON)
       return F("disabled", "disabled: the owner turned 'Let an agent control the window' off");
     if (!window.UiAgentControl) await loadScript("uiagent-control.js");
+    await StyleBoot.load();
     if (op === "set" || op === "action") {
       const w = busy(),
         mine = /^Settings is|^the command palette/.test(w) && !$("#cfm") && !document.querySelector(".b5dlg"); // what an action opened may be changed or closed again; a question for the user never

@@ -2047,3 +2047,19 @@ body.tabs-top .ghead.sec {
   border: 0;
   cursor: pointer;
 }
+/* a session with the look of its folder or launcher (web/style-boot.js) */
+.term.looked::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--look);
+  z-index: 5;
+  pointer-events: none;
+}
+.card.looked {
+  box-shadow: inset 3px 0 var(--look);
+}
+.chip.lookchip {
+  border-bottom: 2px solid var(--look);
+}

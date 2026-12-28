@@ -4,7 +4,7 @@ Every feature of Chilli 1.6.0 (Chilli Terminal): what it is, how to use it, its 
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
-120 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
+124 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
 
 ## Contents
 
@@ -14,7 +14,7 @@ Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-fe
 - [Splits](#splits) (8)
 - [Tab strip & layout](#tab-strip--layout) (7)
 - [Search & palette](#search--palette) (4)
-- [Terminal](#terminal) (12)
+- [Terminal](#terminal) (16)
 - [Safety & privacy](#safety--privacy) (13)
 - [Settings](#settings) (5)
 - [Shortcuts](#shortcuts) (2)
@@ -1293,11 +1293,12 @@ How to use:
 
 ### Cursor, history and exit behaviour
 
-Cursor shape and blink, lines of history kept per session, and whether a session closes when its program ends.
+Lines of history kept per session, and whether a session closes when its program ends.
 
 How to use:
 
-1. Settings > Terminal: Cursor shape, Blinking cursor, History kept per session (more lines = more memory), Close a session when its program ends.
+1. Settings > Terminal: History kept per session (more lines = more memory), Close a session when its program ends.
+2. Cursor shape and blink are on the Style page: Settings > Appearance.
 
 **Where:** Settings > Terminal  
 **Setting:** `cursor.style`, `cursor.blink`, `scrollback`, `closeOnExit`  
@@ -1305,7 +1306,7 @@ How to use:
 
 ### Themes and accent colour
 
-17 built-in themes (dark and light, including Chilli Brand in the logo's colours) and an accent colour; your own themes in config.json.
+22 built-in themes (dark and light, including Chilli Brand in the logo's colours) and an accent colour, chosen on the Style page with a sample terminal that changes at once.
 
 How to use:
 
@@ -1318,14 +1319,66 @@ How to use:
 **Palette:** *Theme: **  
 **Help link:** `help:themes`
 
-### Fonts and text size
+### Ready-made looks and Surprise me
 
-Terminal font, size, line height and letter spacing.
+One click sets theme, accent, font, spacing and cursor together. Undo takes every change back.
 
 How to use:
 
-1. Settings > Appearance > Text.
-2. "font.weight" in config.json sets the weight (default 400).
+1. Settings > Appearance: click Clean, Neon, Paper, Forest night, Retro amber or Chilli.
+2. "Surprise me" mixes a new readable look. "Undo" goes back one step at a time.
+3. "Back to normal" takes back theme, accent, text and cursor. Your own themes and folder looks stay.
+4. Agents: "chilli-cli ui set look paper", "chilli-cli ui action styleUndo", "chilli-cli ui action surpriseLook".
+
+**Where:** Settings > Appearance  
+**Help link:** `help:looks`
+
+### Day and night
+
+A light and a dark theme that follow the system's setting while Chilli runs. Off until you switch it on.
+
+How to use:
+
+1. Settings > Appearance > Day and night.
+2. Choosing a theme by hand switches it off.
+
+**Where:** Settings > Appearance  
+**Setting:** `daynight.on`, `daynight.light`, `daynight.dark`  
+**Help link:** `help:daynight`
+
+### Your own themes and theme files
+
+Pick every colour yourself, with a plain warning when text is hard to read. Import theme files of iTerm2, Ghostty and other terminals, and save a look as a small file.
+
+How to use:
+
+1. Settings > Appearance > Your own themes: "Make a theme", then Change, Copy or Delete.
+2. "Import theme…" reads .itermcolors, JSON colour schemes, Ghostty theme files and Chilli looks. Only colours, font, spacing and cursor are read.
+3. "Save this look…" writes a .chilli-look.json file for someone else.
+
+**Where:** Settings > Appearance  
+**Help link:** `help:own-themes`
+
+### A look for a folder or launcher
+
+Its own theme or accent for one folder or launcher, for example red for a live server. Its sessions show a stripe in that colour. Off until you set one.
+
+How to use:
+
+1. Settings > Appearance > Folders and launchers.
+2. Or in config.json: "folderLooks": [{"folder": "~/live", "accent": "#ff6b5e"}].
+
+**Where:** Settings > Appearance  
+**Setting:** `folderLooks`  
+**Help link:** `help:folder-looks`
+
+### Fonts and text size
+
+Terminal font, size, weight, line height and letter spacing.
+
+How to use:
+
+1. Settings > Appearance > Text and cursor.
 
 **Where:** Settings > Appearance  
 **Setting:** `font.family`, `font.size`, `font.lineHeight`, `font.letterSpacing`, `font.weight`  
