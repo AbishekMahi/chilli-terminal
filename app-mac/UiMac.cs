@@ -76,7 +76,7 @@ partial class MainForm
         win.Center();
         Text = "Chilli";
         BackColor = System.Drawing.Color.FromArgb(10, 10, 10);
-        SetTitleBarDark(true);
+        SetTitleBarDark(true, false);
         AddEditKeys();
         downMonitor = NSEvent.AddLocalMonitorForEventsMatchingMask(
             NSEventMask.LeftMouseDown,
@@ -89,9 +89,11 @@ partial class MainForm
         );
     }
 
-    void SetTitleBarDark(bool dark)
+    // With a look that follows the system the window must not force light or dark: the page would see that instead of the
+    // system's setting.
+    void SetTitleBarDark(bool dark, bool system)
     {
-        win.Appearance = NSAppearance.GetAppearance(dark ? NSAppearance.NameDarkAqua : NSAppearance.NameAqua);
+        win.Appearance = system ? null : NSAppearance.GetAppearance(dark ? NSAppearance.NameDarkAqua : NSAppearance.NameAqua);
     }
 
     void DragWindow()

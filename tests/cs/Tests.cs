@@ -152,6 +152,7 @@ static class Tests
         G("LauncherOptionsTests", () => LauncherOptionsTests.Run(T));
         G("LaunchArgsTests", () => LaunchArgsTests.Run(T));
         G("ExternalUrlTests", () => ExternalUrlTests.Run(T));
+        G("StyleFileTests", () => StyleFileTests.Run(T));
         G("PreviewAgentTests", () => PreviewAgentTests.Run(T));
         G("PreviewHistoryTests", () => PreviewHistoryTests.Run(dir, T));
         G("PreviewPickTests", () => PreviewPickTests.Run(dir, T));
