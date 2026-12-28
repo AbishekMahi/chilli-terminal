@@ -108,6 +108,7 @@ const X = (op, a) => C.exec(op, a || {}, ctx);
     ["cursor.style", "x"],
     ["scrollback", 7],
     ["copyOnSelect", "yes"],
+    ["textFrom", "middle"],
     ["tabs.position", "middle"],
   ])
     T("bad value refused: " + k + "=" + v, (await X("set", { key: k, value: v })).error === "bad_request");

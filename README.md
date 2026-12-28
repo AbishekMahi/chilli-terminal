@@ -36,6 +36,8 @@ With one coding agent, any terminal will do. With four, you keep switching betwe
 | **One list of what needs you** | Every open question, usage limit and error of all sessions, with a desktop message when Chilli is in the background. |
 | **The real terminal of your agent** | Claude Code, Codex and OpenCode run as they are, with their own screen and commands. No chat window is put in front of them. |
 | **A browser beside the session** | Click a part of your page, write your question, and the agent gets the element and a picture. If you allow it, the agent can test the page itself. |
+| **It feels like a chat** | Text starts at the bottom and grows upwards, so your input stays in one place. One setting brings back the classic way. |
+| **It looks the way you like** | Ready-made looks, your own themes, prompt styles and a background picture, with a live sample while you choose. |
 | **Your phone as a second screen** | Read, answer and send photos from the phone's browser. No app and no Chilli account. |
 | **The same on Windows and Mac** | One program with the same features. The few things macOS does not allow are [listed](docs/BROWSER.md). |
 | **You decide what agents may do** | A switch for each part of agent access, and a sign in the status bar. Answering permission questions is off. |
@@ -85,6 +87,16 @@ The full list, with every shortcut and setting, is in [docs/FEATURES.md](docs/FE
 - "Open with Chilli" on a folder, in File Explorer and in Finder.
 - Pasting several lines into a shell shows them first, so nothing runs by surprise.
 - Terminals and files on your own servers, over SSH.
+
+**Look and feel**
+
+- Text grows from the bottom, as in a chat, or from the top, as in a classic terminal.
+- The *Style* page shows every choice at once in a sample terminal: looks, themes, accent, font and cursor. Undo goes back step by step.
+- Prompt styles with folder, git branch and the result of the last command, without editing your shell's files. New in PowerShell on Windows and not yet checked there by hand.
+- A light and a dark theme that follow the system, and a look of its own for a folder or launcher.
+- A search field in Settings finds every choice.
+- On a Mac, Chilli can be the default terminal.
+- The memory panel shows this computer's processor, memory, disks and battery; `chilli-cli info` prints them as a card.
 
 **Claude Code and other agents**
 

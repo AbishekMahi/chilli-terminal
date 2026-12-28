@@ -246,11 +246,11 @@ const ok = (n, v, d) => {
   await sleep(300);
   const nav = await ev("[...document.querySelector('#set .sn').children].map(e=>e.textContent)");
   ok(
-    "settings: main pages first, then Advanced",
-    nav.indexOf("Advanced") > 4 &&
-      nav.indexOf("Terminal") > nav.indexOf("Advanced") &&
+    "settings: main pages first, then More",
+    nav.indexOf("More") > 4 &&
+      nav.indexOf("System") > nav.indexOf("More") &&
       nav.indexOf("Appearance") === 0 &&
-      nav.length === (await ev("settingsSections.length")) + 1,
+      nav.length === (await ev("settingsSections.length")) + 2, // the search field and "More"
     nav,
   );
   await ev("store.set('noConfirmClose',true);openSettings('terminal');true");

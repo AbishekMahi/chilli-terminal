@@ -430,19 +430,7 @@
         return;
       }
       if (t.k === "settings") {
-        openSettings(t.sec);
-        if (t.row)
-          setTimeout(() => {
-            const r = [...document.querySelectorAll("#set .sr")].find(x => {
-              const b = x.querySelector(".stx b");
-              return b && b.textContent === t.row;
-            });
-            if (r) {
-              r.scrollIntoView({ block: "center" });
-              r.classList.add("hflash");
-              setTimeout(() => r.classList.remove("hflash"), 2200);
-            }
-          }, 60);
+        openSettings(t.sec, t.row);
         return;
       }
       if (t.k !== "open") return;

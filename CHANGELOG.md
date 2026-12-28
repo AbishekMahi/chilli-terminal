@@ -6,6 +6,8 @@ What changed for you in each version, newest first. Versions before 1.7.0 were n
 
 The first public version, for Windows and macOS. The highlights: Chilli on the Mac does what it does on Windows, a browser beside every session with "Pick and ask", a Style page with ready-made looks and prompt styles, two accounts side by side, this computer's numbers in the memory panel, and updates that are ready when you are.
 
+- **Text starts at the bottom:** a new terminal grows upwards, as in a chat. Programs that use the whole screen look as always. To start at the top: Settings > Terminal > Text starts at.
+- **Tidier settings:** a search field finds a setting on any page. Rarely used pages and choices are folded away under "More".
 - **Open with Chilli on a Mac:** right-click a folder in Finder and choose "Open with Chilli" (under Services). It opens a shell in that folder, also when Chilli is closed.
 - **Windows, installed apps:** after a repair, Windows shows the plain version number. A quiet uninstall always refuses while sessions run.
 - **Updates are ready when you are:** a new version is downloaded and checked in the background, and one click on **Restart to update** installs it. Your sessions keep running. Nothing is downloaded on a metered connection, and Settings > Updates has the switch.

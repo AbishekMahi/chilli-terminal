@@ -757,6 +757,12 @@ Where: Terminal
 Shortcut: Ctrl+Shift+C, Ctrl+Shift+V, Ctrl+C (with a selection), Ctrl+V, Right-click
 Setting: copyOnSelect
 
+=== text-from-bottom | Text starts at the bottom | Terminal
+A new terminal begins at the bottom and grows upwards, as in a chat. Programs that use the whole screen, such as vim, look as always.
+- To start at the top, choose Top in Settings > Terminal > Text starts at. Open sessions change at once.
+Where: Settings > Terminal
+Setting: textFrom
+
 === copy-clean | Copy clean | Terminal
 Copies the selection without trailing spaces and without the indent that all its lines share. Code keeps its own indent.
 - Select text, then Shift+right-click and choose Copy clean, or find it in the command list.
@@ -1003,6 +1009,12 @@ Launchers may use --model <name>, --permission-mode default|acceptEdits|plan, --
 - A first message (launcher, or --prompt on the command line) is never put on a command line: Chilli types it into the session as one paste once Claude has started there, so quotes, & | < > ^ %, a leading dash, line breaks and any language are fine. Only control characters are refused. If Claude does not start within 2 minutes, nothing is typed and a toast says so.
 Where: Settings > Launchers
 Setting: claude.args
+
+=== settings-search | Search in Settings | Settings
+Finds a setting on any page. The choice you click opens on its page.
+- Open Settings and type a word in the field at the top. Enter opens the first result.
+- Rarely used pages are under More, and rarely used choices under More options.
+Where: Settings
 
 === settings | Settings page | Settings
 Appearance, Terminal, Layout & size, Notifications, Launchers, System, Help, Shortcuts and About.
@@ -1296,6 +1308,8 @@ Version 1.7.0 - 2026-12-28
 
 The first public version, for Windows and macOS. The highlights: Chilli on the Mac does what it does on Windows, a browser beside every session with "Pick and ask", a Style page with ready-made looks and prompt styles, two accounts side by side, this computer's numbers in the memory panel, and updates that are ready when you are.
 
+- Text starts at the bottom: a new terminal grows upwards, as in a chat. Programs that use the whole screen look as always. To start at the top: Settings > Terminal > Text starts at.
+- Tidier settings: a search field finds a setting on any page. Rarely used pages and choices are folded away under "More".
 - Open with Chilli on a Mac: right-click a folder in Finder and choose "Open with Chilli" (under Services). It opens a shell in that folder, also when Chilli is closed.
 - Windows, installed apps: after a repair, Windows shows the plain version number. A quiet uninstall always refuses while sessions run.
 - Updates are ready when you are: a new version is downloaded and checked in the background, and one click on Restart to update installs it. Your sessions keep running. Nothing is downloaded on a metered connection, and Settings > Updates has the switch.

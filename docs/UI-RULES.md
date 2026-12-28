@@ -7,7 +7,7 @@ For everyone who adds or changes a screen. No new libraries, fonts or colours. D
 | Do | Don't |
 |---|---|
 | One clear home per feature. Other places link to it. | Show the same list or number in a second panel. |
-| Show the few things a newcomer needs. Put the rest under "Advanced". | Put a config key, file path or log name in the first sentence. |
+| Show the few things a newcomer needs. Put the rest under "More". | Put a config key, file path or log name in the first sentence. |
 | Hide a control that cannot work here. | Leave a dead or greyed-out button without a reason. |
 
 ## 2. Names: one word per thing
@@ -136,7 +136,7 @@ Write a plain `title`. Chilli turns every `title` into the same tooltip: half a 
 
 Leave the title bar and status bar short: a chip there must be a live fact or a control used every day. When the status bar gets full, words are dropped step by step (`f1` to `f4` in `web/chilli.css`); give a new chip a place in those steps. A floating shadow uses `var(--shade)`.
 
-New Settings pages land under "Advanced". Ask in the pull request before you add one to the first group (`MAIN` in `web/settings.js`).
+New Settings pages land under "More", and rare rows of a page belong into `SettingsUi.more(page)`. Ask in the pull request before you add one to the first group (`MAIN` in `web/settings.js`).
 
 ## 9. Texts
 

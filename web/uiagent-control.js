@@ -135,6 +135,12 @@
         pick(() => ["off", "clean", "arrows", "twolines"]),
         "off",
       ),
+      P(
+        "textFrom",
+        "Text starts at",
+        pick(() => ["bottom", "top"]),
+        "bottom",
+      ),
       P("copyOnSelect", "Copy on select", yes, false),
       P("closeOnExit", "Close a session when its program ends", yes, true),
       {

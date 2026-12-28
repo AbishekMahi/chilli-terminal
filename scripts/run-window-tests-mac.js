@@ -12,6 +12,7 @@ const TESTS = [
   ["sessions", "test-mac-app-sessions.js"],
   ["files", "test-mac-app-files.js"],
   ["panels", "test-mac-app-panels.js"],
+  ["bottom", "test-mac-app-bottom.js"],
   ["style", "test-mac-app-style.js"],
   ["system", "test-mac-app-system.js"],
   ["agents", "test-mac-app-agents.js"],

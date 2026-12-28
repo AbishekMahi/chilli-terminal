@@ -421,6 +421,62 @@ body.light {
     monospace;
   color: var(--muted);
 }
+#set .sfind {
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+}
+#set .nadv {
+  text-align: left;
+}
+#set .nadv::before {
+  content: "\25b8";
+  display: inline-block;
+  width: 14px;
+}
+#set .nadv[aria-expanded="true"]::before {
+  content: "\25be";
+}
+#set .nadv[aria-expanded="false"] ~ .ni2 {
+  display: none;
+}
+#set .smore {
+  margin-top: 14px;
+}
+#set .smore > summary {
+  padding: 8px 0;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+#set .smore > summary:hover {
+  color: var(--fg);
+}
+#set .sres {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+#set .sres:hover,
+#set .sres:focus-visible {
+  background: var(--hover);
+}
+#set .swhere {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+}
 #set .ni2:hover {
   background: var(--hover);
   color: var(--fg);
@@ -1764,6 +1820,11 @@ body.tabs-top #sPlus {
     align-items: center;
     position: relative;
   }
+  #set .sfind {
+    flex: none;
+    width: 140px;
+    margin: 0 6px 0 0;
+  }
   #set .ni2,
   #set .nadv {
     flex: none;
@@ -2098,6 +2159,10 @@ body.tabs-top .ghead.sec {
   cursor: pointer;
 }
 /* a session with the look of its folder or launcher (web/style-boot.js) */
+/* the empty rows that settle() (app.js) moves below the end must not cover what is there */
+.term .xterm {
+  overflow: hidden;
+}
 .term.looked::after {
   content: "";
   position: absolute;

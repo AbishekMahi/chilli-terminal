@@ -26,7 +26,8 @@ async function main() {
   const shut = async () => {
     const close = "$('#qov .ib[title^=\"Close\"]')"; // the dialog may be drawn again at this moment
     await until("!!" + close);
-    await click(close);
+    // a notice can lie over the button for a while on a small screen
+    await click(close, { ms: 30000 });
   };
 
   // ---- continue after the limit, over a restart of the window ----

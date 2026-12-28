@@ -68,6 +68,12 @@ async function main() {
       pages.length >= 10,
       pages.map(p => p[0]),
     );
+    ok(
+      "rarely used pages are folded",
+      await ev("[...document.querySelectorAll('#set .ni2')].filter(b=>b.offsetParent).length<10"),
+    );
+    await click("$('#set .nadv')");
+    ok("More shows them", await until("[...document.querySelectorAll('#set .ni2')].every(b=>b.offsetParent)"));
     for (const [id, title] of pages) {
       await click(`[...document.querySelectorAll('#set .ni2')].find(b=>b.textContent===${J(title)})`);
       const good = await until(
@@ -81,6 +87,31 @@ async function main() {
       ]);
     }
     await click(`[...document.querySelectorAll('#set .ni2')].find(b=>b.textContent==="Appearance")`);
+    const find = async (word, label, title) => {
+      await ev(`(()=>{const i=$('#set .sfind');i.value=${J(word)};i.oninput();return true})()`);
+      const hit = `[...document.querySelectorAll('#set .sres')].find(b=>b.querySelector('b').textContent===${J(label)})`;
+      ok(
+        `search "${word}" finds "${label}"`,
+        await until("!!" + hit),
+        await ev("$('#set .sb').textContent.slice(0,300)"),
+      );
+      await click(hit);
+      const seen = `[...document.querySelectorAll('#set .sr')].some(r=>r.querySelector('b')?.textContent===${J(label)}&&r.offsetParent)`;
+      ok(`and opens it on "${title}"`, await until(`$('#set .sh span').textContent===${J(title)}&&${seen}`));
+    };
+    await find("history", "History kept per session", "Terminal");
+    await find("retro", "Retro screen", "Appearance");
+    await find("bottom", "Text starts at", "Terminal");
+    const down = "(active.term.element.querySelector('.xterm-screen').style.translate||'')";
+    const pickStart = v =>
+      ev(
+        `(()=>{const s=document.querySelector('#set select[aria-label="Text starts at"]');s.value=${J(v)};s.onchange();return true})()`,
+      );
+    ok("a new terminal starts at the bottom", /px/.test(await ev(down)), await ev(down));
+    await pickStart("top");
+    ok("top: the text goes up at once", await until(down + "===''"));
+    await pickStart("bottom");
+    ok("and down again", await until("/px/.test(" + down + ")"));
     await click("$('#set .sh .ib')");
     ok("the close button closes Settings", await until("!$('#set.on')"));
   });

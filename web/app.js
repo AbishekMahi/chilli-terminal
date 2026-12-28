@@ -48,6 +48,29 @@ function termOptions() {
     smoothScrollDuration: smoothMs(),
   };
 }
+// Rows of the screen that are in use, counted from the top: up to the cursor, or to text or colour below it.
+function rowsInUse(term) {
+  const b = term.buffer.active;
+  for (let y = term.rows - 1; y > b.cursorY; y--) {
+    const l = b.getLine(b.baseY + y);
+    if (!l) continue;
+    const c = l.getCell(0);
+    if (l.translateToString(true).trim() || (c && !c.isBgDefault())) return y + 1;
+  }
+  return b.cursorY + 1;
+}
+// Text grows from the bottom, as in a chat: the picture is moved down by its empty rows. The program sees the same screen as ever.
+// Programs that own the whole screen (vim) and a look back into the history stay where they are.
+function settle(term) {
+  const s = term.element && term.element.querySelector(".xterm-screen");
+  if (!s) return;
+  const b = term.buffer.active,
+    still = CFG.textFrom === "top" || b.type === "alternate" || b.viewportY !== b.baseY,
+    free = still ? 0 : term.rows - rowsInUse(term),
+    r = devicePixelRatio || 1,
+    to = free ? "0 " + Math.round(((s.clientHeight * free) / term.rows) * r) / r + "px" : "";
+  if (s.style.translate !== to) s.style.translate = to;
+}
 // how long a turn of the wheel glides, in ms; 0 = jump at once
 const smoothMs = () => {
   const v = +CFG.smoothScrollMs;
@@ -85,6 +108,7 @@ function applyConfig() {
       "smoothScrollDuration",
     ])
       t.term.options[k] = o[k];
+    settle(t.term);
   });
   applyLayout();
   drawStatus();
@@ -162,6 +186,7 @@ function newTab(kind, opts = {}) {
   if (kind === "claude") setTimeout(() => J({ t: "usage", id, cwd: t.cwd, ttl: t.title || "" }), 4000);
   term.open(el);
   termLinks.watch(el, term);
+  term.onRender(() => settle(term)); // in the frame that draws the text, so nothing jumps
   if (window.TouchWheel && TouchWheel.attach) TouchWheel.attach(term, el);
   fastWheel(term, el);
   // it takes a drawing surface when it is shown (activate), not before

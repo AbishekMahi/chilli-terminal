@@ -4,7 +4,7 @@ Every feature of Chilli 1.7.0 (Chilli Terminal): what it is, how to use it, its 
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
-132 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
+134 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
 
 ## Contents
 
@@ -14,9 +14,9 @@ Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-fe
 - [Splits](#splits) (8)
 - [Tab strip & layout](#tab-strip--layout) (7)
 - [Search & palette](#search--palette) (4)
-- [Terminal](#terminal) (21)
+- [Terminal](#terminal) (22)
 - [Safety & privacy](#safety--privacy) (13)
-- [Settings](#settings) (5)
+- [Settings](#settings) (6)
 - [Shortcuts](#shortcuts) (2)
 - [Troubleshooting & rollback](#troubleshooting--rollback) (8)
 - [All shortcuts](#all-shortcuts)
@@ -1271,6 +1271,18 @@ How to use:
 **Setting:** `copyOnSelect`  
 **Help link:** `help:copy-paste`
 
+### Text starts at the bottom
+
+A new terminal begins at the bottom and grows upwards, as in a chat. Programs that use the whole screen, such as vim, look as always.
+
+How to use:
+
+1. To start at the top, choose Top in Settings > Terminal > Text starts at. Open sessions change at once.
+
+**Where:** Settings > Terminal  
+**Setting:** `textFrom`  
+**Help link:** `help:text-from-bottom`
+
 ### Copy clean
 
 Copies the selection without trailing spaces and without the indent that all its lines share. Code keeps its own indent.
@@ -1720,6 +1732,18 @@ How to use:
 
 ## Settings
 
+### Search in Settings
+
+Finds a setting on any page. The choice you click opens on its page.
+
+How to use:
+
+1. Open Settings and type a word in the field at the top. Enter opens the first result.
+2. Rarely used pages are under More, and rarely used choices under More options.
+
+**Where:** Settings  
+**Help link:** `help:settings-search`
+
 ### Settings page
 
 Appearance, Terminal, Layout & size, Notifications, Launchers, System, Help, Shortcuts and About.
@@ -1984,7 +2008,9 @@ Pane focus, resize and zoom keys only act inside a split; elsewhere they reach y
 
 ### 1.7.0 (2026-12-28)
 
-- The Mac has what Windows has: updates in the app, the browser with everything agents can do in it, notifications with sound, and "Open with Chilli" in Finder.
+- The Mac version caught up: updates in the app, the browser with everything agents can do in it, notifications with sound, and "Open with Chilli" in Finder.
+- Text starts at the bottom and grows upwards, as in a chat. Settings > Terminal has the choice.
+- Settings are tidier: a search field finds every setting, and rarely used ones are folded away.
 - Updates are ready when you are: a new version is downloaded in the background, and one click on Restart to update installs it. Your sessions keep running.
 - Style page: nine ready-made looks, your own themes, day and night, a background picture, effects, and a look for each project.
 - Prompt styles for shells: clean, arrows or two lines with folder, git branch and the result of the last command.

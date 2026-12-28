@@ -673,21 +673,22 @@
       looks.append(...D.LOOKS.map(lookCard));
       root.append(el("h3", "", "Ready-made looks"), looks, el("h3", "", "Theme"), themeGrid());
       root.append(el("h3", "", "Accent colour"), accents());
-      root.append(el("h3", "", "Day and night"));
-      dayNight(root);
       root.append(el("h3", "", "Text and cursor"));
       textRows(root, holder);
-      root.append(el("h3", "", "Effects"));
-      effectRows(root);
-      pictureRows(root);
       for (const s of sections) {
         root.append(el("h3", "", s.title));
         s.build(root);
       }
-      root.append(el("h3", "", "Your own themes"));
-      myThemes(root);
-      root.append(el("h3", "", "Folders and launchers"));
-      folderLooks(root);
+      const fold = SettingsUi.more(root, "More looks: picture, effects, day and night, own themes, folders");
+      fold.append(el("h3", "", "Effects"));
+      effectRows(fold);
+      pictureRows(fold);
+      fold.append(el("h3", "", "Day and night"));
+      dayNight(fold);
+      fold.append(el("h3", "", "Your own themes"));
+      myThemes(fold);
+      fold.append(el("h3", "", "Folders and launchers"));
+      folderLooks(fold);
     }
     root.addEventListener("focusin", e => (focusKey = e.target.dataset.k || ""));
     // WebKit on a Mac lets Tab pass over buttons unless a system setting says otherwise: here it reaches every choice

@@ -46,7 +46,7 @@ async function clickWord(word) {
   // another row, or a word at the place of an earlier one would never become a link
   let link = null;
   for (let tries = 0; !link && tries < 5; tries++) {
-    await hover(p.x + 40, p.y + 80);
+    await hover(p.x + 40, p.y > 300 ? p.y - 80 : p.y + 80);
     await hover(p.x + 40, p.y);
     await hover(p.x, p.y);
     link = await until("!!document.querySelector('.xterm-cursor-pointer')", 2000);

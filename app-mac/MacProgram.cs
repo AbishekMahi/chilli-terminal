@@ -418,6 +418,7 @@ static class DefaultConfig
   "cursor": { "style": "block", "blink": true },
   "scrollback": 5000,
   "copyOnSelect": false,
+  "textFrom": "bottom",
   "closeOnExit": true,
   "notifyOnIdle": true,
   "idleSeconds": 4,

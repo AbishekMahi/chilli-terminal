@@ -16,7 +16,12 @@ async function shot(name) {
 }
 const card = k => `$('#set [data-k=${J(k)}]')`;
 const term = expr => ev(`(()=>{const o=active.term.options;return ${expr}})()`);
-const open = () => ev("(openSettings('appearance'),true)").then(() => until("!!$('#set .stylepage .slook')"));
+const open = () =>
+  ev("(openSettings('appearance'),true)").then(async () => {
+    const there = await until("!!$('#set .stylepage .slook')");
+    await ev("($('#set .smore').open=true)"); // the rarely used looks are folded
+    return there;
+  });
 const shut = () => ev("(closeOverlays(),true)");
 const top = () => ev("($('#set .sb').scrollTop=0,true)");
 const show = k => ev(`(${card(k)}.scrollIntoView({block:'center'}),true)`);

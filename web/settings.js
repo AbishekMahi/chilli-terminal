@@ -390,11 +390,93 @@
     ["keys", "Shortcuts"],
     ["about", "About"],
   ];
-  // what a newcomer needs first, in this order; every other page (also ones added by other scripts) goes under "Advanced"
-  const MAIN = ["appearance", "layout", "notify", "launch", "machines", "keys", "help", "updates", "about"];
+  // what a newcomer needs first, in this order; every other page (also ones added by other scripts) goes under "More"
+  const MAIN = ["appearance", "terminal", "layout", "notify", "launch", "machines", "keys", "updates", "about"];
   const mainPages = () => MAIN.map(k => SECTIONS.find(s => s[0] === k)).filter(Boolean),
     advancedPages = () => SECTIONS.filter(s => !MAIN.includes(s[0]));
-  window.SettingsUi = { el, row, toggle, slider, select, close: () => close() };
+  // the rarely used rows of a page, folded; it stays open while the page is drawn again
+  const unfolded = new Set();
+  function more(into, title = "More options") {
+    const d = el("details", "smore"),
+      key = nav + title;
+    d.open = unfolded.has(key);
+    d.ontoggle = () => (d.open ? unfolded.add(key) : unfolded.delete(key));
+    d.append(el("summary", "", title));
+    into.append(d);
+    return d;
+  }
+  /* search: the rows of every page by their words. Pages that ask the network or another computer when they open are found by name. */
+  const NAMES_ONLY = ["updates", "remote", "machines"],
+    WORDS = {
+      updates: "version download release new",
+      remote: "phone mobile password code access",
+      machines: "ssh server remote computer",
+      keys: "keyboard shortcut key",
+      about: "version report reset config.json licence",
+      help: "tips guide tour",
+      launch: "agent start command account",
+      git: "repository trust",
+      system: "finder explorer agent default terminal permission",
+    };
+  let index = null,
+    query = "",
+    moreOpen = false;
+  function buildIndex() {
+    const was = nav,
+      out = [];
+    for (const [k, title] of [...mainPages(), ...advancedPages()]) {
+      out.push({ k, title, label: title, desc: "", words: WORDS[k] || "" });
+      if (NAMES_ONLY.includes(k)) continue;
+      nav = k;
+      try {
+        for (const r of body().querySelectorAll(".sr")) {
+          const b = r.querySelector("b"),
+            d = r.querySelector("small");
+          if (b) out.push({ k, title, label: b.textContent, desc: d ? d.textContent : "", words: "" });
+        }
+      } catch (e) {
+        // a page that cannot be drawn now is still found by its name
+      }
+    }
+    nav = was;
+    return out;
+  }
+  function results() {
+    const box = el("div", "sb sfound"),
+      words = query.toLowerCase().split(/\s+/).filter(Boolean),
+      hit = x => words.every(w => (x.label + " " + x.desc + " " + x.title + " " + x.words).toLowerCase().includes(w)),
+      first = x => (x.label.toLowerCase().includes(words[0]) ? 0 : 1),
+      found = (index || (index = buildIndex()))
+        .filter(hit)
+        .sort((a, b) => first(a) - first(b))
+        .slice(0, 40);
+    if (!found.length) box.append(el("p", "note", "Nothing found. Try another word."));
+    for (const x of found) {
+      const b = el("button", "sres"),
+        t = el("span", "stx");
+      t.append(el("b", "", x.label));
+      if (x.desc) t.append(el("small", "", x.desc));
+      b.append(t, el("span", "swhere", x.label === x.title ? "Page" : x.title));
+      b.onclick = () => window.openSettings(x.k, x.label === x.title ? "" : x.label);
+      box.append(b);
+    }
+    return box;
+  }
+  function showRow(label, tries = 20) {
+    const r = [...panel.querySelectorAll(".sb .sr")].find(x => x.querySelector("b")?.textContent === label);
+    if (!r) {
+      // the script of the page may still be loading
+      if (tries && panel.classList.contains("on")) setTimeout(() => showRow(label, tries - 1), 100);
+      return;
+    }
+    for (let d = r.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;
+    r.scrollIntoView({ block: "center" });
+    r.classList.add("hflash");
+    setTimeout(() => r.classList.remove("hflash"), 2200);
+    const c = r.querySelector("button, select, input");
+    if (c) c.focus({ preventScroll: true });
+  }
+  window.SettingsUi = { el, row, toggle, slider, select, more, close: () => close() };
   window.settingsRefresh = () => syncPanel();
   window.settingsSections = SECTIONS;
   window.settingsPages = {}; // other scripts add a page: settingsSections.splice(...) + settingsPages[key]=()=>element
@@ -415,47 +497,15 @@
     if (nav === "terminal") {
       b.append(
         row(
-          "History kept per session",
-          "More lines use more memory",
+          "Text starts at",
+          "Bottom grows upwards, as in a chat",
           select(
             [
-              [1000, "1,000 lines"],
-              [5000, "5,000 lines"],
-              [10000, "10,000 lines"],
-              [25000, "25,000 lines"],
-              [50000, "50,000 lines"],
+              ["bottom", "Bottom (default)"],
+              ["top", "Top"],
             ],
-            CFG.scrollback,
-            v => setPref("scrollback", +v),
-          ),
-        ),
-      );
-      b.append(
-        row(
-          "Smooth wheel scrolling",
-          "Off reacts fastest to the mouse wheel",
-          select(
-            [
-              [0, "Off"],
-              [80, "Smooth (default)"],
-              [150, "Extra smooth"],
-            ],
-            CFG.smoothScrollMs == null ? 80 : CFG.smoothScrollMs,
-            v => setPref("smoothScrollMs", +v),
-          ),
-        ),
-      );
-      b.append(
-        row(
-          "Renderer",
-          "How text is drawn. Light uses 40 to 90 MB less memory; Sharp draws lines and arrows exactly. Reopen the window to change open sessions",
-          select(
-            [
-              ["webgl", "Sharp (default)"],
-              ["dom", "Light"],
-            ],
-            CFG.engine && CFG.engine.renderer === "dom" ? "dom" : "webgl",
-            v => setPref("engine.renderer", v),
+            CFG.textFrom === "top" ? "top" : "bottom",
+            v => setPref("textFrom", v),
           ),
         ),
       );
@@ -475,16 +525,63 @@
       );
       b.append(
         row(
+          "Close a session when its program ends",
+          "",
+          toggle(CFG.closeOnExit !== false, v => setPref("closeOnExit", v)),
+        ),
+      );
+      const m = more(b);
+      m.append(
+        row(
+          "History kept per session",
+          "More lines use more memory",
+          select(
+            [
+              [1000, "1,000 lines"],
+              [5000, "5,000 lines"],
+              [10000, "10,000 lines"],
+              [25000, "25,000 lines"],
+              [50000, "50,000 lines"],
+            ],
+            CFG.scrollback,
+            v => setPref("scrollback", +v),
+          ),
+        ),
+      );
+      m.append(
+        row(
+          "Smooth wheel scrolling",
+          "Off reacts fastest to the mouse wheel",
+          select(
+            [
+              [0, "Off"],
+              [80, "Smooth (default)"],
+              [150, "Extra smooth"],
+            ],
+            CFG.smoothScrollMs == null ? 80 : CFG.smoothScrollMs,
+            v => setPref("smoothScrollMs", +v),
+          ),
+        ),
+      );
+      m.append(
+        row(
           "Ask before pasting several lines",
           "Some shells run each line at once",
           toggle(!store.get("noConfirmPaste", false), v => store.set("noConfirmPaste", !v)),
         ),
       );
-      b.append(
+      m.append(
         row(
-          "Close a session when its program ends",
-          "",
-          toggle(CFG.closeOnExit !== false, v => setPref("closeOnExit", v)),
+          "Renderer",
+          "How text is drawn. Light uses 40 to 90 MB less memory; Sharp draws lines and arrows exactly. Reopen the window to change open sessions",
+          select(
+            [
+              ["webgl", "Sharp (default)"],
+              ["dom", "Light"],
+            ],
+            CFG.engine && CFG.engine.renderer === "dom" ? "dom" : "webgl",
+            v => setPref("engine.renderer", v),
+          ),
         ),
       );
     } else if (nav === "layout") {
@@ -507,7 +604,6 @@
       const lv = k => select(ListView.OPT[k], ListView.get(k), v => ListView.set(k, v));
       b.append(row("Arrange sessions by", "Who needs you, the folder, or your own order and groups", lv("arrange")));
       b.append(row("Size of the session list", "Hexes is a narrow strip of coloured hexagons", lv("size")));
-      b.append(row("Second line of a session", "What it is doing, its folder, or nothing", lv("line")));
       b.append(
         row(
           "New sessions open as",
@@ -543,7 +639,9 @@
           ),
         ),
       );
-      b.append(
+      const m = more(b);
+      m.append(row("Second line of a session", "What it is doing, its folder, or nothing", lv("line")));
+      m.append(
         row(
           "Sessions panel width",
           "Or drag its edge",
@@ -560,7 +658,7 @@
           ),
         ),
       );
-      b.append(
+      m.append(
         row(
           "File explorer width",
           "Or drag its edge",
@@ -577,7 +675,7 @@
           ),
         ),
       );
-      b.append(
+      m.append(
         row(
           "Always on top",
           "Keep Chilli above other windows",
@@ -588,7 +686,7 @@
           }),
         ),
       );
-      b.append(
+      m.append(
         row(
           "Zen mode",
           "Hide every panel. " + keyName(CFG.keys.zen || "ctrl+\\"),
@@ -710,14 +808,16 @@
     if (!panel) return;
     const n = panel.querySelector(".sn"),
       c = panel.querySelector(".sc");
-    n.textContent = "";
+    // the search field stays, so typing is not interrupted
+    while (n.children.length > 1) n.lastChild.remove();
     c.textContent = "";
     if (!SECTIONS.some(s => s[0] === nav)) nav = "appearance";
     const link = ([k, l]) => {
-      const b = el("button", "ni2" + (nav === k ? " on" : ""), l);
-      if (nav === k) b.setAttribute("aria-current", "page");
+      const b = el("button", "ni2" + (nav === k && !query ? " on" : ""), l);
+      if (nav === k && !query) b.setAttribute("aria-current", "page");
       b.onclick = () => {
         nav = k;
+        clearSearch();
         draw();
         const c = panel.querySelector(".ni2.on");
         if (c) c.focus();
@@ -725,10 +825,17 @@
       n.append(b);
     };
     mainPages().forEach(link);
-    n.append(el("div", "nadv", "Advanced"));
-    advancedPages().forEach(link);
+    const open = moreOpen || advancedPages().some(s => s[0] === nav),
+      fold = el("button", "nadv", "More");
+    fold.setAttribute("aria-expanded", String(open));
+    fold.onclick = () => {
+      moreOpen = fold.getAttribute("aria-expanded") !== "true";
+      fold.setAttribute("aria-expanded", String(moreOpen));
+    };
+    n.append(fold);
+    advancedPages().forEach(link); // hidden by the style sheet while "More" is closed
     const h = el("div", "sh");
-    h.append(el("span", "", SECTIONS.find(s => s[0] === nav)[1]));
+    h.append(el("span", "", query ? "Search" : SECTIONS.find(s => s[0] === nav)[1]));
     const x = el("button", "ib");
     x.dataset.i = "close";
     x.innerHTML = svg("close");
@@ -736,14 +843,20 @@
     x.setAttribute("aria-label", "Close settings");
     x.onclick = close;
     h.append(x);
-    c.append(h, body());
+    c.append(h, query ? results() : body());
     // narrow window: the chosen page stays in view
     requestAnimationFrame(() => {
       const on = n.querySelector(".on");
       if (on && n.scrollWidth > n.clientWidth) n.scrollLeft = on.offsetLeft - n.clientWidth / 2 + on.offsetWidth / 2;
     });
   }
+  function clearSearch() {
+    query = "";
+    const i = panel && panel.querySelector(".sfind");
+    if (i) i.value = "";
+  }
   function syncPanel() {
+    index = null;
     if (panel && panel.classList.contains("on")) {
       const sc = panel.querySelector(".sb");
       const top = sc ? sc.scrollTop : 0;
@@ -757,7 +870,8 @@
     $("#veil").classList.remove("on");
     if (active) termFocus();
   }
-  window.openSettings = function (sec) {
+  // row: the name of a setting to show on that page
+  window.openSettings = function (sec, row) {
     if (typeof sec === "string" && sec) nav = sec;
     if (!panel) {
       panel = el("div");
@@ -765,11 +879,27 @@
       panel.setAttribute("role", "dialog");
       panel.setAttribute("aria-label", "Settings");
       panel.innerHTML = '<div class="sn"></div><div class="sc"></div>';
+      const find = el("input", "sfind");
+      find.type = "search";
+      find.placeholder = "Search settings";
+      find.setAttribute("aria-label", "Search settings");
+      find.spellcheck = false;
+      find.oninput = () => {
+        query = find.value.trim();
+        draw();
+      };
+      find.onkeydown = e => {
+        if (e.key === "Enter") panel.querySelector(".sres")?.click();
+      };
+      panel.firstChild.append(find);
       document.body.appendChild(panel);
     }
+    index = null;
+    clearSearch();
     draw();
     $("#veil").classList.add("on");
     panel.classList.add("on");
+    if (typeof row === "string" && row) showRow(row);
   };
   const oc = window.closeOverlays;
   window.closeOverlays = function () {
