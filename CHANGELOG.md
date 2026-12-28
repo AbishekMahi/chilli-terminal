@@ -7,6 +7,7 @@ What changed for you in each version, newest first. Versions before 1.7.0 were n
 - **Chat with a local model:** ask a built-in model something without an agent, quicker and private. Switch the model at the top, stop an answer or ask for another one. Your chats are saved on this computer. The model sees only what you write or attach, and runs no commands. Open it from the + menu or Home.
 - **Settings for each chat:** thinking on, short or off, longest answer, creativity, your own instructions, seed, stop words, answers in JSON and more. Save them as presets. The context size shows the memory it needs.
 - **Chats beside your sessions:** open chats have their own cards and come back after a restart.
+- **API keys for your projects:** save keys for Coolify, PostHog or any service in Settings > API keys, or import a `.env` file. Claude and other agents use them by name with `chilli-cli keys` and do not see them. Chilli asks you before a key is used, and every time a request can change something.
 - **More for the chat:** attach text files, change a question and ask again, search in all chats, save a chat to a file and import it.
 
 ## 1.8.0 - 2026-12-28

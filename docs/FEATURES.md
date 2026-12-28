@@ -4,12 +4,12 @@ Every feature of Chilli 1.8.0 (Chilli Terminal): what it is, how to use it, its 
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
-138 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
+139 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
 
 ## Contents
 
 - [Sessions](#sessions) (30)
-- [Claude](#claude) (13)
+- [Claude](#claude) (14)
 - [Files & editor](#files--editor) (25)
 - [Splits](#splits) (8)
 - [Tab strip & layout](#tab-strip--layout) (7)
@@ -683,6 +683,23 @@ How to use:
 **Where:** Preview pane, … menu and footer  
 **Setting:** `preview.allowAgent`  
 **Help link:** `help:preview-agent`
+
+### API keys for your projects
+
+Save keys for Coolify, PostHog or any service once. Claude and other agents use them by name and do not see them.
+
+How to use:
+
+1. Settings > API keys: add a key for one project or for all, or import a .env file. Chilli keeps them encrypted for your user account.
+2. Then ask, for example: "Look at my Coolify applications". The agent uses chilli-cli keys.
+3. With an address, Chilli sends the request itself, only to that address, and gives the agent the answer.
+4. For tests and scripts turn on "Commands may use it": one command gets the key as a variable. Chilli hides it in what the command prints, but the command itself can read it.
+5. Chilli asks you before a key is used: this time, always for this project, or not. A request that can change something, such as a deploy, is asked every time.
+6. This stops a key from getting into a chat by accident. It does not stop a program on this computer that really tries. Use keys with few rights, and replace keys you already pasted in a chat.
+7. Sessions with a local model, watchers, sessions they steer and sessions that an agent started and you have not opened get no keys.
+
+**Where:** Settings > API keys  
+**Help link:** `help:api-keys`
 
 ## Files & editor
 
@@ -2095,6 +2112,7 @@ Pane focus, resize and zoom keys only act inside a split; elsewhere they reach y
 - Chat with a local model: ask a built-in model something without an agent. + menu or Home.
 - Every chat has its own settings, and you can save them as presets: thinking, longest answer, creativity, instructions and more.
 - Chats have cards below your sessions. Attach text files, change a question, search, export and import.
+- API keys: save the keys of Coolify, PostHog and others in Settings. Agents use them without seeing them, and you are asked first.
 
 ### 1.8.0 (2026-12-28)
 

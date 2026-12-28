@@ -701,6 +701,8 @@ sealed class UiAgentHost
     public Func<JsonObject, string> Screenshot = a => UiAgentCore.Fail("internal", "not available");
     public Func<JsonNode, JsonNode> EnrichState = n => n;
 
+    public Func<JsonElement, int, long, string> Keys = (r, pid, start) => UiAgentCore.Fail("internal", "not available"); // project keys (app/VaultAgent.cs)
+
     // The folder the window started a session in, not what its terminal says later. Null when unknown.
     public Func<int, string> StartCwd = id => null;
     public Action<int> Nap = ms => Thread.Sleep(ms);
@@ -773,7 +775,7 @@ sealed partial class UiAgentServer
         string op = "?";
         string res = HandleInner(line, callerPid, callerStart, ref op, out List<int> ids, out string extra);
         string code = res.StartsWith("{\"ok\":true") ? "ok" : Code(res);
-        if (op == "hello" && code == "ok")
+        if ((op == "hello" || op == "keys-result") && code == "ok")
             return res; // harmless and frequent
         // The session host asks this before every write: logged only when a session waits for an answer, or on failure.
         if (op == "fence" && code == "ok" && !res.Contains("\"asking\":true"))
@@ -849,6 +851,19 @@ sealed partial class UiAgentServer
         if (r.ValueKind != JsonValueKind.Object || !r.TryGetProperty("op", out var ov) || ov.ValueKind != JsonValueKind.String)
             return UiAgentCore.Fail("bad_request", "a request is {\"op\":\"<name>\", ...}");
         op = ov.GetString();
+        // the switch for the window is not asked: every use of a key has the user's own yes (app/VaultAgent.cs)
+        if (op == "keys")
+        {
+            op = "keys-" + VaultAgent.What(r);
+            try
+            {
+                return h.Keys(r, callerPid, callerStart);
+            }
+            catch
+            {
+                return UiAgentCore.Fail("internal", "the request with keys failed");
+            }
+        }
         if (!UiAgentCore.Known(op))
         {
             op = "unknown";

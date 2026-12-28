@@ -1887,6 +1887,24 @@
       settings: [["git", ""]],
     },
     {
+      id: "api-keys",
+      cat: "claude",
+      name: "API keys for your projects",
+      what: "Save keys for Coolify, PostHog or any service once. Claude and other agents use them by name and do not see them.",
+      how: [
+        "Settings > API keys: add a key for one project or for all, or import a .env file. Chilli keeps them encrypted for your user account.",
+        'Then ask, for example: "Look at my Coolify applications". The agent uses chilli-cli keys.',
+        "With an address, Chilli sends the request itself, only to that address, and gives the agent the answer.",
+        'For tests and scripts turn on "Commands may use it": one command gets the key as a variable. Chilli hides it in what the command prints, but the command itself can read it.',
+        "Chilli asks you before a key is used: this time, always for this project, or not. A request that can change something, such as a deploy, is asked every time.",
+        "This stops a key from getting into a chat by accident. It does not stop a program on this computer that really tries. Use keys with few rights, and replace keys you already pasted in a chat.",
+        "Sessions with a local model, watchers, sessions they steer and sessions that an agent started and you have not opened get no keys.",
+      ],
+      where: "Settings > API keys",
+      settings: [["apikeys", ""]],
+      tryIt: { k: "settings", sec: "apikeys", row: "" },
+    },
+    {
       id: "secrets-masked",
       cat: "safety",
       name: "Secrets masked in the activity view",
@@ -2195,6 +2213,7 @@
         "Chat with a local model: ask a built-in model something without an agent. + menu or Home.",
         "Every chat has its own settings, and you can save them as presets: thinking, longest answer, creativity, instructions and more.",
         "Chats have cards below your sessions. Attach text files, change a question, search, export and import.",
+        "API keys: save the keys of Coolify, PostHog and others in Settings. Agents use them without seeing them, and you are asked first.",
       ],
     },
     {

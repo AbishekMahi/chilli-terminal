@@ -88,6 +88,7 @@
     ["phone", "remote", ""],
     ["machines", "machines", ""],
     ["git.folders", "git", ""],
+    ["api.keys", "apikeys", ""],
     ["shortcuts", "keys", ""],
     ["launchers", "launch", ""],
   ];
