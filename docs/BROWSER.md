@@ -177,10 +177,12 @@ The preview uses WebKit, the engine of macOS, instead of WebView2. Everything ab
 | Stay signed in | needs macOS 14. The sign-ins are kept by WebKit in stores of Chilli, not in a folder of files |
 | Websites for agents | need macOS 14, because their traffic goes through a filter |
 | Offer to save passwords | not possible: macOS keeps that for Safari |
-| "N requests blocked" | blocked files are not counted, because WebKit does not tell |
+| "N+ requests blocked" | only blocked pictures, scripts and styles are counted, because WebKit does not tell about the others |
+| Requests in an incognito tab of an agent | `route --stop` and `online off` hold for everything. Other routes, changed headers and `request` hold only for fetch and XMLHttpRequest |
+| Language of an agent's tab | holds for the scripts of the page; the server and form fields keep the language of the Mac |
 | Smooth pages | no switch: a Mac always draws with the graphics card |
-| Some commands of `chilli-cli preview` | answering or stopping requests, request contents, working offline, page permissions, another language or time zone, less motion and more contrast, a PDF in landscape, WebP pictures. Each says that it is not possible |
-| Clicks and keys of an agent | made inside the page, so a page that takes only a real mouse does not react |
+| Not possible | a slow network, permission for notifications, another time zone, less motion, more contrast, forced colours, WebP pictures. Each says so |
+| Clicks and keys of an agent | a left click in the agent's own incognito tab is a real one (not on dropdowns and pickers). All other clicks and all keys are made inside the page, so a page that takes only real input does not react |
 
 ## Settings (`%APPDATA%\Chilli\config.json`)
 

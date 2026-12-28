@@ -201,6 +201,7 @@ partial class MainForm
     {
         if (idle)
             GC.Collect(1, GCCollectionMode.Optimized, false);
+        PreviewIdle(idle);
     }
 
     void Reveal()

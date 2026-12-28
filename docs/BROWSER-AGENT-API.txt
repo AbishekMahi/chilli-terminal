@@ -7,10 +7,12 @@ app/PreviewAgent.cs, app/PreviewActions.cs. Example client: tests/preview-agent.
 On a Mac the calls, the switches, the log and the refusals are the same. WebKit has no debugging protocol for programs, so
 app-mac/MacPreviewAgent.cs answers the shared code itself: a script of Chilli in a world of its own inside the page
 (app-mac/preview-page.js) reads the elements and makes the clicks and keys. What follows from that:
-- Not possible, with an error that says so: preview.route, .request, .online, .permission; emulate motion, contrast, forced,
-  locale, timezone; touch outside an incognito tab; a PDF in landscape; pictures of the type webp.
+- route --stop and online off hold for everything. Other routes and request hold only for fetch and XHR, locale only for the
+  scripts of the page, permission geolocation only for the made-up place. The answer says so.
+- Not possible, with an error that says so: online slow, permission notifications, emulate motion, contrast, forced and
+  timezone, touch outside an incognito tab, pictures of the type webp.
 - preview.headers counts for pages opened with preview.open, not for what the page loads.
-- Events are not trusted (isTrusted is false). preview.record writes down what the user does, not what an agent does.
+- A left click in an incognito tab of the agent is a real one (isTrusted is true), all other events are made in the page. preview.record writes down what the user does, not what an agent does.
 - Frames of another site and closed shadow trees are not read. A script that takes too long goes on without its answer.
 - The list of requests comes from the page's own timing, so a page could leave something out. It has no method and no headers.
 - Websites need macOS 14: while agents may use them, all their traffic goes through a filter in Chilli (app-mac/MacWebFilter.cs)
