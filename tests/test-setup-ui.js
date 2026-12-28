@@ -260,6 +260,17 @@ async function closeWin() {
       !fs.readdirSync(path.join(R, "versions")).some(x => x.startsWith("new-")),
   );
   if (r.status) console.log(r.stderr);
+  // of two more installs of this version at least one must take a second folder, "<version>-r2"
+  const repairs = [0, 1].map(() => ({
+    status: run(s2, ["--quiet"]).status,
+    folder: rd("current.txt"),
+    shown: reg(UK, "DisplayVersion"),
+  }));
+  ok(
+    "a repair goes into a second folder, and Windows still shows the plain version (winget compares it)",
+    repairs.every(x => x.status === 0 && x.shown === V2) && repairs.some(x => x.folder.startsWith(V2 + "-r")),
+    JSON.stringify(repairs),
+  );
 
   // ---- uninstall
   fs.writeFileSync(path.join(R, "my own note.txt"), "x");
