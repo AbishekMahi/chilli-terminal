@@ -191,6 +191,34 @@
 #set .stylepage .acts {
   flex-wrap: wrap;
 }
+#set .ssample,
+#set .sscreen {
+  position: relative;
+}
+#set .sfade::after,
+#set .sretro::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+}
+#set .sfade::after {
+  background: linear-gradient(
+    150deg,
+    color-mix(in srgb, var(--fx) 22%, transparent),
+    transparent 50%,
+    color-mix(in srgb, var(--fx2) 16%, transparent)
+  );
+  mix-blend-mode: screen;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #set .sretro::before {
+    background:
+      repeating-linear-gradient(to bottom, transparent 0 2px, rgb(0 0 0 / 0.16) 2px 3px),
+      radial-gradient(ellipse at center, transparent 60%, rgb(0 0 0 / 0.3));
+  }
+}
 /* a short or narrow window keeps room for the choices below the sample */
 @media (max-height: 720px), (max-width: 560px) {
   #set .ssample {

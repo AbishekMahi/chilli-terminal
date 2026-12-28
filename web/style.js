@@ -78,8 +78,16 @@
     box.style.lineHeight = font.lineHeight;
     box.style.letterSpacing = (font.letterSpacing || 0) + "px";
   }
+  // the effects as the sample and the cards show them (web/style.css)
+  function withEffects(box, t, effects) {
+    box.style.setProperty("--fx", t.cursor);
+    box.style.setProperty("--fx2", t.magenta);
+    box.classList.toggle("sfade", !!(effects && effects.fade));
+    box.classList.toggle("sretro", !!(effects && effects.retro));
+  }
   function sample(t, font, cursor) {
     const box = el("div", "ssample");
+    withEffects(box, t, CFG.effects);
     box.setAttribute("role", "img");
     box.setAttribute("aria-label", "A sample terminal in the chosen look");
     paint(box, t, font);
@@ -139,7 +147,7 @@
   /* ---------- ready-made looks ---------- */
   function lookCard(l) {
     const t = THEMES[l.theme],
-      now = D.lookOf(themeId(CFG.theme), prefsStore.get().accent, CFG.font, CFG.cursor),
+      now = D.lookOf(themeId(CFG.theme), prefsStore.get().accent, CFG.font, CFG.cursor, CFG.effects),
       on = now === l.id && !StyleBoot.followed();
     const card = button(
       "",
@@ -156,6 +164,7 @@
     card.setAttribute("aria-label", "Look " + l.name + ": " + l.about);
     const screen = el("span", "sscreen");
     paint(screen, t, l.font);
+    withEffects(screen, t, l.effects);
     const first = line([["❯ ", t.cursor], ["ls  "], ["src  ", t.blue], ["run.sh", t.green]]),
       second = line([
         ["+ ready", t.green],
@@ -708,7 +717,7 @@
     "refused: looks of folders and launchers are the owner's warning signs; only the owner changes them, in Settings > Appearance";
   const agent = {
     looks: () => D.LOOKS.map(l => l.id),
-    look: () => D.lookOf(themeId(CFG.theme), prefsStore.get().accent, CFG.font, CFG.cursor),
+    look: () => D.lookOf(themeId(CFG.theme), prefsStore.get().accent, CFG.font, CFG.cursor, CFG.effects),
     setLook(id) {
       if (id === null) return StyleBoot.reset();
       const l = D.LOOKS.find(x => x.id === id);

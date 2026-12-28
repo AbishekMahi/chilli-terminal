@@ -259,6 +259,30 @@ const THEMES = {
       ["#2b1e07", "#ff6a3c", "#d8d24a", "#ffcf5c", "#e0a063", "#ff8f70", "#e8c98a", "#ffd894"],
       ["#9a7430", "#ff8a60", "#eee56e", "#ffe08a", "#f0ba82", "#ffab90", "#f5dcaa", "#fff0cc"],
     ),
+    synthwave: full(
+      "#1a0d30",
+      "#f6ecff",
+      "#ff7edb",
+      "#4b2470",
+      ["#2d1b4a", "#ff5c8a", "#72f1b8", "#fede5d", "#6ea8ff", "#ff7edb", "#36f9f6", "#e2d6f5"],
+      ["#9280b8", "#ff85a8", "#9bf7cd", "#fff08a", "#97c2ff", "#ffa3e6", "#83fbf9", "#ffffff"],
+    ),
+    phosphor: full(
+      "#03110a",
+      "#8dffb0",
+      "#c8ffd8",
+      "#0f4a26",
+      ["#0c2416", "#ff7a62", "#4ee67e", "#d9ef6a", "#4fc7d9", "#c6b3f2", "#56f0c0", "#b9f5c9"],
+      ["#4f9468", "#ff9c89", "#86ffab", "#eeff94", "#83e0ee", "#dccfff", "#92ffdd", "#e6fff0"],
+    ),
+    aurora: full(
+      "#0a1522",
+      "#dcecf5",
+      "#5eead4",
+      "#1f4256",
+      ["#172637", "#fb7f92", "#7ee0a5", "#f2d48a", "#7ab8ff", "#c3a6ff", "#5eead4", "#c6d8e6"],
+      ["#6d879d", "#ff9fae", "#a5f0c2", "#fbe5ac", "#a3cfff", "#d9c6ff", "#98f5e6", "#f2f9fd"],
+    ),
   });
 }
 // old theme ids in saved settings and config.json keep working

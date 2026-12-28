@@ -139,6 +139,9 @@
     paper: "Paper",
     forest: "Forest night",
     amber: "Retro amber",
+    synthwave: "Synthwave",
+    phosphor: "Phosphor",
+    aurora: "Aurora",
   };
 
   window.themeLabel = n => THEME_LABEL[n] || n;

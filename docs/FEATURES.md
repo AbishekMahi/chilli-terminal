@@ -1349,7 +1349,7 @@ How to use:
 
 ### Themes and accent colour
 
-22 built-in themes (dark and light, including Chilli Brand in the logo's colours) and an accent colour, chosen on the Style page with a sample terminal that changes at once.
+25 built-in themes (dark and light, including Chilli Brand in the logo's colours) and an accent colour, chosen on the Style page with a sample terminal that changes at once.
 
 How to use:
 
@@ -1368,10 +1368,11 @@ One click sets theme, accent, font, spacing and cursor together. Undo takes ever
 
 How to use:
 
-1. Settings > Appearance: click Clean, Neon, Paper, Forest night, Retro amber or Chilli.
-2. "Surprise me" mixes a new readable look. "Undo" goes back one step at a time.
-3. "Back to normal" takes back theme, accent, text and cursor. Your own themes and folder looks stay.
-4. Agents: "chilli-cli ui set look paper", "chilli-cli ui action styleUndo", "chilli-cli ui action surpriseLook".
+1. Settings > Appearance: click Clean, Neon, Paper, Forest night, Retro amber, Chilli, Aurora, Synthwave or Phosphor.
+2. A look sets the colour fade and the retro screen too; dimmed panes stay as you chose.
+3. "Surprise me" mixes a new readable look. "Undo" goes back one step at a time.
+4. "Back to normal" takes back theme, accent, text and cursor. Your own themes and folder looks stay.
+5. Agents: "chilli-cli ui set look paper", "chilli-cli ui action styleUndo", "chilli-cli ui action surpriseLook".
 
 **Where:** Settings > Appearance  
 **Help link:** `help:looks`

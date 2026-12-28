@@ -32,7 +32,8 @@
   const NUMBERS = { size: [9, 30], weight: [100, 800], lineHeight: [1, 1.8], letterSpacing: [0, 2] };
   const CURSORS = ["bar", "block", "underline"];
 
-  const look = (id, name, about, theme, size, weight, lineHeight, letterSpacing, style, blink, family) => ({
+  const look = (id, name, about, theme, size, weight, lineHeight, letterSpacing, style, blink, family, effects) => ({
+    effects: { fade: false, retro: false, ...effects },
     id,
     name,
     about,
@@ -47,22 +48,35 @@
     look("forest", "Forest night", "Soft greens, easy at night", "forest", 14, 300, 1.4, 0, "block", false),
     look("amber", "Retro amber", "An old amber screen", "amber", 15, 700, 1.2, 0, "block", true, "Courier New"),
     look("chilli", "Chilli", "Warm and sharp", "warm", 14, 400, 1.2, 0, "bar", true),
+    look("aurora", "Aurora", "Northern lights over deep blue", "aurora", 14, 400, 1.35, 0, "bar", true, "", {
+      fade: true,
+    }),
+    look("synthwave", "Synthwave", "Sunset neon on a retro screen", "synthwave", 14, 500, 1.3, 0.2, "block", true, "", {
+      fade: true,
+      retro: true,
+    }),
+    look("phosphor", "Phosphor", "A green screen from long ago", "phosphor", 15, 500, 1.2, 0, "block", true, "", {
+      retro: true,
+    }),
   ];
   // the preferences one click on a ready-made look stores
   const lookPrefs = (prefs, l) => {
     const out = { ...prefs, theme: l.theme, font: { ...l.font }, cursor: { ...l.cursor } };
+    // the dimmed panes are the user's own choice and stay
+    out.effects = { ...out.effects, ...l.effects };
     delete out.accent;
     return out;
   };
   // the ready-made look these settings are, or ""
-  const lookOf = (theme, accent, font, cursor) => {
+  const lookOf = (theme, accent, font, cursor, effects) => {
     const l = LOOKS.find(
       x =>
         !accent &&
         x.theme === theme &&
         Object.entries(x.font).every(([k, v]) => (font[k] || 0) === v) &&
         x.cursor.style === cursor.style &&
-        x.cursor.blink === cursor.blink,
+        x.cursor.blink === cursor.blink &&
+        Object.entries(x.effects).every(([k, v]) => !!(effects && effects[k]) === v),
     );
     return l ? l.id : "";
   };

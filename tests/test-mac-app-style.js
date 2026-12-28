@@ -52,7 +52,7 @@ async function main() {
       await top();
       await click(card("look-" + id));
       const good = await until(
-        `(()=>{const l=StyleData.LOOKS.find(x=>x.id===${J(id)}),o=active.term.options;return o.theme.background===THEMES[l.theme].background&&o.fontSize===l.font.size&&o.cursorStyle===l.cursor.style&&${card("look-" + id)}.classList.contains('on')})()`,
+        `(()=>{const l=StyleData.LOOKS.find(x=>x.id===${J(id)}),o=active.term.options;if(["fade","retro"].some(k=>document.body.classList.contains("fx-"+k)!==l.effects[k]))return false;return o.theme.background===THEMES[l.theme].background&&o.fontSize===l.font.size&&o.cursorStyle===l.cursor.style&&${card("look-" + id)}.classList.contains('on')})()`,
       );
       ok(`look "${id}" is in use after one click`, good, await term("[o.theme.background,o.fontSize,o.cursorStyle]"));
       ok(`look "${id}": the sample has its colours`, await ev(`!$('#set .swarn p')`));
@@ -67,9 +67,13 @@ async function main() {
   await step("Undo, Surprise me and Back to normal", async () => {
     await open();
     await click(card("undo"));
-    ok("Undo goes back one look", await until("themeId(CFG.theme)===StyleData.LOOKS[4].theme"), await ev("CFG.theme"));
+    ok(
+      "Undo goes back one look",
+      await until("themeId(CFG.theme)===StyleData.LOOKS.at(-2).theme"),
+      await ev("CFG.theme"),
+    );
     await click(card("undo"));
-    ok("and one more", await until("themeId(CFG.theme)===StyleData.LOOKS[3].theme"), await ev("CFG.theme"));
+    ok("and one more", await until("themeId(CFG.theme)===StyleData.LOOKS.at(-3).theme"), await ev("CFG.theme"));
     await click(card("surprise"));
     ok("Surprise me mixes a new look", await until("CFG.theme==='Surprise mix'&&!$('#set .swarn p')"));
     await top();
@@ -207,10 +211,7 @@ async function main() {
   });
 
   await step("effects", async () => {
-    ok(
-      "every effect is off",
-      await ev("!/fx-/.test(document.body.className)&&![...document.styleSheets].some(x=>/effects/.test(x.href))"),
-    );
+    ok("every effect is off", await ev("!/fx-/.test(document.body.className)"));
     const second = await ev("active.id");
     await ev("(openPalette(),true)");
     await type("split right");

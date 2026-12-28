@@ -20,14 +20,14 @@ let seed = 1;
 const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
 /* ---------- looks and contrast ---------- */
-t("there are six looks with names of their own", () => {
-  assert.strictEqual(D.LOOKS.length, 6);
-  assert.strictEqual(new Set(D.LOOKS.map(l => l.theme)).size, 6);
+t("there are nine looks with names of their own", () => {
+  assert.strictEqual(D.LOOKS.length, 9);
+  assert.strictEqual(new Set(D.LOOKS.map(l => l.theme)).size, 9);
 });
 for (const l of D.LOOKS) {
   t("look " + l.id + " is readable", () => assert.deepStrictEqual(D.problems(THEMES[l.theme]), []));
   t("look " + l.id + " is found again from its settings", () =>
-    assert.strictEqual(D.lookOf(l.theme, "", l.font, l.cursor), l.id),
+    assert.strictEqual(D.lookOf(l.theme, "", l.font, l.cursor, l.effects), l.id),
   );
   t("look " + l.id + " uses a font that is shipped or on both systems", () =>
     assert.ok(["JetBrains Mono", "Courier New"].includes(l.font.family)),
