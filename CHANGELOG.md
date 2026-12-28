@@ -5,6 +5,8 @@ What changed for you in each version, newest first. Versions before 1.6.0 were n
 ## Unreleased
 
 - **Open with Chilli on a Mac:** right-click a folder in Finder and choose "Open with Chilli" (under Services). It opens a shell in that folder, also when Chilli is closed.
+- **Settings file:** a `config.json` with a comma too many, which many editors leave behind, works. It used to be refused.
+- **Mac, `chilli-cli`:** it says at once that Chilli is not running. It used to wait and report a timeout.
 - **Closing with the keyboard:** Cmd+W (Ctrl+Shift+W) closes Settings, Help or the command list when one is open, and never the session behind it.
 - **Needs you:** a question is found while a program keeps drawing, and text that a command printed further up no longer counts as a question in a plain shell.
 - **Screen readers:** questions and the command list say what they are and which entry is chosen. The Tab key stays inside a question.

@@ -17,6 +17,7 @@ const TESTS = [
   ["phone", "test-mac-app-phone.js"],
   ["window", "test-mac-window-basics.js"],
   ["preview", "test-mac-window.js"],
+  ["commands", "test-mac-preview-window.js"],
 ];
 const TIME_LIMIT_MS = 15 * 60000,
   END_MS = 30000;

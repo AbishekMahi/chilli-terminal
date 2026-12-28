@@ -30,12 +30,11 @@ node tests/test-help.js         # one page test; the others are tests/test-*.js
 
 `tests/cs/mac-skip.txt` lists the C# tests that are about Windows only, each with its reason. Page tests named `*-ui.js` need a Windows desktop.
 
-The preview in the real app, in a window that nobody sees and with data of its own:
+The real app, in a window that nobody sees and with data of its own:
 
 ```sh
 CHILLI_TEST_BUILD=1 scripts/build-mac.sh /tmp/chilli-test   # never install or share this build
-node tests/test-mac-window.js "/tmp/chilli-test/Chilli Terminal.app"
-node tests/test-mac-window-basics.js "/tmp/chilli-test/Chilli Terminal.app"
+node scripts/run-window-tests-mac.js "/tmp/chilli-test/Chilli Terminal.app"
 ```
 
 GitHub runs it too, in the Mac part of `release.yml`, which can be started by hand.
