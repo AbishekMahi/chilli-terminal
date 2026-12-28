@@ -14,6 +14,7 @@ What changed for you in each version, newest first. Versions before 1.6.0 were n
 - **`chilli-cli system`** gives agents and scripts the same numbers, with its own switch under Agent access. **`chilli-cli info`** prints a card about this computer.
 - **Style page:** Settings > Appearance has a sample terminal that changes at once with every choice. Undo goes back step by step, and "Back to normal" restores the defaults.
 - **Ready-made looks:** one click sets theme, accent, text and cursor together. "Surprise me" mixes a new readable one.
+- **Background picture:** your own PNG, JPEG or WebP behind the text, with strength and blur. Chilli fades it until the text stays readable. Off until you choose one.
 - **Day and night:** a light and a dark theme that follow the system. Off until you choose it.
 - **Your own themes:** make one, with a warning when text is hard to read. Bring in themes from iTerm2, Windows Terminal and Ghostty, and save a look as a file to share it.
 - **A look per project:** give a folder or a launcher its own theme or accent, for example red for a live server.

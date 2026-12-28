@@ -2,7 +2,8 @@
 // theme, the look of a folder, day and night, what chilli-cli can do, and pictures of the page narrow and wide.
 //   node tests/test-mac-app-style.js "<folder>/Chilli Terminal.app"     (a test build, see tests/mac-app.js)
 "use strict";
-const path = require("path");
+const fs = require("fs"),
+  path = require("path");
 const t = require("./mac-app.js").create("style", { config: { startPage: false, help: { tourDone: true } } });
 const { ok, step, ev, until, key, click, type } = t;
 const J = JSON.stringify;
@@ -19,6 +20,13 @@ const open = () => ev("(openSettings('appearance'),true)").then(() => until("!!$
 const shut = () => ev("(closeOverlays(),true)");
 const top = () => ev("($('#set .sb').scrollTop=0,true)");
 const show = k => ev(`(${card(k)}.scrollIntoView({block:'center'}),true)`);
+
+// middle time of a frame in ms: while a lot is printed, and for one typed letter
+const measure = id =>
+  t.evAsync(
+    `(async()=>{const term=byId[${id}].term,frame=()=>new Promise(r=>requestAnimationFrame(()=>r()));const line='\\x1b[32mbuild\\x1b[0m step '.repeat(6)+'\\r\\n';const scroll=[],typing=[];for(let i=0;i<60;i++){const a=performance.now();await new Promise(r=>term.write(line.repeat(20),r));await frame();scroll.push(performance.now()-a)}for(let i=0;i<60;i++){const a=performance.now();await new Promise(r=>term.write('x',r));await frame();typing.push(performance.now()-a)}const mid=v=>Math.round(v.sort((a,b)=>a-b)[30]*10)/10;return [mid(scroll),mid(typing)]})()`,
+    60000,
+  );
 
 async function main() {
   await t.start();
@@ -44,7 +52,7 @@ async function main() {
       await top();
       await click(card("look-" + id));
       const good = await until(
-        `(()=>{const l=StyleData.LOOKS.find(x=>x.id===${J(id)}),o=active.term.options;return o.theme.background===THEMES[l.theme].background&&o.fontSize===l.font.size&&o.cursorStyle===l.cursor.style&&${card("look-" + id)}.classList.contains('on')})()`,
+        `(()=>{const l=StyleData.LOOKS.find(x=>x.id===${J(id)}),o=active.term.options;if(["fade","retro"].some(k=>document.body.classList.contains("fx-"+k)!==l.effects[k]))return false;return o.theme.background===THEMES[l.theme].background&&o.fontSize===l.font.size&&o.cursorStyle===l.cursor.style&&${card("look-" + id)}.classList.contains('on')})()`,
       );
       ok(`look "${id}" is in use after one click`, good, await term("[o.theme.background,o.fontSize,o.cursorStyle]"));
       ok(`look "${id}": the sample has its colours`, await ev(`!$('#set .swarn p')`));
@@ -59,9 +67,13 @@ async function main() {
   await step("Undo, Surprise me and Back to normal", async () => {
     await open();
     await click(card("undo"));
-    ok("Undo goes back one look", await until("themeId(CFG.theme)===StyleData.LOOKS[4].theme"), await ev("CFG.theme"));
+    ok(
+      "Undo goes back one look",
+      await until("themeId(CFG.theme)===StyleData.LOOKS.at(-2).theme"),
+      await ev("CFG.theme"),
+    );
     await click(card("undo"));
-    ok("and one more", await until("themeId(CFG.theme)===StyleData.LOOKS[3].theme"), await ev("CFG.theme"));
+    ok("and one more", await until("themeId(CFG.theme)===StyleData.LOOKS.at(-3).theme"), await ev("CFG.theme"));
     await click(card("surprise"));
     ok("Surprise me mixes a new look", await until("CFG.theme==='Surprise mix'&&!$('#set .swarn p')"));
     await top();
@@ -199,10 +211,7 @@ async function main() {
   });
 
   await step("effects", async () => {
-    ok(
-      "every effect is off",
-      await ev("!/fx-/.test(document.body.className)&&![...document.styleSheets].some(x=>/effects/.test(x.href))"),
-    );
+    ok("every effect is off", await ev("!/fx-/.test(document.body.className)"));
     const second = await ev("active.id");
     await ev("(openPalette(),true)");
     await type("split right");
@@ -235,18 +244,48 @@ async function main() {
   // how long it takes to draw a busy session and to show a typed letter, without and with each effect
   await step("speed", async () => {
     const id = await ev("active.id");
-    const measure = () =>
-      t.evAsync(
-        `(async()=>{const term=byId[${id}].term,frame=()=>new Promise(r=>requestAnimationFrame(()=>r()));const line='\\x1b[32mbuild\\x1b[0m step '.repeat(6)+'\\r\\n';const scroll=[],typing=[];for(let i=0;i<60;i++){const a=performance.now();await new Promise(r=>term.write(line.repeat(20),r));await frame();scroll.push(performance.now()-a)}for(let i=0;i<60;i++){const a=performance.now();await new Promise(r=>term.write('x',r));await frame();typing.push(performance.now()-a)}const mid=v=>Math.round(v.sort((a,b)=>a-b)[30]*10)/10;return [mid(scroll),mid(typing)]})()`,
-        60000,
-      );
     for (const k of ["", "fade", "retro"]) {
       if (k) await ev(`(setPrefExt('effects.${k}',true),true)`);
       await t.sleep(500);
-      console.log("speed " + (k || "no effect") + ": [scroll, typing] ms per frame " + J(await measure()));
+      console.log("speed " + (k || "no effect") + ": [scroll, typing] ms per frame " + J(await measure(id)));
       if (k) await ev(`(setPrefExt('effects.${k}',false),true)`);
     }
     await ev("(StyleBoot.reset(),true)");
+  });
+
+  await step("background picture", async () => {
+    ok("there is none at the start", await ev("!$('#wall')"));
+    await open();
+    await show("wall-pick");
+    await click(card("wall-pick")); // the hidden window answers the file dialog with Cancel
+    const copy = path.join(t.roaming, "background.img");
+    // what the dialog would have left behind: a colourful picture as Chilli's copy
+    const png = await ev(
+      "(()=>{const c=document.createElement('canvas');c.width=1600;c.height=1000;const g=c.getContext('2d'),f=g.createLinearGradient(0,0,1600,1000);['#1b2a6b','#a3247a','#ff8a3d','#ffe29a'].forEach((x,i)=>f.addColorStop(i/3,x));g.fillStyle=f;g.fillRect(0,0,1600,1000);g.fillStyle='#ffffff';for(let i=0;i<60;i++){g.beginPath();g.arc((i*397)%1600,(i*211)%700,2+i%3,0,7);g.fill()}return c.toDataURL('image/png').split(',')[1]})()",
+    );
+    fs.writeFileSync(copy, Buffer.from(png, "base64"));
+    await ev("(store.set('wall',{on:true,strength:0.6,blur:0}),J({t:'wallLoad'}),true)");
+    ok("the picture is shown", await until("!!$('#wall')&&Wallpaper.shown()>0", 20000));
+    ok(
+      "faded until text is readable",
+      await ev("Wallpaper.shown()<0.6&&/Faded to/.test($('#set .sb').textContent)"),
+      await ev("[Wallpaper.shown(),Wallpaper.settings()]"),
+    );
+    await show("wall-blur");
+    await shot("picture-page");
+    await shut();
+    await shot("picture-window");
+    console.log("speed picture: [scroll, typing] ms per frame " + J(await measure(await ev("active.id"))));
+    await ev("(Wallpaper.set({blur:12}),true)");
+    console.log("speed blurred picture: [scroll, typing] ms per frame " + J(await measure(await ev("active.id"))));
+    await shot("picture-blur-window");
+    ok("Undo and agents leave it alone", await ev("!StyleModel.LOOK_KEYS.includes('wall')"));
+    await open();
+    await show("wall-remove");
+    await click(card("wall-remove"));
+    ok("removed from the window", await until("!$('#wall')"));
+    ok("and Chilli's copy is deleted", await t.waitFor(async () => !fs.existsSync(copy)));
+    await shut();
   });
 
   await step("day and night", async () => {
@@ -278,10 +317,22 @@ async function main() {
     ok("it cannot make the text invisible", r.code !== 0 && /hard to read/.test(r.out), r.out);
     r = await t.cli(["ui", "set", "theme.colour", "red=#f7f2e7"]);
     ok("nor one of the other colours", r.code !== 0 && /hard to see/.test(r.out), r.out);
-    r = await t.cli(["ui", "set", "look.folder", "#ff6b5e " + t.work]);
-    ok("it can give a folder a look", r.code === 0 && (await until("active.el.classList.contains('looked')")), r.out);
+    // the owner gives the folder a red look; the agent reads it and cannot change or remove it, also not with Undo
+    await ev(`(setPrefExt('folderLooks',[{folder:${J(t.work)},accent:'#ff6b5e'}]),true)`);
+    for (const value of ["off " + t.work, "#00ff00 " + t.work]) {
+      r = await t.cli(["ui", "set", "look.folder", value]);
+      ok(`an agent cannot set "${value.split(" ")[0]}" on a folder`, r.code !== 0 && /owner/.test(r.out), r.out);
+    }
     r = await t.cli(["ui", "action", "styleUndo"]);
-    ok("and Undo takes it back", r.code === 0 && (await until("!active.el.classList.contains('looked')")), r.out);
+    ok("an agent's Undo does not take the owner's folder look away", r.code !== 0 && /owner/.test(r.out), r.out);
+    r = await t.cli(["ui", "set", "look", "clean"]);
+    ok("the general look is still the agent's to set", r.code === 0 && (await until("CFG.theme==='clean'")), r.out);
+    r = await t.cli(["ui", "action", "styleUndo"]);
+    ok("and to take back", r.code === 0 && (await until("CFG.theme==='paper'")), r.out);
+    ok("the red look is still there", await ev("active.term.options.theme.cursor==='#ff6b5e'"));
+    r = await t.cli(["ui", "settings"]);
+    ok("and the agent can read it", r.out.includes("#ff6b5e"), r.out.slice(0, 600));
+    await ev("(setPrefExt('folderLooks',null),true)");
     r = await t.cli(["ui", "settings"]);
     ok(
       "the settings list has the new choices",

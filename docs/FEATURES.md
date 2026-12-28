@@ -4,7 +4,7 @@ Every feature of Chilli 1.6.0 (Chilli Terminal): what it is, how to use it, its 
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
-130 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
+131 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
 
 ## Contents
 
@@ -14,7 +14,7 @@ Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-fe
 - [Splits](#splits) (8)
 - [Tab strip & layout](#tab-strip--layout) (7)
 - [Search & palette](#search--palette) (4)
-- [Terminal](#terminal) (19)
+- [Terminal](#terminal) (20)
 - [Safety & privacy](#safety--privacy) (13)
 - [Settings](#settings) (5)
 - [Shortcuts](#shortcuts) (2)
@@ -1361,7 +1361,7 @@ How to use:
 
 ### Themes and accent colour
 
-22 built-in themes (dark and light, including Chilli Brand in the logo's colours) and an accent colour, chosen on the Style page with a sample terminal that changes at once.
+25 built-in themes (dark and light, including Chilli Brand in the logo's colours) and an accent colour, chosen on the Style page with a sample terminal that changes at once.
 
 How to use:
 
@@ -1380,10 +1380,11 @@ One click sets theme, accent, font, spacing and cursor together. Undo takes ever
 
 How to use:
 
-1. Settings > Appearance: click Clean, Neon, Paper, Forest night, Retro amber or Chilli.
-2. "Surprise me" mixes a new readable look. "Undo" goes back one step at a time.
-3. "Back to normal" takes back theme, accent, text and cursor. Your own themes and folder looks stay.
-4. Agents: "chilli-cli ui set look paper", "chilli-cli ui action styleUndo", "chilli-cli ui action surpriseLook".
+1. Settings > Appearance: click Clean, Neon, Paper, Forest night, Retro amber, Chilli, Aurora, Synthwave or Phosphor.
+2. A look sets the colour fade and the retro screen too; dimmed panes stay as you chose.
+3. "Surprise me" mixes a new readable look. "Undo" goes back one step at a time.
+4. "Back to normal" takes back theme, accent, text and cursor. Your own themes and folder looks stay.
+5. Agents: "chilli-cli ui set look paper", "chilli-cli ui action styleUndo", "chilli-cli ui action surpriseLook".
 
 **Where:** Settings > Appearance  
 **Help link:** `help:looks`
@@ -1401,6 +1402,19 @@ How to use:
 **Where:** Settings > Appearance  
 **Setting:** `effects.panes`, `effects.fade`, `effects.retro`  
 **Help link:** `help:effects`
+
+### Background picture
+
+A picture of yours behind the text, dimmed and blurred as you like. Chilli fades it until text stays readable. Off until you choose one.
+
+How to use:
+
+1. Settings > Appearance > Effects: "Choose picture…" (PNG, JPEG or WebP, at most 10 MB and 24 million pixels).
+2. Chilli keeps one copy in its own folder. Removing the picture deletes that copy, not your file.
+3. Undo does not cover the picture. Agents cannot choose or remove it.
+
+**Where:** Settings > Appearance  
+**Help link:** `help:background`
 
 ### Day and night
 
@@ -1436,6 +1450,7 @@ How to use:
 
 1. Settings > Appearance > Folders and launchers.
 2. Or in config.json: "folderLooks": [{"folder": "~/live", "accent": "#ff6b5e"}].
+3. They are your warning signs: agents can read them, but cannot change or remove them.
 
 **Where:** Settings > Appearance  
 **Setting:** `folderLooks`  

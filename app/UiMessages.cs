@@ -169,6 +169,15 @@ partial class MainForm
             case "theme":
                 SetTheme(S("bg"), r.TryGetProperty("dark", out var dark) && dark.GetBoolean(), IsTrue(r, "system"));
                 break;
+            case "wallPick":
+                PickWallpaper();
+                break;
+            case "wallLoad":
+                SendWallpaper();
+                break;
+            case "wallDrop":
+                DropWallpaper();
+                break;
             case "styleOpen":
                 OpenStyleFile();
                 break;

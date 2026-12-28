@@ -804,7 +804,7 @@ Prompts such as Oh My Posh, Starship and Powerlevel10k show their icons without 
 Where: Every terminal
 
 === themes | Themes and accent colour | Terminal
-22 built-in themes (dark and light, including Chilli Brand in the logo's colours) and an accent colour, chosen on the Style page with a sample terminal that changes at once.
+25 built-in themes (dark and light, including Chilli Brand in the logo's colours) and an accent colour, chosen on the Style page with a sample terminal that changes at once.
 - Settings > Appearance: click a theme, then an accent colour (or "Theme" for its own).
 - Palette: type "Theme:" to switch quickly.
 - Own theme: "themes": {"mine": {"background": "#101010", "foreground": "#eeeeee", "cursor": "#ff9a55", ...}} and "theme": "mine".
@@ -814,7 +814,8 @@ Setting: theme, themes, accent
 
 === looks | Ready-made looks and Surprise me | Terminal
 One click sets theme, accent, font, spacing and cursor together. Undo takes every change back.
-- Settings > Appearance: click Clean, Neon, Paper, Forest night, Retro amber or Chilli.
+- Settings > Appearance: click Clean, Neon, Paper, Forest night, Retro amber, Chilli, Aurora, Synthwave or Phosphor.
+- A look sets the colour fade and the retro screen too; dimmed panes stay as you chose.
 - "Surprise me" mixes a new readable look. "Undo" goes back one step at a time.
 - "Back to normal" takes back theme, accent, text and cursor. Your own themes and folder looks stay.
 - Agents: "chilli-cli ui set look paper", "chilli-cli ui action styleUndo", "chilli-cli ui action surpriseLook".
@@ -827,6 +828,13 @@ Dim the panes you are not in, a soft colour fade, or a retro screen. Each is off
 - Agents: "chilli-cli ui set effects.panes true".
 Where: Settings > Appearance
 Setting: effects.panes, effects.fade, effects.retro
+
+=== background | Background picture | Terminal
+A picture of yours behind the text, dimmed and blurred as you like. Chilli fades it until text stays readable. Off until you choose one.
+- Settings > Appearance > Effects: "Choose picture…" (PNG, JPEG or WebP, at most 10 MB and 24 million pixels).
+- Chilli keeps one copy in its own folder. Removing the picture deletes that copy, not your file.
+- Undo does not cover the picture. Agents cannot choose or remove it.
+Where: Settings > Appearance
 
 === daynight | Day and night | Terminal
 A light and a dark theme that follow the system's setting while Chilli runs. Off until you switch it on.
@@ -846,6 +854,7 @@ Where: Settings > Appearance
 Its own theme or accent for one folder or launcher, for example red for a live server. Its sessions show a stripe in that colour. Off until you set one.
 - Settings > Appearance > Folders and launchers.
 - Or in config.json: "folderLooks": [{"folder": "~/live", "accent": "#ff6b5e"}].
+- They are your warning signs: agents can read them, but cannot change or remove them.
 Where: Settings > Appearance
 Setting: folderLooks
 
@@ -1285,6 +1294,7 @@ Version Unreleased
 - chilli-cli system gives agents and scripts the same numbers, with its own switch under Agent access. chilli-cli info prints a card about this computer.
 - Style page: Settings > Appearance has a sample terminal that changes at once with every choice. Undo goes back step by step, and "Back to normal" restores the defaults.
 - Ready-made looks: one click sets theme, accent, text and cursor together. "Surprise me" mixes a new readable one.
+- Background picture: your own PNG, JPEG or WebP behind the text, with strength and blur. Chilli fades it until the text stays readable. Off until you choose one.
 - Day and night: a light and a dark theme that follow the system. Off until you choose it.
 - Your own themes: make one, with a warning when text is hard to read. Bring in themes from iTerm2, Windows Terminal and Ghostty, and save a look as a file to share it.
 - A look per project: give a folder or a launcher its own theme or accent, for example red for a live server.

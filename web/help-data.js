@@ -1564,7 +1564,7 @@
       id: "themes",
       cat: "terminal",
       name: "Themes and accent colour",
-      what: "22 built-in themes (dark and light, including Chilli Brand in the logo's colours) and an accent colour, chosen on the Style page with a sample terminal that changes at once.",
+      what: "25 built-in themes (dark and light, including Chilli Brand in the logo's colours) and an accent colour, chosen on the Style page with a sample terminal that changes at once.",
       how: [
         'Settings > Appearance: click a theme, then an accent colour (or "Theme" for its own).',
         'Palette: type "Theme:" to switch quickly.',
@@ -1583,7 +1583,8 @@
       name: "Ready-made looks and Surprise me",
       what: "One click sets theme, accent, font, spacing and cursor together. Undo takes every change back.",
       how: [
-        "Settings > Appearance: click Clean, Neon, Paper, Forest night, Retro amber or Chilli.",
+        "Settings > Appearance: click Clean, Neon, Paper, Forest night, Retro amber, Chilli, Aurora, Synthwave or Phosphor.",
+        "A look sets the colour fade and the retro screen too; dimmed panes stay as you chose.",
         '"Surprise me" mixes a new readable look. "Undo" goes back one step at a time.',
         '"Back to normal" takes back theme, accent, text and cursor. Your own themes and folder looks stay.',
         'Agents: "chilli-cli ui set look paper", "chilli-cli ui action styleUndo", "chilli-cli ui action surpriseLook".',
@@ -1609,6 +1610,25 @@
         ["appearance", "Retro screen"],
       ],
       tryIt: { k: "settings", sec: "appearance", row: "Colour fade" },
+    },
+    {
+      id: "background",
+      cat: "terminal",
+      name: "Background picture",
+      what: "A picture of yours behind the text, dimmed and blurred as you like. Chilli fades it until text stays readable. Off until you choose one.",
+      how: [
+        'Settings > Appearance > Effects: "Choose picture…" (PNG, JPEG or WebP, at most 10 MB and 24 million pixels).',
+        "Chilli keeps one copy in its own folder. Removing the picture deletes that copy, not your file.",
+        "Undo does not cover the picture. Agents cannot choose or remove it.",
+      ],
+      where: "Settings > Appearance",
+      settings: [
+        ["appearance", "Background picture"],
+        ["appearance", "Picture strength"],
+        ["appearance", "Picture blur"],
+        ["appearance", "Remove the picture"],
+      ],
+      tryIt: { k: "settings", sec: "appearance", row: "Background picture" },
     },
     {
       id: "daynight",
@@ -1647,6 +1667,7 @@
       how: [
         "Settings > Appearance > Folders and launchers.",
         'Or in config.json: "folderLooks": [{"folder": "~/live", "accent": "#ff6b5e"}].',
+        "They are your warning signs: agents can read them, but cannot change or remove them.",
       ],
       where: "Settings > Appearance",
       config: ["folderLooks"],

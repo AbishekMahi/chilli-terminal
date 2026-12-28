@@ -70,4 +70,50 @@ partial class MainForm
             }
         });
     }
+
+    // the background picture: the user picks it in the system's dialog, Chilli keeps a copy under a fixed name
+    void PickWallpaper()
+    {
+        string path;
+        using (var dialog = new OpenFileDialog { Title = "Choose a background picture (PNG, JPEG or WebP)", CheckFileExists = true })
+        {
+            if (AskDialog(dialog) != DialogResult.OK)
+                return;
+            path = dialog.FileName;
+        }
+        string folder = CfgDir;
+        Task.Run(() =>
+        {
+            byte[] bytes = Wallpaper.Read(path, out string error);
+            if (bytes != null)
+                try
+                {
+                    Wallpaper.Store(folder, bytes);
+                }
+                catch (System.Exception ex) when (ex is IOException || ex is System.UnauthorizedAccessException)
+                {
+                    error = "The picture could not be copied. Check that the disk has room.";
+                }
+            PostLater(
+                new
+                {
+                    t = "wall",
+                    data = error == null ? Wallpaper.Load(folder) : null,
+                    error,
+                }
+            );
+        });
+    }
+
+    void SendWallpaper()
+    {
+        string folder = CfgDir;
+        Task.Run(() => PostLater(new { t = "wall", data = Wallpaper.Load(folder) }));
+    }
+
+    void DropWallpaper()
+    {
+        string folder = CfgDir;
+        Task.Run(() => Wallpaper.Remove(folder));
+    }
 }

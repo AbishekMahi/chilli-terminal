@@ -58,6 +58,8 @@
         const saved = steps.pop();
         return saved === undefined ? null : restore(prefs, saved);
       },
+      // what back() would give, without taking the step
+      peek: prefs => (steps.length ? restore(prefs, steps[steps.length - 1]) : null),
       size: () => steps.length,
     };
   }
@@ -78,6 +80,16 @@
           ((typeof r.theme === "string" && r.theme) || COLOUR.test(r.accent || "")),
       )
       .slice(0, MAX_RULES);
+  // Would going from one set of preferences to another change the look of a folder or launcher? Those are the owner's
+  // warning signs, so an agent may not do it, also not through Undo or through a theme that such a look uses.
+  function changesFolderLooks(before, after, effective) {
+    const was = before || {},
+      next = after || {},
+      list = p => JSON.stringify(p.folderLooks || null),
+      used = [...rules(effective), ...rules(was.folderLooks)].map(r => r.theme).filter(Boolean),
+      colours = (p, name) => JSON.stringify((p.themes && p.themes[name]) || null);
+    return list(was) !== list(next) || used.some(name => colours(was, name) !== colours(next, name));
+  }
   // both systems ignore case in folder names, and Windows takes both slashes
   function normalFolder(path, home) {
     let p = String(path || "").replace(/\\/g, "/");
@@ -116,5 +128,6 @@
     rules,
     normalFolder,
     ruleFor,
+    changesFolderLooks,
   };
 });

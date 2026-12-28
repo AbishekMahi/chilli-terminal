@@ -121,8 +121,8 @@
       },
       {
         key: "look.folder",
-        name: 'Look of a folder: "#rrggbb PATH", "THEME PATH" or "off PATH"',
-        kind: word('"#rrggbb PATH", "THEME PATH" or "off PATH"'),
+        name: "Looks of folders and launchers (read only: they are the owner's warning signs)",
+        kind: word("nothing: read only"),
         get: c.style.folders,
         set: c.style.folder,
       },

@@ -78,8 +78,16 @@
     box.style.lineHeight = font.lineHeight;
     box.style.letterSpacing = (font.letterSpacing || 0) + "px";
   }
+  // the effects as the sample and the cards show them (web/style.css)
+  function withEffects(box, t, effects) {
+    box.style.setProperty("--fx", t.cursor);
+    box.style.setProperty("--fx2", t.magenta);
+    box.classList.toggle("sfade", !!(effects && effects.fade));
+    box.classList.toggle("sretro", !!(effects && effects.retro));
+  }
   function sample(t, font, cursor) {
     const box = el("div", "ssample");
+    withEffects(box, t, CFG.effects);
     box.setAttribute("role", "img");
     box.setAttribute("aria-label", "A sample terminal in the chosen look");
     paint(box, t, font);
@@ -139,7 +147,7 @@
   /* ---------- ready-made looks ---------- */
   function lookCard(l) {
     const t = THEMES[l.theme],
-      now = D.lookOf(themeId(CFG.theme), prefsStore.get().accent, CFG.font, CFG.cursor),
+      now = D.lookOf(themeId(CFG.theme), prefsStore.get().accent, CFG.font, CFG.cursor, CFG.effects),
       on = now === l.id && !StyleBoot.followed();
     const card = button(
       "",
@@ -156,6 +164,7 @@
     card.setAttribute("aria-label", "Look " + l.name + ": " + l.about);
     const screen = el("span", "sscreen");
     paint(screen, t, l.font);
+    withEffects(screen, t, l.effects);
     const first = line([["❯ ", t.cursor], ["ls  "], ["src  ", t.blue], ["run.sh", t.green]]),
       second = line([
         ["+ ready", t.green],
@@ -565,11 +574,11 @@
   };
 
   /* ---------- the page ---------- */
-  function surpriseMe() {
+  function surpriseMe(name = SURPRISE) {
     const mix = D.surprise();
     change(p => {
-      p.themes = { ...p.themes, [SURPRISE]: mix.theme };
-      p.theme = SURPRISE;
+      p.themes = { ...p.themes, [name]: mix.theme };
+      p.theme = name;
       p.font = { ...mix.font };
       p.cursor = { ...mix.cursor };
       delete p.accent;
@@ -594,6 +603,47 @@
       row("Retro screen", "Fine lines and darker corners. Off while your computer asks for less motion", flag("retro")),
     );
   }
+  /* ---------- background picture: not part of Undo, because switching it off removes Chilli's copy ---------- */
+  function pictureRows(into) {
+    const now = Wallpaper.settings();
+    const choose = button(now.on ? "Change picture…" : "Choose picture…", "wall-pick", () => J({ t: "wallPick" }));
+    const note = !now.on
+      ? "Off. A PNG, JPEG or WebP file of yours; Chilli keeps its own copy of it"
+      : Wallpaper.shown() < now.strength
+        ? "Faded to " + Math.round(Wallpaper.shown() * 100) + "% so that text stays readable"
+        : "Chilli fades it as far as text needs to stay readable";
+    into.append(row("Background picture", note, choose));
+    if (!now.on) return;
+    const range = (key, min, max, step, format) => {
+      const control = slider(min, max, step, now[key], format, v => {
+        Wallpaper.set({ [key]: v });
+        settingsRefresh();
+      });
+      const input = keyed(control.querySelector("input"), "wall-" + key);
+      input.addEventListener("input", () => Wallpaper.set({ [key]: +input.value }));
+      return control;
+    };
+    into.append(
+      row(
+        "Picture strength",
+        "",
+        range("strength", 0.05, 0.6, 0.05, v => Math.round(v * 100) + "%"),
+      ),
+      row(
+        "Picture blur",
+        "",
+        range("blur", 0, 20, 1, v => v + " px"),
+      ),
+      row(
+        "Remove the picture",
+        "Chilli's copy is deleted; your file stays",
+        button("Remove", "wall-remove", () => {
+          Wallpaper.remove();
+          settingsRefresh();
+        }),
+      ),
+    );
+  }
   // Other parts add their own section: push { title, build(into) } on window.styleSections, at any time. They are drawn after
   // "Effects"; Undo and Back to normal already cover the setting "prompt.style".
   const sections = window.styleSections || (window.styleSections = []);
@@ -606,10 +656,11 @@
     const undo = button("Undo", "undo", () => StyleBoot.undo());
     undo.disabled = !StyleBoot.canUndo();
     undo.title = undo.disabled ? "Nothing to undo yet" : "Take back the last change of the look";
-    const surprise = button("Surprise me", "surprise", surpriseMe);
+    const surprise = button("Surprise me", "surprise", () => surpriseMe());
     surprise.title = "A new mix of colours, font and cursor";
     const normal = button("Back to normal", "normal", () => {
       StyleBoot.reset();
+      if (Wallpaper.settings().on) Wallpaper.remove();
       toast("Back to normal. Your themes and folder looks stay.", "ok");
     });
     normal.title = "Theme, accent, text and cursor as before you changed them";
@@ -628,6 +679,7 @@
       textRows(root, holder);
       root.append(el("h3", "", "Effects"));
       effectRows(root);
+      pictureRows(root);
       for (const s of sections) {
         root.append(el("h3", "", s.title));
         s.build(root);
@@ -661,9 +713,11 @@
 
   /* ---------- what an agent may do (web/uiagent-control.js); every change can be undone ---------- */
   const ruleText = r => (r.accent || r.theme) + " " + (r.folder || "launcher " + r.launcher);
+  const OWNERS =
+    "refused: looks of folders and launchers are the owner's warning signs; only the owner changes them, in Settings > Appearance";
   const agent = {
     looks: () => D.LOOKS.map(l => l.id),
-    look: () => D.lookOf(themeId(CFG.theme), prefsStore.get().accent, CFG.font, CFG.cursor),
+    look: () => D.lookOf(themeId(CFG.theme), prefsStore.get().accent, CFG.font, CFG.cursor, CFG.effects),
     setLook(id) {
       if (id === null) return StyleBoot.reset();
       const l = D.LOOKS.find(x => x.id === id);
@@ -687,7 +741,8 @@
       if (!D.THEME_KEYS.includes(key) || !colour) return { error: "not name=#rrggbb, e.g. background=#101010" };
       // the theme on the screen, which is another one while day and night follow the system
       const current = themeId(StyleBoot.followed() || CFG.theme),
-        mine = Object.hasOwn(own(), current),
+        // a theme that a folder or launcher uses is copied, not changed
+        mine = Object.hasOwn(own(), current) && !StyleModel.rules(CFG.folderLooks).some(r => r.theme === current),
         name = mine ? current : D.freeName("My theme", takenNames().concat(Object.keys(own()))),
         next = { ...D.completeTheme(theme()), [key]: colour };
       next.cursorAccent = next.background;
@@ -722,6 +777,7 @@
     ownThemes: () => Object.keys(own()),
     remove(name) {
       if (name === null) return { error: "say which theme" };
+      if (StyleModel.rules(CFG.folderLooks).some(r => r.theme === name)) return { error: OWNERS };
       change(p => {
         p.themes = { ...p.themes };
         delete p.themes[name];
@@ -729,21 +785,16 @@
       });
     },
     folders: () => StyleModel.rules(CFG.folderLooks).map(ruleText).join("; "),
-    folder(text) {
-      const m = /^(\S+) (.+)$/.exec(text || "");
-      if (!m) return { error: 'say "#rrggbb PATH", "THEME PATH" or "off PATH"' };
-      const [, what, path] = m,
-        same = r => r.folder && StyleModel.normalFolder(r.folder, HOME) === StyleModel.normalFolder(path, HOME),
-        rest = StyleModel.rules(CFG.folderLooks).filter(r => !same(r));
-      if (!/^([A-Za-z]:[\\/]|\/|~)/.test(path)) return { error: "the folder needs its whole path" };
-      if (what === "off") return setRules(rest);
-      const rule = D.colour(what) ? { folder: path, accent: D.colour(what) } : { folder: path, theme: what };
-      if (rule.theme && !themeOf(rule.theme)) return { error: "no theme of that name" };
-      if (rest.length >= StyleModel.MAX_RULES) return { error: "there is room for 40 looks" };
-      setRules([...rest, rule]);
+    folder: () => ({ error: OWNERS }),
+    surprise() {
+      // a folder or launcher may use the last mix: it keeps its colours, the new mix gets a name of its own
+      const used = StyleModel.rules(CFG.folderLooks).some(r => r.theme === SURPRISE);
+      surpriseMe(used ? D.freeName(SURPRISE, takenNames().concat(Object.keys(own()))) : SURPRISE);
     },
-    surprise: surpriseMe,
-    undo: () => (StyleBoot.undo() ? undefined : { error: "nothing to undo" }),
+    undo() {
+      if (StyleBoot.undoChangesFolderLooks()) return { error: OWNERS };
+      return StyleBoot.undo() ? undefined : { error: "nothing to undo" };
+    },
   };
 
   window.StylePage = { page, sections, surprise: surpriseMe, imported, agent };
