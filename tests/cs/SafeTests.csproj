@@ -14,6 +14,7 @@
     <Compile Include="..\..\app\AgentAccess.cs" Link="app\AgentAccess.cs" />
     <Compile Include="..\..\app\AgentStart.cs" Link="app\AgentStart.cs" />
     <Compile Include="..\..\app\ClaudeArgs.cs" Link="app\ClaudeArgs.cs" />
+    <Compile Include="..\..\app\CodexUsage.cs" Link="app\CodexUsage.cs" />
     <Compile Include="..\..\app\CrashLog.cs" Link="app\CrashLog.cs" />
     <Compile Include="..\..\app\SessionKeys.cs" Link="app\SessionKeys.cs" />
     <Compile Include="..\..\app\ExternalUrl.cs" Link="app\ExternalUrl.cs" />

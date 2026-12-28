@@ -1059,9 +1059,11 @@
       #np {
         overflow-x: hidden;
       }
+      #cCodex.warn,
       #cLim.warn {
         color: var(--work);
       }
+      #cCodex.hot,
       #cLim.hot {
         color: var(--bad);
       }
@@ -1520,6 +1522,9 @@
           <span data-i="files"></span>Files
         </button>
         <button class="chip none" id="cLim" title="How much of your plan is used: 5 hours and 7 days">
+          <span data-i="gauge"></span><span class="tx"></span>
+        </button>
+        <button class="chip none" id="cCodex" title="How much of your Codex limits is used">
           <span data-i="gauge"></span><span class="tx"></span>
         </button>
         <button class="chip none" id="cCtx" title="How full the context window of this session is">

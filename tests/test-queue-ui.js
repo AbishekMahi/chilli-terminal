@@ -324,8 +324,8 @@ const tasks = () =>
     await ev(`queueOpen(byId[${p.B}]);1`);
     await sleep(500);
     T(
-      "continue after the reset is off after the restart, and it says so",
-      /Off after the restart/.test(await dlg()) && (await ev(`!document.querySelector("#qov label.sw input").checked`)),
+      "continue after the reset is still on after the restart, and it waits for the reset",
+      (await ev(`document.querySelector("#qov label.sw input").checked`)) && /Resets in 1h/.test(await dlg()),
       await dlg(),
     );
     await ev(`queueOpen(byId[${p.A}]);1`);

@@ -255,12 +255,20 @@ Where: Session menu; palette; status bar while in use
 In the command palette: Task queue
 
 === continue-after-reset | Continue after the usage limit | Claude
-Turn it on for one session: when the usage limit resets, Chilli sends your continue text once, only if the session still stands at the limit with an empty input. Off after a restart.
-- Open Task queue in that session and tick "Continue this session after the reset". You can change the text; after a restart of Chilli it is the standard text again.
+Turn it on for one session: when the usage limit resets, Chilli sends your continue text once, only if the session still stands at the limit with an empty input. The switch and the text are kept when the window restarts.
+- Open Task queue in that session and tick "Continue this session after the reset". You can change the text. After a restart of the window the screen is checked again before anything is typed; after a restart of the computer or of the background part the switch is off.
+- One tick is one send. What was sent, and when, is shown in the Task queue.
 - Claude Code can often continue by itself. When it says so on the screen, Chilli sends nothing.
 - The reset time comes only from the agent. When it is unknown, Chilli says so and sends nothing.
 - Codex and OpenCode are prepared from their documentation and not checked with the real programs yet.
 Where: Task queue; plan usage in the status bar shows the countdown
+
+=== codex-limits | Codex usage limits | Claude
+While a Codex session is open, the status bar shows how much of the 5-hour and weekly limit is used.
+- The numbers come from the records Codex writes on this computer, so they are as old as its last reply there.
+- What a record does not say, or a window whose reset time is over, shows as "unknown".
+- Not checked with the real Codex yet: a new version of Codex may write its records differently.
+Where: Status bar, while a Codex session is open
 
 === context-chip | Context window and plan usage | Claude
 Status bar chips with the exact context use of this Claude session and your 5-hour / weekly plan usage.
@@ -1169,6 +1177,8 @@ All take --json and --out FILE. Exit codes: 0 ok, 1 error, 2 timeout, 3 refused.
 Version Unreleased
 
 - Open with Chilli on a Mac: right-click a folder in Finder and choose "Open with Chilli" (under Services). It opens a shell in that folder, also when Chilli is closed.
+- Settings file: a config.json with a comma too many, which many editors leave behind, works. It used to be refused.
+- Mac, chilli-cli: it says at once that Chilli is not running. It used to wait and report a timeout.
 - Closing with the keyboard: Cmd+W (⇧⌘W) closes Settings, Help or the command list when one is open, and never the session behind it.
 - Needs you: a question is found while a program keeps drawing, and text that a command printed further up no longer counts as a question in a plain shell.
 - Screen readers: questions and the command list say what they are and which entry is chosen. The Tab key stays inside a question.

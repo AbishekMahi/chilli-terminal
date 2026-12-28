@@ -4,12 +4,12 @@ Every feature of Chilli 1.6.0 (Chilli Terminal): what it is, how to use it, its 
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
-117 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
+118 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
 
 ## Contents
 
 - [Sessions](#sessions) (25)
-- [Claude](#claude) (11)
+- [Claude](#claude) (12)
 - [Files & editor](#files--editor) (23)
 - [Splits](#splits) (8)
 - [Tab strip & layout](#tab-strip--layout) (7)
@@ -412,17 +412,31 @@ How to use:
 
 ### Continue after the usage limit
 
-Turn it on for one session: when the usage limit resets, Chilli sends your continue text once, only if the session still stands at the limit with an empty input. Off after a restart.
+Turn it on for one session: when the usage limit resets, Chilli sends your continue text once, only if the session still stands at the limit with an empty input. The switch and the text are kept when the window restarts.
 
 How to use:
 
-1. Open Task queue in that session and tick "Continue this session after the reset". You can change the text; after a restart of Chilli it is the standard text again.
-2. Claude Code can often continue by itself. When it says so on the screen, Chilli sends nothing.
-3. The reset time comes only from the agent. When it is unknown, Chilli says so and sends nothing.
-4. Codex and OpenCode are prepared from their documentation and not checked with the real programs yet.
+1. Open Task queue in that session and tick "Continue this session after the reset". You can change the text. After a restart of the window the screen is checked again before anything is typed; after a restart of the computer or of the background part the switch is off.
+2. One tick is one send. What was sent, and when, is shown in the Task queue.
+3. Claude Code can often continue by itself. When it says so on the screen, Chilli sends nothing.
+4. The reset time comes only from the agent. When it is unknown, Chilli says so and sends nothing.
+5. Codex and OpenCode are prepared from their documentation and not checked with the real programs yet.
 
 **Where:** Task queue; plan usage in the status bar shows the countdown  
 **Help link:** `help:continue-after-reset`
+
+### Codex usage limits
+
+While a Codex session is open, the status bar shows how much of the 5-hour and weekly limit is used.
+
+How to use:
+
+1. The numbers come from the records Codex writes on this computer, so they are as old as its last reply there.
+2. What a record does not say, or a window whose reset time is over, shows as "unknown".
+3. Not checked with the real Codex yet: a new version of Codex may write its records differently.
+
+**Where:** Status bar, while a Codex session is open  
+**Help link:** `help:codex-limits`
 
 ### Context window and plan usage
 

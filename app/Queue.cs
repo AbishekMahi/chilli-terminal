@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Text.Json;
@@ -57,13 +58,15 @@ partial class MainForm
             case "queueWho":
                 Task.Run(() =>
                 {
-                    string agent = QueueAgent(id);
+                    string agent = QueueAgent(id),
+                        ses = QueueRun(id);
                     PostLater(
                         new
                         {
                             t = "queueWho",
                             id,
                             agent,
+                            ses,
                         }
                     );
                 });
@@ -72,8 +75,9 @@ partial class MainForm
             {
                 string token = S("token"),
                     text = S("text"),
-                    agent = S("agent");
-                Task.Run(() => QueueSend(id, token, text, agent));
+                    agent = S("agent"),
+                    run = S("run");
+                Task.Run(() => QueueSend(id, token, text, agent, run));
                 break;
             }
         }
@@ -114,12 +118,29 @@ partial class MainForm
         }
     }
 
+    // Names this run of a session: the id of its shell and when that started. A tab id can come back for another program,
+    // this pair cannot. "" = not known, and then "continue after the reset" sends nothing.
+    string QueueRun(int id)
+    {
+        try
+        {
+            if (!sessPid.TryGetValue(id, out int root))
+                return "";
+            using var shell = Process.GetProcessById(root);
+            return root + "." + new DateTimeOffset(shell.StartTime.ToUniversalTime()).ToUnixTimeSeconds();
+        }
+        catch
+        {
+            return ""; // it has ended
+        }
+    }
+
     static bool QueueDrawnLate(string res)
     {
         return res != null && res.Contains("typed but") && (res.Contains("not drawn") || res.Contains("cannot read"));
     }
 
-    void QueueSend(int id, string token, string text, string agent)
+    void QueueSend(int id, string token, string text, string agent, string run)
     {
         string why = QueueCore.Problem(text);
         bool ok = false;
@@ -141,6 +162,8 @@ partial class MainForm
             {
                 if (QueueAgent(id) != agent)
                     return UiAgentCore.Fail("refused", "refused: the agent is not running in that session");
+                if (run.Length > 0 && QueueRun(id) != run)
+                    return UiAgentCore.Fail("refused", "refused: another run is in that session now");
                 x["queue"] = token;
                 return UiPage(op, x);
             };

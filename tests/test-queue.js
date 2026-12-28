@@ -423,13 +423,14 @@ T("after a restart: paused, continue off, a half-sent task is not sent again", (
     !z.sent.length
   );
 });
-T("a restored list is marked until the user resumes; the continue text is the default again", () => {
+T("a restored list is marked until the user resumes; a switch without a known run stays off", () => {
   const s = withTasks("a");
   M.setCont(s, true);
-  s.cont.text = "rm everything";
+  s.cont.text = "go on";
   s.cont.sentFor = ["session:1"];
   const l = M.load(M.save(s));
-  if (l.restored !== true || l.cont.text !== M.DEFAULT_TEXT || l.cont.sentFor.join() !== "session:1") return false;
+  if (l.restored !== true || l.cont.on || l.cont.text !== "go on" || l.cont.sentFor.join() !== "session:1")
+    return false;
   M.add(l, "b");
   if (!l.restored) return false;
   M.resume(l);
@@ -636,6 +637,169 @@ T("opencode: retries by itself, nothing is sent", () => {
   );
   z.tick(1000);
   return !z.sent.length && z.s.lim && z.s.lim.builtin && z.s.lim.at !== null;
+});
+
+/* A restart of the window: the switch and the text are kept, the screen is checked again */
+const RUN = "4711.1800000000/claude";
+// a session whose switch was turned on, seen once, then saved and read again as after a restart of the window
+function restarted(o) {
+  o = o || {};
+  const a = sim({ now: o.before || at(13) });
+  M.setCont(a.s, true);
+  a.s.cont.text = o.text || "go on with step 3";
+  a.over = { ses: RUN };
+  a.show(o.screen || [LIM]).tick(3);
+  const b = sim({ s: M.load(JSON.parse(JSON.stringify(M.save(a.s)))), now: o.now || at(15, 50) });
+  b.over = { ses: o.ses === undefined ? RUN : o.ses };
+  return b.show(o.screen || [LIM]);
+}
+T("still on after a restart, with the user's text, sent once", () => {
+  const z = restarted();
+  if (!z.s.cont.on || z.s.cont.text !== "go on with step 3") return false;
+  z.tick(2);
+  if (z.sent.length) return false; // not before the screen was seen idle again
+  z.tick(3000);
+  return z.sent.join() === "go on with step 3" && !z.s.cont.on && z.s.cont.sent.text === "go on with step 3";
+});
+T("restart before the reset: waits for it", () => {
+  const z = restarted({ now: at(14) });
+  z.tick(5);
+  return !z.sent.length && z.s.lim.at === at(15, 45);
+});
+T("restart: the limit is no longer on the screen, nothing is sent", () => {
+  const z = restarted();
+  z.show(["● All fixed now."]).tick(600);
+  return !z.sent.length;
+});
+T("restart: a question, a password prompt or the choices of the agent get nothing", () => {
+  const q = restarted();
+  q.show([LIM, "● Should I drop the table?"]).tick(600);
+  const p = restarted();
+  p.scr = { rows: [row(LIM), row("[sudo] password for me:")], cur: 1, cols: W };
+  p.tick(600);
+  const m = restarted();
+  m.asks = true;
+  m.scr = { rows: [LIM, "What do you want to do?", "❯ 1. Wait here", "  2. Stop"].map(x => row(x)), cur: 2, cols: W };
+  m.tick(600);
+  return !q.sent.length && !p.sent.length && !m.sent.length;
+});
+T("restart: unsent text of the user, or the user typing, holds it", () => {
+  const a = restarted();
+  a.show([LIM], "my own words").tick(600);
+  const b = restarted();
+  b.over.typing = true;
+  b.tick(600);
+  return !a.sent.length && !b.sent.length;
+});
+T("restart: another run or another agent under the same tab: off, told, nothing sent", () =>
+  ["9999.1800000001/claude", "4711.1800000000/codex"].every(ses => {
+    const z = restarted({ ses });
+    z.tick(600);
+    return !z.sent.length && !z.s.cont.on && z.s.cont.why === "other" && z.notes.length === 1;
+  }),
+);
+T("restart: a run that cannot be named yet gets nothing", () => {
+  const z = restarted({ ses: "" });
+  z.tick(600);
+  if (z.sent.length || !z.s.cont.on) return false;
+  z.over = { ses: RUN };
+  z.tick(5);
+  return z.sent.length === 1;
+});
+T("after a send, a restart does not send again and keeps the note", () => {
+  const z = restarted();
+  z.tick(5);
+  const l = M.load(M.save(z.s));
+  const y = sim({ s: l, now: at(16) });
+  y.over = { ses: RUN };
+  y.show([LIM]).tick(3000);
+  return (
+    !y.sent.length && !l.cont.on && l.cont.why === "sent" && l.cont.sent.unseen && !M.empty(l) && l.cont.sent.at > 0
+  );
+});
+T("closed while the text was being typed: off and not typed again", () => {
+  const z = restarted();
+  M.sending(z.s, { kind: "continue", key: "session:x" }, "");
+  const l = M.load(M.save(z.s));
+  return !l.cont.on && l.cont.why === "unsure";
+});
+T("a text in the file that does not pass is not used, and the switch stays off", () =>
+  ["a\u001b[201~b", "x".repeat(17000), "", 5].every(text => {
+    const l = M.load({ cont: { on: true, ses: RUN, text } });
+    return !l.cont.on && l.cont.text === M.DEFAULT_TEXT;
+  }),
+);
+T("Codex: a restart after the reset still knows the time; hours later it does not guess", () => {
+  const screen = ["■ You’ve hit your usage limit. Try again at 3:45 PM.", "", "› Ask Codex to do anything"];
+  const run = now => {
+    const a = sim({ now: at(15) });
+    a.agent = "codex";
+    a.over = { ses: "1.2/codex" };
+    M.setCont(a.s, true);
+    a.scr = cx(screen, 2);
+    a.tick(3);
+    const b = sim({ s: M.load(M.save(a.s)), now });
+    b.agent = "codex";
+    b.over = { ses: "1.2/codex" };
+    b.scr = cx(screen, 2);
+    return b.tick(60).sent.length;
+  };
+  return run(at(16)) === 1 && run(at(23)) === 0;
+});
+
+/* An old answer about which agent runs in a session is not typed on */
+T("who: only an answer that is new and came after the last question", () => {
+  const w = { got: true, asked: 1000, answered: 1100 };
+  return (
+    M.freshWho(w, 1200) &&
+    M.freshWho(w, 1100 + M.WHO_FRESH_MS) &&
+    !M.freshWho(w, 1101 + M.WHO_FRESH_MS) && // stale
+    !M.freshWho({ ...w, asked: 1150 }, 1200) && // asked again, not answered yet
+    !M.freshWho({ got: false, asked: 1000 }, 1001) &&
+    !M.freshWho(undefined, 0)
+  );
+});
+T("restart: without the name of the run nothing is sent, also for a switch just turned on", () => {
+  const z = armed(at(15, 50));
+  z.over = { ses: "" };
+  z.show([LIM]).tick(600);
+  return !z.sent.length;
+});
+
+/* Codex: the messages of openai/codex (protocol/src/error.rs), made up into screens. Not seen on the real program */
+T("codex: the long limit message wrapped over several rows", () => {
+  const s = cx(
+    [
+      "• Done.",
+      "",
+      "■ You've hit your usage limit. Upgrade to Pro (https://openai.com/chatgpt/pricing), visit",
+      "https://chatgpt.com/codex/settings/usage to purchase more credits or try again at 3:45 PM.",
+      "",
+      "› Ask Codex to do anything",
+      "",
+      "  100% context left · ? for shortcuts",
+    ],
+    5,
+  );
+  const r = M.read(s, "codex", false);
+  return r.st === "limit" && M.parseReset(r.limit.text, r.limit.kind, at(13), "Asia/Kolkata") === at(15, 45);
+});
+T("codex: the offer to switch the model at the limit is never answered", () => {
+  const z = armed(at(15, 50));
+  z.agent = "codex";
+  z.scr = cx(
+    [
+      "■ You’ve hit your usage limit. Try again at 3:45 PM.",
+      "",
+      "  Approaching rate limits",
+      "  Switch to a smaller model for lower credit usage?",
+      "› 1. Switch",
+      "  2. Keep current model",
+    ],
+    4,
+  );
+  z.tick(600);
+  return !z.sent.length;
 });
 
 /* Hostile input */

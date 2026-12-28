@@ -901,6 +901,7 @@ body.light .chip:hover {
 }
 body.light #cMem,
 body.light #cLim,
+body.light #cCodex,
 body.light #cCtx {
   color: var(--fg);
 }
@@ -1649,7 +1650,7 @@ body.tabs-top #sPlus {
   font-size: 0;
   gap: 0;
 }
-#status.f2 :is(#cLim .tx, #cCtx .bar) {
+#status.f2 :is(#cLim .tx, #cCodex .tx, #cCtx .bar) {
   display: none;
 }
 #status.f3 :is(#cwdT, #cMem .tx) {
