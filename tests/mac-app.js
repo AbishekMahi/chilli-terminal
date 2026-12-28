@@ -328,7 +328,8 @@ function create(area, options = {}) {
         consoleErrors.slice(0, 5),
       ]);
       console.log(area + ": " + (count - bad) + "/" + count + " passed" + (bad ? "  (kept: " + top + ")" : ""));
-      if (!bad) fs.rmSync(top, { recursive: true, force: true });
+      // a program that is just ending may still write there
+      if (!bad) fs.rmSync(top, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
       process.exit(bad ? 1 : 0);
     };
     for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => finish());
