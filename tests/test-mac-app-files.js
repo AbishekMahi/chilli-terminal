@@ -22,7 +22,8 @@ const write = (name, text) => {
   return f;
 };
 const opened = () => read(path.join(t.root, "opened.txt"));
-const row = name => `[...document.querySelectorAll('#eb .row')].find(r=>r.querySelector('.nm')?.textContent===${J(name)})`;
+const row = name =>
+  `[...document.querySelectorAll('#eb .row')].find(r=>r.querySelector('.nm')?.textContent===${J(name)})`;
 const viewing = f => `V.path===${J(f)}`;
 const viewText = () => ev("$('#vb').textContent");
 
@@ -41,9 +42,16 @@ async function clickWord(word) {
     ev(
       `(document.elementFromPoint(${x},${y}).dispatchEvent(new MouseEvent("mousemove",{bubbles:true,clientX:${x},clientY:${y}})),true)`,
     );
-  await hover(p.x + 40, p.y);
-  await hover(p.x, p.y);
-  if (!(await until("!!document.querySelector('.xterm-cursor-pointer')", 8000))) return false;
+  // xterm keeps what it found for the row the pointer is on, also when the row's text has changed since: every try starts on
+  // another row, or a word at the place of an earlier one would never become a link
+  let link = null;
+  for (let tries = 0; !link && tries < 5; tries++) {
+    await hover(p.x + 40, p.y + 80);
+    await hover(p.x + 40, p.y);
+    await hover(p.x, p.y);
+    link = await until("!!document.querySelector('.xterm-cursor-pointer')", 2000);
+  }
+  if (!link) return false;
   await t.send(`CLICK ${p.x} ${p.y}`);
   return true;
 }
@@ -96,7 +104,11 @@ async function main() {
   });
 
   await step("explorer", async () => {
-    ok("the explorer lists the session's folder", await until(`!!${row("read me.md")}`), await ev("$('#eb').textContent"));
+    ok(
+      "the explorer lists the session's folder",
+      await until(`!!${row("read me.md")}`),
+      await ev("$('#eb').textContent"),
+    );
     await click(row("notes and plans"));
     ok("a folder opens", await until(`!!${row("set list final.txt")}`));
     write("appeared later.txt", "x\n");
@@ -115,7 +127,10 @@ async function main() {
     await click(row("main.js"));
     ok("code is shown with colours", await until("!!$('#vb .hljs-keyword, #vb [class*=hljs-]')"), await viewText());
     await click(row("table.csv"));
-    ok("a csv file is shown as a table", await until("!!$('#vb table')&&$('#vb table').textContent.includes('Harbour')"));
+    ok(
+      "a csv file is shown as a table",
+      await until("!!$('#vb table')&&$('#vb table').textContent.includes('Harbour')"),
+    );
     ok("each file has its tab", (await ev("document.querySelectorAll('#vtabs .vtab').length")) >= 3);
     await click("$('#vX')");
     ok("the close button closes a file", await until(`!(${viewing(csv)})`), await ev("V.path"));
@@ -144,7 +159,11 @@ async function main() {
     await click("$('#vb .edta')");
     await ev("(()=>{const a=$('#vb .edta');a.setSelectionRange(a.value.length,a.value.length);return true})()");
     await type("third");
-    ok("typed text is in the editor", await until("$('#vb .edta').value.endsWith('third')"), await ev("$('#vb .edta').value"));
+    ok(
+      "typed text is in the editor",
+      await until("$('#vb .edta').value.endsWith('third')"),
+      await ev("$('#vb .edta').value"),
+    );
     ok("the tab is marked as not saved", await until("!!$('.vtab.dirty')"));
     await key("cmd+z");
     ok("Cmd+Z takes it back", await until("!$('#vb .edta').value.endsWith('third')"), await ev("$('#vb .edta').value"));
@@ -167,7 +186,10 @@ async function main() {
     await key("cmd+s");
     ok(
       "a file that changed on disk is not overwritten without a word",
-      await t.waitFor(async () => read(crlf) === "changed by somebody else\r\n" && !!(await ev("!!$('#cfm')||!$('#vb .warn').hidden"))),
+      await t.waitFor(
+        async () =>
+          read(crlf) === "changed by somebody else\r\n" && !!(await ev("!!$('#cfm')||!$('#vb .warn').hidden")),
+      ),
       [read(crlf), await ev("($('#cfm')||$('#vb .warn')||{}).textContent")],
     );
     await ev("($('#cfm')&&$('#cfm').remove(),closeView(true),true)");
@@ -178,7 +200,11 @@ async function main() {
     ok("the session is in the repository", await until(`active.cwd===${J(repo)}`), await ev("active.cwd"));
     await ev("(showExp||toggleExp(),true)");
     await click(`document.querySelector('#eh [data-p="changes"]')`);
-    ok("git does not run before you trust the folder", await until("!!$('#eb .gta')"), await ev("$('#eb').textContent"));
+    ok(
+      "git does not run before you trust the folder",
+      await until("!!$('#eb .gta')"),
+      await ev("$('#eb').textContent"),
+    );
     ok("it names the folder", (await ev("$('#eb .gtp')?.textContent||''")).endsWith(REPO));
     await ev("($('#eb .gta button').click(),true)");
     await t.sleep(800);
@@ -187,7 +213,9 @@ async function main() {
     await click("$('#eb .gta button')");
     ok(
       "your click allows it and the changes show",
-      await until("!$('#eb .gta')&&$('#eb').textContent.includes('songs.txt')&&$('#eb').textContent.includes('new file.txt')"),
+      await until(
+        "!$('#eb .gta')&&$('#eb').textContent.includes('songs.txt')&&$('#eb').textContent.includes('new file.txt')",
+      ),
       await ev("$('#eb').textContent"),
     );
     ok("with the branch", await ev("$('#eb').textContent.includes('main')"));
@@ -195,7 +223,11 @@ async function main() {
     ok("History opens with the commit", await until("$('#vb').textContent.includes('First songs')"), await viewText());
     await ev("(closeView(true),true)");
     await click(row("songs.txt"));
-    ok("a changed file shows its difference", await until("$('#vb').textContent.includes('two changed')"), await viewText());
+    ok(
+      "a changed file shows its difference",
+      await until("$('#vb').textContent.includes('two changed')"),
+      await viewText(),
+    );
     await ev("(closeView(true),true)");
     await click(`document.querySelector('#eh [data-p="files"]')`);
     ok(
@@ -213,7 +245,11 @@ async function main() {
 
   await step("viewer header for a file that is gone", async () => {
     await ev(`(openFile(${J(doc + ".missing")}),true)`);
-    ok("a missing file says so", await until("/not found|cannot|does not exist|missing/i.test($('#vb').textContent)"), await viewText());
+    ok(
+      "a missing file says so",
+      await until("/not found|cannot|does not exist|missing/i.test($('#vb').textContent)"),
+      await viewText(),
+    );
     await ev("(closeView(true),true)");
   });
 }

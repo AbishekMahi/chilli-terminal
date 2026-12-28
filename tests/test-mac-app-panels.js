@@ -30,13 +30,20 @@ async function main() {
 
   await step("command palette", async () => {
     await key("cmd+shift+p");
-    ok("Cmd+Shift+P opens it", await until("$('#pal').classList.contains('on')&&document.querySelectorAll('#pl .pi').length>10"));
+    ok(
+      "Cmd+Shift+P opens it",
+      await until("$('#pal').classList.contains('on')&&document.querySelectorAll('#pl .pi').length>10"),
+    );
     await key("escape");
     ok("Esc closes it", await until("!$('#pal').classList.contains('on')"));
     ok("the terminal has the keyboard again", await until("document.activeElement===active.term.textarea"));
     await palette("split right");
     await key("enter");
-    ok("Enter runs the chosen command", await until("!!active.view&&!$('#pal').classList.contains('on')"), await palOpen());
+    ok(
+      "Enter runs the chosen command",
+      await until("!!active.view&&!$('#pal').classList.contains('on')"),
+      await palOpen(),
+    );
     ok(
       "it shows the Mac's shortcuts",
       await (async () => {
@@ -56,7 +63,11 @@ async function main() {
     // some pages come with scripts that load on first use
     await t.sleep(500);
     const pages = await ev("settingsSections.map(s=>s.slice(0,2))");
-    ok("there are pages to look at", pages.length >= 10, pages.map(p => p[0]));
+    ok(
+      "there are pages to look at",
+      pages.length >= 10,
+      pages.map(p => p[0]),
+    );
     for (const [id, title] of pages) {
       await click(`[...document.querySelectorAll('#set .ni2')].find(b=>b.textContent===${J(title)})`);
       const good = await until(
@@ -103,8 +114,17 @@ async function main() {
         ok(`${what}: the page takes the size`, await until(`innerWidth===${width}`), await ev("innerWidth"));
         // a window opened this narrow starts with the side panels hidden
         await ev(`(showSide=${width > 900},showExp=${width > 900},applyLayout(),fitAll(),true)`);
-        ok(`${what}: the terminal fits`, await until(`(()=>{const r=termsEl.getBoundingClientRect();return r.width>200&&r.right<=innerWidth+1&&active.term.cols>20&&active.term.cols*7<=innerWidth})()`));
-        ok(`${what}: no button of the window is outside it`, !(await ev(OUTSIDE("#app"))).length, await ev(OUTSIDE("#app")));
+        ok(
+          `${what}: the terminal fits`,
+          await until(
+            `(()=>{const r=termsEl.getBoundingClientRect();return r.width>200&&r.right<=innerWidth+1&&active.term.cols>20&&active.term.cols*7<=innerWidth})()`,
+          ),
+        );
+        ok(
+          `${what}: no button of the window is outside it`,
+          !(await ev(OUTSIDE("#app"))).length,
+          await ev(OUTSIDE("#app")),
+        );
         await shot(`${name}-${width}-window`);
         await ev("(openSettings('appearance'),true)");
         await until("!!$('#set.on .sb')");
@@ -112,7 +132,12 @@ async function main() {
         await shot(`${name}-${width}-settings`);
         await ev("(closeOverlays(),$('#set').classList.remove('on'),$('#veil').classList.remove('on'),true)");
         await ev("(openPalette(),true)");
-        ok(`${what}: the palette fits`, await until("(()=>{const r=$('#pal').getBoundingClientRect();return r.width>0&&r.left>=0&&r.right<=innerWidth+1})()"));
+        ok(
+          `${what}: the palette fits`,
+          await until(
+            "(()=>{const r=$('#pal').getBoundingClientRect();return r.width>0&&r.left>=0&&r.right<=innerWidth+1})()",
+          ),
+        );
         await key("escape");
       }
     }
@@ -123,8 +148,16 @@ async function main() {
 
   await step("help", async () => {
     await key("cmd+?");
-    ok("Cmd+? opens the help", await until("!!$('#help')&&$('#help').textContent.length>500"), await ev("$('#help')?.textContent.slice(0,200)"));
-    ok("with Mac shortcuts and no Windows ones", await ev("/⌘/.test($('#help').textContent)&&!/Ctrl\\+Shift\\+P/.test($('#help').textContent)"), await ev("($('#help').textContent.match(/.{0,60}Ctrl\\+Shift.{0,30}/)||[''])[0]"));
+    ok(
+      "Cmd+? opens the help",
+      await until("!!$('#help')&&$('#help').textContent.length>500"),
+      await ev("$('#help')?.textContent.slice(0,200)"),
+    );
+    ok(
+      "with Mac shortcuts and no Windows ones",
+      await ev("/⌘/.test($('#help').textContent)&&!/Ctrl\\+Shift\\+P/.test($('#help').textContent)"),
+      await ev("($('#help').textContent.match(/.{0,60}Ctrl\\+Shift.{0,30}/)||[''])[0]"),
+    );
     await key("escape");
     ok("Esc closes it", await until("!$('#help')||!$('#help').getClientRects().length"));
     await click("$('#bHelp')");
@@ -145,8 +178,13 @@ async function main() {
       if (!moved) break;
       await t.sleep(150);
     }
-    ok("its steps can be walked through", seen.size >= 5, [seen.size, await ev("[...$('#htour').querySelectorAll('button')].map(b=>b.textContent)")]);
-    await ev(`([...$('#htour').querySelectorAll('button')].find(b=>/End|Done|Finish|Close/.test(b.textContent))?.click(),true)`);
+    ok("its steps can be walked through", seen.size >= 5, [
+      seen.size,
+      await ev("[...$('#htour').querySelectorAll('button')].map(b=>b.textContent)"),
+    ]);
+    await ev(
+      `([...$('#htour').querySelectorAll('button')].find(b=>/End|Done|Finish|Close/.test(b.textContent))?.click(),true)`,
+    );
     ok("and it ends", await until("!$('#htour.on')"), await ev("$('#htour').textContent"));
   });
 
@@ -154,9 +192,17 @@ async function main() {
     const file = path.join(t.roaming, "config.json");
     const cfg = { startPage: false, help: { tourDone: true }, theme: "dracula", font: { family: "Menlo", size: 19 } };
     fs.writeFileSync(file, "// a note of mine\n" + J(cfg).replace(/}$/, ",}"));
-    ok("a saved config.json counts at once", await until("CFG.font.size===19&&active.term.options.fontSize===19"), await ev("CFG.font"));
+    ok(
+      "a saved config.json counts at once",
+      await until("CFG.font.size===19&&active.term.options.fontSize===19"),
+      await ev("CFG.font"),
+    );
     fs.writeFileSync(file, "{ this is not json");
-    ok("a broken one is said", await until("/config\\.json error/.test($('#toast').textContent)"), await ev("$('#toast').textContent"));
+    ok(
+      "a broken one is said",
+      await until("/config\\.json error/.test($('#toast').textContent)"),
+      await ev("$('#toast').textContent"),
+    );
     ok("and the settings from before stay", (await ev("CFG.font.size")) === 19);
     fs.writeFileSync(file, J({ startPage: false, help: { tourDone: true } }));
     ok("repaired, it counts again", await until("CFG.font.size===14"), await ev("CFG.font"));
@@ -166,10 +212,16 @@ async function main() {
     await click("$('#cMem')");
     ok(
       "the memory panel names the sessions and sizes",
-      await until("!!$('#mpop')&&$('#mpop').getClientRects().length>0&&/\\d+(\\.\\d+)? ?(MB|GB)/.test($('#mpop').textContent)"),
+      await until(
+        "!!$('#mpop')&&$('#mpop').getClientRects().length>0&&/\\d+(\\.\\d+)? ?(MB|GB)/.test($('#mpop').textContent)",
+      ),
       await ev("$('#mpop')?.textContent"),
     );
-    ok("the numbers of this Mac are not zero", !(await ev("/(^|[^.\\d])0 ?MB total/i.test($('#mpop').textContent)")), await ev("$('#mpop').textContent"));
+    ok(
+      "the numbers of this Mac are not zero",
+      !(await ev("/(^|[^.\\d])0 ?MB total/i.test($('#mpop').textContent)")),
+      await ev("$('#mpop').textContent"),
+    );
     await shot("memory");
     await key("escape");
     await ev("(closeOverlays(),$('#mpop')?.classList.remove('on'),true)");
@@ -179,7 +231,9 @@ async function main() {
     await ev("(newTab('shell',{cwd:active.cwd,name:'kept one',hard:true}),true)");
     await until("tabs.length===2");
     await t.sleep(1000);
-    const saved = await t.evAsync(`PageExtras.workspaces.call("save",{name:"Two shells",data:PageExtras.workspaces.capture()})`);
+    const saved = await t.evAsync(
+      `PageExtras.workspaces.call("save",{name:"Two shells",data:PageExtras.workspaces.capture()})`,
+    );
     ok("a set of sessions is saved", saved.ok, saved);
     const locked = await t.evAsync(
       `PageExtras.workspaces.call("save",{name:"Locked",pass:"correct horse battery",data:PageExtras.workspaces.capture()})`,
@@ -190,7 +244,11 @@ async function main() {
     const wrong = await t.evAsync(`PageExtras.workspaces.call("open",{id:${J(locked.id)},pass:"wrong wrong wrong"})`);
     ok("a wrong passphrase opens nothing", !wrong.ok && wrong.code === "wrong_pass", wrong);
     const open = await t.evAsync(`PageExtras.workspaces.call("open",{id:${J(saved.id)}})`);
-    ok("the saved set comes back", open.ok && open.data.tabs.length === 2 && open.data.tabs.some(x => x.name === "kept one"), open);
+    ok(
+      "the saved set comes back",
+      open.ok && open.data.tabs.length === 2 && open.data.tabs.some(x => x.name === "kept one"),
+      open,
+    );
     const dir = path.join(t.roaming, "workspaces"),
       files = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
     const clear = files.filter(f => fs.readFileSync(path.join(dir, f), "latin1").includes("kept one"));

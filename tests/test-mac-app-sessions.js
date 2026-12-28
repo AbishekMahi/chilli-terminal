@@ -98,7 +98,10 @@ async function main() {
   await step("close with a question", async () => {
     await ev(`(activate(byId[${third}]),termFocus(),true)`);
     await key("cmd+w");
-    ok("Cmd+W asks before a session ends", await until("!!$('#cfm')&&/Close this session/.test($('#cfm').textContent)"));
+    ok(
+      "Cmd+W asks before a session ends",
+      await until("!!$('#cfm')&&/Close this session/.test($('#cfm').textContent)"),
+    );
     await click(button("#cfm", "Cancel"));
     ok("Cancel keeps it", (await until("!$('#cfm')")) && (await ids()).length === 3);
     await key("cmd+w");

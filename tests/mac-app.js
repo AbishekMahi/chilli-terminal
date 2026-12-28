@@ -100,7 +100,8 @@ function create(area, options = {}) {
     home = path.join(root, "home"),
     projects = path.join(root, "claude-projects");
   for (const d of [roaming, drive, work, home, projects]) fs.mkdirSync(d, { recursive: true });
-  fs.writeFileSync(path.join(home, ".zshrc"), 'PROMPT="%1~ %# "\nunsetopt beep\n');
+  // the prompt stays the one macOS gives: Chilli has to know it when it looks whether a session is idle
+  fs.writeFileSync(path.join(home, ".zshrc"), "unsetopt beep\n");
   fs.writeFileSync(path.join(home, ".gitconfig"), "[user]\n\tname = Test\n\temail = test@example.invalid\n");
   if (options.config) fs.writeFileSync(path.join(roaming, "config.json"), JSON.stringify(options.config, null, 1));
 
