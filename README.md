@@ -126,10 +126,11 @@ Claude Code has the deepest support. The support for Codex and OpenCode was buil
 
 | | |
 |---|---|
-| <img src="docs/screenshots/split-panes.png" alt="A Claude Code session and a PowerShell shell in split panes on Windows" width="440"><br>Split panes on Windows | <img src="docs/screenshots/file-viewer.png" alt="A Markdown file shown beside a session on Windows" width="440"><br>File viewer on Windows |
+| <img src="docs/screenshots/mac-needs-you.png" alt="The list Needs you with a question of Claude Code, its exact command and the buttons Yes and No" width="440"><br>Needs you: read the exact command and answer with one click | <img src="docs/screenshots/mac-split.png" alt="A Claude Code session and a shell with the two-line prompt side by side, in the look Aurora" width="440"><br>Split panes, the look Aurora and the two-line prompt |
+| <img src="docs/screenshots/mac-style.png" alt="The Style page with a sample terminal and ready-made looks" width="440"><br>The Style page | <img src="docs/screenshots/mac-info.png" alt="A pepper drawn in the terminal beside the system, processor, memory, disk and battery of the computer" width="440"><br>`chilli-cli info` |
 | <img src="docs/screenshots/phone-chat.png" alt="A Claude Code session as a chat on a phone" width="240"><br>A session on the phone | <img src="docs/screenshots/phone-question.png" alt="A permission question on a phone with the buttons Yes and No" width="240"><br>A question on the phone |
 
-<sub>The projects in these pictures are made up. The Windows pictures are from an earlier version.</sub>
+<sub>Pictures from a Mac; Chilli looks the same on Windows. The projects in them are made up.</sub>
 
 ## Shortcuts
 
