@@ -24,6 +24,11 @@ for (const code of codes)
     Object.hasOwn(C.PROBLEMS, code) || M.PROBLEM_CODES.includes(code),
     C.problemText(code, M.problemText),
   );
+const own =
+    read("app/ChatServices.cs") + read("app/ChatRemote.cs") + read("app/ChatServicesHost.cs") + read("app/ChatHost.cs"),
+  ownCodes = new Set([...own.matchAll(/"((?:svc|web)[a-z]+)"/g)].map(m => m[1]));
+for (const code of ownCodes) ok("a sentence for " + code, Object.hasOwn(C.PROBLEMS, code));
+ok("the codes of the services were found", ownCodes.size > 20, [...ownCodes]);
 ok("the codes were found", codes.size >= 7, [...codes]);
 ok("codes of the engine use its texts", C.problemText("memory", M.problemText) === M.problemText("memory"));
 ok("a strange code is no text of an object", C.problemText("constructor") === "Try again.");
@@ -68,6 +73,40 @@ for (const [name, value] of [
   ["MaxPresets", C.MAX_PRESETS],
 ])
   ok("the page and the program agree on " + name, read("app/ChatCore.cs").includes(name + " = " + value));
+
+/* ---------- the user's own services and web search ---------- */
+const far = { name: "OpenRouter", host: "openrouter.ai", here: false },
+  near = { name: "Ollama", host: "localhost", here: true };
+ok("a local chat sends nothing and says nothing", C.goesTo(null, "") === "" && C.goesTo(near, "") === "");
+ok(
+  "a service is named with its address",
+  /whole|chat.*OpenRouter \(openrouter\.ai\)/.test(C.goesTo(far, "")),
+  C.goesTo(far, ""),
+);
+ok("so is the search", /question.*Tavily/.test(C.goesTo(null, "tavily")) && /stays/.test(C.goesTo(near, "searxng")));
+ok("and both", /OpenRouter.*Brave/.test(C.goesTo(far, "brave")));
+ok(
+  "a preset does not choose who answers",
+  JSON.stringify(C.atHome({ topK: 1, service: "a", model: "b", web: true })) ===
+    '{"topK":1,"service":"","model":"","web":false,"context":0}',
+);
+ok("the service is no difference between presets", C.sameSettings({ service: "a", model: "b", web: true }, {}));
+ok("names, one on each line", C.lines(" a \n\nb\na").join() === "a,b");
+ok("the page waits in words", /Searching/.test(C.waitText(-2)) && /service/.test(C.waitText(-3)));
+ok(
+  "the numbers of the program",
+  /ChatStageSearch = -2/.test(read("app/ChatHost.cs")) && /ChatStageService = -3/.test(read("app/ChatHost.cs")),
+);
+ok("what a service says is quoted", C.saidText("no") === " It says: “no”" && C.saidText("") === "");
+const forms = read("web/chat-services.js");
+ok("the forms write no HTML and keep no key", !/innerHTML|insertAdjacent|store\.set|localStorage/.test(forms));
+ok("a form needs a real click", /b\.onclick = e => trusted\(e\) && action\(\)/.test(forms));
+ok("a key is typed hidden", /type: "password"/.test(forms));
+const view = read("app/ChatServicesHost.cs");
+ok(
+  "the page gets no key back",
+  !/key = (?:s|old|made)\.Key,|\bw\.(?:Tavily|Brave),/.test(view) && /hasKey = s\.Key\.Length > 0/.test(view),
+);
 
 /* ---------- other texts ---------- */
 ok("speed and use", C.facts({ speed: 41.26, used: 500 }, 1000) === "41 tokens a second, 50% of the context used");
@@ -131,6 +170,9 @@ ok(
   "the program checks where the message came from",
   /void OnChat\(JsonElement r\)\s*\{\s*if \(!uiMsgFromApp\)\s*return;/.test(host),
 );
+ok("links of a search are checked", /linkCheck\(s\.url/.test(ui) && /check\.kind === "web"/.test(ui));
+ok("the globe needs a real click or key", /!trusted\(e\)/.test(body("toggleWeb")));
+ok("a search that was removed is not asked for", (ui.match(/settings: toSend\(\)/g) || []).length === 3);
 ok("nothing polls", !/setInterval/.test(ui));
 console.log(bad ? bad + " failed" : "all passed");
 process.exit(bad ? 1 : 0);

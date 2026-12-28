@@ -8,6 +8,8 @@ What changed for you in each version, newest first. Versions before 1.7.0 were n
 - **Settings for each chat:** thinking on, short or off, longest answer, creativity, your own instructions, seed, stop words, answers in JSON and more. Save them as presets. The context size shows the memory it needs.
 - **Chats beside your sessions:** open chats have their own cards and come back after a restart.
 - **More for the chat:** attach text files, change a question and ask again, search in all chats, save a chat to a file and import it.
+- **Web search in the chat:** a globe for each chat, off by default. Use your own key of Tavily or Brave Search, or your own SearXNG. The pages found stand below the answer.
+- **Your own service in the chat:** any OpenAI-compatible address with your key, such as OpenRouter, or Ollama on your computer. It works without a local model. A line below the message says where your text goes, and keys are kept sealed.
 
 ## 1.8.0 - 2026-12-28
 

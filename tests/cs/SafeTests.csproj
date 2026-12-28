@@ -103,6 +103,9 @@
     <Compile Include="..\..\app\PhoneShell.cs" Link="app\PhoneShell.cs" />
     <Compile Include="..\..\app\ChatCore.cs" Link="app\ChatCore.cs" />
     <Compile Include="..\..\app\ChatStore.cs" Link="app\ChatStore.cs" />
+    <Compile Include="..\..\app\ChatServices.cs" Link="app\ChatServices.cs" />
+    <Compile Include="..\..\app\ChatWeb.cs" Link="app\ChatWeb.cs" />
+    <Compile Include="..\..\app\ChatRemote.cs" Link="app\ChatRemote.cs" />
     <Compile Include="..\..\app\EngineCore.cs" Link="app\EngineCore.cs" />
     <Compile Include="..\..\app\EngineFiles.cs" Link="app\EngineFiles.cs" />
     <Compile Include="..\..\app\EngineRun.cs" Link="app\EngineRun.cs" />

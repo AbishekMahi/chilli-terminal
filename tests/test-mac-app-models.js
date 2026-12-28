@@ -389,5 +389,68 @@ async function main() {
     ok("so is its copy", !fs.readdirSync(chats).some(f => /^[0-9a-f]{8}-/.test(f)), fs.readdirSync(chats));
     ok("the page is empty again", await until("!document.querySelector('.chempty').hidden"));
   });
+  // one small server plays an AI service and a SearXNG
+  await step("chat: own service and web search", async () => {
+    const asked = [];
+    const server = require("http").createServer((q, r) => {
+      let body = "";
+      q.on("data", d => (body += d));
+      q.on("end", () => {
+        asked.push({ url: q.url, key: q.headers.authorization || "", body });
+        if (q.url.startsWith("/search"))
+          return r.end(
+            J({ results: [{ title: "Found page", url: "https://a.example/page", content: "It is blue." }] }),
+          );
+        if (q.url === "/v1/models") return r.end(J({ data: [{ id: "far-model" }] }));
+        for (const word of ["Blue", " [1]"]) r.write(`data: ${J({ choices: [{ delta: { content: word } }] })}\n\n`);
+        r.end("data: [DONE]\n\n");
+      });
+    });
+    await new Promise(go => server.listen(0, "127.0.0.1", go));
+    const url = "http://127.0.0.1:" + server.address().port,
+      fill = async (id, text) => {
+        await click(`$('#${id}')`);
+        await t.type(text);
+      };
+    try {
+      await click("$('#chModel')");
+      await click("$('#mdmenu [data-id=\"add\"]')");
+      await until("!!$('#chs-name')");
+      await fill("chs-name", "Far");
+      await fill("chs-url", url);
+      await fill("chs-key", "test-key-1");
+      await click(t.button(".chsettings", "Show its models"));
+      ok("the service lists its models", await until("$('#chs-pick')?.options.length===2"), await note());
+      await fill("chs-models", "far-model");
+      await click(t.button(".chsettings", "Save"));
+      ok("the new service answers here", await until("$('#chModel').innerText.includes('far-model')"), await note());
+      await click("$('.chweb')");
+      await until("!!$('#chs-provider')");
+      await ev("(()=>{const s=$('#chs-provider');s.value='searxng';s.onchange();return true})()");
+      await fill("chs-weburl", url);
+      await click(t.button(".chsettings", "Save"));
+      ok("the search is on", await until("$('.chweb').getAttribute('aria-pressed')==='true'"), await note());
+      ok("the page says where the question goes", /SearXNG/.test(await ev("$('.chaway').textContent")));
+      await click("$('#chat [title=\"Chat settings\"]')");
+      asked.length = 0;
+      await click("document.querySelector('.chline textarea')");
+      await t.type("What colour");
+      await t.key("enter");
+      ok("the service answered", await t.waitFor(() => saved()[0]?.messages[1]?.end === "stop", 30000), await note());
+      await until(rested);
+      const [search, question] = asked;
+      ok("the search got the question and no key", /q=What%20colour$/.test(search?.url) && !search.key, asked);
+      ok(
+        "the service got the results, the question and its key",
+        /It is blue[\s\S]*What colour/.test(question?.body) && question.key === "Bearer test-key-1",
+        asked,
+      );
+      ok("the page found stands below", await until("$('.chsources a')?.textContent==='Found page'"));
+      const files = fs.readdirSync(chats).map(f => fs.readFileSync(path.join(chats, f), "utf8"));
+      ok("the key is in no file as text", !files.some(x => x.includes("test-key-1")));
+    } finally {
+      server.close();
+    }
+  });
 }
 t.run(main);
