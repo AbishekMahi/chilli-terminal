@@ -403,10 +403,36 @@
   }
   window.addLauncher = addLauncher;
 
+  // one launcher is open at a time, the others show one row: name, type and folder
+  let openId = null;
+  function showOpen(box) {
+    for (const c of box.querySelectorAll(".lc[data-id]")) {
+      const on = c.dataset.id === String(openId);
+      c.classList.toggle("open", on);
+      c.querySelector(".ltog").setAttribute("aria-expanded", on);
+      c.querySelector(".lg").hidden = !on;
+    }
+  }
   function editor(l, i, box) {
     const c = el("div", "lc");
+    c.dataset.id = l.id;
     const head = el("div", "lh");
-    head.append(el("b", "", l.name || "New launcher"));
+    const tog = el("button", "ltog"),
+      mark = el("span", "lmark"),
+      words = el("span", "lwords"),
+      title = el("b", "", l.name || "New launcher"),
+      about = el("small");
+    tog.type = "button";
+    mark.innerHTML = svg("right");
+    mark.setAttribute("aria-hidden", "true");
+    words.append(title, about);
+    tog.append(mark, words);
+    tog.onclick = () => {
+      openId = openId === l.id ? null : l.id;
+      showOpen(box);
+      if (openId === l.id) c.scrollIntoView({ block: "nearest" });
+    };
+    head.append(tog);
     const go = el("button", "pill", "Run now");
     go.onclick = () => runLauncher(l);
     const del = el("button", "pill danger", "Delete");
@@ -447,7 +473,7 @@
       field("Name", "e.g. My project", l.name, v => {
         l.name = v;
         unseal();
-        head.firstChild.textContent = v || "New launcher";
+        title.textContent = v || "New launcher";
         save();
         check();
       }),
@@ -506,6 +532,11 @@
       badge.style.display = claude && p.skip && !p.error ? "" : "none";
       hint.style.display = claude ? "" : "none";
       cb.checked = !!l.ackSkipPermissionsSeal;
+      const kind = KINDS.find(x => x[0] === (l.kind || "claude"));
+      about.textContent = err.textContent
+        ? "Cannot start yet: open it to see why"
+        : [kind && kind[1], l.folder || "Home folder"].filter(Boolean).join(" · ");
+      about.classList.toggle("bad", !!err.textContent);
     };
     const cmd = field(
         "",
@@ -729,12 +760,16 @@ body.tabs-top #cards .card:has(.skipb) .a{min-width:0}body.tabs-top #cards .card
     list.forEach((l, i) => box.append(editor(l, i, box)));
     const add = el("button", "pill", "+ Add launcher");
     add.onclick = () => {
-      list.push({ id: Date.now(), name: "", folder: "", kind: "claude", cmd: "", prompt: "", group: "" });
+      openId = Date.now();
+      list.push({ id: openId, name: "", folder: "", kind: "claude", cmd: "", prompt: "", group: "" });
       save();
       render(box);
+      const name = box.querySelector(".lc.open input");
+      if (name) name.focus();
     };
     box.append(add, accountRow());
     if (window.claudeKeepRow) box.append(claudeKeepRow());
+    showOpen(box);
   }
   settingsPages.launch = () => {
     const b = el("div");

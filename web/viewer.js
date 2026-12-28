@@ -8,6 +8,18 @@ function openFile(path, line) {
   if (!V.tabs.includes(path)) V.tabs.push(path);
   selectFile(path, line);
 }
+// the next picture takes the place of this one in its tab; a tab it already has is used instead
+window.showInTab = (from, to) => {
+  if (V.path !== from || from === to) return;
+  const there = V.tabs.includes(to);
+  V.tabs = V.tabs.filter(p => !there || p !== from).map(p => (p === from ? to : p));
+  if (V.row) V.row = V.row.filter(p => !there || p !== from).map(p => (p === from ? to : p));
+  V.path = to;
+  V.line = 0;
+  V.rid = EX.rid++;
+  drawVTabs();
+  J({ t: "read", rid: V.rid, path: to, edit: 0 }); // the old picture stays until this one is there
+};
 function drawVTabs() {
   const bar = $("#vtabs");
   if (tabDrag) return void (tabDrag.late = true); // a click or a drag would lose its tab: drawn when the button is up
@@ -294,6 +306,7 @@ $("#vtabs").addEventListener(
 // keepMedia: the program has just prepared a video or PDF for the file that is about to be shown
 function leaveView(keepMedia) {
   if (window.Edit) Edit.unmount();
+  if (window.Gallery && !keepMedia) Gallery.close();
   if (V.media && !keepMedia) {
     V.media = false;
     J({ t: "unmedia" });
@@ -509,6 +522,13 @@ const vwLib = () =>
     vwReady = null;
     throw e;
   }));
+let galReady = null;
+const galLib = () =>
+  galReady ||
+  (galReady = loadScript("gallery.js").catch(e => {
+    galReady = null;
+    throw e;
+  }));
 const NEEDS_VIEWS = /\.(csv|tsv|tab|json)$/i;
 // a "%" that belongs to the name ("100%.md") is no code
 const decodeLink = s => {
@@ -531,6 +551,7 @@ async function showFile(o) {
     b.appendChild(n);
   };
   applyHeader(o);
+  if (window.Gallery && o.kind !== "img") Gallery.close();
   V.media = !!o.url;
   // opening it would connect to the machine, so only on a click
   if (o.kind === "err" && o.code === "ask") return Machines.askCard(b, o);
@@ -576,11 +597,12 @@ async function showFile(o) {
       "File is large (" + (o.size / 1048576).toFixed(1) + " MB). Use the buttons above to open it with another app.",
     );
   if (o.kind === "img") {
-    const i = document.createElement("img");
-    i.className = "pic";
-    i.src = o.text;
-    i.alt = leaf(o.path);
-    b.appendChild(i);
+    try {
+      await galLib();
+    } catch (e) {
+      return note("Cannot show this picture: " + e);
+    }
+    if (my === showTok) Gallery.show(b, o);
     return;
   }
   if (o.kind !== "text" || (!o.raw && !o.part && NEEDS_VIEWS.test(o.path))) {

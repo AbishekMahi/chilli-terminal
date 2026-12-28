@@ -7,6 +7,8 @@ What changed for you in each version, newest first. Versions before 1.7.0 were n
 - **Built-in local models:** download a model from Hugging Face or add a `.gguf` file, and start Claude Code or OpenCode with it. The search shows the size of each model and if it runs well on your computer. Models you already have from LM Studio, Hugging Face, llama.cpp, Jan or GPT4All are found by themselves. No other program to install. Chilli says before the download whether it fits your computer.
 - **Switch the local model in a running session:** click its name in the status bar. The session and its conversation stay. A switch waits until the current answer is finished.
 - **The tab icon follows at once** when Claude or another agent starts or ends in a shell.
+- **Pictures like in a gallery:** previous and next picture of the folder, zoom, drag, and a view that fills the window.
+- **Launchers in Settings** are one row each and open with a click. The Settings window is taller.
 - **Panels keep their size:** the viewer with files, pictures and Activity keeps the width you drag, whatever you open. Each session has its own width for it and for the file explorer. Double-click the edge to reset it.
 - **A cleaner `chilli-cli info`:** Chilli's name and version on top, quiet labels, thin bars and the colours of the pepper.
 - **Shells on your phone:** type commands and find recent ones, if you turn on Settings > Phone > Type commands in shells.

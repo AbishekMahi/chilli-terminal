@@ -867,6 +867,7 @@ function route(o) {
       break;
     }
     case "ls": {
+      if (window.Gallery) Gallery.listed(o);
       // a machine that is not connected: the explorer shows a button to connect
       if (o.kind === "ask") {
         if (o.path === EX.root || (EX.root && o.path.startsWith(EX.root))) {

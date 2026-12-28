@@ -136,6 +136,9 @@ const argvFiles = () => fs.readdirSync(PROJ).filter(f => /^argv-.*\.json$/.test(
       { id: 3, name: "Plain launcher", folder: APP, kind: "claude", cmd: "--model opus", prompt: "", group: "" },
     ]);
     await openLaunchers();
+    ok("editor: closed launchers show one row", await ev(`${card(0)}.querySelector(".lg").hidden`));
+    await clickSel(`${card(0)}.querySelector(".ltog")`);
+    ok("editor: a click opens it", await ev(`!${card(0)}.querySelector(".lg").hidden`));
     ok(
       "editor: warning shown for the skip launcher",
       await ev(

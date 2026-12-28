@@ -131,6 +131,8 @@ static class ModelHub
         words = TextClean.Clean(words, MaxWords).Trim();
         if (words.Length == 0)
             return new List<HubModel>();
+        string linked = ParseLink(words)?.Repo;
+        words = linked ?? words;
         string url =
             Home
             + "/api/models?search="
@@ -140,7 +142,14 @@ static class ModelHub
             + "&expand%5B%5D=downloads&expand%5B%5D=likes&expand%5B%5D=gated";
         using var client = ModelDownload.Client(handler);
         var (json, _) = await Ask(client, new Uri(url), stop).ConfigureAwait(false);
-        return ParseSearch(json);
+        var found = ParseSearch(json);
+        if (linked == null)
+            return found;
+        // a pasted address means this one model, also when the search does not list it
+        return new List<HubModel>
+        {
+            found.Find(m => m.Repo.Equals(linked, StringComparison.OrdinalIgnoreCase)) ?? new HubModel { Repo = linked },
+        };
     }
 
     public static async Task<List<HubFile>> Files(string repo, CancellationToken stop, Func<HttpMessageHandler> handler = null)

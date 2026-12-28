@@ -115,6 +115,18 @@ static class ModelHubTests
             }
         );
         T(
+            "model search: a pasted link means that one model",
+            () =>
+            {
+                var fake = new ModelDownloadTests.Fake((r, n) => Json("[{\"id\":\"a/other\"},{\"id\":\"a/b\",\"downloads\":7}]"));
+                var found = Wait(ModelHub.Search("https://huggingface.co/a/b/blob/main/x.gguf", default, () => fake));
+                var none = Wait(
+                    ModelHub.Search("https://huggingface.co/a/c", default, () => new ModelDownloadTests.Fake((r, n) => Json("[]")))
+                );
+                return found.Single().Downloads == 7 && fake.Seen.Single().Url.Contains("search=a%2Fb&") && none.Single().Repo == "a/c";
+            }
+        );
+        T(
             "model search: empty words ask nothing",
             () =>
             {

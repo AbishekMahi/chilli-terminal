@@ -182,13 +182,18 @@ sealed class ModelLibrary
     public bool AddFound(IEnumerable<string> paths)
     {
         bool changed = false;
+        // by the real file too: a cache can offer the same one through another link later
+        var known = new HashSet<string>(Os.Mac ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
+        lock (gate)
+            foreach (var e in entries)
+            {
+                known.Add(e.Path);
+                if (Usable(e.Path) is FileInfo file)
+                    known.Add(file.FullName);
+            }
         foreach (string path in paths)
-        {
-            lock (gate)
-                if (entries.Any(e => e.Path.Equals(path, Os.Names)))
-                    continue;
-            changed |= Add(path, out _) != null;
-        }
+            if (!known.Contains(path) && Usable(path) is FileInfo real && known.Add(real.FullName))
+                changed |= Add(path, out _) != null;
         return changed;
     }
 

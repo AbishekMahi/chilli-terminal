@@ -69,6 +69,19 @@ static class ModelFinderTests
                             && !found.Any(f => f.Contains("private"));
                     }
                 );
+            if (Os.Mac)
+                T(
+                    "finder: a removed model does not come back through another link to the same file",
+                    () =>
+                    {
+                        var library = new ModelLibrary(Path.Combine(root, "links.json"), Path.Combine(root, "own"));
+                        library.AddFound(new[] { own });
+                        library.Remove(library.Entries.Single().Id, false);
+                        string link = Path.Combine(root, "again.gguf");
+                        File.CreateSymbolicLink(link, own);
+                        return !library.AddFound(new[] { link }) && library.Entries.Count == 0;
+                    }
+                );
             T(
                 "finder: on the list once, off the list for good, and the file stays",
                 () =>

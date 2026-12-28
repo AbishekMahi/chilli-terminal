@@ -33,9 +33,12 @@
     looks = waits.map(ms => setTimeout(() => J({ t: "kinds", names: agentNames() }), ms));
   };
   // the shell shows its prompt again: the agent that ran there has ended
+  let promptAsked = -1e9;
   const promptBack = t => {
     if (t.replay || t._replaying || !(t.agentExe || (t.kind === "claude" && t.claudeSeen))) return;
     t.promptAt = performance.now();
+    if (t.promptAt - promptAsked < 1000) return; // a program can print this in a loop
+    promptAsked = t.promptAt;
     lookSoon([100, 450]);
   };
   // Enter in a shell without an agent: it may start one

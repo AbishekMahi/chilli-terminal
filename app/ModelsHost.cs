@@ -427,6 +427,8 @@ partial class MainForm
             var best = ModelHub.Suggest(usable, memory);
             LocalOnWindow(() =>
             {
+                if (stop.IsCancellationRequested)
+                    return; // another model was opened meanwhile
                 modelFiles.Clear(); // the page shows one repository at a time
                 modelFiles[repo] = usable;
                 if (problem == null)

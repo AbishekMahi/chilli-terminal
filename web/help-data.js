@@ -338,6 +338,7 @@
       what: "Your own one-click starters: a Claude session, a shell or a command, in a folder you choose, with options, a first message and a group.",
       how: [
         "Settings > Launchers > + Add launcher. Fill in Name, Type, Folder and the optional fields.",
+        "Each launcher is one row in Settings: click it to open or close it.",
         '"Run now" tests it; your launchers appear in the + menu.',
         'Older "projects" in config.json become launchers once, automatically.',
         'A tool can add one for you: "launchers": [{"name": "App", "folder": "C:\\\\code\\\\app", "kind": "claude"}] in config.json; each is added once.',
@@ -802,6 +803,20 @@
       fixed: ["Ctrl+W (in the viewer)", "Middle-click a viewer tab"],
       where: "Right of the terminal",
       actions: ["open:"],
+    },
+    {
+      id: "gallery",
+      cat: "files",
+      name: "Pictures: next, zoom, full view",
+      what: "A picture in the viewer has the other pictures of its folder beside it, zoom, and a view that fills the window.",
+      how: [
+        "Arrows at the sides, or Left and Right, show the previous and the next picture of the folder in the same tab.",
+        "- and + zoom; pinch, or Ctrl+wheel, zooms at the pointer. Drag a big picture to move it.",
+        "Double-click the picture, or click the percentage: full size and back. 0 = fit, 1 = full size.",
+        "F or the last button fills the whole window; Esc goes back.",
+        "The keys work after a click on the picture.",
+      ],
+      where: "File viewer, with a picture open",
     },
     {
       id: "file-menu",

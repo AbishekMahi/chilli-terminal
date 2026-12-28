@@ -184,6 +184,7 @@ Where: Sessions panel / tab strip
 === launchers | Launchers | Sessions
 Your own one-click starters: a Claude session, a shell or a command, in a folder you choose, with options, a first message and a group.
 - Settings > Launchers > + Add launcher. Fill in Name, Type, Folder and the optional fields.
+- Each launcher is one row in Settings: click it to open or close it.
 - "Run now" tests it; your launchers appear in the + menu.
 - Older "projects" in config.json become launchers once, automatically.
 - A tool can add one for you: "launchers": [{"name": "App", "folder": "/Users/you//code//app", "kind": "claude"}] in config.json; each is added once.
@@ -471,6 +472,15 @@ Shows Markdown, code with colours, images, SVG, PDF, audio/video, CSV tables, JS
 - Drag the viewer's left edge to resize. The width stays, whatever you open, and each session has its own. Double-click the edge to reset it.
 Where: Right of the terminal
 Shortcut: ⌘W (in the viewer), Middle-click a viewer tab
+
+=== gallery | Pictures: next, zoom, full view | Files & editor
+A picture in the viewer has the other pictures of its folder beside it, zoom, and a view that fills the window.
+- Arrows at the sides, or Left and Right, show the previous and the next picture of the folder in the same tab.
+- - and + zoom; pinch, or Cmd+wheel, zooms at the pointer. Drag a big picture to move it.
+- Double-click the picture, or click the percentage: full size and back. 0 = fit, 1 = full size.
+- F or the last button fills the whole window; Esc goes back.
+- The keys work after a click on the picture.
+Where: File viewer, with a picture open
 
 === file-menu | Open with, reveal, copy path | Files & editor
 Every file (explorer, viewer header and tabs, Files view, palette) offers the same menu.
@@ -1349,6 +1359,8 @@ Version Unreleased
 - Built-in local models: download a model from Hugging Face or add a .gguf file, and start Claude Code or OpenCode with it. The search shows the size of each model and if it runs well on your computer. Models you already have from LM Studio, Hugging Face, llama.cpp, Jan or GPT4All are found by themselves. No other program to install. Chilli says before the download whether it fits your computer.
 - Switch the local model in a running session: click its name in the status bar. The session and its conversation stay. A switch waits until the current answer is finished.
 - The tab icon follows at once when Claude or another agent starts or ends in a shell.
+- Pictures like in a gallery: previous and next picture of the folder, zoom, drag, and a view that fills the window.
+- Launchers in Settings are one row each and open with a click. The Settings window is taller.
 - Panels keep their size: the viewer with files, pictures and Activity keeps the width you drag, whatever you open. Each session has its own width for it and for the file explorer. Double-click the edge to reset it.
 - A cleaner chilli-cli info: Chilli's name and version on top, quiet labels, thin bars and the colours of the pepper.
 - Shells on your phone: type commands and find recent ones, if you turn on Settings > Phone > Type commands in shells.

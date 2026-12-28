@@ -4,13 +4,13 @@ Every feature of Chilli 1.7.0 (Chilli Terminal): what it is, how to use it, its 
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
-136 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
+137 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
 
 ## Contents
 
 - [Sessions](#sessions) (29)
 - [Claude](#claude) (13)
-- [Files & editor](#files--editor) (24)
+- [Files & editor](#files--editor) (25)
 - [Splits](#splits) (8)
 - [Tab strip & layout](#tab-strip--layout) (7)
 - [Search & palette](#search--palette) (4)
@@ -287,10 +287,11 @@ Your own one-click starters: a Claude session, a shell or a command, in a folder
 How to use:
 
 1. Settings > Launchers > + Add launcher. Fill in Name, Type, Folder and the optional fields.
-2. "Run now" tests it; your launchers appear in the + menu.
-3. Older "projects" in config.json become launchers once, automatically.
-4. A tool can add one for you: "launchers": [{"name": "App", "folder": "C:\\code\\app", "kind": "claude"}] in config.json; each is added once.
-5. Claude options are limited to an allow-list (see "Launcher Claude options allow-list"); --add-dir and --dangerously-skip-permissions work only here, in your own launchers.
+2. Each launcher is one row in Settings: click it to open or close it.
+3. "Run now" tests it; your launchers appear in the + menu.
+4. Older "projects" in config.json become launchers once, automatically.
+5. A tool can add one for you: "launchers": [{"name": "App", "folder": "C:\\code\\app", "kind": "claude"}] in config.json; each is added once.
+6. Claude options are limited to an allow-list (see "Launcher Claude options allow-list"); --add-dir and --dangerously-skip-permissions work only here, in your own launchers.
 
 **Where:** + menu; Settings > Launchers  
 **Setting:** `projects`, `launchers`  
@@ -766,6 +767,21 @@ How to use:
 **Where:** Right of the terminal  
 **Shortcut:** `Ctrl+W (in the viewer)`, `Middle-click a viewer tab`  
 **Help link:** `help:viewer`
+
+### Pictures: next, zoom, full view
+
+A picture in the viewer has the other pictures of its folder beside it, zoom, and a view that fills the window.
+
+How to use:
+
+1. Arrows at the sides, or Left and Right, show the previous and the next picture of the folder in the same tab.
+2. - and + zoom; pinch, or Ctrl+wheel, zooms at the pointer. Drag a big picture to move it.
+3. Double-click the picture, or click the percentage: full size and back. 0 = fit, 1 = full size.
+4. F or the last button fills the whole window; Esc goes back.
+5. The keys work after a click on the picture.
+
+**Where:** File viewer, with a picture open  
+**Help link:** `help:gallery`
 
 ### Open with, reveal, copy path
 
