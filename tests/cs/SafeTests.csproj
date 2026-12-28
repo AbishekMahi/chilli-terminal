@@ -100,6 +100,16 @@
     <Compile Include="..\..\app\PhoneTailscale.cs" Link="app\PhoneTailscale.cs" />
     <Compile Include="..\..\app\LocalModels.cs" Link="app\LocalModels.cs" />
     <Compile Include="..\..\app\LocalProbe.cs" Link="app\LocalProbe.cs" />
+    <Compile Include="..\..\app\PhoneShell.cs" Link="app\PhoneShell.cs" />
+    <Compile Include="..\..\app\EngineCore.cs" Link="app\EngineCore.cs" />
+    <Compile Include="..\..\app\EngineFiles.cs" Link="app\EngineFiles.cs" />
+    <Compile Include="..\..\app\EngineRun.cs" Link="app\EngineRun.cs" />
+    <Compile Include="..\..\app\GgufFile.cs" Link="app\GgufFile.cs" />
+    <Compile Include="..\..\app\ModelFit.cs" Link="app\ModelFit.cs" />
+    <Compile Include="..\..\app\ModelHub.cs" Link="app\ModelHub.cs" />
+    <Compile Include="..\..\app\ModelDownload.cs" Link="app\ModelDownload.cs" />
+    <Compile Include="..\..\app\ModelLibrary.cs" Link="app\ModelLibrary.cs" />
+    <Compile Include="..\..\app\ModelFinder.cs" Link="app\ModelFinder.cs" />
     <EmbeddedResource Include="..\..\tools\chilli-cli\guide.txt" LogicalName="guide.txt" />
     <EmbeddedResource Include="..\..\web\remote-phone\*.*" LogicalName="phone/%(Filename)%(Extension)" />
   </ItemGroup>

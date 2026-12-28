@@ -131,6 +131,9 @@ partial class MainForm
             case "local":
                 OnLocal(r);
                 break;
+            case "models":
+                OnModels(r);
+                break;
             case "start":
                 OnStart(r);
                 break;

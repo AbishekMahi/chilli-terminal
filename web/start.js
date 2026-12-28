@@ -1,10 +1,11 @@
-/* The start page (folder, then an agent, a command or a plain shell), the card for an agent that is not installed, and the
+/* Home, the start page (open sessions, then folder and agent, command or plain shell), its title bar button, the card for an agent that is not installed, and the
    "Finish update" chip. Window side: app/StartHost.cs. Shown when Chilli opens with nothing running, unless "startPage" is
    false in config.json. Load after feat-split.js and launchers.js: it wraps their route and plusMenu. */
 (function () {
   "use strict";
   const PROMPT_MS = 250, // how often a new shell is asked whether its prompt is there
-    PROMPT_TRIES = 240;
+    PROMPT_TRIES = 240,
+    HOME_SESSIONS = 8; // more than this and the page stops being quick to read
   const el = (tag, cls, txt) => {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -55,7 +56,10 @@
     pendingGo = null,
     errText = "",
     cmdText = "",
-    scanning = false;
+    scanning = false,
+    drawn = "", // what the open sessions part shows now
+    held = false, // a row is pressed: redrawing it would lose the click
+    lastFocus = "";
 
   /* ---------- recent folders ---------- */
   const recents = () => {
@@ -217,6 +221,104 @@
     }, PROMPT_MS);
   }
 
+  /* ---------- open sessions ---------- */
+  const agentOf = t => {
+    const exe = cleanText(String(t.agentExe || "").replace(/\.exe$/i, ""), 40),
+      id = t.kind === "claude" ? "claude" : exe.toLowerCase() || (t.newMsg && t.newMsg.agent) || "";
+    return Object.hasOwn(AG, id) ? AG[id].name : exe || "Shell";
+  };
+  const folderOf = t =>
+    t.machine
+      ? [cleanText(Machines.nameOf(t.machine.mid), 80), short(t.cwd)].filter(Boolean).join(" · ")
+      : short(t.cwd) || "~";
+  const RANK = { need: 0, work: 1 };
+  function sessionRows() {
+    return tabs
+      .map(t => {
+        const [key, word] = ListView.state(t);
+        return { id: t.id, key, word, name: tabTitle(t), folder: folderOf(t), agent: agentOf(t), icon: sessIcon(t) };
+      })
+      .sort((a, b) => (RANK[a.key] ?? 2) - (RANK[b.key] ?? 2));
+  }
+  function showAll() {
+    const at = document.body.classList.contains("tabs-top");
+    close(true);
+    if (at) return openPalette(); // the strip cannot show them all at once
+    showSide = true; // not saved: this is one look, not a new choice
+    if (NARROW()) showExp = false;
+    applyLayout();
+    $("#tq").focus();
+  }
+  function drawSessions() {
+    const part = box && box.querySelector("#homeSes");
+    if (!part) return;
+    const rows = sessionRows(),
+      sig = JSON.stringify([rows.slice(0, HOME_SESSIONS), rows.length]);
+    if (sig === drawn && part.firstChild) return;
+    drawn = sig;
+    const at = document.activeElement,
+      had = at && part.contains(at) ? focusKey(at) : "";
+    part.textContent = "";
+    if (!rows.length) return;
+    const h = el("h2", "sl", "Open sessions"),
+      list = el("div", "srec");
+    part.append(h, list);
+    for (const r of rows.slice(0, HOME_SESSIONS)) {
+      const b = btn(
+        "sses s-" + r.key,
+        "",
+        () => {
+          const t = byId[r.id];
+          if (t) activate(t);
+        },
+        r.name + "\n" + r.folder,
+      );
+      b.dataset.s = r.id;
+      const ic = el("span", "sic"),
+        tx = el("span", "stx");
+      ic.innerHTML = svg(r.icon);
+      tx.append(el("b", "", r.name), el("small", "", r.agent + " · " + r.folder));
+      b.append(ic, tx, el("span", "sstate", r.word));
+      list.append(b);
+    }
+    if (rows.length > HOME_SESSIONS) {
+      const all = btn("slink", "Show all " + rows.length + " sessions", showAll);
+      all.id = "stAll";
+      part.append(all);
+    }
+    if (had) (part.querySelector(had) || part.querySelector("button")).focus();
+  }
+  // only while somebody can see it
+  function refresh() {
+    if (isOpen() && !document.hidden && !held) drawSessions();
+  }
+  const focusKey = f =>
+    f.id
+      ? "#" + f.id
+      : f.dataset.a
+        ? '.sag[data-a="' + f.dataset.a + '"]'
+        : f.dataset.s
+          ? '.sses[data-s="' + f.dataset.s + '"]'
+          : f.dataset.l
+            ? '[data-l="' + f.dataset.l + '"]'
+            : "";
+  // the places that have their own page: Home only links to them
+  function links() {
+    const nav = el("nav", "slinks");
+    nav.setAttribute("aria-label", "More places");
+    const add = (id, text, fn, title) => {
+      const b = btn("slink", text, fn, title);
+      b.dataset.l = id;
+      nav.append(b);
+    };
+    if (window.localModels && localModels.models) add("models", "Local models", () => localModels.models());
+    if (window.settingsSections && settingsSections.some(s => s[0] === "remote"))
+      add("phone", "Phone", () => openSettings("remote"));
+    add("settings", "Settings", () => openSettings());
+    add("help", "Help", () => openHelp(), "Features and how to use them (" + keyName(CFG.keys.help || "f1") + ")");
+    return nav;
+  }
+
   /* ---------- the page ---------- */
   function draw(focus) {
     if (!box) return;
@@ -224,13 +326,20 @@
     box.textContent = "";
     const c = el("div", "sbox");
     if (tabs.length) {
-      const x = btn("ib sclose", "", () => close(), "Close the start page (Esc)");
-      x.setAttribute("aria-label", "Close the start page");
+      const x = btn("ib sclose", "", () => close(), "Back to the session (Esc)");
+      x.setAttribute("aria-label", "Close Home");
       x.innerHTML = svg("close");
       c.append(x);
     }
+    const ses = el("section", "");
+    ses.id = "homeSes";
+    ses.onpointerdown = () => {
+      held = true;
+    };
     c.append(
-      el("h1", "", "Start a session"),
+      el("h1", "", "Home"),
+      ses,
+      el("h2", "sl", "Start"),
       el(
         "p",
         "slead",
@@ -273,7 +382,7 @@
       c.append(e);
     }
     // 2 what to start
-    c.append(el("div", "sl", "2  Start"));
+    c.append(el("div", "sl", "2  Agent or shell"));
     const g = el("div", "sgrid");
     for (const a of ["claude", "codex", "opencode", "shell"]) {
       const ok = a === "shell" || !info || found(a),
@@ -306,7 +415,11 @@
     li.innerHTML = svg("local");
     lt.append(
       el("b", "", "Local model"),
-      el("small", "", "An agent with a model that runs on this computer, from Ollama, LM Studio or llama.cpp"),
+      el(
+        "small",
+        "",
+        "An agent with a model that runs on this computer, built in or from Ollama, LM Studio or llama.cpp",
+      ),
     );
     lb.append(li, lt);
     g.append(lb);
@@ -349,7 +462,7 @@
     const ok = info ? new Set(info.folders.map(f => f.toLowerCase())) : null,
       R = recents().filter(r => ok && ok.has(r.p.toLowerCase()));
     if (R.length) {
-      c.append(el("div", "sl", "Recent folders"));
+      c.append(el("h2", "sl", "Recent folders"));
       const list = el("div", "srec");
       for (const r of R) {
         const row = el("div", "srow"),
@@ -385,6 +498,7 @@
     }
     const setup = window.browserSetup && browserSetup();
     if (setup) c.append(setup);
+    c.append(links());
     // foot
     const f = el("div", "sfoot"),
       lab = el("label", ""),
@@ -400,27 +514,29 @@
           .then(P => P.tour(true))
           .catch(() => {}),
       ),
-      btn(
-        "slink",
-        "All features",
-        () => openHelp(),
-        "Features and how to use them (" + keyName(CFG.keys.help || "f1") + ")",
-      ),
     );
     c.append(f);
     box.append(c);
+    drawn = "";
+    drawSessions();
     box.scrollTop = keep;
     if (focus) {
       const q = box.querySelector(focus);
       if (q) q.focus();
     }
   }
-  function open() {
+  const press = on => {
+    const b = $("#bHome");
+    if (!b) return;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", String(on));
+  };
+  function open(opts) {
     if (!box) {
       box = el("div");
       box.id = "start";
       box.setAttribute("role", "region");
-      box.setAttribute("aria-label", "Start page");
+      box.setAttribute("aria-label", "Home");
       $("#main").append(box);
       box.addEventListener("mousedown", e => e.stopPropagation());
       document.addEventListener(
@@ -432,7 +548,10 @@
             tabs.length &&
             !$("#cfm") &&
             !$("#pal.on") &&
-            (e.target === document.body || box.contains(e.target) || termsEl.contains(e.target))
+            (e.target === document.body ||
+              e.target === $("#bHome") ||
+              box.contains(e.target) ||
+              termsEl.contains(e.target))
           ) {
             e.preventDefault();
             e.stopPropagation();
@@ -443,14 +562,26 @@
       );
       // coming back to the window focuses the terminal (app.js): never type into a session that is hidden under this page
       document.addEventListener("focusin", e => {
-        if (isOpen() && termsEl.contains(e.target)) {
-          const q = box.querySelector("#stPath");
+        if (!isOpen()) return;
+        if (box.contains(e.target)) lastFocus = focusKey(e.target) || lastFocus;
+        else if (termsEl.contains(e.target)) {
+          // back to where the user was, for example after closing Settings from here
+          const q = (lastFocus && box.querySelector(lastFocus)) || box.querySelector("#stPath");
           if (q) q.focus();
         }
       });
+      for (const type of ["pointerup", "pointercancel"])
+        document.addEventListener(type, () => {
+          if (!held) return;
+          held = false;
+          setTimeout(refresh, 0); // after the click
+        });
+      document.addEventListener("visibilitychange", refresh);
     }
     errText = "";
     openInstall = "";
+    lastFocus = "";
+    held = false;
     if (!wanted) {
       const r = recents()[0],
         sd = CFG.startDir && CFG.startDir !== "~" && isLocalDrivePath(CFG.startDir) ? CFG.startDir : "";
@@ -458,13 +589,15 @@
     }
     box.classList.add("on");
     document.body.classList.toggle("starting", !tabs.length);
-    draw(wanted ? ".sag" : "#stPick");
+    press(true);
+    draw(opts && opts.sessions && tabs.length ? ".sses" : wanted ? ".sag" : "#stPick");
     scan();
   }
   function close(quiet) {
     if (!isOpen()) return;
     box.classList.remove("on");
     document.body.classList.remove("starting");
+    press(false);
     box.textContent = "";
     requestAnimationFrame(() => {
       fitAll();
@@ -487,6 +620,15 @@
     draw();
   }
   window.startPage = { open, close, first, isOpen, install, typeInShell };
+
+  const home = $("#bHome");
+  if (home) {
+    // pressed again it goes back; with no session there is nothing to go back to
+    home.onclick = () => {
+      if (!isOpen()) open({ sessions: true });
+      else if (tabs.length) close();
+    };
+  }
 
   /* ---------- "not installed" card inside a session ---------- */
   function missing(o) {
@@ -621,10 +763,8 @@
           openInstall = "";
         }
         if (isOpen()) {
-          const f = document.activeElement,
-            id =
-              f && box.contains(f) ? (f.id ? "#" + f.id : f.dataset.a ? '.sag[data-a="' + f.dataset.a + '"]' : "") : "";
-          draw(id);
+          const f = document.activeElement;
+          draw(f && box.contains(f) ? focusKey(f) : "");
         }
         return;
       case "startFolder":
@@ -652,6 +792,12 @@
     }
     return r;
   };
+  const cards0 = window.drawCards;
+  window.drawCards = function () {
+    const r = cards0.apply(this, arguments);
+    refresh();
+    return r;
+  };
   // actions that need a session
   const NEED = new Set(["closeTab", "find", "copy", "paste", "richInput", "splitRight", "splitDown"]);
   const run0 = window.run;
@@ -667,7 +813,11 @@
       const no = /^(Rename session|Close session|Find in terminal|Rich input|Attach files to the session|Send )/;
       for (let i = L.length - 1; i >= 0; i--) if (no.test(L[i].label)) L.splice(i, 1);
     }
-    L.push({ label: "Start page", hint: "folder, agent, recent folders", fn: open });
+    L.push({
+      label: "Home",
+      hint: "open sessions, folder, agent, recent folders",
+      fn: () => open({ sessions: true }),
+    });
     return L;
   };
   const plus0 = window.plusMenu;

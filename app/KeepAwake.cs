@@ -35,6 +35,9 @@ class KeepAwakeRule
         On,
         Battery;
 
+    // phone access is on and the user chose to stay awake for it
+    public volatile bool Phone;
+
     S Get(int id)
     {
         if (!all.TryGetValue(id, out var s))
@@ -104,8 +107,14 @@ class KeepAwakeRule
         }
     }
 
-    // hold = keep the computer awake; why = "off", "idle", "battery" or "working".
+    // hold = keep the computer awake; why = "off", "idle", "battery", "working" or "phone".
     public (bool hold, string why) Decide(int working, bool pluggedIn)
+    {
+        var agents = DecideAgents(working, pluggedIn);
+        return !agents.hold && Phone && pluggedIn ? (true, "phone") : agents;
+    }
+
+    (bool hold, string why) DecideAgents(int working, bool pluggedIn)
     {
         if (!Known || !On)
             return (false, "off");
@@ -147,7 +156,7 @@ sealed class PowerHold : IDisposable
     public bool Set(bool on)
     {
         if (on && id == 0)
-            id = MacNative.chilli_awake("An agent is working in Chilli");
+            id = MacNative.chilli_awake("Chilli keeps the computer awake");
         else if (!on && id != 0)
         {
             MacNative.chilli_awake_end(id);
@@ -208,7 +217,7 @@ sealed class PowerHold : IDisposable
                     Version = 0,
                     Flags = SimpleReason,
                     // shown by powercfg /requests
-                    Reason = "An agent is working in Chilli",
+                    Reason = "Chilli keeps the computer awake",
                 };
                 h = PowerCreateRequest(ref c);
                 if (h == IntPtr.Zero || h == Invalid)

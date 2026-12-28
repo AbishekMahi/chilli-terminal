@@ -348,7 +348,23 @@ function selectFile(path, line) {
   J({ t: "read", rid: V.rid, path, edit: editing(path) ? 1 : 0 });
   requestAnimationFrame(fitAll);
 }
+const VIEW_MIN = 280,
+  TERM_MIN = 300; // what a dragged viewer leaves of the terminal
+const viewEnd = () => $("#view").getBoundingClientRect().right;
+const viewWidth = px =>
+  Math.round(Math.max(VIEW_MIN, Math.min(px, viewEnd() - termsEl.getBoundingClientRect().left - TERM_MIN)));
+// the room changed: a chosen width is cut to it, and comes back when there is room again
+window.refitView = () => {
+  if (!NARROW() && $("#view").classList.contains("on") && panelSize.get("vw")) fitView();
+};
 function fitView() {
+  // a width the user chose stays, whatever is opened
+  const own = panelSize.get("vw");
+  if (own) {
+    document.documentElement.style.setProperty("--vw", viewWidth(own) + "px");
+    requestAnimationFrame(fitAll);
+    return;
+  }
   // the terminal keeps at least 480 px: the viewer gets narrower first, then the sessions panel goes away
   const wd = q => $(q).getBoundingClientRect().width,
     pw = () => (showSide ? wd("#side") : 0) + (showExp ? wd("#exp") : 0); // measured, because they can be dragged
@@ -837,23 +853,30 @@ function fileMenu(e, path, extra) {
 window.fileMenu = fileMenu;
 (() => {
   const g = $("#vgrip");
-  let drag = false;
+  let drag = false,
+    width = 0;
   g.addEventListener("mousedown", e => {
     drag = true;
+    width = 0;
     e.preventDefault();
     document.body.style.userSelect = "none";
   });
   addEventListener("mousemove", e => {
     if (!drag) return;
-    const w = Math.max(280, Math.min(innerWidth - 420, innerWidth - e.clientX));
-    document.documentElement.style.setProperty("--vw", w + "px");
+    width = viewWidth(viewEnd() - e.clientX);
+    document.documentElement.style.setProperty("--vw", width + "px");
   });
   addEventListener("mouseup", () => {
     if (drag) {
       drag = false;
       document.body.style.userSelect = "";
+      if (width) panelSize.set("vw", width);
       fitAll();
     }
+  });
+  g.addEventListener("dblclick", () => {
+    panelSize.set("vw", 0);
+    fitView();
   });
 })();
 

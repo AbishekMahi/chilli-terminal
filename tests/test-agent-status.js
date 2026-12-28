@@ -194,6 +194,12 @@ T(
   T("Claude ended: two lists and the shell prompt", S.claudeLeft({ missed: 2, rows: shell }));
   T("Claude ended: one list is not enough", !S.claudeLeft({ missed: 1, seen: true, rows: shell }));
   T("Claude ended: another prompt needs three lists", S.claudeLeft({ missed: 3, seen: true, rows: other }));
+  T(
+    "Claude ended: two lists and a new prompt of any look",
+    S.claudeLeft({ missed: 2, seen: true, back: true, fresh: true, rows: other }) &&
+      !S.claudeLeft({ missed: 1, seen: true, back: true, rows: other }) &&
+      !S.claudeLeft({ missed: 2, back: true, rows: other }),
+  );
   T("Claude never seen and no prompt: it may still start", !S.claudeLeft({ missed: 9, rows: other }));
   T(
     "Claude just changed its title: it is still there",

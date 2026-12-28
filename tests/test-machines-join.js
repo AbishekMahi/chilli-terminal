@@ -852,6 +852,9 @@ g.MachUI = { changed() {}, ask() {} };
         "byId",
         "tabs",
         "phoneTitle",
+        "agentOf",
+        "modelOf",
+        "waited",
         "cleanText",
         "short",
         "lines",
@@ -874,6 +877,9 @@ g.MachUI = { changed() {}, ask() {} };
         g.byId,
         g.tabs,
         (d, t) => t.name,
+        () => "",
+        () => "",
+        () => 0,
         String,
         String,
         () => ["x"],
@@ -910,6 +916,20 @@ g.MachUI = { changed() {}, ask() {} };
     );
     await answer({ what: "screen", id: 1 });
     T("phone: this PC's screen is shown", !!out[4] && touched.join() === "1");
+    // typing in a plain shell: the window says nothing about a machine tab, and the program refuses it too
+    await answer({ what: "draft", id: far.id });
+    T("phone: no shell of a machine tab", out[5] === null && touched.join() === "1", out);
+    g.byId[1]._lineUnknown = true;
+    await answer({ what: "draft", id: 1 });
+    g.byId[1]._lineUnknown = false;
+    await answer({ what: "draft", id: 1 });
+    T("phone: an unknown line counts as typed text", out[6] === true && out[7] === false, out.slice(5));
+    T(
+      "phone: the window side types into no machine tab",
+      /bool ShellMine\(int id\)\s*\{\s*return !MachineIds\.Is\(id\) && sessPid\.ContainsKey\(id\);/.test(
+        read("app/RemoteHost.cs"),
+      ),
+    );
     const rh = read("app/RemoteHost.cs");
     T(
       "phone: the window side refuses too",

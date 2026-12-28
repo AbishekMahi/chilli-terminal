@@ -669,10 +669,10 @@
             160,
             500,
             10,
-            store.get("ew", 0) || (CFG.ui && CFG.ui.explorerWidth) || 250,
+            panelSize.get("ew") || (CFG.ui && CFG.ui.explorerWidth) || 250,
             v => v + " px",
             v => {
-              store.set("ew", v);
+              panelSize.set("ew", v);
               applyLayout();
             },
           ),
@@ -788,6 +788,8 @@
         savePrefs({ themes, folderLooks });
         store.set("sw", 0);
         store.set("ew", 0);
+        store.set("vw", 0);
+        store.set("sizes", {});
         reapply();
         applyLayout();
         draw();

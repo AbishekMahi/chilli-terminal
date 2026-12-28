@@ -48,7 +48,8 @@ static class LocalModels
 {
     public const string Ollama = "ollama",
         LmStudio = "lmstudio",
-        LlamaCpp = "llamacpp";
+        LlamaCpp = "llamacpp",
+        BuiltIn = "chilli"; // the engine of Chilli itself (EngineRun.cs)
     public const int MaxModels = 200,
         MaxNameLength = 128;
 
@@ -62,6 +63,10 @@ static class LocalModels
     // the agents ask for a token; this one only fills the field, so that no saved login is used
     const string DummyToken = "chilli-local";
     const string OpenCodeProvider = "chilli-local";
+
+    // The built-in engine asks for a key. A session reads it from this file, so that it is on no command line
+    public static string KeyFile;
+    const string KeyVariable = "CHILLI_ENGINE_KEY";
 
     // ---------------- answers of the servers ----------------
     static JsonElement? Parse(string json)
@@ -323,13 +328,14 @@ static class LocalModels
     {
         return server == Ollama ? 11434
             : server == LmStudio ? 1234
+            : server == BuiltIn ? 1 // the real port is known once the engine runs
             : 9931;
     }
 
     // why this agent cannot start with this model, as a short code (the page has the sentences), or null
     public static string Problem(string agent, string server, int port, string model, bool? tools)
     {
-        if (server != Ollama && server != LmStudio && server != LlamaCpp || port < 1 || port > 65535)
+        if (server != Ollama && server != LmStudio && server != LlamaCpp && server != BuiltIn || port < 1 || port > 65535)
             return "server";
         if (!NameOk(model))
             return "name";
@@ -340,7 +346,7 @@ static class LocalModels
             case "opencode":
                 return null;
             case "codex":
-                return server == LlamaCpp ? "codexServer"
+                return server == LlamaCpp || server == BuiltIn ? "codexServer"
                     : port != DefaultPort(server) ? "codexPort"
                     : !PlainName.IsMatch(model) ? "codexName"
                     : null;
@@ -457,7 +463,10 @@ static class LocalModels
         int context = s.Context > 0 ? s.Context : AssumedContext,
             output = Math.Min(context / 4, MaxOutputTokens);
         if (s.Agent == "opencode")
-            return new Dictionary<string, string> { ["OPENCODE_CONFIG_CONTENT"] = OpenCodeConfig(address, s.Model, context, output) };
+            return new Dictionary<string, string>
+            {
+                ["OPENCODE_CONFIG_CONTENT"] = OpenCodeConfig(address, s.Model, context, output, s.Server == BuiltIn),
+            };
         if (s.Agent == "codex")
             return new Dictionary<string, string>();
         // The token always goes with the address: with the address alone Claude Code would send the saved claude.ai login to it
@@ -489,7 +498,7 @@ static class LocalModels
     }
 
     // OpenCode 2. Only this provider may be used, and it asks before it edits or runs something (its own default is not to ask)
-    static string OpenCodeConfig(string address, string model, int context, int output)
+    static string OpenCodeConfig(string address, string model, int context, int output, bool key)
     {
         object Rule(string action, string resource, string effect)
         {
@@ -510,7 +519,9 @@ static class LocalModels
                     {
                         name = "On this computer",
                         package = "@opencode/ai/providers/openai-compatible",
-                        settings = new { baseURL = address + "/v1" },
+                        settings = key
+                            ? (object)new { baseURL = address + "/v1", apiKey = "{env:" + KeyVariable + "}" }
+                            : new { baseURL = address + "/v1" },
                         models = new Dictionary<string, object>
                         {
                             [model] = new
@@ -538,6 +549,21 @@ static class LocalModels
             text.Append("$env:" + name + "=$null; ");
         foreach (var v in Variables(s))
             text.Append("$env:" + v.Key + "=" + AgentStart.Q(v.Value) + "; ");
+        if (s.Server == BuiltIn)
+            text.Append(
+                "$env:"
+                    + KeyOf(s)
+                    + "=(Get-Content -LiteralPath "
+                    + AgentStart.Q(KeyFile)
+                    + " -Raw).Trim(); "
+                    + "if(-not $env:"
+                    + KeyOf(s)
+                    + "){$env:"
+                    + KeyOf(s)
+                    + "="
+                    + AgentStart.Q(DummyToken)
+                    + "}; "
+            );
         return text + "$env:NO_PROXY=(@($env:NO_PROXY,'" + Loopback + "')|Where-Object{$_}) -join ','; ";
     }
 
@@ -549,6 +575,32 @@ static class LocalModels
             text.Append((fish ? "set -e " : "unset ") + name + "; ");
         foreach (var v in Variables(s))
             text.Append((fish ? "set -gx " + v.Key + " " : "export " + v.Key + "=") + Os.ShQuote(v.Value) + "; ");
+        if (s.Server == BuiltIn)
+            text.Append(
+                fish
+                    ? "set -gx "
+                        + KeyOf(s)
+                        + " (cat "
+                        + Os.ShQuote(KeyFile)
+                        + "); test -n \"$"
+                        + KeyOf(s)
+                        + "\"; or set -gx "
+                        + KeyOf(s)
+                        + " "
+                        + DummyToken
+                        + "; "
+                    : "export "
+                        + KeyOf(s)
+                        + "=\"$(cat "
+                        + Os.ShQuote(KeyFile)
+                        + ")\"; [ -n \"$"
+                        + KeyOf(s)
+                        + "\" ] || export "
+                        + KeyOf(s)
+                        + "="
+                        + DummyToken
+                        + "; "
+            );
         foreach (var name in new[] { "NO_PROXY", "no_proxy" })
             text.Append(
                 fish
@@ -556,6 +608,14 @@ static class LocalModels
                     : "export " + name + "=\"${" + name + ":+$" + name + ",}" + Loopback + "\"; "
             );
         return text.ToString();
+    }
+
+    // the variable that carries the key of the built-in engine to this agent
+    static string KeyOf(LocalStart s)
+    {
+        if (string.IsNullOrEmpty(KeyFile))
+            throw new InvalidOperationException("no key file");
+        return s.Agent == "claude" ? "ANTHROPIC_AUTH_TOKEN" : KeyVariable;
     }
 
     static string CodexCommand(LocalStart s)

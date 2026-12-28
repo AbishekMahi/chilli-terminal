@@ -10,8 +10,8 @@
     ADVISED = "64000",
     GB = 1e9,
     MEMORY_SHARE = 0.75; // a model that needs more of the computer's memory than this leaves too little for the rest
-  const SERVERS = { ollama: "Ollama", lmstudio: "LM Studio", llamacpp: "llama.cpp" };
-  const DEFAULT_PORT = { ollama: [11434], lmstudio: [1234], llamacpp: [9931, 8080] };
+  const SERVERS = { chilli: "Built in", ollama: "Ollama", lmstudio: "LM Studio", llamacpp: "llama.cpp" };
+  const DEFAULT_PORT = { chilli: [1], ollama: [11434], lmstudio: [1234], llamacpp: [9931, 8080] };
   const AGENTS = [
     { id: "opencode", name: "OpenCode", note: "Asks before it changes files or runs commands." },
     { id: "codex", name: "Codex", note: "Works with models from Ollama and LM Studio." },
@@ -35,6 +35,8 @@
   // how to give a model more context, for one program
   function contextFix(server) {
     switch (server) {
+      case "chilli":
+        return "Choose a smaller model in Models, or close other programs.";
       case "ollama":
         return "In the Ollama app, open Settings and move the context length to 64k. Then choose Check again.";
       case "lmstudio":
@@ -58,6 +60,7 @@
   function agentProblem(agent, row) {
     if (!row) return "";
     if (agent === "codex") {
+      if (row.server === "chilli") return "Codex does not work with built-in models yet. Choose another agent.";
       if (row.server === "llamacpp") return "Codex does not work with llama.cpp here. Choose another agent.";
       if (!DEFAULT_PORT[row.server].includes(row.port))
         return "Codex needs " + serverName(row.server) + " on its usual port " + DEFAULT_PORT[row.server][0] + ".";

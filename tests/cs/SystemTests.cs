@@ -235,13 +235,25 @@ static class SystemTests
             "system: when narrower the pepper is above",
             () => !InfoCard.Render(Facts(), 59, false).Any(l => l.Contains('█') && l.Contains("System"))
         );
+        T(
+            "system: the card starts with the name and version, and the pepper stands in the middle",
+            () =>
+            {
+                var f = Facts();
+                f.Version = "1.2.3";
+                var lines = InfoCard.Render(f, 80, false);
+                int first = lines.FindIndex(l => l.Contains('▄') || l.Contains('█')),
+                    last = lines.FindLastIndex(l => l.Contains('▀') || l.Contains('█'));
+                return lines[0].Contains("Chilli Terminal  1.2.3") && Math.Abs(first - (lines.Count - 1 - last)) <= 1;
+            }
+        );
         T("system: without colour not one control character", () => InfoCard.Render(Facts(), 80, false).All(l => !l.Contains('\x1b')));
         T(
-            "system: colour blocks and coloured bars when in colour",
+            "system: the eight colours of the theme and coloured bars when in colour",
             () =>
             {
                 string all = string.Join("\n", InfoCard.Render(Facts(), 80, true));
-                return all.Contains("\x1b[47m") && all.Contains("\x1b[107m") && all.Contains("\x1b[31m");
+                return Enumerable.Range(30, 8).All(c => all.Contains("\x1b[" + c + "m●")) && all.Contains("\x1b[38;5;160m━");
             }
         );
         T(

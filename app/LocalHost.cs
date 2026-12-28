@@ -133,15 +133,31 @@ partial class MainForm
     {
         var stop = LocalNewWork();
         string claude = ClaudeName();
+        var library = Library;
+        string running = engine?.Model;
+        long memory = TotalMemory;
         Task.Run(async () =>
         {
             var ports = LocalProbe.UsualPorts.ToList();
             if (extraPort > 0 && extraPort <= 65535)
                 ports.Add(extraPort);
             var servers = await LocalProbe.FindAll(ports, stop);
+            ModelsFind(library);
+            var builtIn = library.Entries.Select(e => BuiltInModel(e, e.Id == running, memory)).Where(m => m != null).ToList();
             if (stop.IsCancellationRequested)
                 return;
             var dirs = AgentStart.FreshDirs();
+            if (builtIn.Count > 0)
+                servers.Insert(
+                    0,
+                    new LocalServer
+                    {
+                        Kind = LocalModels.BuiltIn,
+                        Port = LocalModels.DefaultPort(LocalModels.BuiltIn),
+                        State = "ok",
+                        Models = builtIn,
+                    }
+                );
             PostLater(
                 new
                 {
@@ -176,6 +192,30 @@ partial class MainForm
         });
     }
 
+    static LocalModel BuiltInModel(ModelEntry entry, bool loaded, long memory)
+    {
+        var (info, missing) = ModelRead(entry.Path);
+        var fit = ModelFit.Judge(entry.Size, info, memory);
+        return missing || info == null || fit.Level == "no"
+            ? null
+            : new LocalModel
+            {
+                Name = entry.Id,
+                Key = entry.Id,
+                Label = entry.Label,
+                Size = entry.Size,
+                Tools = info.Tools,
+                Context = fit.Context,
+                MaxContext = info.ContextLength,
+                Loaded = loaded,
+            };
+    }
+
+    string BuiltInLabel()
+    {
+        return Library.Find(engine?.Model)?.Label ?? "";
+    }
+
     // model programs that are on this computer but may not be running
     static string[] LocalInstalled(List<string> dirs)
     {
@@ -194,9 +234,10 @@ partial class MainForm
     {
         var stop = LocalNewWork();
         string refused = LocalModels.Problem(start.Agent, start.Server, start.Port, start.Model, null) ?? LocalCommandProblem(start.Agent);
+        var builtIn = start.Server == LocalModels.BuiltIn ? BuiltInCheck(start, start.Model) : null;
         Task.Run(async () =>
         {
-            string problem = refused ?? await LocalProbe.Check(start, true, stop);
+            string problem = refused ?? (builtIn != null ? await builtIn(stop) : await LocalProbe.Check(start, true, stop));
             if (problem == null && !anyway)
                 problem = LocalModels.ContextProblem(start.Context);
             LocalOnWindow(() =>
@@ -216,6 +257,28 @@ partial class MainForm
                 );
             });
         });
+    }
+
+    // The built-in engine is started here when it does not run. model = an id in the library, null = the one used last; it gets the
+    // fixed name. Called on the window's thread; what it returns runs beside it.
+    Func<CancellationToken, Task<string>> BuiltInCheck(LocalStart start, string model)
+    {
+        var library = Library; // first: it also reads which engine runs
+        var entry = library.Find(model ?? engine?.Model);
+        bool inUse = EngineInUse;
+        return async stop =>
+        {
+            if (entry == null)
+                return "gone";
+            string problem = await EngineUse(library, entry, inUse, true, stop);
+            var now = problem == null ? EngineNow() : null;
+            if (now == null)
+                return problem ?? "down";
+            start.Model = EngineCore.ModelName;
+            start.Port = now.Port;
+            start.Context = now.Context;
+            return null;
+        };
     }
 
     string LocalCommandProblem(string agent)
@@ -317,10 +380,13 @@ partial class MainForm
             return;
         var start = LocalFor(id).Copy();
         string refused = LocalCommandProblem(start.Agent);
+        var builtIn = start.Server == LocalModels.BuiltIn ? BuiltInCheck(start, null) : null;
         LocalInfo(id);
         Task.Run(async () =>
         {
-            string problem = refused ?? await LocalProbe.Check(start, false, CancellationToken.None);
+            string problem =
+                refused
+                ?? (builtIn != null ? await builtIn(CancellationToken.None) : await LocalProbe.Check(start, false, CancellationToken.None));
             LocalOnWindow(() =>
             {
                 localChecking.Remove(id);
@@ -363,7 +429,7 @@ partial class MainForm
                 agent = s.Agent,
                 server = s.Server,
                 port = s.Port,
-                model = s.Model,
+                model = s.Server == LocalModels.BuiltIn ? BuiltInLabel() : s.Model,
                 context = s.Context,
             }
         );

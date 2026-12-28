@@ -22,9 +22,15 @@ CONTROLS
                 again after 5 minutes away, after Lock now and after Lock all phones.
   Host, Origin  only 127.0.0.1, localhost and the exact name of the link. The WebSocket also needs the same origin.
                 Headers a link adds about the visitor, like Tailscale's user name, are ignored: they never give a right.
-  Surface       the page and its files, and one WebSocket. No commands, no raw keys, no reading of files by path.
+  Surface       the page and its files, and one WebSocket. No reading of files by path. While "Type commands in shells" is
+                off (the default), also no commands and no keys. What changes when it is on: see below.
   Chat          the end of Claude Code's own record of exactly this session: the words and one line per step. A phone that can
                 only look can read it.
+  Earlier chat  a phone names the conversation and a place in its record. The computer checks both, reads only that
+                session's record backwards from there, one block at a time, and masks it like the newest block. Another
+                conversation by now: nothing from the old place. A long text in full: 100,000 characters at most.
+                Messages sent while the agent works count as yours only when the record says a person typed them. While
+                they still wait the record does not say who wrote them: they are shown with the word "Queued".
   Pictures      only for a phone that may answer. The phone names a key from its list, never a path. The computer draws the
                 picture again, so nothing but a picture leaves. Text inside a picture is not hidden.
   Files         only from a phone that may answer: 15 MB each, 40 a connection, 300 MB in all, kept 7 days. No programs. The
@@ -39,6 +45,7 @@ CONTROLS
   Stop button   sends Esc, only to a Claude Code session that is working and shows no question.
   Limits        message 8 KiB, 10 messages a second, 16 connections, 4 open pages, 8 phones.
   Masking       known forms of keys and passwords are hidden before text leaves. If that code cannot be loaded, nothing is sent.
+  Goodbye       when access stops, phones are told so inside the encrypted channel.
   Phones        the list is sealed for your account. Phones of a free address are forgotten when the address ends; with an
                 address that stays, after 30 days without use. Remove works at once.
   Helper        cloudflared in one version with a fixed checksum, an empty settings file and no updates of its own. ssh is the
@@ -56,6 +63,27 @@ CONTROLS
   Free address  Stop keeps the address reserved, because a new one can take minutes. Chilli holds the port and hangs up on
   after Stop    every caller. It ends when Chilli closes or you press New address.
 
+TYPING IN SHELLS (off by default)
+  What it is    with "Type commands in shells" on, anyone with a paired phone and its password can run any command on this
+                computer, with your account's rights. It is separate from "Allow answers" and counts for every paired phone,
+                also one that may only look.
+  The switch    only a real click in Settings > Phone turns it on. Not a phone, not an agent, not chilli-cli, not a setting in a
+                file. It is kept in memory: off again after Stop and at the next start. Turning it off works at once.
+  The check     on this computer, in the same step as the write (app/PhoneShell.cs): a session of this computer that still
+                runs; a fresh look at its processes; no coding agent anywhere in it (answering agents keeps its own rules);
+                the program in front is the one the phone showed (its shell at the prompt, or a named program); a screen read
+                less than 15 s ago; a request number higher than the last; the switch still on. Whatever cannot be told is
+                refused.
+  What goes in  one line and Enter; several lines only after the phone showed them and you confirmed. No control or invisible
+                characters, 1000 per line, 20 lines. Keys only from a fixed list (Enter, Esc, Tab, arrows, Ctrl+C, D, L, R).
+                At most 20 commands and 60 keys in 10 seconds. Not sent while text typed on the computer, or recalled with the
+                phone's keys, still waits in the line. After a restart of the window that is not known: Enter or ^C first.
+  History       read only when the phone opens its list and the switch is on: the usual file of the session's shell (zsh, bash,
+                fish, PowerShell) in your home folder, its last 256 KB, 200 commands, no links followed. Lines that look like
+                they hold a secret are left out. Commands sent from the phone are kept in the page's memory only.
+  Log           that a command or key was sent or refused. Never the text. Chilli writes no command and no history to disk
+                (the shell writes its own history, and Chilli keeps the session's output as for any typing).
+
 OPEN RISKS
   1 The page itself     whoever delivers it could change it. Then the encryption does not help. See PHONE-ANYWHERE-DESIGN.txt.
   2 A phone that may answer can make an agent do things. So can a lost phone that is unlocked. Press Remove or Stop.
@@ -68,7 +96,14 @@ OPEN RISKS
     limit still applies.
   9 Free and public addresses can be found by strangers, for example in public lists of certificates. "Only my devices" cannot be
     opened by them, though its name is in those lists too.
+  10 With typing in shells on, a lost unlocked phone is a lost computer. Press Remove, Stop or turn the switch off.
+  11 Chilli sees only the processes of the session. An agent inside ssh, tmux, screen, Docker or WSL is not seen: the phone is
+     told the name of that program, and what it sends goes into it.
+  12 The secret filter knows common forms only. A password typed as a plain word on a command line can show in the history.
+  13 On Windows there is no "program in front": Chilli goes by what the shell started. A question the shell itself asks (like
+     Read-Host) counts as its prompt.
+  14 Between the last look and the key press a program can end or start (milliseconds), and someone can type on the computer.
   Not proven yet: a real Tailscale account, a real own Cloudflare tunnel, and real iPhone and Android phones on mobile data.
 
 TESTS
-  tests/cs/PhoneServerTests.cs, tests/cs/PhoneLinkTests.cs (links, with a stand-in for Tailscale) and tests/test-phone-*.js
+  tests/cs/PhoneShellTests.cs, tests/test-phone-shell.js, tests/cs/PhoneServerTests.cs, tests/cs/PhoneLinkTests.cs (links, with a stand-in for Tailscale) and tests/test-phone-*.js

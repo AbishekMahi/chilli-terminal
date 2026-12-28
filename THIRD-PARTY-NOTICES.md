@@ -35,6 +35,7 @@ The symbols font is `SymbolsNerdFontMono-Regular.ttf` (SHA-256 `fe471e538392f519
 
 - Microsoft Edge WebView2 Runtime (part of Windows 11).
 - The coding agents you run in Chilli (Claude Code, Codex, OpenCode and others) are separate programs with their own terms.
+- **llama.cpp** by the ggml authors (MIT, [licence](licenses/llama.cpp.txt)) is downloaded only when you first use a built-in local model, from its official releases on github.com/ggml-org/llama.cpp.
 - **cloudflared** by Cloudflare, Inc. (Apache-2.0) is downloaded only when you ask for a free address under Settings > Phone, from its official releases on github.com/cloudflare/cloudflared. Using it means accepting Cloudflare's terms (cloudflare.com/website-terms).
 
 ## Marks of the coding agents

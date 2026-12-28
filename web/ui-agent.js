@@ -606,6 +606,7 @@
     const plain = d.replace(/\x1b\[20[01]~/g, "");
     if (sub && d !== "\x03" && /^\r/.test(plain) && (t._ownerTail === "\\" || t._ownerTail === "?")) sub = false;
     t._ownerDirty = !sub;
+    if (sub) t._lineUnknown = false;
     t._dirtyAt = performance.now();
     if (sub) t._ownerTail = "";
     else if (/^\r$/.test(plain) && t._ownerTail === "?") t._ownerTail = "";
@@ -710,9 +711,13 @@
     list: k => ListView.get(k),
     listOptions: k => ListView.OPT[k].map(o => o[0]),
     setList: (k, v) => (v == null ? setPrefExt(["list", k].join("."), null) : ListView.set(k, v)),
-    width: k => store.get(k, 0) || (CFG.ui && CFG.ui[k === "sw" ? "sidebarWidth" : "explorerWidth"]) || 250,
+    width: k =>
+      (k === "ew" ? panelSize.get(k) : store.get(k, 0)) ||
+      (CFG.ui && CFG.ui[k === "sw" ? "sidebarWidth" : "explorerWidth"]) ||
+      250,
     setWidth: (k, v) => {
-      store.set(k, v || 0);
+      if (k === "ew") panelSize.set(k, v || 0);
+      else store.set(k, v || 0);
       applyLayout();
     },
     top: () => !!window.__top,

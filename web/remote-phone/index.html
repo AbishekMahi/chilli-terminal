@@ -54,6 +54,7 @@
         </button>
       </header>
       <p id="status" role="status"></p>
+      <p id="say" class="sr" aria-live="assertive"></p>
     </div>
     <main>
       <section id="pair" class="card" hidden>
@@ -95,6 +96,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" /></svg>
     </button>
     <footer id="dock" hidden>
+      <button id="next" type="button" hidden></button>
       <div id="ask" hidden>
         <b id="q"></b>
         <p id="about" class="note"></p>
@@ -136,6 +138,33 @@
         </div>
         <input id="pick" type="file" multiple hidden />
       </form>
+      <form id="shell" hidden>
+        <p id="shNote" class="note" role="status" hidden></p>
+        <div id="keys" role="group" aria-label="Keys"></div>
+        <div class="box">
+          <button type="button" id="shHist" class="ic" aria-label="Recent commands">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="8.5" />
+              <path d="M12 7.5V12l3 2" />
+            </svg>
+          </button>
+          <textarea
+            id="shIn"
+            rows="1"
+            maxlength="4000"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+            enterkeyhint="send"
+            placeholder="Command"
+            aria-label="Command for the shell"
+          ></textarea>
+          <button id="shGo" class="ic pri" aria-label="Run">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
+          </button>
+        </div>
+      </form>
       <p id="ro" class="note" hidden></p>
     </footer>
     <div id="big" role="dialog" aria-modal="true" aria-label="Picture" hidden>
@@ -152,6 +181,7 @@
       </div>
     </div>
     <script src="text.js"></script>
+    <script src="core.js"></script>
     <script src="phone.js"></script>
   </body>
 </html>

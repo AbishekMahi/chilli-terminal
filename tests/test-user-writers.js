@@ -120,6 +120,17 @@ for (const [n, d] of [
   ["SGR mouse", "\x1b[<0;10;5M"],
 ])
   T("terminal reply is not typing: " + n, dirty(d) === undefined);
+// a shell that was there before this window: its line is unknown until it was sent or cancelled
+const known = d => {
+  const t = { _lineUnknown: true };
+  ctx.ownerData(t, d);
+  return !t._lineUnknown;
+};
+T("unknown line: known after Enter or Ctrl+C, not after typing", known("\r") && known("\x03") && !known("ls"));
+T(
+  "a restored tab starts with an unknown line",
+  /_lineUnknown: !!opts\.restore\b/.test(fs.readFileSync(path.join(__dirname, "..", "web", "app.js"), "utf8")),
+);
 const seq = (...ds) => {
   const t = {};
   for (const d of ds) ctx.ownerData(t, d);

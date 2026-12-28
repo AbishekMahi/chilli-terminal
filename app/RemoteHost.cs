@@ -47,6 +47,18 @@ partial class MainForm : RemoteServer.IHost
                     tcs.TrySetResult(r.TryGetProperty("data", out var dv) ? dv.GetRawText() : "null");
                 return;
             }
+            case "shells":
+            {
+                // turning it on counts only from Chilli's own page, where a trusted click asked first
+                bool on = r.TryGetProperty("on", out var sv) && sv.ValueKind == JsonValueKind.True && uiMsgFromApp;
+                remote?.SetShells(on);
+                RemoteServer.Audit(remote != null && remote.ShellsOn ? "typing in shells allowed" : "typing in shells off");
+                break;
+            }
+            case "awake":
+                remoteAwake = r.TryGetProperty("on", out var kv) && kv.ValueKind == JsonValueKind.True;
+                RemoteKeepAwake();
+                break;
             case "setPass":
             {
                 string p = S("p"),
@@ -85,9 +97,19 @@ partial class MainForm : RemoteServer.IHost
                 RemoteServer.Audit("all phones locked");
                 break;
             case "chatRead":
-                RemoteChatRead(N("id", 0), N("q", 0), S("cwd"), S("ttl"), S("stamp"));
+                RemoteChatRead(
+                    N("id", 0),
+                    N("q", 0),
+                    S("cwd"),
+                    S("ttl"),
+                    S("stamp"),
+                    S("sid"),
+                    long.TryParse(S("at"), out long at) ? at : -1,
+                    N("n", -1)
+                );
                 return;
             case "start":
+                remoteAwake = r.TryGetProperty("awake", out var av) && av.ValueKind == JsonValueKind.True;
                 RemoteStart(
                     S("mode"),
                     N("port", 47821),
@@ -331,6 +353,7 @@ partial class MainForm : RemoteServer.IHost
             return;
         }
         remote = srv;
+        RemoteKeepAwake();
         remoteMode = mode;
         remoteNote = "";
         _ = Task.Run(() => PhoneFiles.Clean());
@@ -451,6 +474,20 @@ partial class MainForm : RemoteServer.IHost
         });
     }
 
+    // "Keep awake while phone access is on": off unless chosen, and only on mains power (KeepAwakeRule)
+    bool remoteAwake;
+
+    void RemoteKeepAwake()
+    {
+        bool hold = remoteAwake && remote != null && remote.Running;
+        if (hold == awake.Phone)
+            return;
+        awake.Phone = hold;
+        if (hold)
+            AwakeArm(true); // the timer also sees when the plug is pulled
+        Task.Run(AwakeTick);
+    }
+
     void RemoteStop(string why)
     {
         try
@@ -496,6 +533,7 @@ partial class MainForm : RemoteServer.IHost
                         remote = null;
                         remoteCode = null;
                         remoteNote = "";
+                        RemoteKeepAwake();
                         if (why == "the time you set is over")
                             RemoteFail("Phone access was switched off: the time you set is over.");
                     }
@@ -676,6 +714,7 @@ partial class MainForm : RemoteServer.IHost
                 devices = list,
                 connected = on ? srv.Connected() : new List<object>(),
                 answering = on && srv.AnyAnswering(),
+                shells = on && srv.ShellsOn,
             }
         );
     }
@@ -739,6 +778,20 @@ partial class MainForm : RemoteServer.IHost
         return MachineIds.Is(id) || !sessPid.ContainsKey(id) ? Task.FromResult<string>(null) : Ask("chat", id, have: have);
     }
 
+    Task<string> RemoteServer.IHost.ChatOlderJson(int id, string sid, long before)
+    {
+        return MachineIds.Is(id) || !sessPid.ContainsKey(id)
+            ? Task.FromResult<string>(null)
+            : Ask("older", id, sid, text: before.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    Task<string> RemoteServer.IHost.ChatFullJson(int id, string sid, long at, int n)
+    {
+        return MachineIds.Is(id) || !sessPid.ContainsKey(id)
+            ? Task.FromResult<string>(null)
+            : Ask("full", id, sid, n, at.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
+
     string RemoteServer.IHost.SaveFile(string name, byte[] data)
     {
         if (PhoneFiles.Apple(name))
@@ -758,6 +811,10 @@ partial class MainForm : RemoteServer.IHost
     // which record a session's chat was last read from: a picture comes only out of that one, or from a file Claude named in it
     readonly ConcurrentDictionary<int, string> remoteRec = new ConcurrentDictionary<int, string>();
 
+    // where each picture a phone was told about stands in its record: the phone still sends only the key
+    const int MaxPicturePlaces = 2000;
+    readonly ConcurrentDictionary<(string file, string key), long> remotePics = new ConcurrentDictionary<(string, string), long>();
+
     async Task<bool> RemoteServer.IHost.Halt(int id)
     {
         return !MachineIds.Is(id) && sessPid.ContainsKey(id) && await Ask("halt", id) == "\"sent\"";
@@ -765,12 +822,23 @@ partial class MainForm : RemoteServer.IHost
 
     Task<string> RemoteServer.IHost.Picture(int id, string key)
     {
+        return PhonePicture(id, key, 1600, 1000);
+    }
+
+    Task<string> RemoteServer.IHost.PictureSmall(int id, string key)
+    {
+        return PhonePicture(id, key, 640);
+    }
+
+    Task<string> PhonePicture(int id, string key, params int[] sizes)
+    {
         if (MachineIds.Is(id) || !sessPid.ContainsKey(id) || !remoteRec.TryGetValue(id, out var file))
             return Task.FromResult<string>(null);
         return Task.Run(() =>
         {
-            var b = PhoneChat.Picture(file, key, out string path);
-            foreach (int max in new[] { 1600, 1000 })
+            long at = remotePics.TryGetValue((file, key), out long place) ? place : -1;
+            var b = PhoneChat.Picture(file, key, out string path, at);
+            foreach (int max in sizes)
             { // always drawn anew, so only a real picture leaves the PC, without the place it was taken at
                 string s =
                     b != null ? ImgFromBase64(Convert.ToBase64String(b), max)
@@ -786,8 +854,9 @@ partial class MainForm : RemoteServer.IHost
         });
     }
 
-    // the page asks for the record of a session, hides keys and passwords in it and answers the phone
-    void RemoteChatRead(int id, int q, string cwd, string title, string stamp)
+    // the page asks for the record of a session, hides keys and passwords in it and answers the phone. wanted: only that
+    // conversation; at >= 0: the block that ends there, or with n >= 0 the whole text of one item there
+    void RemoteChatRead(int id, int q, string cwd, string title, string stamp, string wanted, long at, int n)
     {
         if (remote == null || id <= 0 || MachineIds.Is(id))
             return;
@@ -795,6 +864,8 @@ partial class MainForm : RemoteServer.IHost
         {
             string sid = null,
                 now = null;
+            long from = 0;
+            bool changed = false;
             List<PhoneChat.Item> items = null;
             try
             {
@@ -804,9 +875,20 @@ partial class MainForm : RemoteServer.IHost
                 else
                 {
                     remoteRec[id] = f;
+                    sid = System.IO.Path.GetFileNameWithoutExtension(f);
+                    if (!Guid.TryParse(sid, out _))
+                        sid = null;
                     var fi = new System.IO.FileInfo(f);
                     now = f.GetHashCode() + ":" + fi.Length + ":" + fi.LastWriteTimeUtc.Ticks;
-                    if (now == stamp)
+                    if (at >= 0 && (sid == null || sid != wanted))
+                        changed = true; // another conversation by now: a position of the old one means nothing
+                    else if (at >= 0 && n >= 0)
+                    {
+                        var one = PhoneChat.Full(f, at, n);
+                        items = one == null ? null : new List<PhoneChat.Item> { one };
+                        changed = one == null;
+                    }
+                    else if (at < 0 && now == stamp)
                     {
                         PostLater(
                             new
@@ -819,10 +901,18 @@ partial class MainForm : RemoteServer.IHost
                         );
                         return;
                     }
-                    items = PhoneChat.Read(f);
-                    sid = System.IO.Path.GetFileNameWithoutExtension(f);
-                    if (!Guid.TryParse(sid, out _))
-                        sid = null;
+                    else
+                    {
+                        var block = PhoneChat.Before(f, at >= 0 ? at : long.MaxValue);
+                        changed = block == null;
+                        items = block?.Items;
+                        from = block?.From ?? 0;
+                        if (remotePics.Count > MaxPicturePlaces)
+                            remotePics.Clear();
+                        foreach (var i in items ?? new List<PhoneChat.Item>())
+                            if (i.k == "pic" && i.a is long place)
+                                remotePics[(f, i.p)] = place;
+                    }
                 }
             }
             catch
@@ -837,6 +927,8 @@ partial class MainForm : RemoteServer.IHost
                     q,
                     sid,
                     stamp = now,
+                    from,
+                    changed,
                     items,
                 }
             );
@@ -853,6 +945,98 @@ partial class MainForm : RemoteServer.IHost
             : j == "\"typed\"" ? "typed"
             : j == null ? "unsure"
             : "changed"; // null = the window did not answer in time: it may have been typed already, so the phone never sends it again by itself
+    }
+
+    // ---------------- plain shells (app/PhoneShell.cs holds the rules) ----------------
+    readonly PhoneShellGate shellGate = new PhoneShellGate();
+
+    bool ShellMine(int id)
+    {
+        return !MachineIds.Is(id) && sessPid.ContainsKey(id);
+    }
+
+    PhoneShell.Seen RemoteServer.IHost.ShellSee(int id)
+    {
+        if (!ShellMine(id) || !sessPid.TryGetValue(id, out int root))
+            return PhoneShell.Seen.Ended;
+        if (!UiShellIs(id, root))
+            return PhoneShell.Seen.Unknown;
+        try
+        {
+#if MAC
+            return PhoneShell.Look(root, MemInfo.Snapshot(), PhoneShell.Group, UiCommandLine);
+#else
+            return PhoneShell.Look(root, MemInfo.Snapshot(), null, UiCommandLine);
+#endif
+        }
+        catch
+        {
+            return PhoneShell.Seen.Unknown;
+        }
+    }
+
+    Task<string> RemoteServer.IHost.Shell(string device, PhoneShell.Ask ask, Func<Action, string> commit)
+    {
+        return shellGate.Send(
+            new PhoneShellGate.Env
+            {
+                Mine = ShellMine,
+                See = ((RemoteServer.IHost)this).ShellSee,
+                Draft = async id =>
+                    await Ask("draft", id) switch
+                    {
+                        "true" => true,
+                        "false" => false,
+                        _ => null,
+                    },
+                OnWindow = step =>
+                {
+                    var done = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    RemoteUi(() =>
+                    {
+                        try
+                        {
+                            done.TrySetResult(step());
+                        }
+                        catch
+                        {
+                            done.TrySetResult("unknown");
+                        }
+                    });
+                    _ = Task.Delay(8000).ContinueWith(_ => done.TrySetResult("unsure"));
+                    return done.Task;
+                },
+                Commit = commit,
+                Write = (id, data) => client.Send('I', id, data),
+                Cleared = id =>
+                    PostLater(
+                        new
+                        {
+                            t = "remote",
+                            op = "shellCleared",
+                            id,
+                        }
+                    ),
+            },
+            device,
+            ask
+        );
+    }
+
+    async Task<List<string>> RemoteServer.IHost.ShellHistory(int id)
+    {
+        if (!shellGate.Allow("history " + id, 10, 60000))
+            return null;
+        var seen = ((RemoteServer.IHost)this).ShellSee(id);
+        if (seen.State != "prompt" && seen.State != "program")
+            return null;
+        // the history of the session's own shell, not of a program in front of it
+        string shell = null;
+        if (sessPid.TryGetValue(id, out int root))
+            foreach (var p in MemInfo.Snapshot())
+                if (p.Id == root)
+                    shell = p.Name.ToLowerInvariant().Replace(".exe", "");
+        return await Task.Run(() => PhoneHistory.Read(shell, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), !Os.Mac));
     }
 
     void RemoteServer.IHost.Changed()

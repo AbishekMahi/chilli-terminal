@@ -820,8 +820,7 @@ details.steps[open] > summary {
 }
 .pic {
   display: block;
-  width: fit-content;
-  max-width: 86%;
+  width: 100%;
   margin: 0;
   padding: 0;
   overflow: hidden;
@@ -837,11 +836,15 @@ details.steps[open] > summary {
 #files .ic {
   margin-left: -4px;
 }
+/* the same height before and after loading, so nothing jumps */
+.pic img,
+.pic:not(:has(img)) {
+  height: 220px;
+}
 .pic img {
   display: block;
-  margin: 0 auto;
-  max-width: 100%;
-  max-height: 180px;
+  width: 100%;
+  object-fit: contain;
   background: #000;
 }
 .pic small {
@@ -886,4 +889,150 @@ details.steps[open] > summary {
   border-radius: 12px;
   background: var(--card);
   color: inherit;
+}
+/* plain shells: commands, a row of keys, and the symbols of styled prompts (only there is the font fetched) */
+@font-face {
+  font-family: "Chilli Symbols";
+  src: url("symbols.woff2") format("woff2");
+  unicode-range: U+E000-F8FF, U+F0000-FFFFD;
+}
+#screen.shell {
+  font-family: "Chilli Symbols", ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+#keys {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+  scrollbar-width: none;
+}
+#keys::-webkit-scrollbar {
+  display: none;
+}
+#keys button {
+  flex: none;
+  min-width: 48px;
+  padding: 0 12px;
+  font:
+    14px ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    monospace;
+}
+#shIn {
+  flex: 1;
+  min-width: 0;
+  font:
+    16px/1.4 ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    monospace;
+  color: var(--fg);
+  background: none;
+  border: 0;
+  outline: 0;
+  resize: none;
+  padding: 11px 4px;
+  min-height: 44px;
+  max-height: 132px;
+}
+#shGo {
+  border-radius: 50%;
+  color: #1a0f08;
+  background: var(--ac);
+}
+#shGo:disabled {
+  background: var(--line);
+  border-color: var(--line);
+  color: var(--mu);
+  opacity: 1;
+}
+#shNote {
+  padding: 0 8px 8px;
+}
+.lines {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 40vh;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin-bottom: 8px;
+}
+#sheetB input[type="search"] {
+  margin-bottom: 8px;
+}
+#sheetB .hist .cmdline {
+  font:
+    14px/1.4 ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#next {
+  display: block;
+  width: 100%;
+  margin-bottom: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-color: var(--bad);
+}
+/* older messages, whole texts and what is on its way */
+#chat > .earlier {
+  display: block;
+  margin-left: auto;
+  margin-right: auto;
+  font-size: 13px;
+  color: var(--ac);
+}
+.me .wait {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--mu);
+}
+body {
+  overflow-anchor: none;
+}
+/* what is shown is old */
+.stale {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* a phone held sideways: the dock must not eat the screen */
+@media (max-height: 500px) and (orientation: landscape) {
+  header {
+    min-height: 40px;
+  }
+  header .ic {
+    height: 38px;
+  }
+  #keys {
+    padding-bottom: 4px;
+  }
+  #keys button,
+  #next,
+  #chips button {
+    min-height: 34px;
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+  #next {
+    margin-bottom: 4px;
+  }
+  #dock {
+    padding-top: 4px;
+  }
+  #cmd {
+    max-height: 22vh;
+  }
 }

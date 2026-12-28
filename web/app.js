@@ -177,6 +177,7 @@ function newTab(kind, opts = {}) {
     ended: false,
     replay: !!opts.restore,
     _replaying: !!opts.restore,
+    _lineUnknown: !!opts.restore, // text may stand in its line since before this window: known again after Enter or Ctrl+C
   };
   if (opts.local) t.local = {}; // a local model: local-boot.js fills in the details
   if (opts.machine) t.machine = opts.machine;
@@ -210,6 +211,7 @@ function newTab(kind, opts = {}) {
       return;
     }
     post("I" + id + "\n" + d);
+    if (d.endsWith("\r") && window.agentEnter) agentEnter(t);
   });
   term.onResize(({ cols, rows }) => post("R" + id + "\n" + cols + "," + rows));
   term.parser.registerOscHandler(9, d => {
@@ -429,6 +431,7 @@ function activate(t) {
   const vsw = active !== t;
   if (vsw) exLeave(active);
   active = t;
+  if (vsw) panelSize.explorer(); // before the viewer, whose room depends on it
   if (vsw && typeof V !== "undefined") restoreView(t);
   if (vsw) exEnter(t);
   if (typeof V !== "undefined" && V.path === CHATP) startChat();
@@ -983,6 +986,7 @@ new ResizeObserver(() => {
 }).observe(termsEl);
 addEventListener("resize", () => {
   $("#body").classList.toggle("narrow", NARROW());
+  refitView();
 });
 termsEl.addEventListener("mousedown", () => setTimeout(() => active && termFocus(), 0));
 addEventListener("focus", () => {

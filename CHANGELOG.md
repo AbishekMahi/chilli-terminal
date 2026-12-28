@@ -4,6 +4,16 @@ What changed for you in each version, newest first. Versions before 1.7.0 were n
 
 ## Unreleased
 
+- **Built-in local models:** download a model from Hugging Face or add a `.gguf` file, and start Claude Code or OpenCode with it. The search shows the size of each model and if it runs well on your computer. Models you already have from LM Studio, Hugging Face, llama.cpp, Jan or GPT4All are found by themselves. No other program to install. Chilli says before the download whether it fits your computer.
+- **Switch the local model in a running session:** click its name in the status bar. The session and its conversation stay. A switch waits until the current answer is finished.
+- **The tab icon follows at once** when Claude or another agent starts or ends in a shell.
+- **Panels keep their size:** the viewer with files, pictures and Activity keeps the width you drag, whatever you open. Each session has its own width for it and for the file explorer. Double-click the edge to reset it.
+- **A cleaner `chilli-cli info`:** Chilli's name and version on top, quiet labels, thin bars and the colours of the pepper.
+- **Shells on your phone:** type commands and find recent ones, if you turn on Settings > Phone > Type commands in shells.
+- **The whole chat on your phone:** read back to the start and open long texts in full. Your own messages stay visible, also those sent while Claude is working.
+- **Pictures in the phone chat:** larger, and they open on a tap.
+- **Phone, smaller things:** plans and questions are shown, rows say how long a session waits, connection trouble is explained, nothing is sent twice. The computer can stay awake while phone access is on.
+- **Home:** click the Chilli logo in the title bar: your open sessions with their state, start a session, recent folders, and links to Local models, Phone, Settings and Help.
 - **All git projects in a folder:** open a folder that holds several projects, and Changes shows each with its branch and changes, also when the folder itself has no git. One question allows git in all of them, and the Git view has a project picker.
 - **Agents can suggest a launcher or a watcher:** `chilli-cli ui suggest-launcher` and `chilli-cli ui suggest-watcher` show it in the window. A launcher is added only when you click Add launcher, and is never started. A watcher opens in the usual form, filled in; what it may decide, its sessions, hours and never-allowed list stay yours, and nothing starts until you confirm.
 - **A nicer prompt from the start:** new shells show folder, git branch and the last result as coloured arrows. The new style Blocks adds Node version and time. A prompt you set up yourself stays as it is. Settings > Appearance > Prompt style has the others and "Off".

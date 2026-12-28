@@ -177,6 +177,101 @@ async function main() {
     await ev(`(run("theme:coal"),showSide=true,showExp=true,applyLayout(),true)`);
   });
 
+  await step("the logo opens Home", async () => {
+    for (const width of [1440, 400]) {
+      await t.send(`SIZE ${width}x860`);
+      await until(`innerWidth===${width}`);
+      ok(
+        `the logo is there at ${width} px`,
+        (await ev("$('#bHome .brand').getBoundingClientRect().width")) >= 18 && !(await ev(OUTSIDE("#title"))).length,
+      );
+      await click("$('#bHome .brand')");
+      ok(`a click on it opens Home (${width})`, await until("startPage.isOpen()"));
+      await t.sleep(300);
+      await shot(`home-${width}`);
+      await click("$('#bHome .brand')");
+      ok(`and the next click goes back (${width})`, await until("!startPage.isOpen()"));
+    }
+    await t.send("SIZE 1280x800");
+    await until("innerWidth===1280");
+  });
+
+  await step("sizes of the panels", async () => {
+    const wide = q => ev(`Math.round($('${q}').getBoundingClientRect().width)`);
+    const near = (a, b) => Math.abs(a - b) <= 2;
+    // the events a real drag gives the page
+    const drag = async (grip, by) => {
+      await ev(
+        `(()=>{const g=$('${grip}'),r=g.getBoundingClientRect(),x=r.left+3,y=r.top+50,
+        m=(n,t,x)=>n.dispatchEvent(new MouseEvent(t,{bubbles:true,cancelable:true,clientX:x,clientY:y,button:0}));
+        m(g,'mousedown',x);m(document.body,'mousemove',x+(${by}));m(document.body,'mouseup',x+(${by}));return true})()`,
+      );
+      await t.sleep(150);
+    };
+    const files = ["one.txt", "two.md", "three.png"].map(n => path.join(t.work, n));
+    fs.writeFileSync(files[0], "one\n".repeat(200));
+    fs.writeFileSync(files[1], "# Two\n\n" + "long ".repeat(500));
+    fs.writeFileSync(
+      files[2],
+      Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+        "base64",
+      ),
+    );
+    await t.send("SIZE 1440x860");
+    await until("innerWidth===1440");
+    await ev("(showSide=true,showExp=true,applyLayout(),true)");
+    const a = await ev("active.id");
+    await ev(`(openFile(${J(files[0])}),true)`);
+    await until("!!$('#view.on')");
+    await t.sleep(300);
+    const first = await wide("#view");
+    await drag("#vgrip", 120);
+    const mine = await wide("#view");
+    ok("the viewer takes the dragged width", near(mine, first - 120), [first, mine]);
+    for (const f of files) {
+      await ev(`(openFile(${J(f)}),true)`);
+      await t.sleep(250);
+      ok("it stays with " + path.basename(f), near(await wide("#view"), mine), await wide("#view"));
+    }
+    await ev("(openFile(window.ACTP||'activity:view'),true)");
+    await t.sleep(500);
+    ok("it stays with Activity", near(await wide("#view"), mine), await wide("#view"));
+    await drag('#exp .grip[data-w="ew"]', 60);
+    const tree = await wide("#exp");
+    const b = await t.newShell(t.work);
+    await until(`active.id===${b}`);
+    await ev(`(openFile(${J(files[0])}),true)`);
+    await until("!!$('#view.on')");
+    await drag("#vgrip", -90);
+    await drag('#exp .grip[data-w="ew"]', -80);
+    const other = [await wide("#view"), await wide("#exp")];
+    ok("another session gets sizes of its own", !near(other[0], mine) && !near(other[1], tree), [mine, tree, other]);
+    await ev(`(activate(byId[${a}]),true)`);
+    await t.sleep(400);
+    ok("back in the first one: its own sizes", near(await wide("#view"), mine) && near(await wide("#exp"), tree), [
+      await wide("#view"),
+      mine,
+      await wide("#exp"),
+      tree,
+    ]);
+    await ev(`(activate(byId[${b}]),true)`);
+    await t.sleep(400);
+    ok("and those of the other", near(await wide("#view"), other[0]) && near(await wide("#exp"), other[1]), other);
+    await t.send("SIZE 1000x860");
+    await until("innerWidth===1000");
+    await t.sleep(300);
+    ok("a small window leaves room for the terminal", (await ev("termsEl.getBoundingClientRect().width")) >= 100);
+    await t.send("SIZE 1440x860");
+    await until("innerWidth===1440");
+    await t.sleep(300);
+    ok("with room again the width is back", near(await wide("#view"), other[0]), [await wide("#view"), other[0]]);
+    await ev("(closeView(true),closeTab(active,true),true)").catch(() => {});
+    await ev(`(activate(byId[${a}]),closeView(true),true)`);
+    await t.send("SIZE 1280x800");
+    await until("innerWidth===1280");
+  });
+
   await step("help", async () => {
     await key("cmd+?");
     ok(

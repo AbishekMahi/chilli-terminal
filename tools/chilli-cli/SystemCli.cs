@@ -44,6 +44,7 @@ static partial class Cli
         var facts = new InfoCard.Facts
         {
             Title = name ? Environment.UserName + "@" + Environment.MachineName : null,
+            Version = typeof(InfoCard).Assembly.GetName().Version?.ToString(3),
             Os = SystemReader.OsName(),
             Model = SystemReader.Model(),
             Graphics = SystemReader.Graphics(),

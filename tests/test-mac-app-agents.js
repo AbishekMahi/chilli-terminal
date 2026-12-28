@@ -24,6 +24,36 @@ async function main() {
   const home = await ev("active.id");
   await t.prompt(home);
 
+  await step("the icon follows the program", async () => {
+    const work = path.join(t.root, "icon");
+    fs.mkdirSync(work);
+    copyNode(path.join(work, "claude"));
+    const id = await t.newShell(work);
+    await t.prompt(id);
+    // the page notes the time itself: asking it from here is slower than the change
+    await ev(
+      `(()=>{const x=byId[${id}];window.__kinds=[];let k=x.kind;setInterval(()=>{if(x.kind!==k){k=x.kind;__kinds.push([k,performance.now()])}},10);return true})()`,
+    );
+    for (const round of [1, 2]) {
+      await ev(
+        `(__kinds.length=0,window.__at=performance.now(),active.term.input("./claude -e 'setTimeout(()=>{},60000)'\\r",true),true)`,
+      );
+      ok(`Claude starts: the tab shows it (${round})`, await until("__kinds.length===1&&__kinds[0][0]==='claude'"));
+      const start = await ev("Math.round(__kinds[0][1]-__at)");
+      ok(`within two seconds (${round})`, start < 2000, start + " ms");
+      await t.sleep(500);
+      await ev(`(__kinds.length=0,window.__at=performance.now(),active.term.input("\\x03",true),true)`);
+      ok(
+        `Claude ends: the tab is a shell again (${round})`,
+        await until("__kinds.length===1&&__kinds[0][0]==='shell'"),
+      );
+      const end = await ev("Math.round(__kinds[0][1]-__at)");
+      ok(`within two seconds as well (${round})`, end < 2000, end + " ms");
+      console.log(`     icon: start ${start} ms, end ${end} ms`);
+    }
+    await ev(`(closeTab(byId[${id}]),activate(byId[${home}]),true)`);
+  });
+
   // ---- needs you: programs called like the real agents, drawing what they draw ----
   await step("needs you", async () => {
     const work = path.join(t.root, "agents");

@@ -7,7 +7,7 @@
   let epoch = 0; // goes up when a right is taken away: answers already on their way then stop
 
   // a click that takes something away counts at once, before the program has handled it
-  const TAKES_AWAY = ["stop", "revoke", "disconnect", "lockAll"];
+  const TAKES_AWAY = ["stop", "revoke", "disconnect", "lockAll"]; // "shells" off takes effect in the program, not here
   const send = (op, fields) => {
     if (TAKES_AWAY.includes(op) || (op === "allow" && !fields.on)) epoch++;
     J(Object.assign({ t: "remote", op }, fields || {}));
@@ -48,6 +48,7 @@
       (outside ? osT("Paired phones can reach the sessions of this PC. ") : "") +
       (phones ? phones + (phones > 1 ? " phones" : " phone") + " connected. " : "") +
       (ST.answering ? "A connected phone may answer. " : "") +
+      (ST.shells ? "Phones may type commands in shells. " : "") +
       "Switches off in " +
       leftText(ST.left) +
       ".";
@@ -94,6 +95,16 @@
     return out.reverse();
   }
   const phoneTitle = (D, t) => cleanText(D.redact(cleanText(tabTitle(t), 300)), 120);
+  // which agent runs in a session ("" = none) and, for a local model, its name: masked, and never a path
+  const agentOf = t => (typeof agentRuns === "function" ? agentRuns(t) : "") || "";
+  const modelOf = (D, t) => {
+    if (!t.local) return "";
+    const name = String(t.local.model || "")
+      .split(/[\\/]/)
+      .pop();
+    return name === "chilli-local" ? "built in" : cleanText(D.redact(cleanText(name, 200)), 60) || "local model";
+  };
+  const waited = t => (t.asking && t.askSince ? Math.max(0, Math.round((Date.now() - t.askSince) / 1000)) : 0);
   const mayAnswer = s => (s.devices || []).filter(d => d.can).map(d => d.id);
 
   /* ---------------- the chat: the agent's own record of a session (app/PhoneChat.cs reads it), masked here ---------------- */
@@ -101,32 +112,88 @@
   const chats = new Map(); // session id -> the version the phones have
   const waits = new Map(); // question number -> who waits for the record
   let asks = 0;
-  const record = (t, stamp) =>
+  const record = (t, stamp, more) =>
     new Promise(resolve => {
       const q = ++asks;
       waits.set(q, resolve);
       setTimeout(() => {
         if (waits.delete(q)) resolve(null);
       }, RECORD_MS);
-      send("chatRead", { id: t.id, q, cwd: t.cwd || "", ttl: t.title || "", stamp });
+      send("chatRead", { id: t.id, q, cwd: t.cwd || "", ttl: t.title || "", stamp, ...more });
     });
-  const plain = (D, s) =>
-    D.redact(String(s == null ? "" : s).replace(/\t/g, "  "))
+  // The masking hides a line over 2000 characters, and a long paragraph is one line. It is parted between two words,
+  // and only where nothing around that place looks like a secret: a secret in two halves would not be recognised. Without
+  // such a place the line stays hidden
+  const PART = 1900,
+    AROUND = 600,
+    STEP = 40,
+    JOIN = "\uE000";
+  function parted(D, line) {
+    if (line.length <= PART) return line;
+    const parts = [];
+    let from = 0;
+    while (line.length - from > PART) {
+      let at = -1;
+      for (let p = line.lastIndexOf(" ", from + PART); p > from + STEP; p = line.lastIndexOf(" ", p - STEP)) {
+        const near = line.slice(Math.max(0, p - AROUND), p + AROUND);
+        if (D.redact(near) !== near) continue;
+        at = p + 1;
+        break;
+      }
+      if (at < 0) return line;
+      parts.push(line.slice(from, at - 1));
+      from = at;
+    }
+    parts.push(line.slice(from));
+    return parts.join(JOIN + "\n");
+  }
+  const plain = (D, s) => {
+    const whole = String(s == null ? "" : s)
+      .replaceAll(JOIN, "")
+      .replace(/\t/g, "  ")
       .split("\n")
-      .map(l => cleanText(l, 4000))
+      .map(l => parted(D, l))
       .join("\n");
+    const lines = D.redact(whole).split("\n");
+    return lines
+      .map((l, i) => {
+        const goesOn = l.endsWith(JOIN);
+        return cleanText(goesOn ? l.slice(0, -1) : l, 4000) + (i === lines.length - 1 ? "" : goesOn ? " " : "\n");
+      })
+      .join("");
+  };
   // only after masking: half a key would not be recognised
   const cutTo = (s, n, end) => (s.length <= n ? s : s.slice(0, n) + end);
   const PICTURE = /^[rf][0-9a-f-]{1,60}$/;
+  const MAX_FULL = 100000;
   function chatItem(D, i) {
     const kind = ["me", "ai", "step"].includes(i.k) || (i.k === "pic" && PICTURE.test(i.p || "")) ? i.k : "note";
     const oneLine = i.k === "step" || i.k === "pic";
+    const x = plain(D, i.x); // masked whole, cut after
     return {
+      a: Number.isSafeInteger(i.a) ? i.a : undefined,
+      i: Number.isSafeInteger(i.i) ? i.i : undefined,
+      w: i.w === true ? true : undefined,
+      more: !oneLine && x.length > 6000 ? true : undefined,
       k: kind,
       p: i.k === "pic" ? String(i.p) : undefined,
       n: cutTo(plain(D, i.n), 60, "…"),
-      x: oneLine ? cutTo(plain(D, i.x), 160, "…") : cutTo(plain(D, i.x), 6000, "\n\n(The rest is on your computer.)"),
+      x: oneLine ? cutTo(x, 160, "…") : cutTo(x, 6000, "\n\n(The rest is on your computer.)"),
     };
+  }
+  // an older block, or one item's whole text, of the conversation the phone names. Masked like the newest block
+  async function older(D, t, o) {
+    const read = await record(t, "", {
+      sid: String(o.hash || ""),
+      at: String(o.text),
+      n: o.what === "full" ? o.n : -1,
+    });
+    if (!read) return null;
+    if (read.changed || !Array.isArray(read.items)) return { id: t.id, changed: true };
+    if (o.what === "older")
+      return { id: t.id, sid: read.sid, from: read.from, items: read.items.map(i => chatItem(D, i)) };
+    const one = read.items[0];
+    return { id: t.id, sid: read.sid, x: cutTo(plain(D, one.x), MAX_FULL, "\n\n(The rest is on your computer.)") };
   }
   async function chat(D, t, have) {
     for (const id of [...chats.keys()]) if (!tabs.some(x => x.id === id)) chats.delete(id);
@@ -141,10 +208,16 @@
         return null;
       }
       const items = read.items.map(i => chatItem(D, i));
-      now = { stamp: read.stamp, sid: read.sid || "", items, ver: D.hash(JSON.stringify([read.sid, items])) };
+      now = {
+        stamp: read.stamp,
+        sid: read.sid || "",
+        from: read.from || 0,
+        items,
+        ver: D.hash(JSON.stringify([read.sid, items])),
+      };
       chats.set(t.id, now);
     }
-    return have === now.ver ? same : { id: t.id, ver: now.ver, sid: now.sid, items: now.items };
+    return have === now.ver ? same : { id: t.id, ver: now.ver, sid: now.sid, from: now.from, items: now.items };
   }
 
   const stateOf = t => (t.asking ? "needs you" : t.busy ? "working" : t.done ? "finished" : "");
@@ -167,6 +240,9 @@
             title: phoneTitle(D, t),
             cwd: D.redact(cleanText(short(t.cwd || ""), 300)),
             state: stateOf(t),
+            agent: agentOf(t),
+            model: modelOf(D, t),
+            waited: waited(t),
             ask: t.asking ? D.redact(cleanText(t.askText || "", 300)) : "",
           }));
       else if (o.what === "screen") {
@@ -176,16 +252,33 @@
           try {
             q = await phoneQuestion(t);
           } catch (e) {} // a question that cannot be read is not offered
-          data = { id: t.id, title: phoneTitle(D, t), state: stateOf(t), q };
+          data = {
+            id: t.id,
+            title: phoneTitle(D, t),
+            state: stateOf(t),
+            agent: agentOf(t),
+            model: modelOf(D, t),
+            q,
+          };
           if (!o.lite)
             data.lines = D.readText(lines(t, SHOW + ABOVE), 1 << 20)
               .lines.slice(-SHOW)
               .map(x => cleanText(x, 400));
         }
+      } else if (o.what === "draft") {
+        // is something typed on the computer and not sent? A tab the phone must not reach gets no answer at all
+        const t = get(o.id);
+        data = t ? !!(t._ownerDirty || t._lineUnknown) : null;
       } else if (o.what === "chat") {
         const t = get(o.id);
         if (t) {
           data = await chat(D, t, typeof o.have === "string" ? o.have : "");
+          if (!get(o.id)) data = null;
+        }
+      } else if (o.what === "older" || o.what === "full") {
+        const t = get(o.id);
+        if (t) {
+          data = await older(D, t, o);
           if (!get(o.id)) data = null;
         }
       } else if (o.what === "halt") {
@@ -251,6 +344,9 @@
       const done = waits.get(o.q);
       waits.delete(o.q);
       if (done) done(o);
+    } else if (o.op === "shellCleared") {
+      const t = tabs.find(x => x.id === o.id);
+      if (t) t._ownerDirty = t._lineUnknown = false;
     } else if (o.op === "passSet") {
       if (page) page.passwordSaved(o);
     } else if (o.op === "paired") {

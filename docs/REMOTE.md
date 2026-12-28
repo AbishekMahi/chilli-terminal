@@ -17,6 +17,8 @@ changes, and with the free address no account and nothing to install on the phon
    (cloudflared by Cloudflare, 56 MB, from github.com) and checks that it is exactly the expected file.
 5. When the address works, a code appears. Scan it with the phone's camera, tap **Connect** and type the password. The code works once, for 2 minutes; **Show code** makes a new one.
 
+**Keep awake while phone access is on** (off by default) keeps the computer from sleeping, only on mains power.
+
 **Time and port** at the bottom holds when it switches off and the port on this computer.
 
 ## The password
@@ -30,9 +32,13 @@ Chilli.
 
 ## On the phone
 
-- The list shows each session as needs you, working or finished. A Claude session opens as a **chat**; **Terminal** shows its screen.
+- The list shows each session as needs you (and for how long), working or finished. A Claude session opens as a **chat**;
+  **Terminal** shows its screen. A session with a local model names it. In a session, a bar above the input leads to the next one
+  that needs you.
+- A plan or a question with choices is shown in the chat to read; choose on the computer.
 - **…** in a session: share or copy its link, its session ID, the command to continue it, the text, and all web links in it.
 - Every session has its own address. **Open on phone…** in the menu of a session in Chilli shows a code that opens exactly this one.
+- The whole conversation can be read: scroll to the top or press **Show earlier messages**; **Show all** brings a long text in full. A message you send while Claude is working shows as waiting until Claude has it.
 - Pictures: a phone that may answer sees the pictures Claude looked at or named, and those you sent. Tap one to open it.
 - You can send at any time. While Claude works, Claude itself queues the message. Only an open permission question comes first: answer it and the message follows. The square button stops Claude.
 - The bell plays a sound (and vibrates on Android) when a session needs you. This works only while the page is open and
@@ -44,6 +50,20 @@ Chilli.
   only on the PC.
   Some questions can only be answered on the PC, for example when not all of it fits on the screen or a password is in it.
 - Answers end when phone access stops. Allow them again next time.
+
+## Plain shells
+
+A session without an agent shows its terminal. To type there, open Settings > Phone on the computer while phone access is on
+and turn on **Type commands in shells**. Read this first: anyone with a paired phone and its password can then run any command
+on this computer. It is off again when phone access stops.
+
+- A command box above the keyboard, and a row of keys: Esc, Tab, Ctrl+C, arrows, Enter, Ctrl+R, Ctrl+L, Ctrl+D.
+- The clock button lists recent commands: those sent from this phone and those of the shell's own history file. Search, tap one
+  to put it into the box; it runs only when you send it. A shell may write its history file only when it ends (zsh on a Mac
+  does by default), so the newest commands typed on the computer can be missing.
+- While a program runs, the phone names it, and what you send goes to that program.
+- **…** has wrapping, text size and copying the output. The arrow button jumps to the newest line.
+- Sessions with a coding agent keep their own rules: there you answer and write as described above.
 
 ## Which way to connect?
 

@@ -33,6 +33,7 @@
     rows = [],
     folder = "",
     chosen = "",
+    prefer = "", // the built-in model to choose once the list is there
     agent = "",
     error = null, // { text, anyway }
     step = "", // "", "folder", "check"
@@ -63,7 +64,10 @@
     looking = 0;
     found = o;
     rows = M.rows(o.servers, last(), o.memory);
-    const usable = rows.filter(r => !r.problem);
+    const usable = rows.filter(r => !r.problem),
+      asked = prefer && usable.find(r => r.server === "chilli" && r.name === prefer);
+    if (asked) chosen = asked.id;
+    prefer = "";
     if (!usable.some(r => r.id === chosen)) chosen = usable.length ? usable[0].id : "";
     if (!o.agents.includes(agent)) agent = M.firstAgent(o.agents, last().agent);
     draw();
@@ -202,7 +206,9 @@
     again.disabled = !!looking || !!step;
     const title = el("h3", "lml", "Model");
     title.id = "lmModels";
-    head.append(title, again);
+    const more = button("Models…", openModels, "lmagain", "Download, add and remove built-in models");
+    more.disabled = !!step;
+    head.append(title, more, again);
     if (!found) return [head, el("p", "lmnote", "Looking for model programs on this computer…")];
     if (!rows.some(r => !r.problem)) return [head, emptyPart(), ...(rows.length ? [modelList()] : []), portPart()];
     return [head, modelList(), portPart()];
@@ -215,11 +221,16 @@
     return list;
   }
 
+  function openModels() {
+    close();
+    window.localModels.models();
+  }
   function emptyPart() {
     const state = M.emptyState(found),
       card = el("div", "lmcard"),
       actions = el("div", "lmacts");
     card.append(el("b", "", state.title), el("p", "", state.text));
+    actions.append(button("Get a model…", openModels, "go", "Download a model, or add a file you have"));
     if (state.kind === "none") actions.append(link("Get Ollama", GET_OLLAMA), link("Get LM Studio", GET_LM_STUDIO));
     if (state.kind === "noModel" && state.server === "ollama")
       actions.append(
@@ -415,7 +426,8 @@
     }
   }
 
-  function open() {
+  // wanted: { server, model } chosen on the Models page
+  function open(wanted) {
     if (box) return;
     box = el("div");
     box.id = "local";
@@ -437,6 +449,7 @@
     step = "";
     folder = here || (isLocalDrivePath(last().folder) ? last().folder : "");
     chosen = "";
+    prefer = wanted && wanted.server === "chilli" ? String(wanted.model) : "";
     agent = "";
     draw("#lmFolder");
     look();

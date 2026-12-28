@@ -31,15 +31,43 @@
     withLocal()
       .then(action)
       .catch(() => {}); // already said in withLocal
-  const open = () => use(ui => ui.open());
-  window.localModels = { open };
+  const open = wanted => use(ui => ui.open(wanted));
+
+  // the Models page and the switch menu of the built-in engine: models-core.js, models.js, models.css
+  let modelsReady = null;
+  function withModels() {
+    if (window.ModelsUI) return Promise.resolve(window.ModelsUI);
+    if (!modelsReady) {
+      const css = document.createElement("link");
+      css.rel = "stylesheet";
+      css.href = "models.css";
+      document.head.append(css);
+      modelsReady = loadScript("models-core.js")
+        .then(() => loadScript("models.js"))
+        .then(() => window.ModelsUI)
+        .catch(e => {
+          modelsReady = null;
+          css.remove();
+          toast("The Models page could not load. Close Chilli's window and open it again.", "err");
+          throw e;
+        });
+    }
+    return modelsReady;
+  }
+  const useModels = action =>
+    withModels()
+      .then(action)
+      .catch(() => {}); // already said in withModels
+  const models = () => useModels(ui => ui.open());
+  window.localModels = { open, models };
 
   /* ---------- the label of a local session ---------- */
   const modelOf = t => (t.local && t.local.model) || "";
+  const builtIn = t => t.local.server === "chilli";
   const chipText = t => "local: " + (modelOf(t) || "not known");
   const tip = t =>
     "Started with a local model" +
-    (modelOf(t) ? ": " + modelOf(t) + " at 127.0.0.1:" + t.local.port : "") +
+    (modelOf(t) ? ": " + modelOf(t) + (builtIn(t) ? "" : " at 127.0.0.1:" + t.local.port) : "") +
     ". The agent may still open web pages.";
   const drawCards0 = window.drawCards;
   window.drawCards = function () {
@@ -70,8 +98,9 @@
       chip.id = "cLocal";
       chip.className = "chip localchip" + (t.local.silent ? " silent" : "");
       chip.textContent = chipText(t) + (t.local.silent ? ", not answering" : "");
-      chip.title = tip(t) + " Click for details.";
-      chip.onclick = () => use(ui => ui.details(t));
+      chip.title = tip(t) + (builtIn(t) ? " Click to switch the model." : " Click for details.");
+      if (builtIn(t)) chip.setAttribute("aria-haspopup", "menu");
+      chip.onclick = () => (builtIn(t) ? useModels(ui => ui.menu(chip)) : use(ui => ui.details(t)));
       $("#chips").prepend(chip);
     }
     return result;
@@ -118,6 +147,14 @@
       case "localReady":
         if (window.LocalUI) LocalUI.message(o);
         return;
+      case "modelsList":
+      case "modelsFound":
+      case "modelsFiles":
+      case "modelsSize":
+      case "modelsSwitched":
+      case "modelsAdded":
+        if (window.ModelsUI) ModelsUI.message(o);
+        return;
       case "startFolder":
         if (window.LocalUI && LocalUI.folder(o)) return;
         break;
@@ -147,7 +184,12 @@
   const items0 = window.items;
   window.items = function () {
     const list = items0();
-    list.push({ label: "New session with a local model", hint: "Ollama, LM Studio, llama.cpp", fn: open });
+    list.push({
+      label: "New session with a local model",
+      hint: "Built in, Ollama, LM Studio, llama.cpp",
+      fn: () => open(),
+    });
+    list.push({ label: "Models: download, add or remove", hint: "Built-in local models", fn: models });
     return list;
   };
 })();

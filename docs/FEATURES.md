@@ -4,11 +4,11 @@ Every feature of Chilli 1.7.0 (Chilli Terminal): what it is, how to use it, its 
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
-134 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
+136 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
 
 ## Contents
 
-- [Sessions](#sessions) (27)
+- [Sessions](#sessions) (29)
 - [Claude](#claude) (13)
 - [Files & editor](#files--editor) (24)
 - [Splits](#splits) (8)
@@ -39,33 +39,42 @@ How to use:
 **Palette:** *Quit and end all sessions*  
 **Help link:** `help:persistent-sessions`
 
-### Start page
+### Home
 
-Choose a folder, then start Claude Code, Codex, OpenCode, any other command or a plain shell in it. It opens by itself when Chilli starts with no session.
+See your open sessions, those that need you first, and start a new one in a folder. It opens by itself when Chilli starts with no session.
 
 How to use:
 
-1. Choose a folder, then click what you want to start. Agents found on this PC say "Ready".
-2. Recent folders start again with one click, with the agent you used there.
-3. The box at the bottom of the page turns it off ("startPage": false in config.json): Chilli then starts with a plain shell.
+1. Click the Chilli logo at the top left to open Home; click it again or press Esc to go back.
+2. Click a session to go to it.
+3. Choose a folder, then click what you want to start. Agents found on this PC say "Ready".
+4. Recent folders start again with one click, with the agent you used there.
+5. The box at the bottom of the page turns it off ("startPage": false in config.json): Chilli then starts with a plain shell.
 
-**Where:** + > Choose folder and agent…; palette "Start page"  
+**Where:** Chilli logo; + > Choose folder and agent…; palette "Home"  
 **Setting:** `startPage`  
-**Palette:** *Start page*  
+**Palette:** *Home*  
 **Help link:** `help:start-page`
 
 ### Local models
 
-Start an agent with a model that runs on this computer, from Ollama, LM Studio or llama.cpp.
+Start an agent with a model that runs on this computer: a built-in one that Chilli runs for you, or one from Ollama, LM Studio or llama.cpp.
 
 How to use:
 
-1. + > Local model…, choose a folder, a model and an agent, then Start.
-2. The model must be able to use tools and hold at least 25k tokens of text, better 64k.
-3. If the model program does not answer after a restart, nothing is started and nothing goes to a cloud model.
+1. + > Local model… > Models…: search Hugging Face, paste a link, or add a .gguf file you have. Chilli says before the download whether a model fits this computer.
+2. Find a model shows the size of the best file for this computer and if it runs well here, is a tight fit, or is too big.
+3. Models you already have are listed by themselves: from the folder models in your home folder, LM Studio, Hugging Face, llama.cpp, Jan and GPT4All. They stay where they are. Models of Ollama are listed while Ollama runs.
+4. The engine for built-in models (llama.cpp) is downloaded once, on first use.
+5. Switch the model: click its name in the status bar. The session and its conversation stay; the new model reads the conversation again, so the first answer takes longer.
+6. One built-in model is loaded at a time, so a switch changes all sessions that use one. After 10 minutes without work it gives its memory back.
+7. Built-in models work with Claude Code and OpenCode. A Mac needs an Apple chip for them.
+8. + > Local model…, choose a folder, a model and an agent, then Start.
+9. The model must be able to use tools and hold at least 25k tokens of text, better 64k.
+10. If the model program does not answer after a restart, nothing is started and nothing goes to a cloud model.
 
-**Where:** + > Local model…; palette "New session with a local model"  
-**Palette:** *New session with a local model*  
+**Where:** + > Local model…; palette "New session with a local model" and "Models: download, add or remove"  
+**Palette:** *New session with a local model*, *Models: download, add or remove*  
 **Help link:** `help:local-model`
 
 ### When an agent is not installed
@@ -386,15 +395,40 @@ How to use:
 2. On the phone a Claude session opens as a chat; Terminal shows its screen. The ... button copies the link of the session, its ID, the command to continue it and all links in it. Every session has its own address.
 3. Open on phone… in the menu of a session shows a code that opens exactly this session.
 4. With answers allowed: write or speak a message and add up to 5 photos or files (15 MB each). They are kept in a private folder on the computer for 7 days. Speech is turned into text by the phone's browser, not by Chilli.
-5. Lock now on the phone, or Lock all phones in Chilli, asks for the password again. So do 5 minutes away. Five wrong tries remove the phone.
-6. Ways to connect: a free Cloudflare address (no account, new after Chilli closes), Tailscale for your own devices only, Tailscale with a public address, or your own address through a Cloudflare tunnel or server. With all but the first, the address and your phones stay. Chilli shows what is missing and installs nothing by itself. How: docs/REMOTE.md.
-7. A new phone can look, not answer. Allow answers… gives it Yes and No as buttons and short messages to a waiting Claude, until phone access stops. Other choices, like "don't ask again", stay on the PC.
-8. Alerts and sound on the phone work only while the page is open. Nothing arrives when it is closed.
-9. While it is on, the status bar shows "Phone access on" with Stop. It also switches itself off after the time you set. Risks: docs/REMOTE-SECURITY.txt.
+5. Scroll to the top or press Show earlier messages to read the whole conversation; Show all opens a long text. Pictures show in the chat on a phone that may answer.
+6. Lock now on the phone, or Lock all phones in Chilli, asks for the password again. So do 5 minutes away. Five wrong tries remove the phone.
+7. Ways to connect: a free Cloudflare address (no account, new after Chilli closes), Tailscale for your own devices only, Tailscale with a public address, or your own address through a Cloudflare tunnel or server. With all but the first, the address and your phones stay. Chilli shows what is missing and installs nothing by itself. How: docs/REMOTE.md.
+8. A new phone can look, not answer. Allow answers… gives it Yes and No as buttons and short messages to a waiting Claude, until phone access stops. Other choices, like "don't ask again", stay on the PC.
+9. Alerts and sound on the phone work only while the page is open. Nothing arrives when it is closed.
+10. While it is on, the status bar shows "Phone access on" with Stop. It also switches itself off after the time you set. Risks: docs/REMOTE-SECURITY.txt.
 
 **Where:** Settings > Phone  
 **Palette:** *Phone access…*, *Phone access: stop now*  
 **Help link:** `help:phone-remote`
+
+### Shells on the phone
+
+Type commands into your plain shells from a paired phone. Off by default.
+
+How to use:
+
+1. Settings > Phone > Type commands in shells: Turn on…, and confirm. Anyone with a paired phone and its password can then run any command on this computer.
+2. On the phone: a command box, extra keys and recent commands. Several lines ask first.
+3. Turn off works at once. It is off again after phone access stops.
+
+**Where:** Settings > Phone  
+**Help link:** `help:phone-shell`
+
+### Stay awake for the phone
+
+Keeps the computer awake while phone access is on, so that the phone can reach it. Off by default, and only on mains power.
+
+How to use:
+
+1. Settings > Phone > Keep awake while phone access is on.
+
+**Where:** Settings > Phone  
+**Help link:** `help:phone-awake`
 
 ### chilli-cli (script your sessions) *(config / command line only)*
 
@@ -727,7 +761,7 @@ How to use:
 4. Drag a tab to another place, or press Ctrl+Shift+Left or Right while the tab has the keyboard. Escape puts a dragged tab back.
 5. The header x closes all viewer tabs and the viewer; a tab's own x (or middle click) closes only that tab. Unsaved edits are asked about first.
 6. Right-click a tab: Close tab, Close other tabs, Close all tabs. Ctrl+W closes the active tab while the focus is in the viewer (in the terminal Ctrl+W stays delete-word).
-7. Drag the viewer's left edge to resize.
+7. Drag the viewer's left edge to resize. The width stays, whatever you open, and each session has its own. Double-click the edge to reset it.
 
 **Where:** Right of the terminal  
 **Shortcut:** `Ctrl+W (in the viewer)`, `Middle-click a viewer tab`  

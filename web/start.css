@@ -1,4 +1,4 @@
-/* The start page, the card that covers a session that could not start, and the label of a local session. */
+/* Home (the start page), the card that covers a session that could not start, and the label of a local session. */
 #start {
   position: absolute;
   inset: 0;
@@ -78,6 +78,67 @@ body.starting #bExp {
   margin: 24px 0 8px;
   font-weight: 600;
   color: var(--fg);
+}
+#start h2.sl {
+  font-size: 14px;
+}
+#homeSes .sl {
+  margin-top: 16px;
+}
+#homeSes #stAll {
+  margin-top: 8px;
+}
+.sses {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 12px;
+  text-align: left;
+}
+.sses + .sses {
+  border-top: 1px solid var(--line);
+}
+.sses:hover {
+  background: var(--hover);
+}
+.sses .stx {
+  flex: 1;
+}
+.sses b,
+.sses small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sstate {
+  flex: none;
+  max-width: 40%;
+  font-size: 12px;
+  text-align: right;
+  color: var(--muted);
+}
+.sses.s-need .sstate {
+  color: var(--bad);
+  font-weight: 600;
+}
+.sses.s-work .sstate {
+  color: var(--work);
+}
+.sses.s-done .sstate {
+  color: var(--ok);
+}
+#start .sses:focus-visible {
+  outline-offset: -2px;
+}
+.slinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 24px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 #start .serr {
   color: var(--bad, #ff5a4d);
@@ -340,6 +401,41 @@ body.starting #bExp {
 @media (max-width: 340px) {
   .sgrid {
     grid-template-columns: 1fr;
+  }
+}
+/* the logo opens Home */
+#bHome {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  margin-right: 6px;
+  padding: 0 4px;
+  border-radius: 7px;
+}
+#bHome:hover,
+#bHome.on {
+  background: var(--hover);
+}
+#bHome .brand {
+  margin: 0;
+}
+#bHome .wm {
+  margin: 0 0 0 8px;
+}
+/* the buttons beside the logo leave no room for a search box laid over the middle of the title bar */
+@media (max-width: 820px) {
+  #title .wm {
+    display: none;
+  }
+  #title #sbox {
+    position: static;
+    transform: none;
+    flex: 1 1 0;
+    width: 0;
+    max-width: 320px;
+    min-width: 0;
+    overflow: hidden;
+    margin: 0 4px;
   }
 }
 #cUpdate {
