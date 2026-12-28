@@ -791,13 +791,14 @@ Where: Settings > Terminal
 Setting: engine.renderer, engine.gpu
 
 === terminal-options | Cursor, history and exit behaviour | Terminal
-Cursor shape and blink, lines of history kept per session, and whether a session closes when its program ends.
-- Settings > Terminal: Cursor shape, Blinking cursor, History kept per session (more lines = more memory), Close a session when its program ends.
+Lines of history kept per session, and whether a session closes when its program ends.
+- Settings > Terminal: History kept per session (more lines = more memory), Close a session when its program ends.
+- Cursor shape and blink are on the Style page: Settings > Appearance.
 Where: Settings > Terminal
 Setting: cursor.style, cursor.blink, scrollback, closeOnExit
 
 === themes | Themes and accent colour | Terminal
-17 built-in themes (dark and light, including Chilli Brand in the logo's colours) and an accent colour; your own themes in config.json.
+22 built-in themes (dark and light, including Chilli Brand in the logo's colours) and an accent colour, chosen on the Style page with a sample terminal that changes at once.
 - Settings > Appearance: click a theme, then an accent colour (or "Theme" for its own).
 - Palette: type "Theme:" to switch quickly.
 - Own theme: "themes": {"mine": {"background": "#101010", "foreground": "#eeeeee", "cursor": "#ff9a55", ...}} and "theme": "mine".
@@ -805,10 +806,46 @@ Where: Settings > Appearance
 In the command palette: Theme: *
 Setting: theme, themes, accent
 
+=== looks | Ready-made looks and Surprise me | Terminal
+One click sets theme, accent, font, spacing and cursor together. Undo takes every change back.
+- Settings > Appearance: click Clean, Neon, Paper, Forest night, Retro amber or Chilli.
+- "Surprise me" mixes a new readable look. "Undo" goes back one step at a time.
+- "Back to normal" takes back theme, accent, text and cursor. Your own themes and folder looks stay.
+- Agents: "chilli-cli ui set look paper", "chilli-cli ui action styleUndo", "chilli-cli ui action surpriseLook".
+Where: Settings > Appearance
+
+=== effects | Effects | Terminal
+Dim the panes you are not in, a soft colour fade, or a retro screen. Each is off until you switch it on.
+- Settings > Appearance > Effects.
+- Retro screen stays off while your computer asks for less motion.
+- Agents: "chilli-cli ui set effects.panes true".
+Where: Settings > Appearance
+Setting: effects.panes, effects.fade, effects.retro
+
+=== daynight | Day and night | Terminal
+A light and a dark theme that follow the system's setting while Chilli runs. Off until you switch it on.
+- Settings > Appearance > Day and night.
+- Choosing a theme by hand switches it off.
+Where: Settings > Appearance
+Setting: daynight.on, daynight.light, daynight.dark
+
+=== own-themes | Your own themes and theme files | Terminal
+Pick every colour yourself, with a plain warning when text is hard to read. Import theme files of iTerm2, Ghostty and other terminals, and save a look as a small file.
+- Settings > Appearance > Your own themes: "Make a theme", then Change, Copy or Delete.
+- "Import theme…" reads .itermcolors, JSON colour schemes, Ghostty theme files and Chilli looks. Only colours, font, spacing and cursor are read.
+- "Save this look…" writes a .chilli-look.json file for someone else.
+Where: Settings > Appearance
+
+=== folder-looks | A look for a folder or launcher | Terminal
+Its own theme or accent for one folder or launcher, for example red for a live server. Its sessions show a stripe in that colour. Off until you set one.
+- Settings > Appearance > Folders and launchers.
+- Or in config.json: "folderLooks": [{"folder": "~/live", "accent": "#ff6b5e"}].
+Where: Settings > Appearance
+Setting: folderLooks
+
 === fonts | Fonts and text size | Terminal
-Terminal font, size, line height and letter spacing.
-- Settings > Appearance > Text.
-- "font.weight" in config.json sets the weight (default 400).
+Terminal font, size, weight, line height and letter spacing.
+- Settings > Appearance > Text and cursor.
 Where: Settings > Appearance
 Setting: font.family, font.size, font.lineHeight, font.letterSpacing, font.weight
 
@@ -1220,6 +1257,12 @@ Version Unreleased
 
 - Open with Chilli on a Mac: right-click a folder in Finder and choose "Open with Chilli" (under Services). It opens a shell in that folder, also when Chilli is closed.
 - Windows, installed apps: after a repair, Windows shows the plain version number. A quiet uninstall always refuses while sessions run.
+- Style page: Settings > Appearance has a sample terminal that changes at once with every choice. Undo goes back step by step, and "Back to normal" restores the defaults.
+- Ready-made looks: one click sets theme, accent, text and cursor together. "Surprise me" mixes a new readable one.
+- Day and night: a light and a dark theme that follow the system. Off until you choose it.
+- Your own themes: make one, with a warning when text is hard to read. Bring in themes from iTerm2, Windows Terminal and Ghostty, and save a look as a file to share it.
+- A look per project: give a folder or a launcher its own theme or accent, for example red for a live server.
+- Effects: dim the panes you are not in, a soft colour fade, a retro screen. All are off at first.
 - Two accounts side by side: a launcher can have its own account folder for Claude Code or Codex, for example one for work and one for yourself. You sign in there once, and the session comes back with the same account.
 - Claude conversations stay for a year: Claude Code deletes conversations after 30 days. In Claude sessions that Chilli starts it keeps them for 365 days, unless your own Claude settings say otherwise. Settings > Launchers shows Claude's own number and can change it.
 - Codex conversations come back after a restart of the computer, as those of Claude Code do.

@@ -176,6 +176,7 @@
       t = NT("claude", { cwd, name, args, lopts: lo, ...acc });
     }
     if (t && (l.group || "").trim() && window.groupSession) groupSession(t, l.group.trim());
+    if (t && window.StyleBoot) StyleBoot.launched(t, l);
     return t;
   }
   window.runLauncher = runLauncher;

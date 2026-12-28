@@ -6,6 +6,12 @@ What changed for you in each version, newest first. Versions before 1.6.0 were n
 
 - **Open with Chilli on a Mac:** right-click a folder in Finder and choose "Open with Chilli" (under Services). It opens a shell in that folder, also when Chilli is closed.
 - **Windows, installed apps:** after a repair, Windows shows the plain version number. A quiet uninstall always refuses while sessions run.
+- **Style page:** Settings > Appearance has a sample terminal that changes at once with every choice. Undo goes back step by step, and "Back to normal" restores the defaults.
+- **Ready-made looks:** one click sets theme, accent, text and cursor together. "Surprise me" mixes a new readable one.
+- **Day and night:** a light and a dark theme that follow the system. Off until you choose it.
+- **Your own themes:** make one, with a warning when text is hard to read. Bring in themes from iTerm2, Windows Terminal and Ghostty, and save a look as a file to share it.
+- **A look per project:** give a folder or a launcher its own theme or accent, for example red for a live server.
+- **Effects:** dim the panes you are not in, a soft colour fade, a retro screen. All are off at first.
 - **Two accounts side by side:** a launcher can have its own account folder for Claude Code or Codex, for example one for work and one for yourself. You sign in there once, and the session comes back with the same account.
 - **Claude conversations stay for a year:** Claude Code deletes conversations after 30 days. In Claude sessions that Chilli starts it keeps them for 365 days, unless your own Claude settings say otherwise. Settings > Launchers shows Claude's own number and can change it.
 - **Codex conversations come back** after a restart of the computer, as those of Claude Code do.

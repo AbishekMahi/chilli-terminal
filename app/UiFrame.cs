@@ -105,7 +105,8 @@ partial class MainForm
         base.OnResize(e);
     }
 
-    void SetTitleBarDark(bool dark)
+    // system: the look follows the system; the border only needs to match what is shown
+    void SetTitleBarDark(bool dark, bool system)
     {
         void Set()
         {
