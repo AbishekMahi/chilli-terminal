@@ -685,7 +685,8 @@
       const [key, value] = String(text).split("="),
         colour = D.colour(value);
       if (!D.THEME_KEYS.includes(key) || !colour) return { error: "not name=#rrggbb, e.g. background=#101010" };
-      const current = themeId(CFG.theme),
+      // the theme on the screen, which is another one while day and night follow the system
+      const current = themeId(StyleBoot.followed() || CFG.theme),
         mine = Object.hasOwn(own(), current),
         name = mine ? current : D.freeName("My theme", takenNames().concat(Object.keys(own()))),
         next = { ...D.completeTheme(theme()), [key]: colour };
@@ -693,6 +694,10 @@
       // an agent must not be able to make what a session prints invisible
       if (C.contrast(next.foreground, next.background) < 3)
         return { error: "refused: the text would be very hard to read on the background" };
+      const before = D.weakColours(D.completeTheme(theme()), () => 1.8),
+        weak = D.weakColours(next, () => 1.8).filter(k => k === key || !before.includes(k));
+      if (weak.length || (key === "cursor" && C.contrast(next.cursor, next.background) < 1.8))
+        return { error: "refused: very hard to see on the background: " + (weak.join(", ") || "cursor") };
       if (!mine && Object.keys(own()).length >= D.MAX_OWN_THEMES) return { error: "there is room for 50 themes" };
       change(p => {
         p.themes = { ...p.themes, [name]: next };

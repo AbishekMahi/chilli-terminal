@@ -276,6 +276,8 @@ async function main() {
     ok("an agent can choose a look", r.code === 0 && (await until("CFG.theme==='paper'")), r.out);
     r = await t.cli(["ui", "set", "theme.colour", "foreground=#f7f2e7"]);
     ok("it cannot make the text invisible", r.code !== 0 && /hard to read/.test(r.out), r.out);
+    r = await t.cli(["ui", "set", "theme.colour", "red=#f7f2e7"]);
+    ok("nor one of the other colours", r.code !== 0 && /hard to see/.test(r.out), r.out);
     r = await t.cli(["ui", "set", "look.folder", "#ff6b5e " + t.work]);
     ok("it can give a folder a look", r.code === 0 && (await until("active.el.classList.contains('looked')")), r.out);
     r = await t.cli(["ui", "action", "styleUndo"]);

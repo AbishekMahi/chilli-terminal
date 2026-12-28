@@ -234,6 +234,11 @@ static class UpdateCore
                 }
                 catch (InvalidDataException) { } // changed, or the release was: load it again
             long had = File.Exists(part) ? new FileInfo(part).Length : 0;
+            if (had > 0 && Matches(part, want)) // Chilli was ended after the last byte
+            {
+                File.Move(part, file, true);
+                return OpenChecked(file, want);
+            }
             using (var ask = new HttpRequestMessage(HttpMethod.Get, url))
             {
                 if (had > 0 && had < MaxSetup)
@@ -300,6 +305,12 @@ static class UpdateCore
         }
         catch (IOException) { } // in use: it goes next time
         catch (UnauthorizedAccessException) { }
+    }
+
+    static bool Matches(string file, string sha256)
+    {
+        using (var f = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read))
+            return CryptographicOperations.FixedTimeEquals(SHA256.HashData(f), Convert.FromHexString(sha256));
     }
 
     public static FileStream OpenChecked(string file, string sha256)

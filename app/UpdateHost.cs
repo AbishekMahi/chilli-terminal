@@ -149,7 +149,16 @@ partial class MainForm
     {
         if (v == null)
         {
-            UpdateCore.Keep(UpdateFolder, null); // nothing newer: what is left over is not needed
+            if (!await downloading.WaitAsync(0))
+                return; // a version that somebody asked for is on its way
+            try
+            {
+                UpdateCore.Keep(UpdateFolder, null); // nothing newer: what is left over is not needed
+            }
+            finally
+            {
+                downloading.Release();
+            }
             return;
         }
         if (!byHand && DateTime.UtcNow - aheadFailed < TimeSpan.FromMinutes(AheadPauseMinutes))

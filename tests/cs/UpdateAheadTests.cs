@@ -143,6 +143,17 @@ static class UpdateAheadTests
                 }
             );
             T(
+                "ahead: a whole file that was not renamed yet is used, nothing is asked for beyond its end",
+                () =>
+                {
+                    string d = Dir("whole");
+                    Get(feed, "1.7.0", d);
+                    File.Move(Path.Combine(d, name), Path.Combine(d, name + UpdateCore.Part));
+                    feed.Loads = 0;
+                    return Get(feed, "1.7.0", d).SequenceEqual(one) && feed.Loads == 0 && Names(d).SequenceEqual(new[] { name });
+                }
+            );
+            T(
                 "ahead: a wrong checksum leaves nothing",
                 () =>
                 {

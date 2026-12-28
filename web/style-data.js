@@ -77,19 +77,21 @@
   }
   const words = key => key.replace(/[A-Z]/g, c => " " + c.toLowerCase());
   // what is hard to see in a theme, as sentences; empty = fine
+  // the colours that are close to the background, below "least"; black on a dark theme and white on a light one are meant to be
+  function weakColours(t, least) {
+    const skip = C.lum(t.background) >= 0.5 ? ["white", "brightWhite"] : ["black"];
+    return ANSI.filter(k => !skip.includes(k) && C.contrast(t[k], t.background) < least(k));
+  }
   function problems(t) {
     const out = [],
       bg = t.background,
-      light = C.lum(bg) >= 0.5,
       text = C.contrast(t.foreground, bg);
     if (text < 3) out.push("Text is very hard to read on this background.");
     else if (text < 4.5) out.push("Text is hard to read on this background.");
     if (C.contrast(t.cursor, bg) < 2.5) out.push("The cursor is hard to see on this background.");
     if (C.contrast(t.foreground, t.selectionBackground) < 3) out.push("Selected text is hard to read.");
     else if (C.contrast(t.selectionBackground, bg) < 1.12) out.push("A selection is hard to see.");
-    // black on a dark theme and white on a light one are meant to be close to the background
-    const skip = light ? ["white", "brightWhite"] : ["black"],
-      weak = ANSI.filter(k => !skip.includes(k) && C.contrast(t[k], bg) < (k === "brightBlack" ? 2.5 : 3));
+    const weak = weakColours(t, k => (k === "brightBlack" ? 2.5 : 3));
     if (weak.length) out.push("Hard to read on this background: " + weak.map(words).join(", ") + ".");
     return out;
   }
@@ -272,7 +274,7 @@
   // An iTerm2 file is a property list in XML. It is read here tag by tag, so there is nothing that could fetch or expand
   // an entity; a file that declares one is refused.
   function fromPlist(text, fileName) {
-    if (/<!ENTITY/i.test(text) || /<!DOCTYPE[^>]*\[/i.test(text)) return [];
+    if (/<!ENTITY/i.test(text) || /<!DOCTYPE[^>[]{0,1000}\[/i.test(text)) return [];
     const names = { "Background Color": "background", "Foreground Color": "foreground", "Cursor Color": "cursor" };
     names["Selection Color"] = "selectionBackground";
     ANSI.forEach((k, i) => (names["Ansi " + i + " Color"] = k));
@@ -389,6 +391,7 @@
     colour,
     words,
     problems,
+    weakColours,
     completeTheme,
     cleanName,
     freeName,

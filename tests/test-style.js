@@ -49,6 +49,11 @@ t("hard to read text is said in plain words", () => {
   assert.ok(
     D.problems({ ...THEMES.clean, foreground: "#6b6f78" }).includes("Text is hard to read on this background."),
   );
+  assert.deepStrictEqual(
+    D.weakColours({ ...THEMES.clean, red: THEMES.clean.background, black: THEMES.clean.background }, () => 1.8),
+    ["red"],
+    "black may be close to a dark background, red may not",
+  );
   assert.ok(D.problems({ ...THEMES.clean, blue: "#16181d" }).some(s => s.endsWith(": blue.")));
   assert.ok(D.problems({ ...THEMES.clean, cursor: "#15171c" }).some(s => s.startsWith("The cursor")));
 });
