@@ -187,6 +187,9 @@
       case "chatPart":
       case "chatEnd":
       case "chatFailed":
+      case "chatFiles":
+      case "chatFound":
+      case "chatAdded":
         if (window.ChatUI) ChatUI.message(o);
         return;
       case "startFolder":
@@ -216,7 +219,7 @@
     talk.dataset.icon = "chat";
     talk.onclick = () => {
       menu.classList.remove("on");
-      chat();
+      chat({ fresh: true });
     };
     if (after) after.before(entry, talk);
     else menu.append(entry, talk);
@@ -230,7 +233,11 @@
       hint: "Built in, Ollama, LM Studio, llama.cpp",
       fn: () => open(),
     });
-    list.push({ label: "Chat with a local model", hint: "Private, on this computer, no agent", fn: () => chat() });
+    list.push({
+      label: "Chat with a local model",
+      hint: "Private, on this computer, no agent",
+      fn: () => chat({ fresh: true }),
+    });
     list.push({ label: "Models: download, add or remove", hint: "Built-in local models", fn: models });
     return list;
   };

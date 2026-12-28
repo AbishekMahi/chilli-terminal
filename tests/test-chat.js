@@ -16,7 +16,7 @@ const ok = (name, pass, got) => {
 };
 
 /* ---------- problems ---------- */
-const host = (read("app/ChatHost.cs") + read("app/ChatStore.cs")).replace(/Str\(r, "\w+"\)/g, "");
+const host = (read("app/ChatHost.cs") + read("app/ChatStore.cs")).replace(/(?:Str|IsTrue)\(r, "\w+"\)/g, "");
 const codes = new Set([...host.matchAll(/(?:problem = |return |, )"([a-z]+)"(?=[;)])/g)].map(m => m[1]));
 for (const code of codes)
   ok(
@@ -53,6 +53,21 @@ ok("empty means the model's own", C.number(" ", f) === null);
 ok("a comma is fine", C.number("0,5", f) === 0.5);
 ok("zero is a number", C.number("0", f) === 0);
 for (const t of ["2", "-1", "x", "1e99", "NaN"]) ok("not usable: " + t, C.number(t, f) === undefined, C.number(t, f));
+
+/* ---------- presets and stop words ---------- */
+ok(
+  "the same settings, whatever the order",
+  C.sameSettings({ topK: 1, minP: null, context: 5 }, { json: false, topK: 1 }),
+);
+ok("zero is a setting of its own", !C.sameSettings({ temperature: 0 }, {}));
+ok("as the model likes is not a setting", C.sameSettings({ thinking: "auto", longest: 0 }, {}));
+ok("stop words", C.stops("a\n\na\nb").join() === "a,b" && C.stops("x\n".repeat(3) + "y".repeat(101)).join() === "x");
+for (const [name, value] of [
+  ["MaxFiles", C.MAX_FILES],
+  ["MaxFileText", C.MAX_FILE_TEXT],
+  ["MaxPresets", C.MAX_PRESETS],
+])
+  ok("the page and the program agree on " + name, read("app/ChatCore.cs").includes(name + " = " + value));
 
 /* ---------- other texts ---------- */
 ok("speed and use", C.facts({ speed: 41.26, used: 500 }, 1000) === "41 tokens a second, 50% of the context used");
@@ -102,6 +117,13 @@ ok(
   /ChatUI\.isOpen\(\)\)\) return;[\s\S]{0,700}guardedPaste\(active/.test(read("web/input.js")),
 );
 ok("a middle click asks too", /"auxclick"[\s\S]{0,500}if \(chat\)[\s\S]{0,120}askFirst/.test(read("web/links.js")));
+ok("a changed question needs a real click or key", /!trusted\(e\) \|\| !t/.test(body("edit")));
+const cards = read("web/chat-boot.js");
+ok(
+  "a card writes only icons as HTML",
+  [...cards.matchAll(/innerHTML = ([^;]+)/g)].every(m => /^svg\("/.test(m[1])),
+);
+ok("the cards have a limit", /MOST = 20/.test(cards) && /list\.length > MOST/.test(cards));
 for (const name of ["ask", "again", "remove"])
   ok(name + " needs a real click or key", /!trusted\(e\)/.test(body(name)), body(name).slice(0, 80));
 ok("so does the button to stop", /trusted\(e\) && send\("stop"\)/.test(ui));

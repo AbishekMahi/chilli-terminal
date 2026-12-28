@@ -4,8 +4,10 @@ What changed for you in each version, newest first. Versions before 1.7.0 were n
 
 ## Unreleased
 
-- **Chat with a local model:** ask a built-in model something without an agent, quicker and private. Switch the model at the top, stop an answer or ask for another one. Your chats are saved on this computer. The chat cannot read files or run commands. Open it from the + menu or Home.
-- **Settings for the chat:** thinking on, short or off, context size with the memory it needs, longest answer, creativity, your own instructions, and more.
+- **Chat with a local model:** ask a built-in model something without an agent, quicker and private. Switch the model at the top, stop an answer or ask for another one. Your chats are saved on this computer. The model sees only what you write or attach, and runs no commands. Open it from the + menu or Home.
+- **Settings for each chat:** thinking on, short or off, longest answer, creativity, your own instructions, seed, stop words, answers in JSON and more. Save them as presets. The context size shows the memory it needs.
+- **Chats beside your sessions:** open chats have their own cards and come back after a restart.
+- **More for the chat:** attach text files, change a question and ask again, search in all chats, save a chat to a file and import it.
 
 ## 1.8.0 - 2026-12-28
 

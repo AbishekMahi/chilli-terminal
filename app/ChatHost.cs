@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Forms;
 
 // The chat with the built-in model, window side: answers web/chat.js, asks the engine and saves what it writes. Rules are in
 // ChatCore.cs, files in ChatStore.cs.
@@ -71,14 +72,30 @@ partial class MainForm
                 ChatShow(id);
                 break;
             case "send":
+            case "edit":
                 text = text.Replace("\r\n", "\n").Replace("\0", "").Trim();
+                var files = ChatCore.Files(r.TryGetProperty("files", out var given) ? given : default);
+                bool edit = Str(r, "op") == "edit";
+                int at = r.TryGetProperty("at", out var n) && n.TryGetInt32(out int number) ? number : -1;
                 if (text.Length > ChatCore.MaxMessage)
                     ChatFailed(id, "message");
-                else if (text.Length > 0)
-                    ChatStart(id, r, store => (store.Ask(id, text, ChatNow, out string problem), problem));
+                else if (files == null)
+                    ChatFailed(id, "files");
+                else if (edit && text.Length > 0)
+                    ChatStart(id, r, (store, own) => (store.Edit(id, at, text, own, ChatNow, out string problem), problem));
+                else if (!edit && (text.Length > 0 || files.Count > 0))
+                {
+                    var question = new ChatMessage
+                    {
+                        Role = "user",
+                        Text = text,
+                        Files = files.Count > 0 ? files : null,
+                    };
+                    ChatStart(id, r, (store, own) => (store.Ask(id, question, own, ChatNow, out string problem), problem));
+                }
                 break;
             case "again":
-                ChatStart(id, r, store => (ChatWithoutAnswer(store.Find(id)), "gone"));
+                ChatStart(id, r, (store, own) => (ChatWithoutAnswer(store.Find(id)), "gone"));
                 break;
             case "stop":
                 chatJob?.Stop.Cancel();
@@ -94,8 +111,29 @@ partial class MainForm
                 ChatWork(id, () => Chats.Delete(id));
                 break;
             case "settings":
-                if (r.TryGetProperty("settings", out var s))
-                    ChatSettingsSave(ChatCore.Settings(s));
+                if (!r.TryGetProperty("settings", out var s))
+                    return;
+                var settings = ChatCore.Settings(s);
+                if (id.Length == 0)
+                    ChatSettingsSave(settings);
+                else
+                    ChatWork(id, () => Chats.Change(id, c => c.Settings = ChatCore.WithoutContext(settings)));
+                break;
+            case "presets":
+                var presets = ChatCore.Presets(r.TryGetProperty("presets", out var p) ? p : default);
+                ChatWork("", () => Chats.SavePresets(presets));
+                break;
+            case "search":
+                ChatSearch(text);
+                break;
+            case "attach":
+                ChatAttach();
+                break;
+            case "export":
+                ChatExport(id, IsTrue(r, "markdown"));
+                break;
+            case "import":
+                ChatImport();
                 break;
         }
     }
@@ -179,11 +217,13 @@ partial class MainForm
         {
             var list = new List<ChatStore.ChatRow>();
             var settings = new ChatSettings();
+            var presets = new List<ChatPreset>();
             string problem = null;
             try
             {
                 list = store.List();
                 settings = store.Settings();
+                presets = store.Presets();
             }
             catch (Exception e) when (IsFileTrouble(e))
             {
@@ -224,6 +264,7 @@ partial class MainForm
                                 }),
                             },
                         settings = JsonSerializer.SerializeToElement(settings, ChatCore.Json),
+                        presets = JsonSerializer.SerializeToElement(presets, ChatCore.Json),
                     }
                 )
             );
@@ -274,7 +315,7 @@ partial class MainForm
     }
 
     // ---------------- one answer ----------------
-    void ChatStart(string id, JsonElement r, Func<ChatStore, (Chat chat, string problem)> prepare)
+    void ChatStart(string id, JsonElement r, Func<ChatStore, ChatSettings, (Chat chat, string problem)> prepare)
     {
         if (chatJob != null)
         {
@@ -295,6 +336,7 @@ partial class MainForm
         }
         // sent along: a change made just before Enter counts for this answer
         var settings = ChatCore.Settings(r.TryGetProperty("settings", out var s) ? s : default);
+        var own = ChatCore.WithoutContext(ChatCore.Settings(r.TryGetProperty("settings", out s) ? s : default));
         var job = chatJob = new ChatJob { Id = id };
         var store = Chats;
         var library = Library;
@@ -305,7 +347,7 @@ partial class MainForm
             string problem;
             try
             {
-                (chat, problem) = prepare(store);
+                (chat, problem) = prepare(store, own);
                 if (chat != null)
                 {
                     LocalOnWindow(() =>
@@ -510,6 +552,191 @@ partial class MainForm
             }
         }
         return problem;
+    }
+
+    // ---------------- search, files, export and import ----------------
+    int chatSearch; // the newest search; an older one stops
+
+    void ChatSearch(string words)
+    {
+        words = ChatCore.Cut(words.Trim(), ChatCore.MaxTitle);
+        int turn = ++chatSearch;
+        if (words.Length == 0)
+            return;
+        var store = Chats;
+        Task.Run(() =>
+        {
+            var ids = new List<string>();
+            try
+            {
+                ids = store.Search(words, () => turn == Volatile.Read(ref chatSearch));
+            }
+            catch (Exception e) when (IsFileTrouble(e))
+            {
+                // the list of titles is still there
+            }
+            LocalOnWindow(() =>
+            {
+                if (turn == chatSearch)
+                    LocalPost(new { t = "chatFound", ids });
+            });
+        });
+    }
+
+    // The user picks the files in the system's dialog. The page gets their names and texts, not where they lie
+    void ChatAttach()
+    {
+        string[] paths;
+        using (
+            var dialog = new OpenFileDialog
+            {
+                Title = "Attach text files to your message",
+                CheckFileExists = true,
+                Multiselect = true,
+            }
+        )
+        {
+            if (AskDialog(dialog) != DialogResult.OK)
+                return;
+            paths = dialog.FileNames;
+        }
+        Task.Run(() =>
+        {
+            var files = new List<ChatFile>();
+            string problem = paths.Length > ChatCore.MaxFiles ? "files" : null;
+            try
+            {
+                foreach (string path in paths.Take(ChatCore.MaxFiles))
+                {
+                    var info = new FileInfo(path);
+                    // a character of the text takes up to four bytes
+                    if (info.Length > ChatCore.MaxFileText * 4L)
+                    {
+                        problem = "files";
+                        continue;
+                    }
+                    string text = ChatCore.FileText(File.ReadAllBytes(path));
+                    if (text == null)
+                        problem = "nottext";
+                    else
+                        files.Add(new ChatFile { Name = ChatCore.FileName(path), Text = text });
+                }
+            }
+            catch (Exception e) when (IsFileTrouble(e))
+            {
+                problem = "unread";
+            }
+            LocalOnWindow(() =>
+                LocalPost(
+                    new
+                    {
+                        t = "chatFiles",
+                        files = JsonSerializer.SerializeToElement(files, ChatCore.Json),
+                        problem,
+                    }
+                )
+            );
+        });
+    }
+
+    void ChatExport(string id, bool markdown)
+    {
+        var store = Chats;
+        Task.Run(() =>
+        {
+            Chat chat = null;
+            try
+            {
+                chat = store.Find(id);
+            }
+            catch (Exception e) when (IsFileTrouble(e))
+            {
+                // the same as a chat that is gone
+            }
+            LocalOnWindow(() =>
+            {
+                if (chat == null)
+                {
+                    ChatFailed(id, "gone");
+                    return;
+                }
+                string path;
+                using (
+                    var dialog = new SaveFileDialog
+                    {
+                        Title = "Save this chat",
+                        FileName = ChatCore.ExportName(chat.Title, markdown),
+                        OverwritePrompt = true,
+                        AddExtension = false,
+                        Filter = markdown ? "Markdown|*.md|All files|*.*" : "Chilli chat|*.chilli-chat.json|All files|*.*",
+                    }
+                )
+                {
+                    if (AskDialog(dialog) != DialogResult.OK)
+                        return;
+                    path = dialog.FileName;
+                }
+                Task.Run(() =>
+                {
+                    try
+                    {
+                        File.WriteAllText(path, markdown ? ChatCore.Markdown(chat) : JsonSerializer.Serialize(chat, ChatCore.Json));
+                        PostToastLater("Saved " + Path.GetFileName(path));
+                    }
+                    catch (Exception e) when (IsFileTrouble(e))
+                    {
+                        PostToastLater("Could not save the chat. Save it in another folder.");
+                    }
+                });
+            });
+        });
+    }
+
+    void PostToastLater(string text)
+    {
+        LocalOnWindow(() => PostToast(text));
+    }
+
+    void ChatImport()
+    {
+        string path;
+        using (
+            var dialog = new OpenFileDialog
+            {
+                Title = "Choose a chat that was saved with Chilli",
+                Filter = "Chilli chat|*.json|All files|*.*",
+                CheckFileExists = true,
+            }
+        )
+        {
+            if (AskDialog(dialog) != DialogResult.OK)
+                return;
+            path = dialog.FileName;
+        }
+        var store = Chats;
+        Task.Run(() =>
+        {
+            Chat chat = null;
+            string problem = "import";
+            try
+            {
+                chat = ChatCore.Import(SafeFile.ReadCapped(path), ChatNow);
+                if (chat != null && store.Add(chat) == null)
+                    (chat, problem) = (null, "chats");
+            }
+            catch (Exception e) when (IsFileTrouble(e))
+            {
+                (chat, problem) = (null, "unread");
+            }
+            LocalOnWindow(() =>
+            {
+                if (chat == null)
+                    ChatFailed("", problem);
+                else
+                    LocalPost(new { t = "chatAdded", id = chat.Id });
+                ChatState();
+            });
+        });
     }
 
     // ---------------- settings ----------------

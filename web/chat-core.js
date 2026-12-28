@@ -6,7 +6,10 @@
   "use strict";
   const GB = 2 ** 30,
     DAY_MS = 86400000,
-    MAX_MESSAGE = 64000; // as in app/ChatCore.cs
+    MAX_MESSAGE = 64000, // these four as in app/ChatCore.cs
+    MAX_FILES = 8,
+    MAX_FILE_TEXT = 200000,
+    MAX_PRESETS = 30;
 
   // codes of this page; the other ones are in models-core.js
   const PROBLEMS = {
@@ -18,6 +21,10 @@
     chats: "You have 500 chats. Delete some you do not need, then try again.",
     long: "Your message is longer than the model can hold. Shorten it, or choose a larger context size in the settings.",
     message: "This message is too long. Send it in smaller parts.",
+    files: "Too much text in the files. Attach up to 8 files with 200,000 characters together.",
+    nottext: "Only text files can be attached, such as code, notes or tables saved as CSV.",
+    unread: "A file could not be read. Check that it is still there and that you may open it.",
+    import: "This file is not a chat saved with Chilli.",
     disk: "The chat could not be saved. Check that your disk has free space.",
   };
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -69,7 +76,45 @@
       tip: "Leaves out words far less likely than the best one.",
     },
     { key: "repeat", name: "Repeat penalty", least: 0.5, most: 2, step: 0.05, tip: "Above 1 it repeats itself less." },
+    {
+      key: "presence",
+      name: "Presence penalty",
+      least: -2,
+      most: 2,
+      step: 0.1,
+      tip: "Above 0 it brings in new topics more often.",
+    },
+    {
+      key: "frequency",
+      name: "Frequency penalty",
+      least: -2,
+      most: 2,
+      step: 0.1,
+      tip: "Above 0 it uses the same words less often.",
+    },
+    {
+      key: "seed",
+      name: "Seed",
+      least: 0,
+      most: 2147483647,
+      step: 1,
+      tip: "The same number gives the same answer to the same question.",
+    },
   ];
+  // one on each line, as app/ChatCore.cs takes them
+  const stops = text => [...new Set(text.split("\n").filter(l => l && l.length <= 100))].slice(0, 8);
+  // two settings that ask for the same, whatever the order; the context size belongs to the engine
+  function sameSettings(a, b) {
+    const key = s =>
+      JSON.stringify(
+        Object.keys(s || {})
+          .filter(k => k !== "context" && s[k] != null && s[k] !== "" && s[k] !== false && (k !== "longest" || s[k]))
+          .filter(k => !(k === "thinking" && s[k] === "auto"))
+          .sort()
+          .map(k => [k, s[k]]),
+      );
+    return key(a) === key(b);
+  }
   // null = empty, undefined = not usable
   function number(text, field) {
     const t = String(text).trim().replace(",", ".");
@@ -104,6 +149,11 @@
 
   return {
     MAX_MESSAGE,
+    MAX_FILES,
+    MAX_FILE_TEXT,
+    MAX_PRESETS,
+    stops,
+    sameSettings,
     PROBLEMS,
     THINKING,
     LONGEST,

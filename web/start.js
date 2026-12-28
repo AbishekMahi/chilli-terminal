@@ -312,7 +312,7 @@
       nav.append(b);
     };
     if (window.localModels && localModels.models) {
-      add("chat", "Chat with a local model", () => localModels.chat());
+      add("chat", "Chat with a local model", () => localModels.chat({ fresh: true }));
       add("models", "Local models", () => localModels.models());
     }
     if (window.settingsSections && settingsSections.some(s => s[0] === "remote"))

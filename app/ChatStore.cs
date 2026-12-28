@@ -41,6 +41,11 @@ sealed class ChatStore
         get { return Path.Combine(dir, "settings.json"); }
     }
 
+    string PresetsFile
+    {
+        get { return Path.Combine(dir, "presets.json"); }
+    }
+
     static ChatRow RowOf(Chat c)
     {
         return new ChatRow
@@ -86,7 +91,7 @@ sealed class ChatStore
     }
 
     // Adds a question. id empty = a new chat. problem: "gone", "full" (this chat), "chats" (too many)
-    public Chat Ask(string id, string text, long now, out string problem)
+    public Chat Ask(string id, ChatMessage question, ChatSettings settings, long now, out string problem)
     {
         lock (gate)
         {
@@ -102,7 +107,7 @@ sealed class ChatStore
                 chat = new Chat
                 {
                     Id = Guid.NewGuid().ToString("D"),
-                    Title = ChatCore.TitleOf(text),
+                    Title = ChatCore.TitleOf(question.Text.Length > 0 ? question.Text : question.Files?.FirstOrDefault()?.Name),
                     Created = now,
                 };
             }
@@ -120,13 +125,75 @@ sealed class ChatStore
                     return null;
                 }
             }
-            chat.Messages.Add(new ChatMessage { Role = "user", Text = text });
+            chat.Messages.Add(question);
+            chat.Settings = settings;
             chat.Changed = now;
             if (Room(chat) >= AnswerBytes && Save(chat))
                 return chat;
             problem = "full";
             return null;
         }
+    }
+
+    // Asks a question again in other words. The last one is replaced. An earlier one goes on in a copy, so nothing that was
+    // answered after it is lost
+    public Chat Edit(string id, int at, string text, ChatSettings settings, long now, out string problem)
+    {
+        lock (gate)
+        {
+            var chat = Find(id);
+            if (chat == null || at < 0 || at >= chat.Messages.Count || chat.Messages[at].Role != "user")
+            {
+                problem = "gone";
+                return null;
+            }
+            var question = new ChatMessage
+            {
+                Role = "user",
+                Text = text,
+                Files = chat.Messages[at].Files,
+            };
+            bool copy = chat.Messages.Skip(at + 1).Any(m => m.Role == "user");
+            if (copy && Rows().Count >= MaxChats)
+            {
+                problem = "chats";
+                return null;
+            }
+            if (copy)
+            {
+                chat.Id = Guid.NewGuid().ToString("D");
+                chat.Created = now;
+            }
+            chat.Messages.RemoveRange(at, chat.Messages.Count - at);
+            chat.Messages.Add(question);
+            chat.From = Math.Min(chat.From, at);
+            chat.Settings = settings;
+            chat.Changed = now;
+            problem = Room(chat) >= AnswerBytes && Save(chat) ? null : "full";
+            return problem == null ? chat : null;
+        }
+    }
+
+    // null = there are too many already, or it is too large
+    public Chat Add(Chat chat)
+    {
+        lock (gate)
+            return Rows().Count < MaxChats && Save(chat) ? chat : null;
+    }
+
+    // The ids of the chats with these words, newest first. Reads one file at a time, so an answer can be saved in between
+    public List<string> Search(string words, Func<bool> goOn)
+    {
+        var found = new List<string>();
+        foreach (var row in List())
+        {
+            if (!goOn())
+                break;
+            var chat = Find(row.Id);
+            if (chat != null && ChatCore.Has(chat, words))
+                found.Add(row.Id);
+        }
+        return found;
     }
 
     // null = the chat is gone or would become too large to read back; the file is as before then
@@ -185,10 +252,32 @@ sealed class ChatStore
 
     public void SaveSettings(ChatSettings settings)
     {
+        WriteOwn(SettingsFile, settings);
+    }
+
+    public List<ChatPreset> Presets()
+    {
+        lock (gate)
+        {
+            string text = SafeFile.ReadValid(PresetsFile, SafeFile.IsJsonArray);
+            if (text == null)
+                return new List<ChatPreset>();
+            using var d = JsonDocument.Parse(text);
+            return ChatCore.Presets(d.RootElement);
+        }
+    }
+
+    public void SavePresets(List<ChatPreset> presets)
+    {
+        WriteOwn(PresetsFile, presets);
+    }
+
+    void WriteOwn(string file, object value)
+    {
         lock (gate)
         {
             Os.PrivateDir(dir);
-            SafeFile.WriteAtomic(SettingsFile, JsonSerializer.Serialize(settings, ChatCore.Json));
+            SafeFile.WriteAtomic(file, JsonSerializer.Serialize(value, ChatCore.Json));
         }
     }
 }

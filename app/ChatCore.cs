@@ -9,10 +9,18 @@ using System.Text.Json.Serialization;
 // The chat with the built-in model: what is saved, what the engine is asked, and what its answers mean. Rules only, no file, no
 // network and no window code. The model gets text and gives text: no tools, no files, no commands.
 
+// A text file the user gave with a question. Only its name and text are kept, never where it lies
+sealed class ChatFile
+{
+    public string Name { get; set; }
+    public string Text { get; set; } = "";
+}
+
 sealed class ChatMessage
 {
     public string Role { get; set; } // "user" or "assistant"
     public string Text { get; set; } = "";
+    public List<ChatFile> Files { get; set; } // of a question, null = none
     public string Thought { get; set; }
     public string Model { get; set; }
     public string End { get; set; } // of an answer: "stop", "length" (longest answer reached), "full" (no room left), "limit" (the file is full), "cut" (not finished)
@@ -27,7 +35,14 @@ sealed class Chat
     public long Created { get; set; }
     public long Changed { get; set; }
     public int From { get; set; } // the first message the model still sees: older ones did not fit any more
+    public ChatSettings Settings { get; set; } // null = the ones for new chats. The context size is never in here: the engine has one
     public List<ChatMessage> Messages { get; set; } = new List<ChatMessage>();
+}
+
+sealed class ChatPreset
+{
+    public string Name { get; set; }
+    public ChatSettings Settings { get; set; }
 }
 
 // Null numbers mean: what the model file or the engine suggests
@@ -42,6 +57,11 @@ sealed class ChatSettings
     public int? TopK { get; set; }
     public double? MinP { get; set; }
     public double? Repeat { get; set; }
+    public double? Presence { get; set; }
+    public double? Frequency { get; set; }
+    public int? Seed { get; set; }
+    public string[] Stops { get; set; } // the answer ends before one of these
+    public bool Json { get; set; } // answers are JSON
 }
 
 // One line of the answer while it is written
@@ -62,7 +82,13 @@ static class ChatCore
         MaxTitle = 80,
         MaxInstructions = 8000,
         MaxMessages = 2000,
-        ShortThought = 1024; // tokens
+        ShortThought = 1024, // tokens
+        MaxFiles = 8, // of one question
+        MaxFileText = 200000, // characters, all files of one question
+        MaxStops = 8,
+        MaxStop = 100,
+        MaxPresets = 30,
+        MaxPresetName = 40;
 
     // above this share of the context the start of the conversation is left out before the model has no room to answer
     const double Crowded = 0.85,
@@ -108,7 +134,108 @@ static class ChatCore
         s.TopK = (int?)Number(o, "topK", 0, 1000);
         s.MinP = Number(o, "minP", 0, 1);
         s.Repeat = Number(o, "repeat", 0.5, 2);
+        s.Presence = Number(o, "presence", -2, 2);
+        s.Frequency = Number(o, "frequency", -2, 2);
+        s.Seed = (int?)Number(o, "seed", 0, int.MaxValue);
+        s.Json = o.TryGetProperty("json", out var json) && json.ValueKind == JsonValueKind.True;
+        if (o.TryGetProperty("stops", out var stops) && stops.ValueKind == JsonValueKind.Array)
+        {
+            var list = stops
+                .EnumerateArray()
+                .Where(x => x.ValueKind == JsonValueKind.String)
+                .Select(x => x.GetString())
+                .Where(x => x.Length > 0 && x.Length <= MaxStop && !x.Contains('\0'))
+                .Distinct()
+                .Take(MaxStops)
+                .ToArray();
+            s.Stops = list.Length > 0 ? list : null;
+        }
         return s;
+    }
+
+    // As a chat or a preset keeps them
+    public static ChatSettings WithoutContext(ChatSettings s)
+    {
+        s.Context = 0;
+        return s;
+    }
+
+    public static List<ChatPreset> Presets(JsonElement o)
+    {
+        var list = new List<ChatPreset>();
+        if (o.ValueKind != JsonValueKind.Array)
+            return list;
+        foreach (var p in o.EnumerateArray().Where(p => p.ValueKind == JsonValueKind.Object))
+        {
+            string name = TextClean.Clean(Text(p, "name"), MaxPresetName).Trim();
+            if (name.Length == 0 || list.Count >= MaxPresets || list.Any(x => x.Name == name))
+                continue;
+            list.Add(
+                new ChatPreset { Name = name, Settings = WithoutContext(Settings(p.TryGetProperty("settings", out var s) ? s : default)) }
+            );
+        }
+        return list;
+    }
+
+    // ---------------- files of a question ----------------
+    // null = too many or too large
+    public static List<ChatFile> Files(JsonElement o)
+    {
+        var list = new List<ChatFile>();
+        if (o.ValueKind != JsonValueKind.Array)
+            return list;
+        foreach (var f in o.EnumerateArray().Where(f => f.ValueKind == JsonValueKind.Object))
+            list.Add(new ChatFile { Name = FileName(Text(f, "name")), Text = Text(f, "text").Replace("\r\n", "\n").Replace("\0", "") });
+        return list.Count > MaxFiles || list.Sum(f => (long)f.Text.Length) > MaxFileText ? null : list;
+    }
+
+    // one line for the model: no path, nothing that looks like another line
+    public static string FileName(string name)
+    {
+        string last = (name ?? "").Split('/', '\\').Last();
+        string clean = TextClean.Clean(last, MaxTitle).Trim();
+        return clean.Length > 0 ? clean : "file";
+    }
+
+    // null = not a text file
+    public static string FileText(byte[] bytes)
+    {
+        if (Array.IndexOf(bytes, (byte)0) >= 0)
+            return null;
+        try
+        {
+            return new System.Text.UTF8Encoding(false, true).GetString(bytes).TrimStart('\uFEFF');
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    // What the model reads: the files first, then the question. The fence is longer than any inside the file
+    public static string Content(ChatMessage m)
+    {
+        if (m.Files == null || m.Files.Count == 0)
+            return m.Text;
+        var b = new System.Text.StringBuilder();
+        foreach (var f in m.Files)
+        {
+            int most = 2,
+                run = 0;
+            foreach (char c in f.Text)
+            {
+                run = c == '`' ? run + 1 : 0;
+                most = Math.Max(most, run);
+            }
+            string fence = new string('`', most + 1);
+            b.Append("File: ").Append(f.Name).Append('\n').Append(fence).Append('\n').Append(f.Text).Append('\n').Append(fence).Append("\n\n");
+        }
+        return b.Append(m.Text).ToString().TrimEnd();
+    }
+
+    static long Length(ChatMessage m)
+    {
+        return m.Text.Length + (m.Files?.Sum(f => (long)f.Text.Length) ?? 0);
     }
 
     public static ChatSettings ReadSettings(string text)
@@ -161,13 +288,57 @@ static class ChatCore
             if (c.Messages.Any(m => m == null || m.Text == null || m.Role != "user" && m.Role != "assistant"))
                 return null;
             c.Title = TitleOf(c.Title);
+            if (c.Messages.Any(m => m.Files != null && m.Files.Any(f => f?.Name == null || f.Text == null)))
+                return null;
             c.From = Math.Clamp(c.From, 0, c.Messages.Count);
+            // written by hand or by another version: the same limits as from the page
+            c.Settings = c.Settings == null ? null : Settings(JsonSerializer.SerializeToElement(c.Settings, Json));
             return c;
         }
         catch (JsonException)
         {
             return null;
         }
+    }
+
+    // A chat somebody saved to a file. It gets a new id, so it never replaces one that is there. null = not a chat
+    public static Chat Import(string text, long now)
+    {
+        try
+        {
+            using var d = JsonDocument.Parse(text ?? "");
+            var c = d.RootElement.ValueKind == JsonValueKind.Object ? Read(text, Text(d.RootElement, "id")) : null;
+            if (c == null || c.Messages.Count == 0)
+                return null;
+            c.Id = Guid.NewGuid().ToString("D");
+            c.Changed = now;
+            return c;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    // For reading and printing; the thoughts are left out
+    public static string Markdown(Chat chat)
+    {
+        var b = new System.Text.StringBuilder("# " + chat.Title + "\n");
+        foreach (var m in chat.Messages)
+            b.Append("\n## ").Append(m.Role == "user" ? "You" : TextClean.Clean(m.Model ?? "Model", MaxTitle)).Append("\n\n").Append(Content(m)).Append('\n');
+        return b.ToString();
+    }
+
+    public static string ExportName(string title, bool markdown)
+    {
+        var safe = new string((title ?? "").Where(c => char.IsLetterOrDigit(c) || c == ' ' || c == '-' || c == '_').Take(60).ToArray()).Trim();
+        return (safe.Length > 0 ? safe : "Chat") + (markdown ? ".md" : ".chilli-chat.json");
+    }
+
+    public static bool Has(Chat chat, string words)
+    {
+        return chat.Title.Contains(words, StringComparison.OrdinalIgnoreCase)
+            || chat.Messages.Any(m => m.Text.Contains(words, StringComparison.OrdinalIgnoreCase));
     }
 
     // ---------------- the question ----------------
@@ -177,8 +348,8 @@ static class ChatCore
         if (!string.IsNullOrWhiteSpace(s.Instructions))
             messages.Add(new { role = "system", content = s.Instructions });
         // an empty answer (stopped before its first word) would only confuse the model
-        foreach (var m in chat.Messages.Skip(chat.From).Where(m => m.Text.Length > 0))
-            messages.Add(new { role = m.Role, content = m.Text });
+        foreach (var m in chat.Messages.Skip(chat.From).Where(m => Length(m) > 0))
+            messages.Add(new { role = m.Role, content = Content(m) });
         var o = new Dictionary<string, object>
         {
             ["model"] = EngineCore.ModelName,
@@ -206,6 +377,16 @@ static class ChatCore
             o["min_p"] = s.MinP;
         if (s.Repeat != null)
             o["repeat_penalty"] = s.Repeat;
+        if (s.Presence != null)
+            o["presence_penalty"] = s.Presence;
+        if (s.Frequency != null)
+            o["frequency_penalty"] = s.Frequency;
+        if (s.Seed != null)
+            o["seed"] = s.Seed;
+        if (s.Stops != null)
+            o["stop"] = s.Stops;
+        if (s.Json)
+            o["response_format"] = new { type = "json_object" };
         return JsonSerializer.Serialize(o);
     }
 
@@ -299,12 +480,12 @@ static class ChatCore
         int last = m.FindLastIndex(x => x.Role == "user");
         if (last <= chat.From || tokens <= 0 || context <= 0)
             return chat.From;
-        double left = m.Skip(chat.From).Sum(x => (double)x.Text.Length),
+        double left = m.Skip(chat.From).Sum(x => (double)Length(x)),
             keep = left * Math.Min(1, context * Keep / tokens);
         int from = chat.From;
         do
         {
-            left -= m[from].Text.Length;
+            left -= Length(m[from]);
             from++;
         } while (from < last && (left > keep || m[from].Role != "user"));
         return from;

@@ -228,7 +228,7 @@
       el("span", "lmnote", "Only want to ask something?"),
       button("Chat without an agent", () => {
         close();
-        window.localModels.chat();
+        window.localModels.chat({ fresh: true });
       }),
     );
     return line;

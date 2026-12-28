@@ -71,7 +71,13 @@ body.light #chat {
   padding: 8px;
   border-right: 1px solid var(--line);
 }
-.chside .chnew {
+.chfirst {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.chfirst .chnew {
+  flex: 1;
   min-height: 32px;
 }
 .chchats {
@@ -198,6 +204,46 @@ body.light #chat {
   align-self: flex-end;
   max-width: 85%;
 }
+.chuser .chacts {
+  justify-content: flex-end;
+  margin: 2px -4px 0 0;
+}
+.chedit {
+  box-sizing: border-box;
+  width: min(560px, 70cqw);
+  max-width: 100%;
+  min-height: 64px;
+  padding: 8px 10px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--fg);
+  font: inherit;
+  resize: vertical;
+}
+.chuser .chacts .pill {
+  min-height: 28px;
+}
+.chfile {
+  margin-bottom: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  font-size: 12px;
+}
+.chfile summary {
+  min-height: 24px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.chfile div {
+  max-height: 240px;
+  overflow: auto;
+  font:
+    11.5px/1.5 "JetBrains Mono",
+    monospace;
+  white-space: pre;
+}
 .chsaid {
   padding: 8px 12px;
   border-radius: 10px;
@@ -313,6 +359,27 @@ body.light #chat {
   padding: 0 0 8px;
   color: var(--bad);
 }
+.chfiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 6px;
+}
+.chchip {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding-left: 10px;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  font-size: 12px;
+}
+.chchip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .chline {
   display: flex;
   align-items: flex-end;
@@ -343,6 +410,9 @@ body.light #chat {
   width: 32px;
   height: 32px;
   border: 1px solid var(--line2);
+}
+#chat .chline .chattach {
+  border-color: transparent;
 }
 #chat .chline .chgo {
   color: var(--accent);
@@ -379,6 +449,7 @@ body.light #chat {
 .chfield select,
 .chfield input,
 .chfield textarea,
+.chsearch,
 .chname {
   box-sizing: border-box;
   width: 100%;
@@ -394,6 +465,18 @@ body.light #chat {
 }
 .chfield textarea {
   resize: vertical;
+}
+.chfield input[type="checkbox"] {
+  width: 18px;
+  min-height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.chbuttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
 }
 .chfield [aria-invalid="true"] {
   border-color: var(--bad);

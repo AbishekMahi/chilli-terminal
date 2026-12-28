@@ -42,7 +42,8 @@
     lab.textContent = s.held ? osT("PC stays awake") : osT("PC may sleep");
     const who = s.n === 1 ? "1 session is working" : s.n + " sessions are working";
     chip.title = s.held
-      ? who + osT(", so Windows will not go to sleep. The screen can still turn off. Click to change.")
+      ? who +
+        osT(", so Windows will not go to sleep by itself. Closing the lid still puts it to sleep. Click to change.")
       : batt
         ? who + osT(", but the PC runs on battery, so it may go to sleep. Click to change.")
         : who + osT(", but Windows refused to stay awake.");
@@ -109,7 +110,7 @@
       note = el(
         "p",
         osT(
-          "Your Windows power settings are not changed. Closing the laptop lid can still put the PC to sleep, and so can closing the Chilli window.",
+          "Your Windows power settings are not changed. Keep the laptop open: closing the lid still puts the PC to sleep, and so can closing the Chilli window.",
         ),
       );
     note.className = "note";

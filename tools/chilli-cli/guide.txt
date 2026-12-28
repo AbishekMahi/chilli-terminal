@@ -66,10 +66,15 @@ In the command palette: New session with a local model, Models: download, add or
 Ask a built-in model something without an agent. It is quicker than an agent, and nothing leaves this computer.
 - + > Chat with a local model. Enter sends, Shift+Enter makes a new line, and the stop button ends an answer.
 - Click the model's name at the top to switch it. The chat stays. One built-in model is loaded at a time, so sessions with a local model change too.
-- The gear has the settings: thinking on, short or off, context size, longest answer, creativity and your own instructions. More has Top P, Top K, Min P and the repeat penalty.
+- Open chats have their own cards below your sessions, also after a restart. The x or Ctrl+W closes a card; the chat stays in your chats.
+- The gear has the settings of this chat: thinking on, short or off, longest answer, creativity and your own instructions. More has Top P, Top K, Min P, the penalties, seed, stop words and answers in JSON. The context size is the same for all chats.
+- Save settings as a preset to use them again, or click Use for new chats.
+- The pencil below a question changes it and asks again. An earlier question goes on in a copy of the chat.
+- The paper clip attaches text files, or drop them on the page. Up to 8 files with 200,000 characters together.
+- Search looks in titles and messages. At the end of the settings you can save a chat as text or as a file; the folder beside New chat imports such a file.
 - A smaller context size needs less memory. While sessions use the model, a change waits until they are closed.
-- The chat cannot read your files and runs no commands. For that, start a session with an agent.
-- Chats are saved on this computer, up to 500. Point at one in the list to rename or delete it. Its id is at the end of the settings.
+- The model sees only what you write or attach, and runs no commands. For work in a folder, start a session with an agent.
+- Chats are saved on this computer, up to 500. Point at one in the list to rename or delete it.
 - When a chat gets longer than the model can hold, the oldest messages are left out. A line shows from where on the model still reads.
 - It works with built-in models, not with Ollama or LM Studio, and not from the phone yet.
 Where: + > Chat with a local model; Home; palette "Chat with a local model"
@@ -1372,8 +1377,10 @@ All take --json and --out FILE. Exit codes: 0 ok, 1 error, 2 timeout, 3 refused.
 === whats-new | What is new (this is version 1.8.0) | Start
 Version Unreleased
 
-- Chat with a local model: ask a built-in model something without an agent, quicker and private. Switch the model at the top, stop an answer or ask for another one. Your chats are saved on this computer. The chat cannot read files or run commands. Open it from the + menu or Home.
-- Settings for the chat: thinking on, short or off, context size with the memory it needs, longest answer, creativity, your own instructions, and more.
+- Chat with a local model: ask a built-in model something without an agent, quicker and private. Switch the model at the top, stop an answer or ask for another one. Your chats are saved on this computer. The model sees only what you write or attach, and runs no commands. Open it from the + menu or Home.
+- Settings for each chat: thinking on, short or off, longest answer, creativity, your own instructions, seed, stop words, answers in JSON and more. Save them as presets. The context size shows the memory it needs.
+- Chats beside your sessions: open chats have their own cards and come back after a restart.
+- More for the chat: attach text files, change a question and ask again, search in all chats, save a chat to a file and import it.
 Version 1.8.0 - 2026-12-28
 
 - Built-in local models: download a model from Hugging Face or add a .gguf file, and start Claude Code or OpenCode with it. The search shows the size of each model and if it runs well on your computer. Models you already have from LM Studio, Hugging Face, llama.cpp, Jan or GPT4All are found by themselves. No other program to install. Chilli says before the download whether it fits your computer.

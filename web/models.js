@@ -205,7 +205,7 @@
   function chatWith(e, id) {
     if (!trusted(e)) return;
     close(true);
-    window.localModels.chat({ model: id });
+    window.localModels.chat({ model: id, fresh: true });
   }
   function askRemove(e, m) {
     if (!trusted(e)) return;

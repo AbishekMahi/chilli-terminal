@@ -117,10 +117,15 @@
       how: [
         "+ > Chat with a local model. Enter sends, Shift+Enter makes a new line, and the stop button ends an answer.",
         "Click the model's name at the top to switch it. The chat stays. One built-in model is loaded at a time, so sessions with a local model change too.",
-        "The gear has the settings: thinking on, short or off, context size, longest answer, creativity and your own instructions. More has Top P, Top K, Min P and the repeat penalty.",
+        "Open chats have their own cards below your sessions, also after a restart. The x or Ctrl+W closes a card; the chat stays in your chats.",
+        "The gear has the settings of this chat: thinking on, short or off, longest answer, creativity and your own instructions. More has Top P, Top K, Min P, the penalties, seed, stop words and answers in JSON. The context size is the same for all chats.",
+        "Save settings as a preset to use them again, or click Use for new chats.",
+        "The pencil below a question changes it and asks again. An earlier question goes on in a copy of the chat.",
+        "The paper clip attaches text files, or drop them on the page. Up to 8 files with 200,000 characters together.",
+        "Search looks in titles and messages. At the end of the settings you can save a chat as text or as a file; the folder beside New chat imports such a file.",
         "A smaller context size needs less memory. While sessions use the model, a change waits until they are closed.",
-        "The chat cannot read your files and runs no commands. For that, start a session with an agent.",
-        "Chats are saved on this computer, up to 500. Point at one in the list to rename or delete it. Its id is at the end of the settings.",
+        "The model sees only what you write or attach, and runs no commands. For work in a folder, start a session with an agent.",
+        "Chats are saved on this computer, up to 500. Point at one in the list to rename or delete it.",
         "When a chat gets longer than the model can hold, the oldest messages are left out. A line shows from where on the model still reads.",
         "It works with built-in models, not with Ollama or LM Studio, and not from the phone yet.",
       ],
@@ -2188,7 +2193,8 @@
       date: "",
       items: [
         "Chat with a local model: ask a built-in model something without an agent. + menu or Home.",
-        "The chat has its own settings: thinking, context size, longest answer, creativity and your own instructions.",
+        "Every chat has its own settings, and you can save them as presets: thinking, longest answer, creativity, instructions and more.",
+        "Chats have cards below your sessions. Attach text files, change a question, search, export and import.",
       ],
     },
     {

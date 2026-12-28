@@ -85,12 +85,17 @@ How to use:
 
 1. + > Chat with a local model. Enter sends, Shift+Enter makes a new line, and the stop button ends an answer.
 2. Click the model's name at the top to switch it. The chat stays. One built-in model is loaded at a time, so sessions with a local model change too.
-3. The gear has the settings: thinking on, short or off, context size, longest answer, creativity and your own instructions. More has Top P, Top K, Min P and the repeat penalty.
-4. A smaller context size needs less memory. While sessions use the model, a change waits until they are closed.
-5. The chat cannot read your files and runs no commands. For that, start a session with an agent.
-6. Chats are saved on this computer, up to 500. Point at one in the list to rename or delete it. Its id is at the end of the settings.
-7. When a chat gets longer than the model can hold, the oldest messages are left out. A line shows from where on the model still reads.
-8. It works with built-in models, not with Ollama or LM Studio, and not from the phone yet.
+3. Open chats have their own cards below your sessions, also after a restart. The x or Ctrl+W closes a card; the chat stays in your chats.
+4. The gear has the settings of this chat: thinking on, short or off, longest answer, creativity and your own instructions. More has Top P, Top K, Min P, the penalties, seed, stop words and answers in JSON. The context size is the same for all chats.
+5. Save settings as a preset to use them again, or click Use for new chats.
+6. The pencil below a question changes it and asks again. An earlier question goes on in a copy of the chat.
+7. The paper clip attaches text files, or drop them on the page. Up to 8 files with 200,000 characters together.
+8. Search looks in titles and messages. At the end of the settings you can save a chat as text or as a file; the folder beside New chat imports such a file.
+9. A smaller context size needs less memory. While sessions use the model, a change waits until they are closed.
+10. The model sees only what you write or attach, and runs no commands. For work in a folder, start a session with an agent.
+11. Chats are saved on this computer, up to 500. Point at one in the list to rename or delete it.
+12. When a chat gets longer than the model can hold, the oldest messages are left out. A line shows from where on the model still reads.
+13. It works with built-in models, not with Ollama or LM Studio, and not from the phone yet.
 
 **Where:** + > Chat with a local model; Home; palette "Chat with a local model"  
 **Palette:** *Chat with a local model*  
@@ -2088,7 +2093,8 @@ Pane focus, resize and zoom keys only act inside a split; elsewhere they reach y
 ### Unreleased ()
 
 - Chat with a local model: ask a built-in model something without an agent. + menu or Home.
-- The chat has its own settings: thinking, context size, longest answer, creativity and your own instructions.
+- Every chat has its own settings, and you can save them as presets: thinking, longest answer, creativity, instructions and more.
+- Chats have cards below your sessions. Attach text files, change a question, search, export and import.
 
 ### 1.8.0 (2026-12-28)
 

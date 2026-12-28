@@ -322,6 +322,65 @@ async function main() {
     ok("no other session got the text", !(await t.screen(next)).includes("second"));
     await ev("(document.querySelector('.chline textarea').value='',true)");
   });
+  await step("chat: cards, files, edit, settings", async () => {
+    const cards = "[...document.querySelectorAll('.chatcard')].length";
+    ok("the chat has a card", (await ev(cards)) === 1 && (await ev("$('.chatcard').classList.contains('on')")));
+    ok("the session behind it is not marked", (await ev("document.querySelectorAll('#cards .card.on').length")) === 1);
+    // a file as the browser hands it over
+    await ev(
+      "(()=>{const d=new DataTransfer();d.items.add(new File(['alpha beta'],'notes.txt'));$('#chat').dispatchEvent(new DragEvent('drop',{dataTransfer:d,bubbles:true,cancelable:true}));return true})()",
+    );
+    ok("a dropped text file is attached", await until("$('.chchip')?.innerText.trim()==='notes.txt'"), await note());
+    const before = saved()[0].messages.length;
+    await click("document.querySelector('.chline textarea')");
+    await t.type("What is in it");
+    await t.key("enter");
+    await t.waitFor(
+      () => saved()[0].messages.length === before + 2 && saved()[0].messages[before + 1].end !== "cut",
+      60000,
+    );
+    await until(rested);
+    ok("the file is saved with the question", saved()[0].messages[before].files?.[0].text === "alpha beta", saved()[0]);
+    await click("[...document.querySelectorAll('.chuser [title^=\"Change the question\"]')].pop()");
+    await until("!!$('.chedit')");
+    await ev("$('.chedit').select(),true");
+    await t.type("Changed words");
+    await t.key("enter");
+    ok(
+      "the last question is replaced",
+      await t.waitFor(
+        () => saved()[0].messages.length === before + 2 && saved()[0].messages[before].text === "Changed words",
+        60000,
+      ),
+      saved()[0],
+    );
+    await until(rested);
+    await click("$('.chuser [title^=\"Change the question\"]')");
+    await until("!!$('.chedit')");
+    await t.type(" again");
+    await t.key("enter");
+    ok("an earlier one goes on in a copy", await t.waitFor(() => saved().length === 2, 60000), saved().length);
+    await until(rested);
+    ok("with its own card", await until(cards + "===2"));
+    await click("$('#chat [title=\"Chat settings\"]')");
+    await until("!!$('#ch-instructions')");
+    await click("$('#ch-instructions')");
+    await t.type("Be brief");
+    ok(
+      "settings belong to this chat only",
+      await t.waitFor(() => saved().filter(c => c.settings?.instructions === "Be brief").length === 1, 10000),
+      saved().map(c => c.settings),
+    );
+    await click("$('#chat [title=\"Close settings\"]')");
+    await click("$('.chatcard.on .cx')");
+    ok("a closed card keeps the chat", (await until(cards + "===1")) && saved().length === 2);
+    ok("and shows the other one", await until("$('.chatcard').classList.contains('on')"));
+    await click("[...document.querySelectorAll('.chrow button')].find(b=>/^Delete/.test(b.title))");
+    await click(t.button("#cfm", "Delete chat"));
+    ok("one chat is left", await t.waitFor(() => saved().length === 1), saved().length);
+    await click("document.querySelector('.chopen')");
+    await until("$('.chatcard.on')&&document.querySelectorAll('.chuser').length>0");
+  });
   await step("chat: delete", async () => {
     await ev("document.querySelector('.chrow .chopen').focus(),true");
     await click("[...document.querySelectorAll('.chrow button')].find(b=>/^Delete/.test(b.title))");

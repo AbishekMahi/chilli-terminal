@@ -25,6 +25,10 @@ static class ChatTests
         return c;
     }
 
+    static ChatMessage Q(string text) => new ChatMessage { Role = "user", Text = text };
+
+    static JsonElement Json(string text) => JsonDocument.Parse(text).RootElement;
+
     // 20 layers take 2.5 GiB at 65536 tokens
     static GgufInfo Model(int context) =>
         new GgufInfo
@@ -46,6 +50,64 @@ static class ChatTests
         T("chat: no direction characters in a title", () => !ChatCore.TitleOf("a\u202Eb").Contains('\u202E'));
         T("chat: a title without text", () => ChatCore.TitleOf(" \n") == "New chat" && ChatCore.TitleOf(null) == "New chat");
         T("chat: a cut never leaves half a character", () => ChatCore.Cut("ab\uD83D\uDE00", 3) == "ab" && ChatCore.Cut("abc", 3) == "abc");
+
+        // files
+        T("chat: the name of a file has no path and one line", () => ChatCore.FileName("/a/b/c\nd.txt") == "c d.txt" || ChatCore.FileName("/a/b/c\nd.txt") == "cd.txt");
+        T("chat: a Windows path is no name either", () => ChatCore.FileName("a\\b\\notes.md") == "notes.md" && ChatCore.FileName("") == "file");
+        T("chat: only text is read as a file", () => ChatCore.FileText(new byte[] { 65, 0, 66 }) == null && ChatCore.FileText(new byte[] { 0xff, 0xfe, 65 }) == null);
+        T("chat: a mark at the start is left out", () => ChatCore.FileText(new byte[] { 0xEF, 0xBB, 0xBF, 65 }) == "A");
+        T("chat: too many files", () => ChatCore.Files(Json("[" + string.Join(",", Enumerable.Repeat("{\"name\":\"a\",\"text\":\"b\"}", 9)) + "]")) == null);
+        T("chat: too much text in files", () => ChatCore.Files(Json("[{\"name\":\"a\",\"text\":\"" + new string('x', ChatCore.MaxFileText + 1) + "\"}]")) == null);
+        T(
+            "chat: a file cannot end its own fence",
+            () =>
+            {
+                var m = Q("Why?");
+                m.Files = new System.Collections.Generic.List<ChatFile> { new ChatFile { Name = "a.md", Text = "```\nx\n````" } };
+                return ChatCore.Content(m) == "File: a.md\n`````\n```\nx\n````\n`````\n\nWhy?";
+            }
+        );
+
+        // more settings
+        T(
+            "chat: the new settings are sent",
+            () =>
+            {
+                var b = Body(Talk(0), Settings("{\"presence\":0.5,\"frequency\":-1,\"seed\":7,\"stops\":[\"END\",\"END\",\"\",3],\"json\":true}"));
+                return b.GetProperty("presence_penalty").GetDouble() == 0.5
+                    && b.GetProperty("frequency_penalty").GetDouble() == -1
+                    && b.GetProperty("seed").GetInt32() == 7
+                    && b.GetProperty("stop").GetArrayLength() == 1
+                    && b.GetProperty("response_format").GetProperty("type").GetString() == "json_object";
+            }
+        );
+        T(
+            "chat: and left out when they are not set",
+            () => new[] { "presence_penalty", "frequency_penalty", "seed", "stop", "response_format" }.All(n => !Body(Talk(0), Settings("{\"seed\":-1,\"presence\":3}")).TryGetProperty(n, out _))
+        );
+        T(
+            "chat: presets need a name of their own and never hold a context size",
+            () =>
+            {
+                var l = ChatCore.Presets(Json("[{\"name\":\"A\",\"settings\":{\"context\":8192,\"topK\":5}},{\"name\":\"A\"},{\"name\":\" \"},4]"));
+                return l.Count == 1 && l[0].Settings.Context == 0 && l[0].Settings.TopK == 5;
+            }
+        );
+        T("chat: presets have a limit", () => ChatCore.Presets(Json("[" + string.Join(",", Enumerable.Range(0, 40).Select(i => "{\"name\":\"" + i + "\"}")) + "]")).Count == ChatCore.MaxPresets);
+
+        // export and import
+        T(
+            "chat: an imported chat gets a new id",
+            () =>
+            {
+                var c = Talk(1);
+                var again = ChatCore.Import(JsonSerializer.Serialize(c, ChatCore.Json), 5);
+                return again.Id != Id && ChatCore.IdOk(again.Id) && again.Messages.Count == 3 && again.Changed == 5;
+            }
+        );
+        foreach (string no in new[] { null, "", "[]", "{}", "{\"id\":\"../x\",\"messages\":[]}", "x" })
+            T("chat: not a chat to import: " + no, () => ChatCore.Import(no, 1) == null);
+        T("chat: the name of an exported file is plain", () => ChatCore.ExportName("../a:b?", true) == "ab.md" && ChatCore.ExportName("..", false) == "Chat.chilli-chat.json");
 
         // settings
         T(
@@ -224,15 +286,43 @@ static class ChatTests
         {
             var store = new ChatStore(root);
             T("store: empty", () => store.List().Count == 0 && store.Find(Id) == null && !Directory.Exists(root));
-            var a = store.Ask("", "First question", 10, out _);
+            var a = store.Ask("", Q("First question"), null, 10, out _);
             T("store: a new chat has an id and a title", () => ChatCore.IdOk(a.Id) && a.Title == "First question");
             T(
                 "store: another window reads it",
                 () => new ChatStore(root).Find(a.Id)?.Messages.Single().Text == "First question" && new ChatStore(root).List().Count == 1
             );
-            var b = store.Ask("", "Second", 20, out _);
+            var b = store.Ask("", Q("Second"), null, 20, out _);
             T("store: newest first", () => store.List().Select(r => r.Id).SequenceEqual(new[] { b.Id, a.Id }));
-            T("store: a question for a chat that is gone", () => store.Ask(Id, "x", 1, out string p) == null && p == "gone");
+            T("store: words are found in titles and messages, in any case", () => store.Search("SECOND", () => true).SequenceEqual(new[] { b.Id }) && store.Search("nothing", () => true).Count == 0);
+            T("store: a search can be stopped", () => store.Search("s", () => false).Count == 0);
+            T(
+                "store: the last question is replaced, an earlier one goes on in a copy",
+                () =>
+                {
+                    var c = store.Ask("", Q("one"), null, 5, out _);
+                    store.Change(c.Id, x => x.Messages.Add(new ChatMessage { Role = "assistant", Text = "answer" }));
+                    var last = store.Edit(c.Id, 0, "uno", new ChatSettings { TopK = 3 }, 6, out _);
+                    bool replaced = last.Id == c.Id && last.Messages.Count == 1 && store.Find(c.Id).Settings.TopK == 3;
+                    store.Change(c.Id, x => x.Messages.Add(new ChatMessage { Role = "assistant", Text = "answer" }));
+                    store.Ask(c.Id, Q("two"), null, 7, out _);
+                    var copy = store.Edit(c.Id, 0, "eins", null, 8, out _);
+                    bool copied = copy.Id != c.Id && copy.Messages.Single().Text == "eins" && store.Find(c.Id).Messages.Count == 3;
+                    bool refused = store.Edit(c.Id, 1, "x", null, 9, out string p) == null && p == "gone" && store.Edit(c.Id, 99, "x", null, 9, out _) == null;
+                    store.Delete(c.Id);
+                    store.Delete(copy.Id);
+                    return replaced && copied && refused;
+                }
+            );
+            T(
+                "store: presets come back",
+                () =>
+                {
+                    store.SavePresets(ChatCore.Presets(Json("[{\"name\":\"Short\",\"settings\":{\"longest\":512}}]")));
+                    return store.Presets().Single().Settings.Longest == 512;
+                }
+            );
+            T("store: a question for a chat that is gone", () => store.Ask(Id, Q("x"), null, 1, out string p) == null && p == "gone");
             T("store: an id that is a path finds nothing", () => store.Find("../" + a.Id) == null);
             T(
                 "store: an id that is a path deletes nothing",
@@ -263,7 +353,7 @@ static class ChatTests
                 "store: an answer that fills the room can be saved and read back",
                 () =>
                 {
-                    var c = store.Ask("", "x", 5, out _);
+                    var c = store.Ask("", Q("x"), null, 5, out _);
                     int count = (int)((ChatStore.Room(c) - 2) / 3);
                     bool saved =
                         store.Change(c.Id, x => x.Messages.Add(new ChatMessage { Role = "assistant", Text = new string('漢', count) })) != null;
@@ -277,7 +367,7 @@ static class ChatTests
                 () =>
                 {
                     store.Change(b.Id, c => c.Messages.Add(new ChatMessage { Role = "assistant", Text = new string('x', 950000) }));
-                    return store.Ask(b.Id, "x", 1, out string p) == null && p == "full";
+                    return store.Ask(b.Id, Q("x"), null, 1, out string p) == null && p == "full";
                 }
             );
             T(

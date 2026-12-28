@@ -10,7 +10,8 @@
   const DRAW_MS = 80,
     NEAR_END = 60, // pixels: closer to the end the page follows the answer
     NARROW_PX = 760,
-    TALLEST = 220;
+    TALLEST = 220,
+    MOST_DRAFTS = 50;
   // these act on the session under this page
   const BELOW = new Set(["find", "copy", "paste", "richInput", "voice", "splitRight", "splitDown"]);
 
@@ -45,7 +46,13 @@
     live = null, // { id, text, thought, read, node, timer } while an answer is written
     asked = "", // a question the window has not taken yet
     settingsOpen = false,
-    settingsTimer = 0;
+    settingsTimer = 0,
+    unsaved = null, // { id, settings } of a chat, changed but not sent to the window yet
+    fresh = null, // settings of a chat that has no message yet, null = the ones for new chats
+    given = [], // text files for the next message, { name, text }
+    found = null, // ids of the chats with the words of the search, null = no search
+    searchTimer = 0;
+  const drafts = new Map(); // by the id of the chat: what was written there and not sent
 
   const isOpen = () => !!box && box.classList.contains("on");
   const busy = () => !!asked || !!live || !!(st && st.busy);
@@ -129,11 +136,23 @@
     d.append(el("summary", "", "Thoughts"), el("div", "", text));
     return d;
   }
-  function messageNode(m, last) {
+  function fileParts(m) {
+    return (m.files || []).map(f => {
+      const d = el("details", "chfile");
+      d.append(el("summary", "", cleanText(f.name, 80)), el("div", "", f.text));
+      return d;
+    });
+  }
+  function messageNode(m, last, at) {
     const row = el("article", "chmsg " + (m.role === "user" ? "chuser" : "chmodel"));
     row.setAttribute("aria-label", m.role === "user" ? "You" : "Model");
     if (m.role === "user") {
-      row.append(el("div", "chsaid", m.text));
+      row.append(...fileParts(m));
+      if (m.text) row.append(el("div", "chsaid", m.text));
+      const acts = el("div", "chacts");
+      if (m.text) acts.append(iconButton("copy", "Copy the question", () => copy(m.text)));
+      acts.append(iconButton("edit", "Change the question and ask again", () => edit(row, m, at)));
+      row.append(acts);
       return row;
     }
     if (m.thought) row.append(thoughtPart(m.thought));
@@ -165,7 +184,7 @@
         context = last && st && st.model ? st.model.context : 0;
       want.push([
         [i, m.role, m.end, last, context, m.used, m.text.length, m.text].join("|"),
-        () => messageNode(m, last),
+        () => messageNode(m, last, i),
       ]);
     });
     const old = new Map([...list.children].map(n => [n.chKey, n]));
@@ -238,16 +257,123 @@
   }
 
   /* ---------- asking ---------- */
+  // The settings that count for the chat on the screen. The context size is the one of the engine, for all chats
+  function settingsNow() {
+    const defaults = (st && st.settings) || {};
+    return { ...((chat ? chat.settings : fresh) || defaults), context: defaults.context || 0 };
+  }
+  function edit(row, m, at) {
+    if (busy()) return problem("busy");
+    const text = el("textarea", "chedit"),
+      acts = el("div", "chacts"),
+      later = chat.messages.slice(at + 1).some(x => x.role === "user"),
+      stop = () => {
+        const again = messageNode(m, false, at);
+        again.chKey = row.chKey;
+        row.replaceWith(again);
+        again.querySelector(".chacts button").focus();
+      },
+      go = e => {
+        const t = text.value.trim();
+        if (!trusted(e) || !t || !chat) return;
+        if (busy()) return problem("busy");
+        if (t.length > C.MAX_MESSAGE) return problem("message");
+        problem("");
+        saveSettings();
+        keepDraft();
+        asked = "edit";
+        send("edit", { id: chat.id, at, text: t, settings: settingsNow() });
+        drawBar();
+      };
+    text.value = m.text;
+    text.setAttribute("aria-label", "Your question");
+    text.onkeydown = e => {
+      if (e.isComposing) return;
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        stop();
+      } else if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        go(e);
+      }
+    };
+    acts.append(button("Ask again", go, "pill go"), button("Cancel", stop));
+    row.textContent = "";
+    row.append(...fileParts(m), text);
+    if (later) row.append(el("p", "chnote", "This goes on in a copy. The messages after it stay in this chat."));
+    row.append(acts);
+    text.style.height = Math.min(TALLEST, text.scrollHeight + 2) + "px";
+    text.focus();
+  }
+
+  /* ---------- what is written and not sent, and files ---------- */
+  function keepDraft() {
+    const id = chat ? chat.id : "",
+      text = parts.input.value;
+    drafts.delete(id);
+    if (text || given.length) drafts.set(id, { text, given });
+    if (drafts.size > MOST_DRAFTS) drafts.delete(drafts.keys().next().value);
+  }
+  function takeDraft() {
+    const d = drafts.get(chat ? chat.id : "") || { text: "", given: [] };
+    parts.input.value = d.text;
+    given = d.given;
+    drawFiles();
+    grow();
+  }
+  function drawFiles() {
+    parts.files.textContent = "";
+    parts.files.hidden = !given.length;
+    given.forEach((f, i) => {
+      const chip = el("span", "chchip"),
+        name = cleanText(f.name, 80);
+      chip.append(
+        el("span", "", name),
+        iconButton("close", "Remove " + name, () => {
+          given = given.filter((x, n) => n !== i);
+          drawFiles();
+          parts.input.focus();
+        }),
+      );
+      parts.files.append(chip);
+    });
+  }
+  function addFiles(files, code) {
+    const all = [...given, ...files];
+    if (all.length > C.MAX_FILES || all.reduce((n, f) => n + f.text.length, 0) > C.MAX_FILE_TEXT) code = "files";
+    else given = all;
+    problem(code || "");
+    drawFiles();
+    parts.input.focus();
+  }
+  // dropped on the page: the browser hands over the text, never the place of the file
+  async function dropped(files) {
+    const out = [];
+    let code = files.length > C.MAX_FILES ? "files" : "";
+    for (const f of [...files].slice(0, C.MAX_FILES))
+      try {
+        if (f.size > C.MAX_FILE_TEXT * 4) code = "files";
+        else {
+          const text = new TextDecoder("utf-8", { fatal: true }).decode(await f.arrayBuffer());
+          if (text.includes("\0")) code = "nottext";
+          else out.push({ name: f.name, text: text.replace(/\r\n/g, "\n") });
+        }
+      } catch (e) {
+        code = e instanceof TypeError ? "nottext" : "unread";
+      }
+    addFiles(out, code);
+  }
+
   function ask(e) {
     const text = parts.input.value.trim();
-    if (!trusted(e) || !text) return;
+    if (!trusted(e) || (!text && !given.length)) return;
     if (busy()) return problem("busy");
     if (!st || !st.model) return problem("model");
     if (text.length > C.MAX_MESSAGE) return problem("message");
     problem("");
-    asked = parts.input.value;
+    asked = "send";
     saveSettings();
-    send("send", { id: chat ? chat.id : "", text, settings: st.settings });
+    send("send", { id: chat ? chat.id : "", text, files: given, settings: settingsNow() });
     drawBar();
   }
   function again(e) {
@@ -255,7 +381,7 @@
     if (busy()) return problem("busy");
     problem("");
     saveSettings();
-    send("again", { id: chat.id, settings: st.settings });
+    send("again", { id: chat.id, settings: settingsNow() });
   }
   function problem(code) {
     const p = parts.problem;
@@ -288,7 +414,9 @@
   /* ---------- the list of chats ---------- */
   function drawList() {
     const list = parts.chats,
-      rows = (st && st.chats) || [],
+      all = (st && st.chats) || [],
+      words = parts.search.value.trim().toLowerCase(),
+      rows = words ? all.filter(c => c.title.toLowerCase().includes(words) || (found && found.includes(c.id))) : all,
       now = Date.now(),
       focused = list.contains(document.activeElement) ? document.activeElement.dataset.id : "";
     list.textContent = "";
@@ -308,23 +436,43 @@
       );
       list.append(row);
     }
-    if (st && !rows.length) list.append(el("p", "chnote", "Your chats appear here. They stay on this computer."));
+    if (st && !rows.length)
+      list.append(
+        el("p", "chnote", words ? "No chat with these words." : "Your chats appear here. They stay on this computer."),
+      );
     const to = focused && list.querySelector('[data-id="' + focused + '"]');
     if (to) to.focus();
   }
+  // the words are looked up in the messages too, by the window
+  function search() {
+    found = null;
+    clearTimeout(searchTimer);
+    const text = parts.search.value.trim();
+    searchTimer = setTimeout(() => send("search", { text }), 250);
+    drawList();
+  }
   function openChat(id) {
+    if (chat && chat.id === id && wanted === id) return parts.input.focus();
+    saveSettings();
     wanted = id;
     if (narrow()) box.classList.remove("chlisted");
     problem("");
     send("open", { id });
   }
   function newChat() {
+    if (chat) {
+      saveSettings();
+      keepDraft();
+    }
     wanted = "";
     chat = null;
+    fresh = null;
+    takeDraft();
     if (live) endLive(); // it goes on in its chat; opened again, the window sends what it has
     if (narrow()) box.classList.remove("chlisted");
     problem("");
     drawAll();
+    ChatTabs.shown("", "");
     parts.input.focus();
   }
   function rename(c) {
@@ -360,8 +508,15 @@
       0,
       i => {
         if (i !== 1) return;
+        if (unsaved && unsaved.id === c.id) unsaved = null;
         send("delete", { id: c.id });
-        if (chat && chat.id === c.id) newChat();
+        drafts.delete(c.id);
+        if (chat && chat.id === c.id) {
+          chat = null; // nothing of it is kept
+          parts.input.value = "";
+          given = [];
+          newChat();
+        }
       },
     );
   }
@@ -369,7 +524,24 @@
   /* ---------- settings ---------- */
   function change(key, value) {
     if (!st) return;
-    st.settings = { ...st.settings, [key]: value };
+    if (key === "context") defaults({ ...st.settings, context: value });
+    else own({ ...settingsNow(), [key]: value });
+  }
+  let defaultsChanged = false;
+  function defaults(settings) {
+    st.settings = settings;
+    defaultsChanged = true;
+    saveSoon();
+  }
+  function own(settings) {
+    if (chat) {
+      chat.settings = settings;
+      unsaved = { id: chat.id, settings };
+      saveSoon();
+    } else fresh = settings; // saved with the first message
+    drawPresets();
+  }
+  function saveSoon() {
     clearTimeout(settingsTimer);
     settingsTimer = setTimeout(saveSettings, 400); // typing is one change
   }
@@ -377,7 +549,86 @@
     if (!settingsTimer) return;
     clearTimeout(settingsTimer);
     settingsTimer = 0;
-    send("settings", { settings: st.settings });
+    if (defaultsChanged) send("settings", { settings: st.settings });
+    if (unsaved) send("settings", unsaved);
+    defaultsChanged = false;
+    unsaved = null;
+  }
+
+  /* ---------- presets ---------- */
+  function drawPresets() {
+    const box = parts.presets;
+    if (!settingsOpen || !st || !box) return;
+    const list = st.presets || [],
+      now = settingsNow(),
+      at = list.findIndex(p => C.sameSettings(p.settings, now)),
+      keep = box.contains(document.activeElement) ? document.activeElement.dataset.key : "";
+    box.textContent = "";
+    const s = el("select");
+    s.id = "ch-preset";
+    s.dataset.key = "select";
+    for (const [i, name] of [
+      [-1, list.length ? "None of these" : "No presets yet"],
+      ...list.map((p, n) => [n, p.name]),
+    ]) {
+      const o = el("option", "", cleanText(name, 40));
+      o.value = i;
+      s.append(o);
+    }
+    s.value = String(at);
+    s.onchange = e => {
+      const p = list[+s.value];
+      if (!trusted(e) || !p) return;
+      own({ ...p.settings, context: now.context });
+      drawSettings(true);
+    };
+    const save = button("Save as preset…", () => namePreset());
+    save.dataset.key = "save";
+    const row = el("div", "chbuttons");
+    row.append(save);
+    if (at >= 0)
+      row.append(button("Delete preset", e => trusted(e) && presets(list.filter((p, i) => i !== at)), "pill"));
+    if (!C.sameSettings(st.settings, now))
+      row.append(
+        button("Use for new chats", e => {
+          if (!trusted(e)) return;
+          defaults(now);
+          drawPresets();
+          toast("New chats start with these settings", "ok");
+        }),
+      );
+    box.append(field("Preset", s), row);
+    const back = keep && box.querySelector('[data-key="' + keep + '"]');
+    if (back) back.focus();
+  }
+  function presets(list) {
+    st.presets = list;
+    send("presets", { presets: list });
+    drawPresets();
+  }
+  function namePreset() {
+    const input = el("input", "chname");
+    input.type = "text";
+    input.maxLength = 40;
+    input.placeholder = "For example: Short answers";
+    input.setAttribute("aria-label", "Name of the preset");
+    showDialog(
+      "Save these settings as a preset",
+      [input],
+      [
+        ["Cancel", ""],
+        ["Save preset", "go"],
+      ],
+      1,
+      i => {
+        const name = input.value.trim();
+        if (i !== 1 || !name) return;
+        const rest = (st.presets || []).filter(p => p.name !== name);
+        if (rest.length >= C.MAX_PRESETS) return toast("You have " + C.MAX_PRESETS + " presets. Delete one first.");
+        presets([...rest, { name, settings: { ...settingsNow(), context: 0 } }]);
+      },
+    );
+    input.focus();
   }
   function field(name, control, note) {
     const row = el("div", "chfield"),
@@ -419,12 +670,12 @@
     };
     return i;
   }
-  function drawSettings() {
+  function drawSettings(anyway) {
     const p = parts.settings;
     p.hidden = !settingsOpen;
     if (!settingsOpen || !st) return;
-    if (p.contains(document.activeElement) && p.children.length) return; // never under the user's hands
-    const s = st.settings || {},
+    if (!anyway && p.contains(document.activeElement) && p.children.length) return; // never under the user's hands
+    const s = settingsNow(),
       m = st.model,
       more = p.querySelector("details[open]");
     p.textContent = "";
@@ -440,12 +691,33 @@
     own.placeholder = "For example: Answer in short sentences.";
     own.value = s.instructions || "";
     own.oninput = e => trusted(e) && change("instructions", own.value);
+    const stops = el("textarea");
+    stops.id = "ch-stops";
+    stops.rows = 2;
+    stops.value = (s.stops || []).join("\n");
+    stops.oninput = e => trusted(e) && change("stops", C.stops(stops.value));
+    const json = el("input");
+    json.id = "ch-json";
+    json.type = "checkbox";
+    json.checked = !!s.json;
+    json.onchange = e => trusted(e) && change("json", json.checked);
+    parts.presets = el("div");
     const extra = el("details");
     extra.open = !!more;
-    extra.append(el("summary", "", "More"), ...C.NUMBERS.map(f => field(f.name, numberInput(f, s[f.key]), f.tip)));
+    extra.append(
+      el("summary", "", "More"),
+      ...C.NUMBERS.map(f => field(f.name, numberInput(f, s[f.key]), f.tip)),
+      field("Stop at", stops, "The answer ends before one of these words. One on each line."),
+      field(
+        "Answer in JSON",
+        json,
+        "For data you want to use in a program. Say in your message which fields you need.",
+      ),
+    );
     p.append(
       head,
-      el("p", "chnote", "For all chats, from the next message on."),
+      parts.presets,
+      el("p", "chnote", "For this chat, from the next message on."),
       field(
         "Thinking",
         select("thinking", C.THINKING, s.thinking || "auto"),
@@ -457,8 +729,8 @@
         "Context size",
         select("context", C.sizeOptions(m, s.context || 0), s.context || 0),
         m && m.shared
-          ? "Sessions use this model now, so a change waits until they are closed."
-          : "How much text the model holds at a time. Smaller needs less memory. A change loads the model again.",
+          ? "For all chats. Sessions use this model now, so a change waits until they are closed."
+          : "For all chats: how much text the model holds at a time. Smaller needs less memory. A change loads the model again.",
       ),
       field("Longest answer", select("longest", withValue(C.LONGEST, s.longest || 0), s.longest || 0)),
       field(
@@ -476,8 +748,20 @@
         el("code", "", chat.id),
         iconButton("copy", "Copy the id", () => copy(chat.id)),
       );
-      p.append(line);
+      const id = chat.id,
+        out = el("div", "chbuttons");
+      out.append(
+        button(
+          "Save as text…",
+          () => send("export", { id, markdown: true }),
+          "pill",
+          "A Markdown file to read or print",
+        ),
+        button("Save as file…", () => send("export", { id }), "pill", "A file that Chilli can import again"),
+      );
+      p.append(out, line);
     }
+    drawPresets();
   }
   const withValue = (list, v) => (list.some(x => x.value === v) ? list : [...list, { value: v, text: v + " tokens" }]);
   function showSettings(on) {
@@ -504,7 +788,10 @@
     box.id = "chat";
     box.setAttribute("role", "region");
     box.setAttribute("aria-label", "Chat with a local model");
-    const side = el("aside"),
+    const attach = iconButton("clip", "Attach text files", () => send("attach"), "chattach"),
+      bring = iconButton("folder", "Import a chat", () => send("import")),
+      first = el("div", "chfirst"),
+      side = el("aside"),
       main = el("section"),
       top = el("header"),
       foot = el("footer");
@@ -519,12 +806,20 @@
       none: el("div", "chnone"),
       problem: el("div", "chproblem"),
       input: el("textarea"),
+      search: el("input", "chsearch"),
+      files: el("div", "chfiles"),
       go: iconButton("send", "Send (Enter)", ask, "chgo"),
       stop: iconButton("stop", "Stop the answer", e => trusted(e) && send("stop"), "chstop"),
       settings: el("aside", "chsettings"),
     };
     side.className = "chside";
-    side.append(button("New chat", newChat, "pill chnew"), parts.chats);
+    parts.search.type = "search";
+    parts.search.placeholder = "Search chats";
+    parts.search.setAttribute("aria-label", "Search your chats");
+    parts.search.oninput = search;
+    parts.files.hidden = true;
+    first.append(button("New chat", newChat, "pill chnew"), bring);
+    side.append(first, parts.search, parts.chats);
     parts.model.id = "chModel";
     parts.model.setAttribute("aria-haspopup", "menu");
     parts.model.append(el("span"), el("i", "", "▾"));
@@ -534,11 +829,11 @@
       parts.title,
       parts.model,
       parts.gear,
-      iconButton("close", "Close the chat (Esc)", () => close()),
+      iconButton("close", "Back to your sessions (Esc)", () => close()),
     );
     parts.empty.append(
       el("h2", "", "Ask the model on this computer"),
-      el("p", "", "Nothing leaves your computer. This chat has no access to your files and runs no commands."),
+      el("p", "", "Nothing leaves your computer. The model sees only what you write or attach, and runs no commands."),
     );
     parts.none.append(
       el("p", "", "You have no model chosen yet."),
@@ -561,8 +856,8 @@
     };
     parts.scroll.append(parts.empty, parts.list);
     const line = el("div", "chline");
-    line.append(parts.input, parts.go, parts.stop);
-    foot.append(parts.problem, line);
+    line.append(attach, parts.input, parts.go, parts.stop);
+    foot.append(parts.problem, parts.files, line);
     main.append(top, parts.scroll, foot);
     box.append(side, main, parts.settings);
     $("#main").append(box);
@@ -573,8 +868,8 @@
         e.stopPropagation();
         const files = e.dataTransfer && e.dataTransfer.types.includes("Files");
         if (files || e.target !== parts.input) e.preventDefault();
-        if (files && type === "dragover") e.dataTransfer.dropEffect = "none";
-        if (files && type === "drop") toast("The chat cannot read files. Copy the text into the message.");
+        if (files && type === "dragover") e.dataTransfer.dropEffect = "copy";
+        if (files && type === "drop") dropped(e.dataTransfer.files);
       });
     box.addEventListener("keydown", e => {
       const action = KEYMAP[combo(e)];
@@ -583,7 +878,7 @@
     const run0 = window.run;
     window.run = function (action) {
       if (isOpen()) {
-        if (action === "closeTab") return $("#cfm") ? undefined : close(); // the page in front closes, not the session
+        if (action === "closeTab") return $("#cfm") ? undefined : ChatTabs.close(chat ? chat.id : ""); // the page in front closes, not the session
         if (BELOW.has(action)) return;
       }
       return run0.apply(this, arguments);
@@ -619,7 +914,7 @@
     if (narrow() && box.classList.contains("chlisted")) return void box.classList.remove("chlisted");
     close();
   }
-  // opts.model: the id of a built-in model the user has just chosen
+  // opts.model: the id of a built-in model the user has just chosen. opts.id: a saved chat. opts.fresh: a new one
   function open(opts) {
     if (!box) {
       build();
@@ -632,11 +927,29 @@
     box.classList.add("on");
     document.body.classList.toggle("starting", !tabs.length);
     send("list");
-    if (chat || wanted) send("open", { id: chat ? chat.id : wanted });
+    if (opts && opts.id && !(chat && chat.id === opts.id)) {
+      saveSettings();
+      wanted = opts.id;
+      if (live) endLive();
+      send("open", { id: wanted });
+    } else if (opts && opts.fresh) newChat();
+    else if (chat || wanted) send("open", { id: chat ? chat.id : wanted });
     if (opts && opts.model && !(st && st.model && st.model.id === opts.model))
       J({ t: "models", op: "use", id: opts.model });
     drawAll();
+    ChatTabs.shown(chat && chat.id === wanted ? chat.id : "", chat ? cleanText(chat.title, 80) : "");
     parts.input.focus();
+  }
+  // its card was closed: the chat is saved, but opening the page starts a new one
+  function forget(id) {
+    if (!chat || chat.id !== id) return;
+    saveSettings();
+    keepDraft();
+    chat = null;
+    wanted = "";
+    fresh = null;
+    if (live) endLive();
+    takeDraft();
   }
   function drawAgain() {
     parts.list.textContent = "";
@@ -650,7 +963,8 @@
     document.body.classList.remove("starting");
     send("closed");
     if (live) endLive(); // opened again, the window sends what it has
-    if (quiet) return;
+    if (quiet) return; // the session that comes to the front draws the list
+    drawCards();
     if (!tabs.length) return startPage.open();
     requestAnimationFrame(() => {
       fitAll();
@@ -660,15 +974,24 @@
 
   /* ---------- messages of the window ---------- */
   function show(c) {
+    if (!chat || chat.id !== c.id) {
+      if (asked !== "send") keepDraft();
+      chat = c;
+      takeDraft();
+    }
     chat = c;
     wanted = c.id;
+    if (unsaved && unsaved.id === c.id) c.settings = unsaved.settings;
+    if (isOpen()) ChatTabs.shown(c.id, cleanText(c.title, 80));
   }
   function message(o) {
     if (!box) return;
     switch (o.t) {
       case "chatState":
         // a change that is not saved yet is newer than what the window has
-        st = settingsTimer && st ? { ...o, settings: st.settings } : o;
+        st = defaultsChanged && st ? { ...o, settings: st.settings } : o;
+        if (!o.problem) ChatTabs.known(o.chats);
+        ChatTabs.working(o.busy || "");
         if (o.problem) problem(o.problem);
         if (chat) chat.title = (o.chats.find(c => c.id === chat.id) || chat).title;
         break;
@@ -676,13 +999,17 @@
         // the answer to a question, or a chat that was asked for; anything else came too late
         if (!asked && o.chat.id !== wanted) return;
         const other = !chat || chat.id !== o.chat.id;
-        if (asked) {
-          asked = "";
+        if (asked === "send") {
           parts.input.value = "";
+          given = [];
+          drafts.delete(chat ? chat.id : "");
+          drawFiles();
           grow();
         }
         endLive();
         show(o.chat);
+        asked = "";
+        if (o.live) ChatTabs.working(o.chat.id);
         if (o.live && isOpen()) startLive(o.chat.id, o.live);
         drawAll();
         if (other || o.live) openAtEnd();
@@ -695,6 +1022,7 @@
         if (st) st.busy = null;
         const here = chat && chat.id === o.id,
           follow = atEnd();
+        ChatTabs.ended(o.id);
         if (live && live.id === o.id) endLive();
         if (here && o.chat) show(o.chat);
         drawAll();
@@ -709,9 +1037,18 @@
         }
         if (isOpen()) problem(o.problem);
         break;
+      case "chatFiles":
+        return addFiles(o.files, o.problem);
+      case "chatFound":
+        found = o.ids;
+        if (isOpen()) drawList();
+        return;
+      case "chatAdded":
+        return openChat(o.id);
     }
     if (isOpen()) drawAll();
   }
 
-  window.ChatUI = { open, close, isOpen, message };
+  const current = () => ({ id: wanted });
+  window.ChatUI = { open, close, isOpen, message, current, forget };
 })();
