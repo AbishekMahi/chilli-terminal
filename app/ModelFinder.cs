@@ -93,6 +93,29 @@ static class ModelFinder
         return (file.Attributes & (RecallOnRead | FileAttributes.Offline)) != 0;
     }
 
+    // While it lives, a file that macOS keeps in iCloud cannot be read by this thread, instead of being downloaded
+    readonly struct OnlyHere : IDisposable
+    {
+        const int DatalessFiles = 3,
+            ThisThread = 1,
+            Off = 1;
+
+        [System.Runtime.InteropServices.DllImport("libc")]
+        static extern int setiopolicy_np(int type, int scope, int policy);
+
+        public OnlyHere()
+        {
+            if (Os.Mac)
+                setiopolicy_np(DatalessFiles, ThisThread, Off);
+        }
+
+        public void Dispose()
+        {
+            if (Os.Mac)
+                setiopolicy_np(DatalessFiles, ThisThread, 0);
+        }
+    }
+
     // The part for pictures lies beside many models and cannot run alone, and a model in several files is not supported
     static bool IsModel(string name, FileInfo file)
     {
@@ -100,6 +123,7 @@ static class ModelFinder
             return false;
         try
         {
+            using var here = new OnlyHere();
             using var f = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             var info = GgufFile.Read(f);
             return info != null && info.SplitCount <= 1 && info.Architecture != "clip";

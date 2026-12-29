@@ -73,6 +73,7 @@ static class ModelSearch
         var names = Os.Mac ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
         var level = roots.Distinct(names).ToList();
         var seen = new HashSet<string>(level.Select(Os.NoEnd), names);
+        seen.UnionWith(NetworkMounts());
         var many = new ParallelOptions { MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount - 2, 2, MaxWorkers) };
         long end = Environment.TickCount64 + quickMs;
         int folders = 0,
@@ -136,6 +137,19 @@ static class ModelSearch
         return !stop.IsCancellationRequested && (models >= MaxFound || !Over());
     }
 
+    // a folder can be a share of another computer
+    static IEnumerable<string> NetworkMounts()
+    {
+        try
+        {
+            return DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Network).Select(d => Os.NoEnd(d.RootDirectory.FullName)).ToList();
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        {
+            return new string[0];
+        }
+    }
+
     // The drives in this computer and those that are plugged in, never one of the network
     public static List<string> Roots(string home)
     {
@@ -162,11 +176,14 @@ static class ModelSearch
 
     public static List<string> Listed(string text, long minSize)
     {
-        return (text ?? "").Split('\0', StringSplitOptions.RemoveEmptyEntries).Where(p => !InTrash(p) && ModelFinder.Fits(p, minSize) != null).Take(MaxFound).ToList();
+        return (text ?? "").Split('\0', StringSplitOptions.RemoveEmptyEntries).Where(p => !NotAsked(p) && ModelFinder.Fits(p, minSize) != null).Take(MaxFound).ToList();
     }
 
-    static bool InTrash(string path)
+    // Nobody clicked for these, so nothing that is thrown away, in the cloud or of another app is opened
+    static bool NotAsked(string path)
     {
-        return path.Contains("/.Trash/", StringComparison.Ordinal) || path.Contains("/.Trashes/", StringComparison.Ordinal);
+        return new[] { "/.Trash/", "/.Trashes/", "/Library/Containers/", "/Library/Group Containers/", "/Library/Mobile Documents/", "/Library/CloudStorage/" }.Any(x =>
+            path.Contains(x, StringComparison.OrdinalIgnoreCase)
+        );
     }
 }

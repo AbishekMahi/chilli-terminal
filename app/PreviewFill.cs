@@ -128,7 +128,10 @@ partial class MainForm
                     if (id == 0)
                         continue;
                     if (css == PasswordField)
-                        pvFilled = (id, nav);
+                    {
+                        await PvRunOwn(c, "chilli-fill", LeaveNothing, "\"\"");
+                        pvFilled.Add((id, nav));
+                    }
                     if (await PvTypeInto(c, nav, id, text, false, false))
                         filled++;
                 }
@@ -143,46 +146,49 @@ partial class MainForm
                 : "No field for a sign-in was found on this page. Open the sign-in page and click again.";
         }
 
-        (int Id, long Nav) pvFilled; // the field that got a password
+        // Going back can bring an old page as it was left, with the password in it
+        const string LeaveNothing =
+            "(() => { const all = [...document.querySelectorAll('input[type=password]')];"
+            + " addEventListener('pagehide', () => { for (const x of all) x.value = ''; });"
+            + " addEventListener('pageshow', e => { if (e.persisted) location.reload(); }); })();";
+
+        readonly List<(int Id, long Nav)> pvFilled = new List<(int Id, long Nav)>(); // the fields that got a password
         bool pvFilling;
 
-        public bool PvHasFilled => (pvFilled.Id > 0 || pvFilling) && pcore != null;
+        public bool PvHasFilled => (pvFilled.Count > 0 || pvFilling) && pcore != null;
 
-        // Before the agent sees the page again: a password that was not sent is taken out, or "Show password" would tell it.
-        // When that is not sure, the page is loaded again.
+        // Before the agent sees the page again: "Show password" would tell it a password that is still in a field. Emptying the
+        // field can fail without a sign, so a page that has it is loaded again.
         public async Task PvUnfill()
         {
             for (int i = 0; i < 100 && pvFilling; i++)
                 await Task.Delay(50);
-            var (id, nav) = pvFilled;
             var c = pcore;
-            if (id == 0 || c == null)
+            if (c == null)
                 return;
-            pvByUser.Value = f.pvHoldGen;
-            bool gone = false;
-            PvUseBegin();
+            bool there = false;
+            foreach (var (id, nav) in pvFilled)
+                there |= pvNavSeq == nav || await PvIsThere(c, id);
+            if (there)
+                await PvStartAgain(c);
+            pvFilled.Clear();
+        }
+
+        async Task<bool> PvIsThere(CoreWebView2 c, int id)
+        {
             try
             {
-                if (pvNavSeq == nav)
-                    gone = await PvTypeInto(c, nav, id, "", false, false).WaitAsync(TimeSpan.FromSeconds(4));
-                else
-                    try
-                    {
-                        await PvCall(c, "DOM.describeNode", new { backendNodeId = id }).WaitAsync(TimeSpan.FromSeconds(4));
-                    }
-                    catch (Exception e) when (e is not TimeoutException)
-                    {
-                        gone = true; // another page, and the field went with the old one
-                    }
+                await PvCall(c, "DOM.describeNode", new { backendNodeId = id }).WaitAsync(TimeSpan.FromSeconds(4));
+                return true;
             }
-            catch (Exception) { }
-            finally
+            catch (TimeoutException)
             {
-                PvUseEnd();
+                return true;
             }
-            if (!gone && pcore == c)
-                await PvStartAgain(c);
-            pvFilled = default;
+            catch (Exception)
+            {
+                return false; // another page, and the field went with the old one
+            }
         }
 
         // Until the new page is there: it counts once when it starts and once when it has come.

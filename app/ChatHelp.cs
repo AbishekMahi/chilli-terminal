@@ -123,7 +123,7 @@ static class ChatHelp
                 + now.ToString("dddd, d MMMM yyyy, HH:mm", CultureInfo.InvariantCulture)
                 + " where the user is (UTC"
                 + now.ToString("zzz", CultureInfo.InvariantCulture)
-                + "). What you learned is older than that: for news, prices, versions and people in office say that it may have changed.";
+                + "). What you learned is older than that. For news, prices, newest products and people in office never guess: say what you knew last, that it may have changed, and that the user can turn on web search (the globe) for this chat.";
         if (here)
             text += (time ? " " : "") + "The user's computer runs " + Computer + ".";
         return text + "]";

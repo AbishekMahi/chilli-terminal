@@ -13,6 +13,7 @@ What changed for you in each version, newest first. Versions before 1.7.0 were n
 - **An agent can ask you to take over:** for a sign-in, a captcha or a payment it hands the page to you and goes on when you click Done.
 - **Agents test like a tester:** `chilli-cli preview audit` finds errors, failed requests, broken pictures, missing names and labels, and parts that stick out. Files that an agent downloads with a click now also arrive in ordinary tabs; other downloads stay blocked.
 - **Chat: "How do I change the theme?"** is answered for Chilli first, also when you do not name it. Arrows and signs that a model writes as a formula are shown as such.
+- **Every agent uses Chilli by itself:** Claude Code, Codex and OpenCode know the browser, the keys, the notes and the guide of Chilli from their first message, and look at a page they built before they say it is done. Nothing to set up.
 - **Models: all that are on this computer.** Beside the usual folders, Chilli asks Spotlight on a Mac and takes a short look through your folders and drives on Windows. **Search this computer** looks in every folder and can be stopped, and **Add a folder…** takes all models in one. Files stay where they are.
 - **Chat knows the date:** a local model gets the date, the time and your system when a question needs them, and says when its knowledge may be old.
 - **You are asked before it counts:** on websites an agent asks you before it clicks a button that buys, deletes, sends or gives access. One switch in Settings > Preview turns it off.

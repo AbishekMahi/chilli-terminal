@@ -81,15 +81,30 @@ partial class MainForm
         foreach (string file in new[] { Path.Combine(folder, ".claude", "settings.json"), Path.Combine(folder, ".claude", "settings.local.json"), Path.Combine(home, ".claude", "settings.json") })
             try
             {
-                var info = new FileInfo(file);
-                if (info.Exists && (info.Length > MaxClaudeSettings || ScheduleCore.FileSkips(File.ReadAllText(file))))
+                // it can be anything that has this name, also something that never ends
+                if (!File.Exists(file))
+                    continue;
+                var read = Task.Run(() => SchedStart(file));
+                if (!read.Wait(SettingsMs) || read.Result == null || ScheduleCore.FileSkips(read.Result))
                     return true;
             }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { } // Claude cannot read it either
+            catch (AggregateException) { } // Claude cannot read it either
         return false;
     }
 
-    const int MaxClaudeSettings = 1 << 20;
+    // null = too long
+    static string SchedStart(string file)
+    {
+        using (var f = new StreamReader(file))
+        {
+            var text = new char[MaxClaudeSettings + 1];
+            int n = f.ReadBlock(text, 0, text.Length);
+            return n > MaxClaudeSettings ? null : new string(text, 0, n);
+        }
+    }
+
+    const int MaxClaudeSettings = 1 << 20,
+        SettingsMs = 2000;
 
     // Its number means another session from now on.
     void SchedSessionGone(int id)

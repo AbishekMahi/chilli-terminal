@@ -633,7 +633,7 @@ partial class MainForm
         {
             // a button takes Enter when it goes down and Space when it comes up
             if (k.Name == "Enter" || k.Name == " ")
-                await PvRiskAt(c, pvNavSeq, null, k.Name != "Enter" ? "space" : (mods & 8) != 0 ? "shift-enter" : (mods & 6) != 0 ? "ctrl-enter" : "enter");
+                await PvRiskAt(c, pvNavSeq, null, k.Name != "Enter" ? "space" : (mods & 6) != 0 ? "ctrl-enter" : (mods & 8) != 0 ? "shift-enter" : "enter");
             return await PvInput(
                 c,
                 "Input.dispatchKeyEvent",

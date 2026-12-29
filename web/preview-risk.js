@@ -49,12 +49,13 @@
   const SENDS =
       /^\W*(send|post|publish|tweet|submit|reply|comment|senden|absenden|enviar|publicar|envoyer|publier)(?![\p{L}])/iu,
     BOX = /message|reply|comment|chat|nachricht|antwort|mensaje|r[ée]pon/i,
-    SEARCH = /search|find|filter|such|busca|cherch/i;
+    SEARCH = /^\W*(search|find|filter|suche|busca|cherche)/i;
   const sender = (e, far) => {
-    const says = ["aria-label", "placeholder", "data-placeholder", "aria-placeholder", "title"]
-      .map(a => e.getAttribute(a) || "")
-      .join(" ");
-    if (e.type === "search" || SEARCH.test(says)) return null;
+    const all = ["aria-label", "placeholder", "data-placeholder", "aria-placeholder", "title"].map(
+        a => e.getAttribute(a) || "",
+      ),
+      says = all.join(" ");
+    if (e.type === "search" || all.some(x => SEARCH.test(x))) return null;
     for (let x = e.parentElement, i = 0; x && i < far; x = x.parentElement || x.getRootNode().host, i++)
       for (const b of [...x.querySelectorAll("button, [role=button], input[type=submit]")].slice(0, 100))
         if (b.getClientRects().length && SENDS.test(words(b))) return words(b);
