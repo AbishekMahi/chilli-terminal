@@ -15,6 +15,7 @@ What changed for you in each version, newest first. Versions before 1.7.0 were n
 - **Record what an agent does:** `chilli-cli preview video start --gif` makes a moving GIF for a pull request or a chat.
 - **Tests that can be done again:** `chilli-cli preview steps start` keeps what the agent does as commands, and `preview run FILE` does them again. Passwords are never kept; there the page is handed to you.
 - **Agents see small things:** they can take a picture of one part of the page and enlarge it, scroll to an element, and mark a whole paragraph with a triple click.
+- **Launchers that start by themselves:** choose a time in Settings > Launchers, every day, on some days or every few hours, for example for a Claude session that tests your website each morning. Chilli must be open. Only you can set a time, and a launcher that skips permissions never starts without your click.
 - **API keys with fewer questions:** the box that asks about a key now also offers Always everything: the project does whatever the key may do, also changes, without asking again. Settings > API keys takes it back.
 - **Keys without questions:** one switch in Settings > API keys lets Claude and other agents use all your keys without asking, for example at night. Off until you turn it on.
 - **Fixed on Windows:** a command with a key in the background, or started by a program that has ended, was refused. Works in sessions started after the update.

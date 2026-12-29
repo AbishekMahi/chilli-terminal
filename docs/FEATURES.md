@@ -4,11 +4,11 @@ Every feature of Chilli 1.8.0 (Chilli Terminal): what it is, how to use it, its 
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
-142 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
+143 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
 
 ## Contents
 
-- [Sessions](#sessions) (32)
+- [Sessions](#sessions) (33)
 - [Claude](#claude) (14)
 - [Files & editor](#files--editor) (25)
 - [Splits](#splits) (8)
@@ -341,6 +341,24 @@ How to use:
 **Setting:** `projects`, `launchers`  
 **Palette:** *Claude in **, *Shell in **  
 **Help link:** `help:launchers`
+
+### Launchers that start by themselves
+
+A launcher can start at a time you choose, for example a Claude session that tests your website every morning.
+
+How to use:
+
+1. Settings > Launchers: open a launcher and choose under Start by itself: every day, Monday to Friday, on chosen days or every few hours. A Claude launcher needs a first message.
+2. It opens in the background and a message says so. The row of the launcher shows the next time and what happened last.
+3. Chilli must be open and the computer awake. If it was not, a launcher still starts up to 2 hours late; after that it is marked as missed.
+4. It is skipped while its last session is still working or waits for your answer, or when 5 of its sessions are still open.
+5. If it uses the browser while you are away, turn on Settings > Preview > Agents may use the browser in every session. Otherwise it waits for your click.
+6. Pause all stops every schedule until you click Continue. Times that pass meanwhile are not caught up.
+7. Only you set a time, by hand. Agents, config.json and suggestions cannot, and a launcher that something else changed does not start. Launchers that skip permissions or use --add-dir always need your click.
+8. At most 20 launchers can have a time.
+
+**Where:** Settings > Launchers  
+**Help link:** `help:launcher-schedule`
 
 ### A second account for Claude Code or Codex
 
@@ -2185,6 +2203,7 @@ Pane focus, resize and zoom keys only act inside a split; elsewhere they reach y
 - Chat: write a link and the model reads the page, also PDF files and public posts of social sites.
 - Phone: read and continue your chats with local models. Turn it on in Settings > Phone.
 - Browser: watch your agent work, with a chilli cursor, its steps below the page and Pause. It can hand the page to you for a sign-in.
+- Launchers can start by themselves: every day, on chosen days or every few hours. Settings > Launchers.
 
 ### 1.8.0 (2026-12-29)
 

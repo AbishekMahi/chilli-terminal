@@ -395,6 +395,25 @@
       tryIt: { k: "settings", sec: "launch", row: "" },
     },
     {
+      id: "launcher-schedule",
+      cat: "sessions",
+      name: "Launchers that start by themselves",
+      what: "A launcher can start at a time you choose, for example a Claude session that tests your website every morning.",
+      how: [
+        "Settings > Launchers: open a launcher and choose under Start by itself: every day, Monday to Friday, on chosen days or every few hours. A Claude launcher needs a first message.",
+        "It opens in the background and a message says so. The row of the launcher shows the next time and what happened last.",
+        "Chilli must be open and the computer awake. If it was not, a launcher still starts up to 2 hours late; after that it is marked as missed.",
+        "It is skipped while its last session is still working or waits for your answer, or when 5 of its sessions are still open.",
+        "If it uses the browser while you are away, turn on Settings > Preview > Agents may use the browser in every session. Otherwise it waits for your click.",
+        "Pause all stops every schedule until you click Continue. Times that pass meanwhile are not caught up.",
+        "Only you set a time, by hand. Agents, config.json and suggestions cannot, and a launcher that something else changed does not start. Launchers that skip permissions or use --add-dir always need your click.",
+        "At most 20 launchers can have a time.",
+      ],
+      where: "Settings > Launchers",
+      settings: [["launch", ""]],
+      tryIt: { k: "settings", sec: "launch", row: "" },
+    },
+    {
       id: "account-folder",
       cat: "sessions",
       name: "A second account for Claude Code or Codex",
@@ -2294,6 +2313,7 @@
         "Chat: write a link and the model reads the page, also PDF files and public posts of social sites.",
         "Phone: read and continue your chats with local models. Turn it on in Settings > Phone.",
         "Browser: watch your agent work, with a chilli cursor, its steps below the page and Pause. It can hand the page to you for a sign-in.",
+        "Launchers can start by themselves: every day, on chosen days or every few hours. Settings > Launchers.",
       ],
     },
     {

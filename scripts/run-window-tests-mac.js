@@ -18,6 +18,7 @@ const TESTS = [
   ["agents", "test-mac-app-agents.js"],
   ["keys", "test-mac-app-keys.js"],
   ["notes", "test-mac-app-notes.js"],
+  ["schedule", "test-mac-app-schedule.js"],
   ["limits", "test-mac-app-limits.js"],
   ["cli", "test-mac-app-cli.js"],
   ["ask", "test-mac-app-ask.js"],

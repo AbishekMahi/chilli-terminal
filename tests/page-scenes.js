@@ -1450,6 +1450,18 @@ const SCENES = [
   },
   { name: "git-settings-empty", go: open("git") },
   {
+    name: "launcher-schedule",
+    before: `(()=>{const day=864e5,now=Date.now();store.set("launchers",[{id:1,name:"Test the shop every morning",kind:"claude",folder:"C:\\\\work\\\\shop-app",cmd:"",prompt:"Test the checkout at every size and write down what is wrong",group:""},{id:2,name:"Update the packages",kind:"command",cmd:"npm outdated",folder:"C:\\\\work\\\\api",prompt:"",group:""}]);
+      __reply.schedLoad=()=>({t:"schedData",why:"",data:{paused:false,list:[{id:1,every:"days",days:[1,2,4],at:"08:00",hours:6,from:0,last:now-day,open:[],result:{at:now-day,kind:"started",text:""}},{id:2,every:"hours",days:[],at:"09:00",hours:6,from:now-1000,last:now-day,open:[],result:{at:now-day,kind:"missed",text:""}}]}})})()`,
+    async go(p) {
+      await p.ev('openSettings("launch")');
+      await p.wait(500);
+      await p.ev(`document.querySelector('#set .lc[data-id="1"] .ltog').click()`);
+      await p.ev(`document.querySelector('#set .lc[data-id="1"] .lsched').scrollIntoView({block:"end"})`);
+      await p.wait(300);
+    },
+  },
+  {
     name: "api-keys-empty",
     before: `__reply.vault=()=>({t:"vault",broken:false,services:[{id:"coolify",label:"Coolify",name:"COOLIFY_TOKEN",url:"",example:"https://coolify.example.com",header:"",login:false,where:"In Coolify: Keys & Tokens > API tokens."},{id:"github",label:"GitHub",name:"GITHUB_TOKEN",url:"https://api.github.com",example:"https://api.github.com",header:"",login:false,where:"In GitHub: Settings > Developer settings > Fine-grained tokens."},{id:"other",label:"Another service",name:"MY_SERVICE_KEY",url:"",example:"https://api.example.com",header:"",login:false,where:"Make a key only for this."}],keys:[]})`,
     go: open("apikeys"),

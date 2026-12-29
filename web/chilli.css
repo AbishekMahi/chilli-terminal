@@ -1516,6 +1516,59 @@ body.light #menu {
 #set .lf select:focus {
   border-color: var(--accent);
 }
+#set .lsched {
+  grid-column: 1/-1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-top: 1px solid var(--line2);
+  padding-top: 10px;
+}
+#set .lsched .lhint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+#set .lsched .lerr {
+  color: var(--bad);
+  font-size: 12px;
+}
+#set .lwhen,
+#set .lwhat,
+#set .ldays {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+#set .ldays {
+  gap: 4px;
+}
+#set .ldays .pill[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--fg);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+#set .lwords .lnext {
+  white-space: normal;
+}
+/* its dark clock cannot be seen on a dark page, and the numbers can be typed */
+#set .lsched input::-webkit-calendar-picker-indicator {
+  display: none;
+}
+#set .lspause {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+#set .lspause[hidden],
+#set .lwords small[hidden] {
+  display: none;
+}
 #set .pill.danger:hover {
   color: var(--bad);
   border-color: var(--bad);
