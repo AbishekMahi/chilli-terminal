@@ -22,6 +22,7 @@ sealed class GgufInfo
     public int SlidingWindow;
     public int SplitCount;
     public bool? Tools; // null = no chat template to look at
+    public bool? Thinks; // can think before it answers, as far as its template says
     public bool Recurrent; // keeps a state that cannot be rolled back, alone or beside attention
 
     // what makes the memory estimate of layers that only look back a short way close to the truth
@@ -143,7 +144,8 @@ static class GgufFile
         string architecture = null,
             name = null,
             type = null;
-        bool? tools = null;
+        bool? tools = null,
+            thinks = null;
         long split = 0;
 
         for (ulong i = 0; i < keys; i++)
@@ -161,6 +163,10 @@ static class GgufFile
                 string template = r.Text(MaxTemplateBytes);
                 if (template != null && tools != true)
                     tools = template.Contains("tools", StringComparison.Ordinal);
+                if (template != null && thinks != true)
+                    thinks =
+                        template.Contains("enable_thinking", StringComparison.Ordinal)
+                        || template.Contains("<think>", StringComparison.Ordinal);
             }
             else if (key == "split.count")
                 split = Number(r, kind) ?? 0;
@@ -195,6 +201,7 @@ static class GgufFile
             SlidingWindow = Largest(".attention.sliding_window"),
             SplitCount = Small(split),
             Tools = tools,
+            Thinks = thinks,
             Recurrent = RecurrentArchitectures.Contains(architecture),
         };
         var heads = All(".attention.head_count_kv");

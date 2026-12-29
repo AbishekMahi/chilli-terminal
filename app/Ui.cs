@@ -75,6 +75,9 @@ partial class MainForm : Form
         {
             if (WindowState == FormWindowState.Minimized)
                 Idle(true);
+#if !MAC
+            TellAway();
+#endif
         };
         var trim = new System.Windows.Forms.Timer { Interval = TrimEveryMs };
         trim.Tick += (s, e) =>
@@ -110,6 +113,7 @@ partial class MainForm : Form
             return;
         }
         closing = true;
+        NotesFinish();
         SaveWindow();
         StopWatchers();
         PreviewShutdown();
@@ -124,12 +128,12 @@ partial class MainForm : Form
 
     bool LosesWork
     {
-        get { return dirtyN > 0 || MachLosesWork; }
+        get { return dirtyN > 0 || MachLosesWork || NotesLoseWork; }
     }
 
     void AskQuit(bool all)
     {
-        Post("{\"t\":\"confirmQuit\"" + (all ? ",\"all\":true" : "") + ",\"mach\":" + (MachLosesWork ? "true" : "false") + "}");
+        Post("{\"t\":\"confirmQuit\"" + (all ? ",\"all\":true" : "") + ",\"mach\":" + (MachLosesWork ? "true" : "false") + ",\"notes\":" + (NotesLoseWork ? "true" : "false") + "}");
     }
 
     // ends every session and the window. With unsaved edits the page asks first and sends the message again with "force"
@@ -158,10 +162,16 @@ partial class MainForm : Form
         Post(JsonSerializer.Serialize(o));
     }
 
+    // The page reads it as JSON, never as HTML: quotes as \u0022 would only make long texts much longer
+    static readonly JsonSerializerOptions PageJson = new JsonSerializerOptions
+    {
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
     // from any thread
     void PostLater(object o)
     {
-        string json = JsonSerializer.Serialize(o);
+        string json = JsonSerializer.Serialize(o, PageJson);
         OnUi(() => Post(json));
     }
 

@@ -52,6 +52,7 @@ const DEF = {
   ...value(coreRaw(), "DEFAULTS").keys,
   ...value(W("panes-boot.js"), "PK"),
   ...value(W("activity-boot.js"), "AK"),
+  ...value(W("notes-boot.js"), "NK"),
   ...value(W("help-boot.js"), "HK"),
   ...value(W("preview-boot.js"), "PK"),
 };

@@ -4,16 +4,16 @@ Every feature of Chilli 1.8.0 (Chilli Terminal): what it is, how to use it, its 
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
-137 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
+141 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
 
 ## Contents
 
-- [Sessions](#sessions) (29)
-- [Claude](#claude) (13)
+- [Sessions](#sessions) (31)
+- [Claude](#claude) (14)
 - [Files & editor](#files--editor) (25)
 - [Splits](#splits) (8)
 - [Tab strip & layout](#tab-strip--layout) (7)
-- [Search & palette](#search--palette) (4)
+- [Search & palette](#search--palette) (5)
 - [Terminal](#terminal) (22)
 - [Safety & privacy](#safety--privacy) (13)
 - [Settings](#settings) (6)
@@ -65,7 +65,7 @@ How to use:
 1. + > Local model… > Models…: search Hugging Face, paste a link, or add a .gguf file you have. Chilli says before the download whether a model fits this computer.
 2. Find a model shows the size of the best file for this computer and if it runs well here, is a tight fit, or is too big.
 3. Models you already have are listed by themselves: from the folder models in your home folder, LM Studio, Hugging Face, llama.cpp, Jan and GPT4All. They stay where they are. Models of Ollama are listed while Ollama runs.
-4. The engine for built-in models (llama.cpp) is downloaded once, on first use.
+4. The engine for built-in models (llama.cpp) is downloaded once, on first use. It stops when nothing used it for 15 to 30 minutes and starts again by itself.
 5. Switch the model: click its name in the status bar. The session and its conversation stay; the new model reads the conversation again, so the first answer takes longer.
 6. One built-in model is loaded at a time, so a switch changes all sessions that use one. After 10 minutes without work it gives its memory back.
 7. Built-in models work with Claude Code and OpenCode. A Mac needs an Apple chip for them.
@@ -76,6 +76,48 @@ How to use:
 **Where:** + > Local model…; palette "New session with a local model" and "Models: download, add or remove"  
 **Palette:** *New session with a local model*, *Models: download, add or remove*  
 **Help link:** `help:local-model`
+
+### Chat with a local model
+
+Ask a built-in model something without an agent. It is quicker than an agent, and nothing leaves this computer unless you turn on web search or choose your own service.
+
+How to use:
+
+1. + > Chat with a local model. Enter sends, Shift+Enter makes a new line, and the stop button ends an answer.
+2. Click the model's name at the top to switch it. The chat stays. One built-in model is loaded at a time, so sessions with a local model change too.
+3. Open chats have their own cards below your sessions, also after a restart. The x or Ctrl+W closes a card; the chat stays in your chats.
+4. The gear has the settings of this chat: thinking on, short or off, longest answer, creativity and your own instructions. More has Top P, Top K, Min P, the penalties, seed, stop words and answers in JSON. The context size is the same for all chats.
+5. Save settings as a preset to use them again, or click Use for new chats.
+6. The pencil below a question changes it and asks again. An earlier question goes on in a copy of the chat.
+7. The paper clip attaches text files, or drop them on the page. Up to 8 files with 200,000 characters together.
+8. Search looks in titles and messages. At the end of the settings you can save a chat as text or as a file; the folder beside New chat imports such a file.
+9. A smaller context size needs less memory. While sessions use the model, a change waits until they are closed.
+10. The model sees only what you write or attach, and runs no commands. For work in a folder, start a session with an agent.
+11. Chats are saved on this computer, up to 500. Point at one in the list to rename or delete it.
+12. When a chat gets longer than the model can hold, the oldest messages are left out. A line shows from where on the model still reads.
+13. Ollama, LM Studio and services on the internet work as your own service. The chat is not on the phone yet.
+
+**Where:** + > Chat with a local model; Home; palette "Chat with a local model"  
+**Palette:** *Chat with a local model*  
+**Help link:** `help:local-chat`
+
+### Web search and your own service in the chat
+
+Let the chat search the web, or chat with a model of a service you have a key for. A line below the message says where your text goes.
+
+How to use:
+
+1. The globe beside the message turns web search on for this chat; it is off in every new chat. Your question goes to the search service, never the chat or its files. The pages found stand below the answer.
+2. The first click on the globe asks for a key of Tavily or Brave Search, or the address of your own SearXNG. SearXNG needs json in its search formats.
+3. Your own service: click the model's name > Add your own service, then enter its address, your key and the model names. Any OpenAI-compatible address works, such as OpenRouter, or Ollama at http://localhost:11434.
+4. With a service on the internet the whole chat with its files goes there, also what you wrote before to a local model. No local model has to be installed or loaded.
+5. The model you choose counts for this chat and for new ones. Other chats keep theirs.
+6. Keys are kept sealed for your user account and go only to the address they were saved for. An address without https works only on this computer and in your own network.
+7. Thinking, context size, Top K, Min P and the repeat penalty are for local models. A setting that the service does not know is left out.
+8. Web pages can hold wrong or hostile text. The model can only write text in the chat: it opens no page and runs no command. Check the sources.
+
+**Where:** Chat: the globe, the model's name, or the gear > Your own services  
+**Help link:** `help:chat-services`
 
 ### When an agent is not installed
 
@@ -451,13 +493,14 @@ While an agent works, Windows does not go to sleep. When all are finished or wai
 
 How to use:
 
-1. The status bar says "PC stays awake" while it is on. The screen can still turn off.
+1. The status bar says "PC stays awake" while it is on. The screen can still turn off and lock, unless you turn on "Keep the screen on too".
 2. On battery it is off unless you turn on "Also on battery".
-3. About a minute after the last agent stops, normal sleep is allowed again. Closing the Chilli window also ends it. Your Windows power settings are never changed.
-4. Closing the laptop lid can still put the PC to sleep.
+3. About a minute after the last agent stops, normal sleep is allowed again. Closing the Chilli window also ends it.
+4. Closing the lid puts the PC to sleep, unless you turn on "Also with the lid closed". Chilli then changes what the system does when the lid closes, only while an agent works, and puts it back afterwards. Unplugged, staying awake ends below 20% battery. Do not put the closed PC in a bag then: it gets hot.
+5. macOS asks for an administrator password once. It allows your user, and so any program you run, to switch sleep on and off, nothing more. Turn the lid switch off before you delete Chilli: that removes the permission. If a Mac ever stays awake for good, run in Terminal: sudo pmset -a disablesleep 0
 
 **Where:** Status bar; Settings > Keep awake  
-**Setting:** `keepAwake.on`, `keepAwake.battery`  
+**Setting:** `keepAwake.on`, `keepAwake.screen`, `keepAwake.battery`  
 **Help link:** `help:keep-awake`
 
 ## Claude
@@ -546,6 +589,7 @@ How to use:
 3. The buttons next to the command copy its output, or copy the command and open a shell in its folder (nothing is run).
 4. "All steps": everything Claude did, one line each: commands, file changes, searches, web, sub-agents. Click a line for details; filter by text or kind.
 5. Tokens and passwords are hidden; "Show secrets" in "All steps" shows them. Nothing is read while the view is closed.
+6. In a very long chat the oldest steps keep only the start of their output, and say so. The whole text stays in Claude's own record.
 
 **Where:** Viewer pane; Activity chip  
 **Shortcut:** `Ctrl+Shift+A`  
@@ -659,6 +703,27 @@ How to use:
 **Where:** Preview pane, … menu and footer  
 **Setting:** `preview.allowAgent`  
 **Help link:** `help:preview-agent`
+
+### API keys for your projects
+
+Save keys for Coolify, PostHog or any service once. Claude and other agents use them by name and do not see them.
+
+How to use:
+
+1. Easiest: ask Claude, for example "Set up the API key for Umami". It finds the address and everything else. A box opens, you paste the key, Chilli saves it and tests it, and Claude goes on. Claude does not see the key.
+2. Or Settings > API keys > Add key: choose one of 28 ready services, such as GitHub, Stripe, OpenAI or Figma, and paste the key. You can also import a .env file. Chilli keeps the keys encrypted for your user account.
+3. Then ask, for example: "Look at my Coolify applications". The agent uses chilli-cli keys.
+4. Check the server that the box shows in large letters: your key goes there. Claude cannot change a saved key or where it goes.
+5. A key that is old or refused: ask Claude to replace it, or use Edit. The settings show for each key if the service takes it.
+6. With an address, Chilli sends the request itself, only to that address, and gives the agent the answer.
+7. For tests and scripts turn on "Commands may use it": one command gets the key as a variable. Chilli hides it in what the command prints, but the command itself can read it.
+8. Chilli asks you before a key is used: this time, always for this project, or not. A request that looks like a change, such as a deploy, is asked every time.
+9. Always counts for the whole project: also for another agent that you let type into a session of that project.
+10. This stops a key from getting into a chat by accident. It does not stop a program on this computer that really tries. Use keys with few rights, and replace keys you already pasted in a chat.
+11. Sessions with a local model, watchers, sessions they steer and sessions that an agent started and you have not opened get no keys.
+
+**Where:** Settings > API keys  
+**Help link:** `help:api-keys`
 
 ## Files & editor
 
@@ -1284,6 +1349,25 @@ How to use:
 **Palette:** *Find in terminal*  
 **Help link:** `help:find-terminal`
 
+### Quick notes
+
+Sticky notes above your sessions, for anything you want to remember. A note is never deleted, only archived.
+
+How to use:
+
+1. Press the shortcut or click the note in the title bar, and type. Every note saves itself.
+2. Click + for another note. The dot changes its color. Drag the panel at its top; double-click there puts it back.
+3. The folder button gives a note a group; the groups stand at the top. The pin keeps a note on top.
+4. Archive puts a note away. Archived at the top shows those notes, and each can be put back.
+5. The clock shows earlier versions of a note, also of text that you removed.
+6. Tell Claude or another agent to add a note: it uses chilli-cli ui note. Agents can add notes this way, not read or change them.
+7. The notes are files in a folder of their own, which stays when you remove Chilli. Open folder shows it.
+
+**Where:** Title bar, note button  
+**Shortcut:** `not set`  
+**Palette:** *Quick notes*, *Quick notes: archived notes*  
+**Help link:** `help:notes`
+
 ### Help: features and how to use them
 
 This panel: every feature, what it does, how to use it, its shortcut and setting, with a Try it button.
@@ -1398,7 +1482,8 @@ WebGL (default) draws box lines and powerline arrows exactly; DOM uses 40 to 90 
 How to use:
 
 1. Settings > Terminal > Renderer. New sessions use it; reopen the window for all of them.
-2. "engine.gpu": true, or Settings > Preview > Smooth pages, draws with the graphics card (about 190 MB more). Pages scroll smoothly then.
+2. The three sessions used last keep their graphics ready. A window that is out of sight for a minute gives all of it back.
+3. "engine.gpu": true, or Settings > Preview > Smooth pages, draws with the graphics card (about 190 MB more). Pages scroll smoothly then.
 
 **Where:** Settings > Terminal  
 **Setting:** `engine.renderer`, `engine.gpu`  
@@ -2066,8 +2151,18 @@ Pane focus, resize and zoom keys only act inside a split; elsewhere they reach y
 
 ## What's new
 
-### 1.8.0 (2026-12-28)
+### 1.8.0 (2026-12-29)
 
+- Chat with a local model: ask a built-in model something without an agent. + menu or Home.
+- Every chat has its own settings, and you can save them as presets: thinking, longest answer, creativity, instructions and more.
+- Chats have cards below your sessions. Attach text files, change a question, search, export and import.
+- Settings > Keep awake: keep the screen on too, and let agents go on with the lid closed.
+- API keys: save the keys of Coolify, PostHog and others in Settings. Agents use them without seeing them, and you are asked first.
+- Ask Claude to set up an API key, for example for Umami: a box opens with everything filled in, and you only paste the key.
+- The chat can search the web with your own Tavily, Brave or SearXNG, and use your own service, such as OpenRouter or Ollama.
+- Quick notes: a note button in the title bar and a shortcut. Notes save themselves and are never deleted, only archived.
+- Long Claude chats need much less memory while the Activity panel is open.
+- Less memory: graphics of hidden sessions and an unused engine for local models are given back.
 - Built-in local models: download a model or add a .gguf file, and start Claude Code or OpenCode with it. You see its size and if it runs well on your computer.
 - Switch the local model in a running session: click its name in the status bar.
 - Home: click the Chilli logo for your open sessions, recent folders and local models.

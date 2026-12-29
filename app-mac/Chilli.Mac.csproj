@@ -36,7 +36,7 @@
     <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
     <Compile Include="*.cs" />
     <Compile Include="../app/*.cs" Link="shared/%(Filename)%(Extension)" Exclude="../app/Pty.cs;../app/Program.cs;../app/TestWindow.cs;../app/WebViewMissing.cs;../app/WindowIcon.cs;../app/PreviewHost.cs;../app/PreviewPane.cs;../app/PreviewCapture.cs;../app/PreviewPicker.cs;../app/PreviewSignin.cs;../app/PreviewEvents.cs;../app/UiFrame.cs;../app/UiTray.cs;../app/UiWebView.cs;../app/UiShell.cs;../app/UiClipboard.cs;../app/UiPictures.cs;../app/WinShell.cs" />
-    <Compile Include="../tools/chilli-cli/Program.cs;../tools/chilli-cli/UiCli.cs;../tools/chilli-cli/UiCliText.cs;../tools/chilli-cli/Guide.cs;../tools/chilli-cli/PreviewCli.cs;../tools/chilli-cli/SystemCli.cs" Link="cli/%(Filename)%(Extension)" />
+    <Compile Include="../tools/chilli-cli/Program.cs;../tools/chilli-cli/UiCli.cs;../tools/chilli-cli/UiCliText.cs;../tools/chilli-cli/Guide.cs;../tools/chilli-cli/PreviewCli.cs;../tools/chilli-cli/SystemCli.cs;../tools/chilli-cli/KeysCli.cs;../tools/chilli-cli/KeysRun.cs" Link="cli/%(Filename)%(Extension)" />
     <EmbeddedResource Include="../tools/chilli-cli/guide-mac.txt" LogicalName="guide.txt" />
     <EmbeddedResource Include="preview-page.js" LogicalName="preview-page.js" />
     <EmbeddedResource Include="../web/remote-phone/*.*" LogicalName="phone/%(Filename)%(Extension)" />

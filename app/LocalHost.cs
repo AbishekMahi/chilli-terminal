@@ -82,6 +82,8 @@ partial class MainForm
             LocalRecords.Remove(id);
         if (closed.Count > 0)
             LocalSave();
+        if (File.Exists(EngineRecordFile))
+            EngineRestLater(); // an engine of an earlier window
     }
 
     // ---------------- the dialog ----------------
@@ -270,7 +272,7 @@ partial class MainForm
         {
             if (entry == null)
                 return "gone";
-            string problem = await EngineUse(library, entry, inUse, true, stop);
+            string problem = await EngineUse(library, entry, inUse, true, 0, stop);
             var now = problem == null ? EngineNow() : null;
             if (now == null)
                 return problem ?? "down";

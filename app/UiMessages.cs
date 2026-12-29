@@ -134,6 +134,15 @@ partial class MainForm
             case "models":
                 OnModels(r);
                 break;
+            case "localChat":
+                OnChat(r);
+                break;
+            case "vault":
+                OnVault(r);
+                break;
+            case "notes":
+                OnNotes(r);
+                break;
             case "start":
                 OnStart(r);
                 break;
@@ -409,6 +418,9 @@ partial class MainForm
                 break;
             case "codexUsage":
                 OnCodexUsage();
+                break;
+            case "awakeLid":
+                OnAwakeLid(r);
                 break;
             case "awake":
                 OnAwake(r);

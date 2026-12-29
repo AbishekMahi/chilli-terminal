@@ -636,6 +636,7 @@ sealed class Uninstall
                 Procs.AskToClose(p);
         for (int i = 0; i < CloseSteps && Running().Any(p => p.Window != IntPtr.Zero); i++)
             Thread.Sleep(StepMs);
+        LidBack();
         foreach (var p in Procs.Under(Path.Combine(root, "versions")))
             try
             {
@@ -646,6 +647,20 @@ sealed class Uninstall
                 }
             }
             catch { } // it has ended by itself
+    }
+
+    // Chilli may have changed what Windows does when the lid closes (app/LidAwake.cs); without Chilli nobody puts it back
+    void LidBack()
+    {
+        try
+        {
+            string exe = Path.Combine(root, "versions", Install.ReadName(Path.Combine(root, "current.txt")) ?? "", "bin", "Chilli.exe");
+            if (!File.Exists(Path.Combine(Places.Local, "Chilli", "lid-before.json")) || !File.Exists(exe))
+                return;
+            using (var p = Process.Start(new ProcessStartInfo(exe, "--lid-restore") { UseShellExecute = false }))
+                p.WaitForExit(EndMs);
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is InvalidOperationException || e is IOException) { }
     }
 
     void RemoveShortcut(List<string> left)

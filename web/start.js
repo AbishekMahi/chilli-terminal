@@ -311,7 +311,10 @@
       b.dataset.l = id;
       nav.append(b);
     };
-    if (window.localModels && localModels.models) add("models", "Local models", () => localModels.models());
+    if (window.localModels && localModels.models) {
+      add("chat", "Chat with a local model", () => localModels.chat({ fresh: true }));
+      add("models", "Local models", () => localModels.models());
+    }
     if (window.settingsSections && settingsSections.some(s => s[0] === "remote"))
       add("phone", "Phone", () => openSettings("remote"));
     add("settings", "Settings", () => openSettings());
@@ -532,6 +535,7 @@
     b.setAttribute("aria-pressed", String(on));
   };
   function open(opts) {
+    if (window.ChatUI) ChatUI.close(true);
     if (!box) {
       box = el("div");
       box.id = "start";

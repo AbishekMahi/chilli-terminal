@@ -141,7 +141,7 @@ ok(
 // the key maps come from the page's own constants, not from a copy here
 const DEF = value(CORE_SRC, "DEFAULTS");
 const PK = value(src("panes-boot.js"), "PK");
-const AK = value(src("activity-boot.js"), "AK");
+const AK = { ...value(src("activity-boot.js"), "AK"), ...value(src("notes-boot.js"), "NK") };
 const HK = value(BOOT, "HK");
 // any other *-boot.js (or other script) that adds keys the same way: "const XK={...};for(const k in XK)"
 const otherKeyMaps = {};

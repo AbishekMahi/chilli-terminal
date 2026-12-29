@@ -16,9 +16,10 @@ const GB = 1e9;
 const model = more => ({ id: "a", label: "Qwen", size: 4.7 * GB, fit: "good", context: 65536, tools: true, ...more });
 
 // the codes of the window, with "computer" (no engine for it) and "smaller" (a switch the running sessions do not fit)
-const CODES = "space net gated gone changed limit notGguf unsupported memory computer smaller engine busy path".split(
-  " ",
-);
+const CODES =
+  "space net gated gone changed limit notGguf unsupported memory computer smaller engine answering busy path".split(
+    " ",
+  );
 ok(
   "every code of the window has a sentence",
   CODES.every(c => C.PROBLEM_CODES.includes(c)) && C.PROBLEM_CODES.length === CODES.length,

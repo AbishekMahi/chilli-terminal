@@ -835,6 +835,16 @@
         );
       return;
     }
+    if (o.op === "keys-ask") {
+      (window.VaultCore ? Promise.resolve() : loadScript("vault-core.js"))
+        .then(() => window.VaultAsk || loadScript("vault-ask.js"))
+        .then(() => VaultAsk.show(o.args || {}, suggestCtx))
+        .then(
+          r => reply(o.rid, r),
+          () => reply(o.rid, { ok: false, error: "internal", message: "the question could not be shown" }),
+        );
+      return;
+    }
     model()
       .then(m => m.exec(o.op, o.args || {}, ctx))
       .then(

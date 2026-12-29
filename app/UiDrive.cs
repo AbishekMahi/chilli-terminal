@@ -56,6 +56,7 @@ partial class MainForm
         h.GraphOk = () => !uiDrvBad;
         WatcherStart(h);
         h.Toast = UiToast;
+        VaultStart(h);
     }
 
     void UiToast(string text)

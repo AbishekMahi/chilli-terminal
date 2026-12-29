@@ -45,9 +45,9 @@ static class EngineCore
     // long enough for a pause to think, short enough to give the memory back
     public const int SleepSeconds = 600;
 
-    const int MinContext = 4096,
-        MaxContext = 1 << 20,
-        KeyBytes = 32,
+    public const int MinContext = 4096,
+        MaxContext = 1 << 20;
+    const int KeyBytes = 32,
         MaxPathLength = 1024;
 
     public static string NewKey()
@@ -193,6 +193,12 @@ static class EngineCore
             // half an answer, or text that is no text: the same as no answer
         }
         return EngineState.None;
+    }
+
+    // An engine that nobody used for a while holds memory for nothing. Its model sleeps by then; one that is awake was just asked
+    public static bool MayStop(EngineState state, bool inUse, bool answering)
+    {
+        return !inUse && !answering && (state == EngineState.Sleeping || state == EngineState.Unloaded);
     }
 
     // The answer to /slots. Anything unclear counts as working: a switch then waits instead of cutting an answer off

@@ -2,8 +2,22 @@
 
 What changed for you in each version, newest first. Versions before 1.7.0 were not published.
 
-## 1.8.0 - 2026-12-28
+## 1.8.0 - 2026-12-29
 
+- **Quick notes:** sticky notes above your sessions, with a button in the title bar and Ctrl+N (Cmd+N on a Mac). Make as many as you like, in groups, and pin the important ones; they save themselves. A note is never deleted: you can archive it and put it back, and earlier versions are kept. Tell Claude "add a note" and it appears there. The files have a folder of their own, which stays when Chilli is removed.
+- **Chat with a local model:** ask a built-in model something without an agent, quicker and private. Switch the model at the top, stop an answer or ask for another one. Your chats are saved on this computer. The model sees only what you write or attach, and runs no commands. Open it from the + menu or Home.
+- **Settings for each chat:** thinking on, short or off, longest answer, creativity, your own instructions, seed, stop words, answers in JSON and more. Save them as presets. The context size shows the memory it needs.
+- **Chats beside your sessions:** open chats have their own cards and come back after a restart.
+- **API keys for your projects:** save keys for Coolify, PostHog or any service in Settings > API keys, or import a `.env` file. Claude and other agents use them by name with `chilli-cli keys` and do not see them. Chilli asks you before a key is used, and every time a request can change something.
+- **Claude sets up API keys, you only paste:** ask, for example, "set up the API key for Umami". Claude finds the address and everything else, a box opens, you paste the key, Chilli saves and tests it, and Claude goes on by itself. It works for several keys at once, for user name and password, and to replace an old key. Claude does not see the key.
+- **A clearer page for API keys:** 28 services are ready, such as GitHub, GitLab, Stripe, Sentry, Vercel, Cloudflare, Supabase, OpenAI and Figma. Choose one and paste the key. Keys are grouped by project and show if the service takes them.
+- **The chat knows where it is:** every model in the chat knows that it is Chilli, its own name, what the app does and what it cannot see, so it no longer guesses.
+- **More for the chat:** attach text files, change a question and ask again, search in all chats, save a chat to a file and import it.
+- **Stay awake, now also the screen and the lid:** two new switches in Settings > Keep awake. "Keep the screen on too" stops the screen from turning off and locking while an agent works. "Also with the lid closed" lets agents go on when you close the laptop; Chilli puts the setting back when they are finished.
+- **Web search in the chat:** a globe for each chat, off by default. Use your own key of Tavily or Brave Search, or your own SearXNG. The pages found stand below the answer.
+- **Your own service in the chat:** any OpenAI-compatible address with your key, such as OpenRouter, or Ollama on your computer. It works without a local model. A line below the message says where your text goes, and keys are kept sealed.
+- **Less memory:** Chilli keeps the graphics of fewer hidden sessions ready, frees them all when its window is out of sight for a minute, and stops the engine for local models when nothing used it for a while.
+- **Long chats need much less memory:** with the Activity panel open, Chilli no longer grows with a chat of 100 MB and more. For old steps the panel keeps only the start of the output.
 - **Built-in local models:** download a model from Hugging Face or add a `.gguf` file, and start Claude Code or OpenCode with it. The search shows the size of each model and if it runs well on your computer. Models you already have from LM Studio, Hugging Face, llama.cpp, Jan or GPT4All are found by themselves. No other program to install. Chilli says before the download whether it fits your computer.
 - **Switch the local model in a running session:** click its name in the status bar. The session and its conversation stay. A switch waits until the current answer is finished.
 - **The tab icon follows at once** when Claude or another agent starts or ends in a shell.
