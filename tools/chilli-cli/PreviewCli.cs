@@ -314,6 +314,11 @@ All take --json and --out FILE. Exit codes: 0 ok, 1 error, 2 timeout, 3 refused.
                 {
                     string x = One(a, "a field");
                     int at = Split(x);
+                    if (at < 1 && a.Count > 0) // also as two words, like type
+                    {
+                        fields.Add(new Dictionary<string, string> { ["ref"] = x, ["text"] = One(a, "a text") });
+                        continue;
+                    }
                     if (at < 1)
                         throw new ArgumentException("a field is ELEMENT=TEXT, like e12=Anna: " + x);
                     fields.Add(new Dictionary<string, string> { ["ref"] = x.Substring(0, at), ["text"] = x.Substring(at + 1) });

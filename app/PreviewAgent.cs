@@ -591,6 +591,7 @@ partial class MainForm
         }
 
         // A page that nobody looks at would be paused in the middle of loading, so these calls keep it awake until they end.
+        const int InPageMs = 700; // a page that is loaded has begun by then
         static readonly string[] LoadCalls = { "preview.open", "preview.reload", "preview.back", "preview.forward", "preview.wait" };
 
         public async Task<string> AgentCall(string t, JsonElement r, int caller)
@@ -872,7 +873,9 @@ partial class MainForm
                         break;
                     }
                     var wait = PvWaitNav(PvNavigateMs);
-                    bool ok;
+                    long nav = pvNavSeq,
+                        began = Environment.TickCount64;
+                    bool ok = false;
                     pvActing = true; // it leads only where an agent may go
                     try
                     {
@@ -880,7 +883,10 @@ partial class MainForm
                             pcore.GoBack();
                         else
                             pcore.GoForward();
-                        ok = await wait;
+                        // many sites only change what they show, and then nothing is loaded
+                        while (!wait.IsCompleted && pvNavSeq == nav && Environment.TickCount64 - began < InPageMs)
+                            await Task.Delay(50);
+                        ok = !wait.IsCompleted && pvNavSeq == nav || await wait;
                     }
                     finally
                     {

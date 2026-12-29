@@ -109,7 +109,7 @@ const PAGE =
 <select id=s onmousedown="out.textContent='select trusted='+event.isTrusted" aria-label=Colour><option>Red<option>Green</select>
 <div id=plain onclick="out.textContent='plain trusted='+event.isTrusted">A div</div><div id=hidden style="height:30px"></div>
 <script>hidden.attachShadow({mode:'closed'}).innerHTML='<select style="width:100%;height:30px"><option>a</select>'</script>
-<a id=file href="/file.html">Get the file</a><input id=bare><i class=twin hidden>x</i><button class=twin onclick="out.textContent='twin'">Twin</button><form onsubmit="out.textContent='bought';return false"><input name=user id=user><input type=password id=pw><button id=buy>Buy now</button></form><button id=wipe onclick="out.textContent='wiped'">Wipe</button><label><input type=checkbox id=open>Make public</label><a id=grant href="#" role=button onclick="out.textContent='granted'">Authorize</a><div><div id=msg contenteditable role=textbox onkeydown="if(event.key==='Enter')out.textContent='sent'">hi</div><button>Send (Ctrl+Enter)</button></div><i class=both>1</i><i class=both>2</i><div style="width:3000px" id=wide>wide</div>
+<a id=file href="/file.html">Get the file</a><input id=bare><i class=twin hidden>x</i><button class=twin onclick="out.textContent='twin'">Twin</button><form onsubmit="out.textContent='bought';return false"><input name=user id=user><input type=password id=pw><button id=buy>Buy now</button></form><button id=wipe onclick="out.textContent='wiped'">Wipe</button><label><input type=checkbox id=open>Make public</label><a id=cart onclick="out.textContent='cart';history.pushState(1,'','/cart')">Cart</a><a id=grant href="#" role=button onclick="out.textContent='granted'">Authorize</a><div><div id=msg contenteditable role=textbox onkeydown="if(event.key==='Enter')out.textContent='sent'">hi</div><button>Send (Ctrl+Enter)</button></div><i class=both>1</i><i class=both>2</i><div style="width:3000px" id=wide>wide</div>
 <p id=out>nothing</p><p id=keys></p>
 <img src="http://10.255.0.1/blocked.png" alt=""><img id=pic src="/pic.png" alt="">` + "<p>line</p>".repeat(120);
 const GIF = Buffer.from("R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==", "base64");
@@ -231,6 +231,14 @@ async function main() {
   ok("nothing was wiped", !/wiped/.test(await agent("text")));
   ok("other buttons are not asked about", !/confirm|denied/.test(await agent("click '#b'")));
 
+  t = await agent("click '#cart'");
+  ok("a link without an address is clicked", (await agent("text '#out'")).includes("cart"), t);
+  const wentBack = Date.now();
+  t = await agent("back");
+  ok("Back inside a page does not wait for a load", !/failed/.test(t) && Date.now() - wentBack < 4000, t);
+  t = await agent("fill '#user' carla");
+  ok("a field and its text as two words", (await agent("text '#user'")).includes("carla"), t);
+
   const asked = agent("handover 'Please sign in'");
   ok(
     "the page is handed over with the words of the agent",
@@ -265,7 +273,7 @@ async function main() {
     "the password was taken out again",
     !/two2|geheim/.test(await agent("text '#pw'")) && !/•/.test(await agent("text '#pw'")),
   );
-  ok("and it sees the page again, without the password", /Press/.test(t) && /two2/.test(t) && !/geheim/.test(t), t);
+  ok("and it sees the page again, as new", /Press/.test(t) && !/two2|geheim/.test(t), t);
   const passing = agent("wait 'typed by the user' --timeout 6");
   await sleep(1500);
   await ev("(J({t:'preview',op:'agentHold',sid:active.id,on:true}),true)");
