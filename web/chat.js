@@ -90,10 +90,33 @@
       return "<strong>" + this.parser.parseInline(t.tokens) + "</strong>";
     },
   };
+  // they also write an arrow or a sign as a formula: $\rightarrow$, $\text{⚙}$, $\⚙$. Only these; prices and code stay as they are
+  const SIGNS = {
+    rightarrow: "→",
+    to: "→",
+    leftarrow: "←",
+    uparrow: "↑",
+    downarrow: "↓",
+    times: "×",
+    approx: "≈",
+    leq: "≤",
+    geq: "≥",
+  };
+  const sign = {
+    name: "sign",
+    level: "inline",
+    start: s => s.indexOf("$\\"),
+    tokenizer(s) {
+      const m = /^\$\\(?:([a-z]+)|text\{([^{}$\n]{1,60})\}|([^\sa-z0-9{}$\\]{1,8}))\s*\$/i.exec(s),
+        text = m && (m[1] ? Object.hasOwn(SIGNS, m[1]) && SIGNS[m[1]] : m[2] || m[3]);
+      if (text) return { type: "sign", raw: m[0], text };
+    },
+    renderer: t => t.text.replace(/[&<>"]/g, c => "&#" + c.charCodeAt(0) + ";"),
+  };
   function markdown(text) {
     if (!window.DOMPurify || !window.marked) return plain(text);
     // a reader of its own: the file viewer keeps to the rules
-    reader ||= new marked.Marked({ extensions: [looseBold] });
+    reader ||= new marked.Marked({ extensions: [looseBold, sign] });
     const d = el("div", "md-body");
     try {
       d.innerHTML = DOMPurify.sanitize(reader.parse(text), {

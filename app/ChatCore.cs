@@ -412,7 +412,7 @@ static class ChatCore
             messages.Add(new { role = "system", content = s.Instructions });
         // an empty answer (stopped before its first word) would only confuse the model
         var last = chat.Messages.LastOrDefault();
-        string before = string.Concat(new[] { about == null ? null : ChatHelp.For(chat), web, about == null ? null : ChatHelp.Who(chat, about) }.Where(t => t != null).Select(t => t + "\n\n"));
+        string before = string.Concat(new[] { about == null ? null : ChatHelp.Now(chat), about == null ? null : ChatHelp.For(chat), web, about == null ? null : ChatHelp.Who(chat, about) }.Where(t => t != null).Select(t => t + "\n\n"));
         foreach (var m in chat.Messages.Skip(chat.From).Where(m => Length(m) > 0))
             messages.Add(new { role = m.Role, content = m == last && before.Length > 0 ? before + Content(m) : Content(m) });
         return messages;

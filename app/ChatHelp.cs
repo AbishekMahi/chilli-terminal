@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -11,7 +12,8 @@ static class ChatHelp
     const int MaxParts = 2,
         MaxPart = 1200, // characters; it must leave room in a small context
         MaxQuestion = 500,
-        MaxFollow = 80;
+        MaxFollow = 80,
+        MaxMaybe = 120;
 
     // "this app" could be the user's own program
     static readonly Regex Named = new Regex(@"\bchill?i\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -35,6 +37,16 @@ static class ChatHelp
         @"^\W*(hi+|hey+|hell?ow?|hallo|hola|yo|good (morning|afternoon|evening)|thanks?( you)?|ok(ay)?|bye)( (there|again))?\W*$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
     );
+
+    // "How do I change the theme?" is asked inside Chilli, so it can be meant although Chilli is not named
+    static readonly Regex Maybe = new Regex(
+        @"^\W*((hi|hey|hello|ok|so|please)\W+)*(how (do|can|could|should) (i|we|you)|how to|how (does|do) (the )?|where (is|are|do|can)|can (i|you|we)|is there|(change|set|turn|make|open|show|add|connect|switch)\b).*\b(themes?|moods?|backgrounds?|fonts?|colou?rs?|settings?|shortcuts?|sessions?|split( view)?|launchers?|(quick |sticky )?notes?|phone|api keys?|local models?|sidebar|panels?|notifications?|preview|tabs?)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    );
+    static readonly Regex Other = new Regex(
+        @"\b(windows|mac(os|book)?|linux|ubuntu|iphone|ipad|android|samsung|vs ?code|vscode|visual studio|vim|neovim|emacs|iterm2?|warp|tmux|word|excel|powerpoint|outlook|chrome|safari|firefox|edge|browser|whatsapp|instagram|facebook|youtube|slack|discord|notion|figma|photoshop|spotify|gmail|google|github|wordpress|shopify|web ?(site|page|app)s?|css|html|java(script)?|react|vue|angular|svelte|tailwind|flutter|swift|kotlin|python|c#|php|sql|bash|code|function|class|component|array|guitar|music|car|my (site|app|project|room|wall|house))\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    );
     static readonly Lazy<List<Guide.Part>> Parts = new Lazy<List<Guide.Part>>(() => Guide.Parse(Guide.Load()));
 
     const string Intro =
@@ -46,6 +58,15 @@ static class ChatHelp
         + "keys and quick notes. Answer from these notes. If they do not say it, say that you are not sure and that Help (the ? button at the "
         + "top) explains every feature. Never make up a button or a feature.";
 
+    const string Perhaps =
+        "[The user writes this in Chilli Terminal and names no other program, so they most likely mean Chilli. Answer for Chilli first, short and with "
+        + "the steps from these notes. Then one short sentence: they can tell you if they meant another program. No list of other programs.]\n";
+
+    static bool IsMaybe(string question)
+    {
+        return question.Length <= MaxMaybe && Maybe.IsMatch(question) && !Other.IsMatch(question);
+    }
+
     // null = the question is not about Chilli
     public static string For(Chat chat)
     {
@@ -53,11 +74,65 @@ static class ChatHelp
         if (asked.Count == 0 || Food.IsMatch(asked[0]))
             return null;
         bool follows = !Named.IsMatch(asked[0]);
+        if (follows && IsMaybe(asked[0]))
+        {
+            var fits = Topics(asked[0]);
+            if (fits.Count > 0)
+                return Notes(Perhaps + Intro, fits);
+        }
         if (follows && (asked.Count < 2 || asked[0].Length > MaxFollow || !Follows.IsMatch(asked[0]) || !Named.IsMatch(asked[1])))
             return null;
         var found = Topics(follows ? asked[0] + " " + asked[1] : asked[0]);
-        return Intro + string.Concat(found.Select(p => "\n\n## " + p.Name + "\n" + Cut(p.Body))) + "\n[End of the notes]";
+        return Notes(Intro, found);
     }
+
+    static string Notes(string intro, List<Guide.Part> found)
+    {
+        return intro + string.Concat(found.Select(p => "\n\n## " + p.Name + "\n" + Cut(p.Body))) + "\n[End of the notes]";
+    }
+
+    internal static Func<DateTimeOffset> Clock = () => DateTimeOffset.Now; // tests set it
+
+    // A question for which today or this computer can matter. Others go without it, because a model that thinks would talk about it
+    static readonly Regex InTime = new Regex(
+        @"\b(now|today|tonight|tomorrow|yesterday|currently|current|latest|newest|recent(ly)?|nowadays|still|already|so far|these days|news|when|date|dates|time|clock|o'?clock|hours?|minutes?|days?|weeks?|weekdays?|weekends?|months?|years?|morning|afternoon|evening|night|calendar|schedules?|deadlines?|due|remind(er)?|plan|birthday|age|old|ago|since|until|till|left|expires?d?|anniversary|holidays?|season|release[ds]?|versions?|president|prime minister|ceo|price|monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|may|june|july|august|september|october|november|december|(19|20)\d\d)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    );
+    static readonly Regex OnThis = new Regex(
+        @"\b(my|this|the) (computer|pc|laptop|machine|mac(book)?|system|os|operating system)\b|\bwhich (os|system)\b|\b(install|uninstall|terminal|command|shortcut|screenshot|path|folder)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    );
+    static readonly Regex OnlyTime = new Regex(
+        @"^\W*((hi|hey|hello|so|and|ok|please)\W+)*((what|which)('?s| is)?( the)?( current)? (time|date|day|month|year|weekday)( and (time|date|day))?( is it| is today| is it today| today| now| right now)*|what is today|what's today)\W*$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    );
+
+    // null = the day and the computer say nothing to this question
+    public static string Now(Chat chat)
+    {
+        string asked = Asked(chat);
+        bool time = InTime.IsMatch(asked),
+            here = OnThis.IsMatch(asked);
+        if (!time && !here)
+            return null;
+        var now = Clock();
+        string text = "[";
+        if (time)
+            text +=
+                "It is "
+                + now.ToString("dddd, d MMMM yyyy, HH:mm", CultureInfo.InvariantCulture)
+                + " where the user is (UTC"
+                + now.ToString("zzz", CultureInfo.InvariantCulture)
+                + "). What you learned is older than that: for news, prices, versions and people in office say that it may have changed.";
+        if (here)
+            text += (time ? " " : "") + "The user's computer runs " + Computer + ".";
+        return text + "]";
+    }
+
+    static string Computer =>
+        Os.Mac ? "macOS " + Environment.OSVersion.Version.Major
+        : Environment.OSVersion.Version.Build >= 22000 ? "Windows 11"
+        : "Windows 10";
 
     // Beside the question, because a small model forgets what stood at the top. null = it is not asked about itself
     public static string Who(Chat chat, string about)
@@ -72,9 +147,10 @@ static class ChatHelp
     // A greeting needs no thought. For the others the answer is in what the model is given, and thinking would only show these notes
     public static bool NeedsNoThought(Chat chat)
     {
-        return Greeting.IsMatch(Asked(chat)) || Self.IsMatch(Asked(chat)) || Named.IsMatch(Asked(chat)) && For(chat) != null;
+        return Greeting.IsMatch(Asked(chat)) || OnlyTime.IsMatch(Asked(chat)) || Self.IsMatch(Asked(chat)) || (Named.IsMatch(Asked(chat)) || IsMaybe(Asked(chat))) && For(chat) != null;
     }
 
+    // The time is no secret, so it is not in this list.
     // What the model reads beside the user's own messages and what was found for them. Its thoughts must not repeat this
     public static List<string> Untold(Chat chat, ChatSettings s, string about, bool searched, bool opened = false)
     {
