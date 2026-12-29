@@ -51,6 +51,131 @@ static class ChatWeb
         );
     }
 
+    // The free search wants no key and no account: the public addresses of You.com and Exa for programs, then Wikipedia
+    public const string YouUrl = "https://api.you.com/mcp/free",
+        ExaUrl = "https://mcp.exa.ai/mcp";
+    public static readonly string[] FreePlaces = { "you", "exa", "wikipedia" };
+
+    public static string YouBody(string question)
+    {
+        return Call("you-search", new { query = question, count = MostResults });
+    }
+
+    public static string ExaBody(string question)
+    {
+        return Call("web_search_exa", new { query = question, numResults = MostResults });
+    }
+
+    static string Call(string name, object arguments)
+    {
+        return JsonSerializer.Serialize(
+            new
+            {
+                jsonrpc = "2.0",
+                id = 1,
+                method = "tools/call",
+                @params = new { name, arguments },
+            }
+        );
+    }
+
+    public static string WikiUrl(string question)
+    {
+        return "https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&generator=search&prop=extracts%7Cinfo&inprop=url"
+            + "&exintro=1&explaintext=1&exlimit=max&gsrlimit="
+            + MostResults
+            + "&gsrsearch="
+            + Uri.EscapeDataString(question);
+    }
+
+    // The text of the answer to a Call, null = none, or the limit is reached
+    static string Said(string answer)
+    {
+        string json = answer.Split('\n').LastOrDefault(l => l.StartsWith("data:", StringComparison.Ordinal))?.Substring(5) ?? answer;
+        using var d = JsonDocument.Parse(json);
+        if (
+            d.RootElement.ValueKind != JsonValueKind.Object
+            || !d.RootElement.TryGetProperty("result", out var result)
+            || result.ValueKind != JsonValueKind.Object
+            || result.TryGetProperty("isError", out var bad) && bad.ValueKind == JsonValueKind.True
+            || !result.TryGetProperty("content", out var content)
+            || content.ValueKind != JsonValueKind.Array
+        )
+            return null;
+        return string.Join("\n", content.EnumerateArray().Where(c => c.ValueKind == JsonValueKind.Object).Select(c => Text(c, "text")));
+    }
+
+    // {"results":{"web":[{title, url, description, snippets}]}}
+    static List<ChatFound> You(string text)
+    {
+        using var d = JsonDocument.Parse(text);
+        if (
+            d.RootElement.ValueKind != JsonValueKind.Object
+            || !d.RootElement.TryGetProperty("results", out var results)
+            || results.ValueKind != JsonValueKind.Object
+        )
+            return null;
+        var list = new List<ChatFound>();
+        if (results.TryGetProperty("web", out var web) && web.ValueKind == JsonValueKind.Array)
+            foreach (var r in web.EnumerateArray().Where(r => r.ValueKind == JsonValueKind.Object))
+                Add(list, Text(r, "title"), Text(r, "url"), WithMore(Text(r, "description"), r, "snippets"));
+        return list;
+    }
+
+    static string WithMore(string text, JsonElement r, string name)
+    {
+        return r.TryGetProperty(name, out var more) && more.ValueKind == JsonValueKind.Array
+            ? string.Join("\n", more.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()).Prepend(text))
+            : text;
+    }
+
+    // One text for a model: parts that begin with "Title: ..." and "URL: ..."
+    static List<ChatFound> Exa(string text)
+    {
+        var list = new List<ChatFound>();
+        foreach (string part in ("\n" + text.Replace("\r", "")).Split("\nTitle: ").Skip(1))
+        {
+            var lines = part.Split('\n');
+            string url = lines.Skip(1).Take(3).FirstOrDefault(l => l.StartsWith("URL: ", StringComparison.Ordinal))?.Substring(5).Trim();
+            Add(
+                list,
+                lines[0],
+                url,
+                string.Join("\n", lines.Skip(1).Where(l => !Regex.IsMatch(l, "^(URL|Published|Author): |^Highlights:$|^---$|^\\.\\.\\.$")))
+            );
+        }
+        // other words than these: not the answer as it is known here
+        return list.Count > 0 || text.Length == 0 || Regex.IsMatch(text, "^\\s*No (search )?results", RegexOptions.IgnoreCase) ? list : null;
+    }
+
+    static List<ChatFound> Wiki(JsonElement o)
+    {
+        var list = new List<ChatFound>();
+        if (!o.TryGetProperty("query", out var query)) // left out when nothing was found
+            return o.TryGetProperty("batchcomplete", out _) ? list : null;
+        if (query.ValueKind != JsonValueKind.Object || !query.TryGetProperty("pages", out var pages) || pages.ValueKind != JsonValueKind.Array)
+            return null;
+        int Place(JsonElement p) => p.TryGetProperty("index", out var i) && i.ValueKind == JsonValueKind.Number && i.TryGetInt32(out int n) ? n : 99;
+        foreach (var p in pages.EnumerateArray().Where(p => p.ValueKind == JsonValueKind.Object).OrderBy(Place))
+            Add(list, Text(p, "title"), Text(p, "fullurl"), Text(p, "extract"));
+        return list;
+    }
+
+    static void Add(List<ChatFound> list, string title, string url, string text)
+    {
+        if (list.Count == MostResults || !UrlOk(url) || list.Any(x => x.Url == url))
+            return;
+        title = Words(title, MaxTitle);
+        list.Add(
+            new ChatFound
+            {
+                Title = title.Length > 0 ? title : new Uri(url).Host,
+                Url = url,
+                Text = Words(text, MaxOne),
+            }
+        );
+    }
+
     public static string BraveUrl(string question)
     {
         return "https://api.search.brave.com/res/v1/web/search?count="
@@ -72,10 +197,16 @@ static class ChatWeb
     {
         try
         {
+            if (provider == "you" || provider == "exa")
+                return Said(json ?? "") is not string said ? null
+                    : provider == "you" ? You(said)
+                    : Exa(said);
             using var d = JsonDocument.Parse(json ?? "");
             var o = d.RootElement;
             if (o.ValueKind != JsonValueKind.Object)
                 return null;
+            if (provider == "wikipedia")
+                return Wiki(o);
             if (provider == "brave")
             {
                 if (!o.TryGetProperty("web", out o) || o.ValueKind != JsonValueKind.Object) // left out when nothing was found
@@ -87,25 +218,8 @@ static class ChatWeb
             foreach (var r in results.EnumerateArray().Where(r => r.ValueKind == JsonValueKind.Object))
             {
                 string url = Text(r, "url"),
-                    text = Text(r, provider == "brave" ? "description" : "content");
-                if (r.TryGetProperty("extra_snippets", out var more) && more.ValueKind == JsonValueKind.Array)
-                    text = string.Join(
-                        "\n",
-                        more.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()).Prepend(text)
-                    );
-                if (!UrlOk(url) || list.Any(x => x.Url == url))
-                    continue;
-                string title = Words(Text(r, "title"), MaxTitle);
-                list.Add(
-                    new ChatFound
-                    {
-                        Title = title.Length > 0 ? title : new Uri(url).Host,
-                        Url = url,
-                        Text = Words(text, MaxOne),
-                    }
-                );
-                if (list.Count == MostResults)
-                    break;
+                    text = WithMore(Text(r, provider == "brave" ? "description" : "content"), r, "extra_snippets");
+                Add(list, Text(r, "title"), url, text);
             }
             return list;
         }

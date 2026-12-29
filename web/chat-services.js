@@ -162,13 +162,14 @@
       o.value = p.id;
       which.append(o);
     }
-    which.value = w.provider || "tavily";
+    which.value = w.provider || "free";
     let secret, url;
     const draw = () => {
       const p = C.SEARCHES.find(x => x.id === which.value);
       rest.textContent = "";
       secret = url = null;
-      if (p.key) rest.append(field("Key", (secret = key("webkey", w[p.id])), p.note));
+      if (p.free) rest.append(el("p", "chnote", p.note));
+      else if (p.key) rest.append(field("Key", (secret = key("webkey", w[p.id])), p.note));
       else
         rest.append(
           field(
@@ -193,7 +194,7 @@
       ),
       button("Cancel", () => host.back()),
     );
-    if (w.provider) acts.append(button("Remove search and keys", () => ask("webSave", { provider: "" })));
+    if (w.provider) acts.append(button(w.provider === "free" && !w.tavily && !w.brave ? "Remove search" : "Remove search and keys", () => ask("webSave", { provider: "" })));
     node.append(
       el(
         "p",

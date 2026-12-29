@@ -141,7 +141,7 @@
       what: "Let the chat search the web, or chat with a model of a service you have a key for. A line below the message says where your text goes.",
       how: [
         "The globe beside the message turns web search on for this chat; it is off in every new chat. Your question goes to the search service, never the chat or its files. The pages found stand below the answer.",
-        "The first click on the globe asks for a key of Tavily or Brave Search, or the address of your own SearXNG. SearXNG needs json in its search formats.",
+        "The first click on the globe offers the free search, without a key: your question goes to You.com, or to Exa or Wikipedia if that gives nothing. You can also use a key of Tavily or Brave Search, or your own SearXNG, which needs json in its search formats.",
         "Your own service: click the model's name > Add your own service, then enter its address, your key and the model names. Any OpenAI-compatible address works, such as OpenRouter, or Ollama at http://localhost:11434.",
         "With a service on the internet the whole chat with its files goes there, also what you wrote before to a local model. No local model has to be installed or loaded.",
         "The model you choose counts for this chat and for new ones. Other chats keep theirs.",

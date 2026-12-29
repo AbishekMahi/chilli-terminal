@@ -64,6 +64,7 @@ static class ChatRemote
     const int SilentMs = 180000, // a service that thinks for long may write nothing
         LongestMs = 60 * 60 * 1000,
         ShortMs = 20000,
+        FreeMs = 9000, // for each place of the free search
         MaxLine = 1024 * 1024,
         MaxRefusal = 64 * 1024,
         MaxList = 4 * 1024 * 1024,
@@ -260,26 +261,52 @@ static class ChatRemote
         string problem = ChatServices.WebProblem(web);
         if (problem != null)
             throw new ChatServiceException(problem);
+        if (web.Provider != "free")
+            return await SearchAt(web.Provider, web, question, ShortMs, stop).ConfigureAwait(false);
+        // one after the other, and only until one has something: the question goes to no more places than needed
+        string trouble = "webconnect";
+        bool answered = false;
+        foreach (string place in ChatWeb.FreePlaces)
+            try
+            {
+                var found = await SearchAt(place, web, question, FreeMs, stop).ConfigureAwait(false);
+                if (found.Count > 0)
+                    return found;
+                answered = true;
+            }
+            catch (ChatServiceException e)
+            {
+                if (e.Code != "webconnect")
+                    trouble = "webfree";
+            }
+        return answered ? new List<ChatFound>() : throw new ChatServiceException(trouble);
+    }
+
+    static async Task<List<ChatFound>> SearchAt(string provider, ChatWebChoice web, string question, int most, CancellationToken stop)
+    {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
-        limit.CancelAfter(ShortMs);
+        limit.CancelAfter(most);
         try
         {
-            using var request = web.Provider switch
+            using var request = provider switch
             {
+                "you" => Request(HttpMethod.Post, ChatWeb.YouUrl, "", ChatWeb.YouBody(question)),
+                "exa" => Request(HttpMethod.Post, ChatWeb.ExaUrl, "", ChatWeb.ExaBody(question)),
+                "wikipedia" => Request(HttpMethod.Get, ChatWeb.WikiUrl(question), "", null),
                 "tavily" => Request(HttpMethod.Post, "https://api.tavily.com/search", web.Tavily, ChatWeb.TavilyBody(question)),
                 "brave" => Request(HttpMethod.Get, ChatWeb.BraveUrl(question), "", null),
                 _ => Request(HttpMethod.Get, ChatWeb.SearxUrl(web.Url, question), "", null),
             };
-            request.Headers.TryAddWithoutValidation("Accept", "application/json");
-            if (web.Provider == "brave")
+            request.Headers.TryAddWithoutValidation("Accept", provider is "you" or "exa" ? "application/json, text/event-stream" : "application/json");
+            if (provider == "brave")
                 request.Headers.TryAddWithoutValidation("X-Subscription-Token", web.Brave);
             using var answer = await Send(request, limit.Token).ConfigureAwait(false);
             if (!answer.IsSuccessStatusCode)
-                throw new ChatServiceException(WebRefusal(web.Provider, (int)answer.StatusCode));
+                throw new ChatServiceException(WebRefusal(provider, (int)answer.StatusCode));
             using var stream = await answer.Content.ReadAsStreamAsync(limit.Token).ConfigureAwait(false);
             string text = await LineStream.All(stream, MaxList, limit.Token).ConfigureAwait(false);
             // SearXNG without its JSON format can answer with a page
-            return ChatWeb.Results(web.Provider, text) ?? throw new ChatServiceException(web.Provider == "searxng" ? "webformat" : "webanswer");
+            return ChatWeb.Results(provider, text) ?? throw new ChatServiceException(provider == "searxng" ? "webformat" : "webanswer");
         }
         catch (Exception e) when (IsNetTrouble(e, stop))
         {

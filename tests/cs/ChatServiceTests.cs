@@ -568,6 +568,57 @@ static class ChatServiceTests
                 return ChatWeb.Room(0) == ChatWeb.MaxText && before < 2048 + 500 && less && after < before && ChatWeb.Block(many, room, DateTime.Now).Length < 1100;
             }
         );
+        T(
+            "search: the free one, as Exa answers",
+            () =>
+            {
+                string Say(object result) => "event: message\ndata: " + JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 1, result }) + "\n\n";
+                object Words(string text) => new { content = new[] { new { type = "text", text } } };
+                var l = ChatWeb.Results(
+                    "exa",
+                    Say(
+                        Words(
+                            "Title: One\nURL: https://a.example/1\nPublished: N/A\nAuthor: N/A\nHighlights:\n# First\n...\nmore\n\n---\n\n"
+                                + "Title: Bad\nURL: javascript:alert(1)\nHighlights:\nx\n\n---\n\nTitle: Two\nURL: https://a.example/2\nHighlights:\ny"
+                        )
+                    )
+                );
+                var y = ChatWeb.Results(
+                    "you",
+                    "{\"result\":{\"content\":[{\"type\":\"text\",\"text\":"
+                        + JsonSerializer.Serialize("{\"results\":{\"web\":[{\"title\":\"Y\",\"url\":\"https://y.example/\",\"description\":\"d\",\"snippets\":[\"s\",1]}]}}")
+                        + "}]}}"
+                );
+                return y.Single() is { Title: "Y", Text: "d s" }
+                    && ChatWeb.Results("you", "{\"result\":{\"content\":[{\"text\":\"limit\"}]}}") == null
+                    && ChatWeb.Results("you", "{\"result\":{\"content\":[{\"text\":\"{}\"}]}}") == null
+                    && l.Count == 2
+                    && l[0] is { Title: "One", Url: "https://a.example/1", Text: "# First more" }
+                    && l[1].Title == "Two"
+                    && ChatWeb.Results("exa", Say(new { isError = true, content = Array.Empty<object>() })) == null
+                    && ChatWeb.Results("exa", Say(Words("You have reached the limit"))) == null
+                    && ChatWeb.Results("exa", "<html>") == null
+                    && ChatWeb.Results("exa", "") == null
+                    && Json(ChatWeb.ExaBody("a\"b")).GetProperty("params").GetProperty("arguments").GetProperty("query").GetString() == "a\"b";
+            }
+        );
+        T(
+            "search: the free one, as Wikipedia answers",
+            () =>
+            {
+                var l = ChatWeb.Results(
+                    "wikipedia",
+                    "{\"batchcomplete\":true,\"query\":{\"pages\":[{\"index\":2,\"title\":\"B\",\"fullurl\":\"https://en.wikipedia.org/wiki/B\",\"extract\":\"b\"},"
+                        + "{\"index\":1,\"title\":\"A\",\"fullurl\":\"https://en.wikipedia.org/wiki/A\",\"extract\":\"a\"}]}}"
+                );
+                return l.Count == 2
+                    && l[0].Title == "A"
+                    && ChatWeb.Results("wikipedia", "{\"batchcomplete\":true}").Count == 0
+                    && ChatWeb.Results("wikipedia", "{\"error\":{}}") == null
+                    && ChatWeb.WikiUrl("a&b").EndsWith("&gsrsearch=a%26b")
+                    && ChatServices.WebProblem(new ChatWebChoice { Provider = "free" }) == null;
+            }
+        );
         T("search: nothing found is said to the model", () => ChatWeb.Block(new List<ChatFound>(), 5000, DateTime.Now).Contains("found nothing"));
 
         // ---------------- requests, with small servers ----------------
