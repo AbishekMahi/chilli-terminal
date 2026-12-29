@@ -125,7 +125,7 @@ Claude Code has the deepest support. The support for Codex and OpenCode was buil
 - Find a model on Hugging Face while you type. Chilli shows its size and if it runs well on your computer, and needs no other program.
 - *Chat with a local model*: for questions that need no agent. It runs on your computer, reads only what you write or attach, and runs no commands.
 - *Web search* for each chat, off by default. It works without a key, about 100 searches a day, or with your own Tavily, Brave Search or SearXNG.
-- Start Claude Code or OpenCode with a local model, and switch the model while the session runs. Codex works with Ollama, LM Studio and llama.cpp.
+- Start Claude Code or OpenCode with a local model, and switch the model while the session runs. Codex works with Ollama and LM Studio.
 - Any OpenAI-compatible service with your own key, such as OpenRouter, if a model on your computer is not enough.
 
 [docs/LOCAL-MODELS.md](docs/LOCAL-MODELS.md) explains the setup and the limits.
@@ -245,7 +245,7 @@ Click **+**, choose **Claude with another account…**, type a name such as `wor
 Yes. Ask it to change a setting, make a launcher or prepare a watcher. It shows a launcher or watcher to you first, and nothing is added or started until you click. What protects you, such as what agents may do, only you can change; it tells you the steps.
 
 **Can I run a coding agent with a local model, without a cloud account?**
-Yes. Choose *Local model* under **+**, download a model in Chilli, and start OpenCode or Claude Code with it. A model from Ollama, LM Studio or llama.cpp works too, also with Codex. The model must be able to use tools and needs a large context, 64k tokens or more is best. Anthropic does not support Claude Code with other models.
+Yes. Choose *Local model* under **+**, download a model in Chilli, and start OpenCode or Claude Code with it. A model from Ollama, LM Studio or llama.cpp works too; Codex works with the first two. The model must be able to use tools and needs a large context, 64k tokens or more is best. Anthropic does not support Claude Code with other models.
 
 **Can I just chat with a local model, without an agent?**
 Yes. Choose **+ > Chat with a local model**. It answers any question, and your text stays on this computer unless you switch on web search or connect an online service.
