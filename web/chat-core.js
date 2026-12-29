@@ -22,6 +22,7 @@
     long: "Your message is longer than the model can hold. Shorten it, or choose a larger context size in the settings.",
     message: "This message is too long. Send it in smaller parts.",
     files: "Too much text in the files. Attach up to 8 files with 200,000 characters together.",
+    busypage: "The open page does not answer. Wait until it has loaded, or select its text and copy it.",
     nopage: "No page with text is open. Open one in the browser of Chilli first (Ctrl+Shift+U), then try again.",
     nottext: "Only text files can be attached, such as code, notes or tables saved as CSV.",
     unread: "A file could not be read. Check that it is still there and that you may open it.",

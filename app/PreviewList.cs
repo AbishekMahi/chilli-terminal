@@ -81,14 +81,16 @@ partial class MainForm
             ?? open.Where(p => p.Tab == PvTab(p.Session)).OrderByDescending(p => p.SleepItem().Hidden ? p.SleepItem().HiddenAt : long.MaxValue).FirstOrDefault();
     }
 
-    // null = no page is open, or it has no text
+    const int PageAnswersMs = 5000; // some pages are so busy that they never do
+
+    // null = no page is open, or it has no text. TimeoutException = the page does not answer
     async Task<ChatFile> PvReadOpenPage(int session)
     {
         var pane = PvForReading(session);
         if (pane == null)
             return null;
         string script = await System.IO.File.ReadAllTextAsync(System.IO.Path.Combine(webDir, "page-text.js"));
-        var (url, json) = await pane.PvReadPage(script);
+        var (url, json) = await pane.PvReadPage(script).WaitAsync(TimeSpan.FromMilliseconds(PageAnswersMs));
         var page = await Task.Run(() => PreviewRead.From(json));
         return page?.File(url);
     }

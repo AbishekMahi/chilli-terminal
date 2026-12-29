@@ -421,6 +421,9 @@ body.light #chat {
   border-radius: 10px;
   background: var(--panel);
 }
+.chline + .chfiles {
+  padding: 6px 0 0;
+}
 .chline:focus-within {
   border-color: var(--accent);
 }

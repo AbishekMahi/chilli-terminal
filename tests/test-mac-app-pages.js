@@ -18,6 +18,10 @@ const server = http.createServer((q, r) => {
   q.on("data", d => (body += d));
   q.on("end", () => {
     if (q.url === "/v1/models") return r.end(J({ data: [{ id: "m" }] }));
+    if (q.url === "/stuck") {
+      r.setHeader("content-type", "text/html");
+      return r.end("<title>Stuck</title><p>Text<script>setTimeout(()=>{for(;;);},1500)</script>");
+    }
     if (q.url === "/open") {
       r.setHeader("content-type", "text/html");
       return r.end(OPEN);
@@ -102,5 +106,16 @@ t.run(async () => {
     const told = asked[1] || "";
     ok("the model reads it", told.includes("Peppers are ripe in October") && told.includes("From a component"), told);
     ok("nothing typed, hidden or stored", !/TYPED|HIDDEN|COOKIE1|STORED1|AROUND/.test(told), told);
+    await ev("(ChatUI.close(),true)");
+    await ev(`(openPreview("http://127.0.0.1:${port}/stuck",{typed:true}),true)`);
+    await t.sleep(3500);
+    await ev("(localModels.chat(),true)");
+    await pick();
+    await ev(`(${button}.focus(),true)`);
+    await t.key("enter");
+    ok(
+      "a page that hangs does not hold up the chat",
+      await until("document.querySelector('#chat').textContent.includes('The open page does not answer')"),
+    );
   });
 });

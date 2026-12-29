@@ -804,9 +804,14 @@ partial class MainForm
     async void ChatAttachPage(int session)
     {
         ChatFile page = null;
+        string problem = "nopage";
         try
         {
             page = await PvReadOpenPage(session);
+        }
+        catch (TimeoutException)
+        {
+            problem = "busypage";
         }
         catch (Exception)
         {
@@ -817,7 +822,7 @@ partial class MainForm
             {
                 t = "chatFiles",
                 files = JsonSerializer.SerializeToElement(page == null ? new List<ChatFile>() : new List<ChatFile> { page }, ChatCore.Json),
-                problem = page == null ? "nopage" : null,
+                problem = page == null ? problem : null,
             }
         );
     }
