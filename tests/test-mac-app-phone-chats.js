@@ -162,7 +162,9 @@ t.run(async () => {
     await write("two plus two");
     ok(
       "the answer is on the phone",
-      await sees("/Answer to: two plus two/.test(document.getElementById('view').parentElement.innerText)"),
+      await sees(
+        "/Answer to: two plus two[^]*Answer again/.test(document.getElementById('view').parentElement.innerText)",
+      ),
       await text(),
     );
     const all = await p("document.body.textContent");
@@ -182,7 +184,9 @@ t.run(async () => {
     await write("three plus three");
     ok(
       "it goes on in the same chat",
-      await sees("/Answer to: three plus three/.test(document.getElementById('view').parentElement.innerText)"),
+      await sees(
+        "/Answer to: three plus three[^]*Answer again/.test(document.getElementById('view').parentElement.innerText)",
+      ),
       await text(),
     );
     ok("once", saved().length === 1 && saved()[0].messages.length === 4 && asked.length === 2, [
@@ -206,7 +210,9 @@ t.run(async () => {
     await write("after the stop");
     ok(
       "and the next question works",
-      await sees("/Answer to: after the stop/.test(document.getElementById('view').parentElement.innerText)"),
+      await sees(
+        "/Answer to: after the stop[^]*Answer again/.test(document.getElementById('view').parentElement.innerText)",
+      ),
       await text(),
     );
   });
@@ -217,7 +223,9 @@ t.run(async () => {
       "(()=>{const e=document.querySelector('.chline textarea');e.value='half written here';e.dispatchEvent(new Event('input'));return true})()",
     );
     await write("while you write");
-    await sees("/Answer to: while you write/.test(document.getElementById('view').parentElement.innerText)");
+    await sees(
+      "/Answer to: while you write[^]*Answer again/.test(document.getElementById('view').parentElement.innerText)",
+    );
     ok(
       "what is typed on the computer stays",
       (await ev("document.querySelector('.chline textarea').value")) === "half written here",
