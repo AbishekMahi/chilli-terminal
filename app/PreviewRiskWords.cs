@@ -7,7 +7,8 @@ using System.Text.RegularExpressions;
 static class PreviewRisk
 {
     const int MaxLabel = 80;
-    const RegexOptions How = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking;
+    // not NonBacktracking: .NET 8 on Windows refuses a pattern of this size. A label has at most 80 characters
+    const RegexOptions How = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
     // English, German, Spanish, French: the words of the button, in the order in which they are looked for
     static readonly (string Kind, Regex Words)[] Kinds =
