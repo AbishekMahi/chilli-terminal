@@ -22,6 +22,7 @@ const TESTS = [
   ["cli", "test-mac-app-cli.js"],
   ["ask", "test-mac-app-ask.js"],
   ["phone", "test-mac-app-phone.js"],
+  ["phone-chats", "test-mac-app-phone-chats.js", true], // needs a browser without a window
   ["accounts", "test-mac-app-accounts.js"],
   ["memory", "test-mac-app-memory.js"],
   ["window", "test-mac-window-basics.js"],

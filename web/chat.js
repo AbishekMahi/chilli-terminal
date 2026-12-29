@@ -1221,9 +1221,10 @@
         break;
       case "chatOne": {
         // the answer to a question, or a chat that was asked for; anything else came too late
-        if (!asked && o.chat.id !== wanted) return;
+        if ((!asked || o.phone) && o.chat.id !== wanted) return;
         const other = !chat || chat.id !== o.chat.id;
-        if (asked === "send") {
+        // a phone asked in this chat: what is typed here stays
+        if (asked === "send" && !o.phone) {
           parts.input.value = "";
           given = [];
           drafts.delete(chat ? chat.id : "");
@@ -1232,7 +1233,7 @@
         }
         endLive();
         show(o.chat);
-        asked = "";
+        if (!o.phone) asked = "";
         if (o.live) ChatTabs.working(o.chat.id);
         if (o.live && isOpen()) startLive(o.chat.id, o.live);
         drawAll();
