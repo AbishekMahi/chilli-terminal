@@ -282,6 +282,7 @@ function newTab(kind, opts = {}) {
     };
     // Mac: the program runs what you said yes to (a handed file or ssh link)
     if (opts.handed) t.newMsg.handed = opts.handed;
+    if (opts.byItself) t.newMsg.byItself = true; // the program looks at its settings once more (app/Schedule.cs)
     // options of a launcher, only from runLauncher (launchers.js)
     if (kind === "claude" && opts.lopts && typeof opts.lopts === "object") t.newMsg.lopts = opts.lopts;
     if (opts.local) t.newMsg.local = opts.local;

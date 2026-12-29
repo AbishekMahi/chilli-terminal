@@ -118,6 +118,7 @@ partial class MainForm
                 break;
             case "close":
                 CloseSession(N("id"));
+                SchedSessionGone(N("id"));
                 break;
             case "meta":
                 client?.Send('M', N("id"), r.GetRawText());

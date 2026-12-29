@@ -155,7 +155,9 @@
       return null;
     }
     let t;
-    const NT = byItself ? (kind, opts) => newTab(kind, { ...opts, background: true }) : window.openNew || newTab; // openNew follows Settings > Layout > "New sessions open as"
+    const NT = byItself
+      ? (kind, opts) => newTab(kind, { ...opts, background: true, byItself: true })
+      : window.openNew || newTab; // openNew follows Settings > Layout > "New sessions open as"
     const acc = account ? { account, accountFor } : {};
     if (l.kind === "command" && account)
       // typed by the program itself, so the account is set in the same shell first
@@ -611,7 +613,8 @@
     sel.onchange = sync;
     grid.append(cmd, hint, err, warn, pr, acc, accHint, grp, scheduleSlot(l, next));
     // after the field saved it
-    for (const kind of ["input", "change"]) grid.addEventListener(kind, () => scheduleTouched(l));
+    for (const kind of ["input", "change"])
+      grid.addEventListener(kind, e => e.target.closest(".lsched") || scheduleTouched(l));
     sync();
     c.append(head, grid);
     return c;

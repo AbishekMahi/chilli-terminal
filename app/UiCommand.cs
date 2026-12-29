@@ -33,8 +33,12 @@ partial class MainForm
             cwd = StartDir(restart && stored != null ? stored : Str(r, "cwd"));
         if (!AccountReady(r, id))
             return;
+        if (!SchedStillAllowed(r, id))
+            return;
         if (StartAgentMissing(r, id, cwd))
             return;
+        if (!restart)
+            SchedSessionGone(id);
         if (!restart)
             UiSessionStarted(id, cwd);
         string args = Str(r, "args"),

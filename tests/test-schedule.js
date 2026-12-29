@@ -73,6 +73,15 @@ assert.deepStrictEqual([null, few, rule(), rule({ days: [5, 4, 3, 2, 1] }), rule
 ]);
 assert.ok(/skipped: x$/.test(M.resultText(rule({ result: { at: noon, kind: "busy", text: "x" } }), noon)));
 
+// earlier sessions, by their number: a new name changes nothing
+const open = { 4: { busy: true, name: "renamed" }, 5: { ended: true, busy: true }, 6: {}, 7: { asking: true } },
+  of = id => open[id];
+assert.ok(/still working/.test(M.waits([4], of)));
+assert.ok(/your answer/.test(M.waits([4, 7], of)));
+assert.strictEqual(M.waits([5, 6, 99], of), "");
+assert.ok(/still open/.test(M.waits([1, 2, 3, 4, 5], () => ({}))));
+assert.ok(M.waits(Array(M.MAX_KEPT).fill(99), of), "a full list starts nothing");
+
 // nothing but the page of the settings sets a schedule: no agent call, config import, suggestion or style file names one
 const web = f => fs.readFileSync(path.join(__dirname, "..", "web", f), "utf8");
 for (const f of fs.readdirSync(path.join(__dirname, "..", "web")).filter(f => f.endsWith(".js")))

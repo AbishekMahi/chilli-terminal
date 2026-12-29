@@ -406,7 +406,7 @@
         "It is skipped while its last session is still working or waits for your answer, or when 5 of its sessions are still open.",
         "If it uses the browser while you are away, turn on Settings > Preview > Agents may use the browser in every session. Otherwise it waits for your click.",
         "Pause all stops every schedule until you click Continue. Times that pass meanwhile are not caught up.",
-        "Only you set a time, by hand. Agents, config.json and suggestions cannot, and a launcher that something else changed does not start. Launchers that skip permissions or use --add-dir always need your click.",
+        "Only you set a time, by hand. Agents, config.json and suggestions cannot, and a launcher that something else changed does not start, nor when the settings for Claude or the shell changed since. Launchers that skip permissions or use --add-dir always need your click.",
         "At most 20 launchers can have a time.",
       ],
       where: "Settings > Launchers",
