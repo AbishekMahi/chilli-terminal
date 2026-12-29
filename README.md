@@ -32,7 +32,7 @@ With one coding agent, any terminal will do. With four, you keep switching betwe
 
 | | |
 |---|---|
-| **Close the window, keep the work** | Sessions run in the background. Closing the window or updating Chilli does not end them. |
+| **Close the window, keep the work** | Sessions run in the background. Closing the window or installing an update does not end them. |
 | **One list of what needs you** | Every open question, usage limit and error of all sessions, with a desktop message when Chilli is in the background. |
 | **The real terminal of your agent** | Claude Code, Codex and OpenCode run as they are, with their own screen and commands. No chat window is put in front of them. |
 | **A browser beside the session** | Click a part of your page, write your question, and the agent gets the element and a picture. If you allow it, the agent can test the page itself. |
@@ -144,7 +144,11 @@ Claude Code has the deepest support. The support for Codex and OpenCode was buil
 | <img src="docs/screenshots/mac-style.jpg" alt="The Appearance page of the settings with a sample terminal and ready-made looks" width="440"><br>Appearance: ready-made looks with a live sample | <img src="docs/screenshots/mac-info.jpg" alt="A pepper drawn in the terminal beside the system, processor, memory, disk and battery of the computer" width="440"><br>`chilli-cli info` |
 | <img src="docs/screenshots/phone-chat.png" alt="A Claude Code session as a chat on a phone" width="240"><br>A session on the phone | <img src="docs/screenshots/phone-question.png" alt="A permission question on a phone with the buttons Yes and No" width="240"><br>A question on the phone |
 
-<sub>Pictures from a Mac; Chilli looks the same on Windows. The projects in them are made up.</sub>
+![Chilli on Windows: five sessions in a list, the file explorer, and a Claude Code session beside PowerShell](docs/screenshots/windows-split.jpg)
+
+Chilli on Windows, with Claude Code beside PowerShell.
+
+<sub>The other pictures are from a Mac. The projects in all of them are made up.</sub>
 
 ## Shortcuts
 
@@ -168,7 +172,11 @@ You can change them under `keys` in `config.json`. Settings > Shortcuts shows al
 
 ## Updates
 
-When a new version is out, Chilli downloads and checks it in the background and shows **Restart to update** in the status bar. One click installs it, and your sessions keep running, on Windows and on a Mac. Nothing restarts by itself. **Settings > Updates** lists all versions, newer and older, with their notes and download counts, and has the switch to turn the download off.
+When a new version is out, Chilli downloads and checks it in the background and shows **Restart to update** in the status bar. One click installs it, and your sessions keep running, on Windows and on a Mac.
+
+After some updates **Finish update** appears in the status bar: the part in the background that runs your sessions is still the older version. Restarting that part **ends the open sessions**. Chilli names them and asks first. They open again in the same folders and Claude Code continues its conversation, but anything that was running stops. You can also wait: it happens by itself once all sessions are closed.
+
+Chilli never restarts while you work without asking. **Settings > Updates** lists all versions, newer and older, with their notes and download counts, and has the switch to turn the download off.
 
 ## Privacy
 

@@ -59,7 +59,7 @@ When a new version is out, Chilli downloads it in the background. Click **Restar
 
 **Settings > Updates** lists all versions. You can install an older one there too, and switch off the daily check or the download ahead of time.
 
-If **Finish update** appears in the status bar, the background part is still the older version. Click it to see which sessions a restart would end, or wait until you have closed them.
+If **Finish update** appears in the status bar, the background part is still the older version. Restarting it **ends the open sessions**: they open again in the same folders and Claude Code continues its conversation, but anything that was running stops. Click it to see which sessions that would be, or wait until you have closed them.
 
 If you use the zip, you can also unpack the new version into a new folder and start it there. Never unpack it over a running copy. An update from inside the app installs Chilli for your account and does not change the unpacked folder.
 
