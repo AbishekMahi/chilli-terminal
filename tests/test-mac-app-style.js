@@ -97,6 +97,7 @@ async function main() {
   });
 
   await step("moods and backgrounds", async () => {
+    await shut();
     const file = path.join(t.roaming, "a picture.png"),
       own = path.join(t.roaming, "background-before.img");
     // only a program inside a session may do this, so it is typed there

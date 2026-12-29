@@ -34,6 +34,18 @@ The gear opens the settings:
 | Instructions | Text the model reads before every chat. |
 | More | Top P, Top K, Min P, repeat penalty. Empty means the model's own value. |
 
+### Web search
+
+The globe beside the message switches it on for one chat. It is off by default.
+
+| Search | Key | Where your question goes |
+| --- | --- | --- |
+| Free search | None, about 100 searches a day | You.com first. If there is no answer, also Exa, then Wikipedia. |
+| Tavily, Brave Search | Your own | That service |
+| SearXNG | None | The server whose address you enter |
+
+Only the question is sent, not the rest of the chat. The pages found stand below the answer. A model can still get things wrong, so open the page when it matters.
+
 Chats are files in Chilli's data folder on this computer, in `chats`. Other programs you run could read them.
 
 ## Start a session with another model program
