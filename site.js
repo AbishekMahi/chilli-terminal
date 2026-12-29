@@ -5,8 +5,19 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)");
 // text below the scene instead of beside it, as in style.css
 const stacked = matchMedia("(max-width: 900px) and (min-height: 521px)");
 
-// The download for this computer comes first
+// The download for this computer comes first, and so does its picture
 const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+document.documentElement.classList.toggle("pc", !mac);
+if (!mac) {
+  for (const img of document.querySelectorAll('img[src^="assets/mac-split"]')) {
+    const win = s => s.replaceAll("assets/mac-split", "assets/win-split");
+    img.srcset = win(img.srcset);
+    img.src = win(img.getAttribute("src"));
+    img.alt = img.alt.replace("on a Mac", "on Windows");
+  }
+  const awake = document.querySelector(".foot .awake");
+  if (awake) awake.textContent = "PC stays awake";
+}
 for (const get of document.querySelectorAll(".get")) {
   const other = get.querySelector(mac ? '[data-os="win"]' : '[data-os="mac"]');
   other.classList.add("second");

@@ -59,12 +59,16 @@ h2,.h{font-size:var(--h2)}
 
 .hero{padding-top:clamp(1.5rem,5vh,4rem);padding-bottom:clamp(2.5rem,7vh,5rem)}
 .hero h1{max-width:19ch}.hero h1 span{display:block}
+/* above the empty part of the story, which starts beside it */
+.hero{position:relative;z-index:1}
 .find{min-width:0}.x,.tl,.bar img,.brand img{flex:none}
 .lead{margin-top:clamp(1.5rem,3.5vh,2.5rem)}
 .lead p{max-width:39rem;font-size:var(--t-l);font-weight:500;margin-bottom:1.75rem}
 
 /* the window stays in place while the evening passes beside it */
 .story{display:grid;grid-template-columns:minmax(15rem,21rem) minmax(0,1fr);gap:clamp(2rem,4vw,4rem);width:min(100% - 2*var(--gap),var(--page));margin-inline:auto}
+/* the window comes up beside the end of the first text, so it is seen without scrolling */
+@media (min-width:901px) and (min-height:521px){.story{margin-top:calc(-1*max(6.75rem,(100svh - 30.5rem)/2))}}
 .chapters{grid-area:1/1}
 .stage{grid-area:1/2;position:sticky;top:0;height:100vh;height:100svh;display:grid;align-items:center;padding-top:5.5rem}
 .chapters article{min-height:100vh;display:flex;flex-direction:column;justify-content:center}
@@ -81,6 +85,10 @@ time{font-size:var(--t-l);font-weight:600;font-variant-numeric:tabular-nums;marg
 .x{width:28px;height:28px;display:grid;place-items:center;margin-right:-.4rem;border-radius:50%}
 .x i,.tl{width:14px;height:14px;border-radius:50%;background:#ff5f57}
 .x:hover i{box-shadow:0 0 0 4px #ff5f5755}
+/* on Windows the button is a cross on the right, as in the app there */
+.pc .bar{padding-left:.75rem}.pc .tl{display:none}
+.pc .bar .x{order:9;margin:0 -.3rem 0 0;border-radius:.3rem}.pc .x i{width:12px;height:12px;border-radius:0;background:linear-gradient(45deg,transparent 45%,currentColor 45% 55%,transparent 55%),linear-gradient(-45deg,transparent 45%,currentColor 45% 55%,transparent 55%)}
+.pc .x:hover{background:#e5482f}.pc .x:hover i{box-shadow:none}
 .y{background:#febc2e}.g{background:#28c840;margin-right:.6rem}
 .wm{font:700 .75rem JBM,monospace;letter-spacing:.32em;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
 .ics{display:flex;gap:.9rem;color:var(--accent);margin-left:.3rem}.needs~.ics{color:var(--muted)}
@@ -306,7 +314,7 @@ figure{margin-top:var(--s-m)}
  .stage{padding-top:0}.desk{height:calc(100svh - 1.5rem)}
  .chapters h2{font-size:1.4rem}.chapters p{font-size:.95rem;line-height:1.4;margin-top:.5rem}time{font-size:1rem;margin-bottom:.2rem}
 }
-@media (min-width:1700px) and (min-height:1000px){:root{--page:108rem}.story{grid-template-columns:26rem minmax(0,1fr)}.desk{height:min(50rem,100vh - 9rem)}.chapters p{font-size:1.3rem}.win{font-size:1rem}.term{font-size:1rem}}
+@media (min-width:1700px) and (min-height:1000px){:root{--page:108rem}.story{grid-template-columns:26rem minmax(0,1fr);margin-top:calc(-1*max(7.25rem,(100svh - 44.5rem)/2))}.desk{height:min(50rem,100vh - 9rem)}.chapters p{font-size:1.3rem}.win{font-size:1rem}.term{font-size:1rem}}
 @media (max-width:360px){.btn{padding-inline:1.1rem;font-size:1rem}}
 @media (max-width:600px){.grow img{height:17rem;object-fit:cover;object-position:46% 100%}.panes,.panes[data-l]{grid-template-columns:minmax(0,1fr);height:auto}.panes[data-l="3"] .a{grid-row:auto}.pl{padding:.7rem .9rem}.ln{font-size:.8125rem}.ln i{width:2.4rem;padding-right:.7rem}.grp dl{grid-template-columns:minmax(0,1fr);gap:1.25rem}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
