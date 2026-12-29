@@ -39,6 +39,6 @@
     <EmbeddedResource Include="..\web\lib\ui\nerd-symbols.woff2" LogicalName="phone/symbols.woff2" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
   </ItemGroup>
 </Project>
