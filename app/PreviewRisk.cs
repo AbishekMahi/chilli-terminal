@@ -188,7 +188,7 @@ partial class MainForm
                 ?? PreviewRisk.Kind(name, x.Link, x.Tick)
                 ?? (
                     x.Sends ? "send"
-                    : x.Card ? "pay"
+                    : x.Card || x.Pays ? "pay"
                     : name.Length > 0 ? null
                     : x.Frame ? "frame"
                     : !x.Good ? "unknown"

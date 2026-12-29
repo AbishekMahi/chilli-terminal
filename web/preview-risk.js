@@ -61,6 +61,22 @@
         if (b.getClientRects().length && SENDS.test(words(b))) return words(b);
     return BOX.test(says) ? "Send" : null;
   };
+  // the last step of an order often only says "Finish"
+  const LAST =
+      /^\W*(finish|confirm|complete|submit|accept|agree|done|bestätigen|abschließen|confirmar|finalizar|confirmer|terminer|valider)(?![\p{L}])/iu,
+    ORDER =
+      /check-?out|payment|billing|purchase|\border\b|\bcart\b|basket|kasse|warenkorb|zahlung|pago|carrito|paiement|panier/i;
+  const orders = text =>
+    LAST.test(text) &&
+    ORDER.test(
+      [
+        location.pathname,
+        document.title,
+        ...[...document.querySelectorAll("h1, h2, [class*=title i]")]
+          .slice(0, 8)
+          .map(x => (x.textContent || "").slice(0, 80)),
+      ].join(" "),
+    );
   const ids = new WeakMap();
   let lastId = 0;
   // only a link to another page is harmless; one that runs something is a button
@@ -97,8 +113,10 @@
     const tick =
         /^(checkbox|radio)$/.test(e.type || "") || /^(checkbox|radio|switch)$/.test(e.getAttribute("role") || ""),
       form = e.form || e.closest("form");
+    const text = words(e) || (e.labels && e.labels[0] ? words(e.labels[0]) : "");
     return found({
-      label: words(e) || (e.labels && e.labels[0] ? words(e.labels[0]) : ""),
+      label: text,
+      pays: !tick && orders(text),
       link: leads(e) && !form,
       tick,
       card: sends(e) && !!form.querySelector("[autocomplete^=cc-], [name*=cardnumber i], [name*=cvc i], [name*=cvv i]"),

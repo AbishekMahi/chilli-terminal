@@ -57,6 +57,23 @@ partial class MainForm
             return key;
         }
 
+        // The list that has the focus gets the entry with this number among those that are not off, and the page is told once.
+        const string ChooseScript =
+            """
+            globalThis.chilliChoose = n => {
+              let e = document.activeElement;
+              while (e && e.shadowRoot && e.shadowRoot.activeElement) e = e.shadowRoot.activeElement;
+              if (!e || e.tagName !== "SELECT" || e.multiple) return "keys";
+              const x = [...e.options].filter(o => !o.disabled && !(o.parentElement.tagName === "OPTGROUP" && o.parentElement.disabled))[n];
+              if (!x) return "no";
+              if (x.selected) return "ok";
+              x.selected = true;
+              const took = e.selectedOptions[0] === x;
+              for (const t of ["input", "change"]) e.dispatchEvent(new Event(t, { bubbles: true, composed: true }));
+              return took ? "ok" : "no";
+            };
+            """;
+
         async Task<bool> PvChoose(CoreWebView2 c, long nav, int id, string entry)
         {
             var all = PreviewInput.Choices(
@@ -81,6 +98,14 @@ partial class MainForm
             await PvPoint(c, id, "arrow", "Choosing");
             PvStillMay(c, nav);
             await PvCall(c, "DOM.focus", new { backendNodeId = id });
+            // in one go: a page that answers each step by building the list again would lose the rest of the way
+            string done = await PvRunOwn(c, "chilli-choose", ChooseScript, "chilliChoose(" + down + ")");
+            PvStillMay(c, nav);
+            if (done == "\"no\"" || done == "no")
+                throw new ActFailed("the page did not take this entry, read it again (preview.text)");
+            if (done == "\"ok\"" || done == "ok")
+                return true;
+            // a list in a frame, which that script does not reach
             if (!await PvKeyPress(c, nav, PreviewInput.Find("home")))
                 return false;
             for (; down > 0 && pvNavSeq == nav; down--)

@@ -82,6 +82,7 @@ static class PreviewRisk
             Card,
             Frame,
             Sends, // Enter in a box for messages
+            Pays, // the last button of an order
             Tick;
         public int Id; // of the element, as long as the page stays
     }
@@ -105,6 +106,7 @@ static class PreviewRisk
                     Frame = B("frame"),
                     Tick = B("tick"),
                     Sends = B("sends"),
+                    Pays = B("pays"),
                     Id = r.TryGetProperty("id", out var n) && n.ValueKind == JsonValueKind.Number && n.TryGetInt32(out int i) ? i : 0,
                 };
             }
