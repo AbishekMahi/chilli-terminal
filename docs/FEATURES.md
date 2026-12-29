@@ -1,6 +1,6 @@
 # Chilli Terminal features
 
-Every feature of Chilli 1.8.0 (Chilli Terminal): what it is, how to use it, its shortcut and its setting.
+Every feature of Chilli 1.9.0 (Chilli Terminal): what it is, how to use it, its shortcut and its setting.
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
@@ -2151,7 +2151,7 @@ Pane focus, resize and zoom keys only act inside a split; elsewhere they reach y
 
 ## What's new
 
-### Unreleased ()
+### 1.9.0 (2026-12-29)
 
 - Chat with a local model: ask a built-in model something without an agent. + menu or Home.
 - Every chat has its own settings, and you can save them as presets: thinking, longest answer, creativity, instructions and more.
@@ -2163,9 +2163,6 @@ Pane focus, resize and zoom keys only act inside a split; elsewhere they reach y
 - Quick notes: a note button in the title bar and a shortcut. Notes save themselves and are never deleted, only archived.
 - Long Claude chats need much less memory while the Activity panel is open.
 - Less memory: graphics of hidden sessions and an unused engine for local models are given back.
-
-### 1.8.0 (2026-12-28)
-
 - Built-in local models: download a model or add a .gguf file, and start Claude Code or OpenCode with it. You see its size and if it runs well on your computer.
 - Switch the local model in a running session: click its name in the status bar.
 - Home: click the Chilli logo for your open sessions, recent folders and local models.

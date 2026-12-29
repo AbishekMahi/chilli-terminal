@@ -22,7 +22,7 @@
 (function (root) {
   "use strict";
   const Os = typeof module !== "undefined" && module.exports ? require("./os.js") : root.Os;
-  const VERSION = "1.8.0";
+  const VERSION = "1.9.0";
   const CATEGORIES = [
     ["sessions", "Sessions"],
     ["claude", "Claude"],
@@ -2254,8 +2254,8 @@
   // "What's new", from CHANGELOG.md
   const WHATS_NEW = [
     {
-      v: "Unreleased",
-      date: "",
+      v: "1.9.0",
+      date: "2026-12-29",
       items: [
         "Chat with a local model: ask a built-in model something without an agent. + menu or Home.",
         "Every chat has its own settings, and you can save them as presets: thinking, longest answer, creativity, instructions and more.",
@@ -2267,12 +2267,6 @@
         "Quick notes: a note button in the title bar and a shortcut. Notes save themselves and are never deleted, only archived.",
         "Long Claude chats need much less memory while the Activity panel is open.",
         "Less memory: graphics of hidden sessions and an unused engine for local models are given back.",
-      ],
-    },
-    {
-      v: "1.8.0",
-      date: "2026-12-28",
-      items: [
         "Built-in local models: download a model or add a .gguf file, and start Claude Code or OpenCode with it. You see its size and if it runs well on your computer.",
         "Switch the local model in a running session: click its name in the status bar.",
         "Home: click the Chilli logo for your open sessions, recent folders and local models.",
