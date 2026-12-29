@@ -296,11 +296,12 @@ body.light #chat {
   min-height: 24px;
   cursor: pointer;
 }
-.chthought div {
+#chat .chthought > div {
   padding: 4px 0 4px 12px;
+  color: var(--muted);
+  font-size: 12.5px;
   border-left: 2px solid var(--line2);
   overflow-wrap: anywhere;
-  white-space: pre-wrap;
 }
 .chsources {
   margin-top: 10px;

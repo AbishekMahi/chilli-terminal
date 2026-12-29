@@ -59,8 +59,8 @@
 }
 #notes .ls {
   overflow-x: hidden;
-  overflow-y: scroll; /* its bar is the right margin */
-  padding: 2px 0 12px 12px;
+  overflow-y: auto;
+  padding: 2px 12px 12px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -130,9 +130,12 @@
   width: 28px;
   height: 28px;
 }
-/* a note at rest shows only its words; the buttons come with the mouse or the keyboard */
+#notes .ls::-webkit-scrollbar-track {
+  background: transparent;
+}
+/* a note at rest shows only its words; the other buttons come with the mouse or the keyboard */
 @media (hover: hover) {
-  #notes .nt:not(:hover, :focus-within) .ac .ib:not(.pn[aria-pressed="true"]) {
+  #notes .nt:not(:hover, :focus-within) .ac .ib:not(.dl, .pn[aria-pressed="true"]) {
     opacity: 0;
   }
 }
@@ -246,7 +249,4 @@
     right: 8px;
     max-height: calc(100vh - 104px);
   }
-}
-#notes .ls::-webkit-scrollbar {
-  width: 12px;
 }

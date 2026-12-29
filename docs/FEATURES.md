@@ -63,7 +63,7 @@ Start an agent with a model that runs on this computer: a built-in one that Chil
 How to use:
 
 1. + > Local model… > Models…: search Hugging Face, paste a link, or add a .gguf file you have. Chilli says before the download whether a model fits this computer.
-2. Find a model shows the size of the best file for this computer and if it runs well here, is a tight fit, or is too big.
+2. Find a model searches while you type and shows the size of the best file for this computer and if it runs well here, is a tight fit, or is too big.
 3. Models you already have are listed by themselves: from the folder models in your home folder, LM Studio, Hugging Face, llama.cpp, Jan and GPT4All. They stay where they are. Models of Ollama are listed while Ollama runs.
 4. The engine for built-in models (llama.cpp) is downloaded once, on first use. It stops when nothing used it for 15 to 30 minutes and starts again by itself.
 5. Switch the model: click its name in the status bar. The session and its conversation stay; the new model reads the conversation again, so the first answer takes longer.
@@ -1351,21 +1351,21 @@ How to use:
 
 ### Quick notes
 
-Sticky notes above your sessions, for anything you want to remember. A note is never deleted, only archived.
+Sticky notes above your sessions, for anything you want to remember. A deleted note can be brought back, until you delete it forever.
 
 How to use:
 
 1. Press the shortcut or click the note in the title bar, and type. Every note saves itself.
 2. Click + for another note. The dot changes its color. Drag the panel at its top; double-click there puts it back.
 3. The folder button gives a note a group; the groups stand at the top. The pin keeps a note on top.
-4. Archive puts a note away. Archived at the top shows those notes, and each can be put back.
+4. The bin deletes a note. Deleted at the top shows those notes, and each can be brought back, or deleted forever; Empty bin does that with all of them. Only you can do that, never an agent.
 5. The clock shows earlier versions of a note, also of text that you removed.
 6. Tell Claude or another agent to add a note: it uses chilli-cli ui note. Agents can add notes this way, not read or change them.
-7. The notes are files in a folder of their own, which stays when you remove Chilli. Open folder shows it.
+7. The notes are files in a folder of their own, which stays when you remove Chilli. Show in Explorer opens it, for example to copy the files.
 
 **Where:** Title bar, note button  
 **Shortcut:** `not set`  
-**Palette:** *Quick notes*, *Quick notes: archived notes*  
+**Palette:** *Quick notes*, *Quick notes: deleted notes*  
 **Help link:** `help:notes`
 
 ### Help: features and how to use them
@@ -2160,7 +2160,7 @@ Pane focus, resize and zoom keys only act inside a split; elsewhere they reach y
 - API keys: save the keys of Coolify, PostHog and others in Settings. Agents use them without seeing them, and you are asked first.
 - Ask Claude to set up an API key, for example for Umami: a box opens with everything filled in, and you only paste the key.
 - The chat can search the web with your own Tavily, Brave or SearXNG, and use your own service, such as OpenRouter or Ollama.
-- Quick notes: a note button in the title bar and a shortcut. Notes save themselves and are never deleted, only archived.
+- Quick notes: a note button in the title bar and a shortcut. Notes save themselves and can be brought back after you delete them.
 - Long Claude chats need much less memory while the Activity panel is open.
 - Less memory: graphics of hidden sessions and an unused engine for local models are given back.
 - Built-in local models: download a model or add a .gguf file, and start Claude Code or OpenCode with it. You see its size and if it runs well on your computer.

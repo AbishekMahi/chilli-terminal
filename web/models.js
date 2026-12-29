@@ -5,6 +5,7 @@
   "use strict";
   const C = window.ModelsCore;
   const ANSWER_MS = 30000,
+    TYPE_MS = 400, // a pause in typing
     TOLD = "modelsSwitchTold";
 
   const el = (tag, cls, text) => {
@@ -36,6 +37,7 @@
     files = null, // { rid, repo, loading, problem, files, skipped }
     request = 0,
     waitTimer = 0,
+    typeTimer = 0,
     added = "", // the id of the model just added
     said = null, // { text, bad } in the foot of the dialog
     switching = "", // the id of the model asked for
@@ -334,7 +336,20 @@
       drawFind();
     }, ANSWER_MS);
   }
+  // while typing: after a short pause, from two letters on, and a link only when it is whole
+  function typed() {
+    clearTimeout(typeTimer);
+    const w = C.searchWords(words);
+    if (!w) {
+      search = null;
+      return drawFind();
+    }
+    if (w.length < 2 || (/^https?:/i.test(w) && !C.isLink(w)) || (search && search.words === w && !search.problem))
+      return;
+    typeTimer = setTimeout(lookFor, TYPE_MS);
+  }
   function lookFor() {
+    clearTimeout(typeTimer);
     const w = C.searchWords(words);
     if (!w) return;
     search = { rid: ++request, words: w, loading: true, problem: "", repos: [], sizes: new Map(), asked: new Set() };
@@ -471,13 +486,19 @@
               ? "list"
               : "none";
     const sign = state + (search ? "|" + search.rid : "");
+    // the list before stays, paler, until the next one is here
+    const old = state === "loading" && part.firstChild && part.firstChild.tagName === "UL";
+    part.classList.toggle("mdold", !!old);
+    part.inert = !!old;
+    part.setAttribute("aria-busy", String(state === "loading"));
+    if (old) return;
     if (part.mdSign !== sign) {
       part.mdSign = sign;
       part.textContent = "";
       if (state === "list") part.append(el("ul", "mdlist"));
       else {
         const text = {
-          start: "Type a name, for example qwen coder, or paste a link to a model on huggingface.co.",
+          start: "Results appear while you type. Try qwen coder, or paste a link to a model on huggingface.co.",
           loading: "Searching…",
           none: "Nothing found. Try fewer or other words, for example qwen or llama.",
         }[state];
@@ -603,7 +624,10 @@
     input.placeholder = "Name or link of a model";
     input.setAttribute("aria-label", "Name or link of a model");
     input.value = words;
-    input.oninput = () => (words = input.value);
+    input.oninput = () => {
+      words = input.value;
+      typed();
+    };
     go.type = "submit";
     form.onsubmit = e => {
       e.preventDefault();
@@ -680,6 +704,7 @@
   // quiet: something else takes the keyboard next
   function close(quiet) {
     if (!box) return;
+    clearTimeout(typeTimer);
     clearTimeout(waitTimer);
     // a search without an answer is asked again next time
     if (search && search.loading) search = null;

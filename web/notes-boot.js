@@ -32,7 +32,7 @@
   window.items = function () {
     const L = items0();
     L.push({ label: "Quick notes", hint: CFG.keys.notes || "", fn: () => go(n => n.open()) });
-    L.push({ label: "Quick notes: archived notes", hint: "", fn: () => go(n => n.open(true)) });
+    L.push({ label: "Quick notes: deleted notes", hint: "", fn: () => go(n => n.open(true)) });
     return L;
   };
   const tips0 = window.setTips;

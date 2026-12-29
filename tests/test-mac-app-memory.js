@@ -90,8 +90,14 @@ t.run(async () => {
   }
   const steps = await ev(`Activity._state.get(${id}).model.entries.length`);
   ok("it has read all of it", steps > 1000, steps);
-  await t.sleep(18000); // the clean-up comes a little later
-  const now = memory();
+  // The clean-up comes a little later, on a slow computer much later. What is really kept never goes away
+  let now = 0;
+  for (const end = Date.now() + 75000; ;) {
+    await t.sleep(6000);
+    now = memory();
+    console.log(`NOTE memory: ${now} MB (${mine.map(p => Math.round(footprint(p))).join(" + ")})`);
+    if (now - before < MOST - 100 || Date.now() > end) break;
+  }
   console.log(`NOTE memory: ${before} MB before, ${now} MB after ${STEPS * STEP_MB} MB of chat`);
   ok("Chilli does not grow with the chat", before > 0 && now - before < MOST, [before, now]);
 });

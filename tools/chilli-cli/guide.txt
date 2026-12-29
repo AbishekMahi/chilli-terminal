@@ -50,7 +50,7 @@ Setting: startPage
 === local-model | Local models | Sessions
 Start an agent with a model that runs on this computer: a built-in one that Chilli runs for you, or one from Ollama, LM Studio or llama.cpp.
 - + > Local model… > Models…: search Hugging Face, paste a link, or add a .gguf file you have. Chilli says before the download whether a model fits this computer.
-- Find a model shows the size of the best file for this computer and if it runs well here, is a tight fit, or is too big.
+- Find a model searches while you type and shows the size of the best file for this computer and if it runs well here, is a tight fit, or is too big.
 - Models you already have are listed by themselves: from the folder models in your home folder, LM Studio, Hugging Face, llama.cpp, Jan and GPT4All. They stay where they are. Models of Ollama are listed while Ollama runs.
 - The engine for built-in models (llama.cpp) is downloaded once, on first use. It stops when nothing used it for 15 to 30 minutes and starts again by itself.
 - Switch the model: click its name in the status bar. The session and its conversation stay; the new model reads the conversation again, so the first answer takes longer.
@@ -821,17 +821,17 @@ Shortcut: Ctrl+Shift+F
 In the command palette: Find in terminal
 
 === notes | Quick notes | Search & palette
-Sticky notes above your sessions, for anything you want to remember. A note is never deleted, only archived.
+Sticky notes above your sessions, for anything you want to remember. A deleted note can be brought back, until you delete it forever.
 - Press the shortcut or click the note in the title bar, and type. Every note saves itself.
 - Click + for another note. The dot changes its color. Drag the panel at its top; double-click there puts it back.
 - The folder button gives a note a group; the groups stand at the top. The pin keeps a note on top.
-- Archive puts a note away. Archived at the top shows those notes, and each can be put back.
+- The bin deletes a note. Deleted at the top shows those notes, and each can be brought back, or deleted forever; Empty bin does that with all of them. Only you can do that, never an agent.
 - The clock shows earlier versions of a note, also of text that you removed.
 - Tell Claude or another agent to add a note: it uses chilli-cli ui note. Agents can add notes this way, not read or change them.
-- The notes are files in a folder of their own, which stays when you remove Chilli. Open folder shows it.
+- The notes are files in a folder of their own, which stays when you remove Chilli. Show in Explorer opens it, for example to copy the files.
 Where: Title bar, note button
 Shortcut: not set
-In the command palette: Quick notes, Quick notes: archived notes
+In the command palette: Quick notes, Quick notes: deleted notes
 
 === help | Help: features and how to use them | Search & palette
 This panel: every feature, what it does, how to use it, its shortcut and setting, with a Try it button.
@@ -1422,20 +1422,21 @@ All take --json and --out FILE. Exit codes: 0 ok, 1 error, 2 timeout, 3 refused.
 === whats-new | What is new (this is version 1.8.0) | Start
 Version 1.8.0 - 2026-12-29
 
-- Quick notes: sticky notes above your sessions, with a button in the title bar and Ctrl+N (Cmd+N on a Mac). Make as many as you like, in groups, and pin the important ones; they save themselves. A note is never deleted: you can archive it and put it back, and earlier versions are kept. Tell Claude "add a note" and it appears there. The files have a folder of their own, which stays when Chilli is removed.
+- Quick notes: sticky notes above your sessions, with a button in the title bar and Ctrl+N (Cmd+N on a Mac). Make as many as you like, in groups, and pin the important ones; they save themselves. A deleted note can be brought back until you delete it forever, and earlier versions are kept. Tell Claude "add a note" and it appears there. The files have a folder of their own, which stays when Chilli is removed.
 - Chat with a local model: ask a built-in model something without an agent, quicker and private. Switch the model at the top, stop an answer or ask for another one. Your chats are saved on this computer. The model sees only what you write or attach, and runs no commands. Open it from the + menu or Home.
 - Settings for each chat: thinking on, short or off, longest answer, creativity, your own instructions, seed, stop words, answers in JSON and more. Save them as presets. The context size shows the memory it needs.
 - Chats beside your sessions: open chats have their own cards and come back after a restart.
 - API keys for your projects: save keys for Coolify, PostHog or any service in Settings > API keys, or import a .env file. Claude and other agents use them by name with chilli-cli keys and do not see them. Chilli asks you before a key is used, and every time a request can change something.
 - Claude sets up API keys, you only paste: ask, for example, "set up the API key for Umami". Claude finds the address and everything else, a box opens, you paste the key, Chilli saves and tests it, and Claude goes on by itself. It works for several keys at once, for user name and password, and to replace an old key. Claude does not see the key.
 - A clearer page for API keys: 28 services are ready, such as GitHub, GitLab, Stripe, Sentry, Vercel, Cloudflare, Supabase, OpenAI and Figma. Choose one and paste the key. Keys are grouped by project and show if the service takes them.
-- The chat knows where it is: every model in the chat knows that it is Chilli, its own name, what the app does and what it cannot see, so it no longer guesses.
+- The chat answers anything, and knows Chilli: a model helps with every subject. Ask about Chilli and it gets the matching pages of the built-in help, so it does not guess. Ask who it is and it says so, with the name of its model.
 - More for the chat: attach text files, change a question and ask again, search in all chats, save a chat to a file and import it.
 - Stay awake, now also the screen and the lid: two new switches in Settings > Keep awake. "Keep the screen on too" stops the screen from turning off and locking while an agent works. "Also with the lid closed" lets agents go on when you close the laptop; Chilli puts the setting back when they are finished.
 - Web search in the chat: a globe for each chat, off by default. Use your own key of Tavily or Brave Search, or your own SearXNG. The pages found stand below the answer.
 - Your own service in the chat: any OpenAI-compatible address with your key, such as OpenRouter, or Ollama on your computer. It works without a local model. A line below the message says where your text goes, and keys are kept sealed.
 - Less memory: Chilli keeps the graphics of fewer hidden sessions ready, frees them all when its window is out of sight for a minute, and stops the engine for local models when nothing used it for a while.
 - Long chats need much less memory: with the Activity panel open, Chilli no longer grows with a chat of 100 MB and more. For old steps the panel keeps only the start of the output.
+- Find a model while you type: results appear by themselves, without the Search button.
 - Built-in local models: download a model from Hugging Face or add a .gguf file, and start Claude Code or OpenCode with it. The search shows the size of each model and if it runs well on your computer. Models you already have from LM Studio, Hugging Face, llama.cpp, Jan or GPT4All are found by themselves. No other program to install. Chilli says before the download whether it fits your computer.
 - Switch the local model in a running session: click its name in the status bar. The session and its conversation stay. A switch waits until the current answer is finished.
 - The tab icon follows at once when Claude or another agent starts or ends in a shell.

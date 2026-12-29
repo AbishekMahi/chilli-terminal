@@ -72,15 +72,51 @@ async function main() {
     ok("a program outside of the sessions cannot", !disk().some(n => n.text === "from outside"), r);
   });
 
+  const gone = async text => {
+    for (let i = 0; i < 50 && disk().some(n => n.text === text); i++) await new Promise(r => setTimeout(r, 100));
+    return !disk().some(n => n.text === text);
+  };
+  const made = async () => {
+    for (let i = 0; i < 50 && !fs.existsSync(dir); i++) await new Promise(r => setTimeout(r, 100));
+    return fs.existsSync(dir);
+  };
+  await step("the folder opens before the first note is saved", async () => {
+    fs.renameSync(dir, dir + "-first");
+    await click(t.button("#notes", "Show in Finder"));
+    ok("the folder is made", await made());
+    for (const f of fs.readdirSync(dir + "-first")) fs.renameSync(path.join(dir + "-first", f), path.join(dir, f));
+  });
+
   await step("nothing is deleted", async () => {
     const at = await ev(`${texts}.indexOf('milk and bread')`);
-    await click(label("Archive (never deletes)", at));
-    ok("an archived note stays on the disk", await onDisk("milk and bread", n => n.archived), disk());
+    await click(label("Delete (you can bring it back)", at));
+    ok("a deleted note stays on the disk", await onDisk("milk and bread", n => n.archived), disk());
     ok("and leaves the list", await until(`!${texts}.includes('milk and bread')`));
-    await click(t.button("#notes", "Archived (1)"));
-    await click(label("Put back to the notes"));
+    await click(t.button("#notes", "Deleted (1)"));
+    await click(label("Bring back"));
     ok("it can be put back", await onDisk("milk and bread", n => !n.archived), disk());
     await click(t.button("#notes", "Back to notes"));
+    const other = await ev(`${texts}.indexOf('from the agent')`);
+    await click(label("Delete (you can bring it back)", other));
+    await until(`!${texts}.includes('from the agent')`);
+    await click(t.button("#notes", "Deleted (1)"));
+    await click(label("Delete forever"));
+    await click(t.button(".cfm", "Keep"));
+    ok(
+      "a No keeps it",
+      disk().some(n => n.text === "from the agent"),
+    );
+    await click(label("Delete forever"));
+    await click(t.button(".cfm", "Delete forever"));
+    ok("deleted forever: the file is gone", await gone("from the agent"), disk());
+    ok("and the notes are shown again", await until(`${texts}.includes('milk and bread')`), await ev(texts));
+    await click(label("Delete (you can bring it back)", await ev(`${texts}.indexOf('milk and bread')`)));
+    await until(`!${texts}.includes('milk and bread')`);
+    await click(t.button("#notes", "Deleted (1)"));
+    await click(t.button("#notes", "Empty bin"));
+    await click(t.button(".cfm", "Delete forever"));
+    ok("the bin can be emptied", await gone("milk and bread"), disk());
+    await until(`${texts}.includes('second note')`);
     const second = await ev(`${texts}.indexOf('second note')`);
     await click(`document.querySelectorAll('#notes textarea')[${second}]`);
     await ev("(document.activeElement.select(),true)");
@@ -117,8 +153,8 @@ async function main() {
     ok("its text is on the disk after the next start", await onDisk("last words"), disk());
     await key("cmd+n");
     ok(
-      "all notes are there",
-      await until(`["last words","x","milk and bread"].every(w=>${texts}.includes(w))`),
+      "all notes are there, and what was deleted forever is not",
+      await until(`["last words","x"].every(w=>${texts}.includes(w))&&!${texts}.includes("milk and bread")`),
       await ev(texts),
     );
     await key("escape");

@@ -155,7 +155,7 @@
   function thoughtPart(text, open) {
     const d = el("details", "chthought");
     d.open = !!open;
-    d.append(el("summary", "", "Thoughts"), el("div", "", text));
+    d.append(el("summary", "", "Thoughts"), markdown(text));
     return d;
   }
   function fileParts(m) {
@@ -290,7 +290,12 @@
       before = live.node.querySelector(".chthought"),
       open = before ? before.open : false;
     live.node.textContent = "";
-    if (live.thought) live.node.append(thoughtPart(live.thought, open));
+    if (live.thought) {
+      // the thoughts are complete long before the answer is
+      if (live.drawn !== live.thought) live.part = thoughtPart(live.thought, open);
+      live.drawn = live.thought;
+      live.node.append(live.part);
+    }
     if (live.text) live.node.append(markdown(live.text));
     else {
       const wait = el("p", "chwait", live.thought ? "Thinking…" : C.waitText(live.read));
@@ -934,11 +939,7 @@
         numberInput({ key: "temperature", least: 0, most: 2, step: 0.1 }, s.temperature),
         "0 is exact, 0.7 is balanced, above 1 is playful.",
       ),
-      field(
-        "Instructions",
-        own,
-        "The model reads this before every chat. It also knows its own name and that it runs in Chilli.",
-      ),
+      field("Instructions", own, "The model reads this before every chat."),
       extra,
       servicesPart(),
     );
