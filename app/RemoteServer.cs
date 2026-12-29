@@ -260,7 +260,7 @@ sealed class RemoteServer
     {
         lock (rightsLock)
         {
-            if (!Running || removed.Contains(id) || (NeedPass && LockNo != lockAt))
+            if (!Running || removed.Contains(id) || (NeedPass && LockNo != lockAt) || !Unlocked(id))
                 return "not_allowed";
             if (!shells)
                 return "off";
@@ -296,7 +296,7 @@ sealed class RemoteServer
     {
         lock (rightsLock)
         {
-            if (!CanAnswer(id) || !Known(id) || (NeedPass && LockNo != lockAt))
+            if (!CanAnswer(id) || !Known(id) || (NeedPass && LockNo != lockAt) || !Unlocked(id))
                 return "not_allowed";
             if (!locals)
                 return "off";

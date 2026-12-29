@@ -533,6 +533,26 @@ static partial class PhoneServerTests
             }
         );
         T(
+            "server: Lock now on one page of a phone also ends what its other page has begun",
+            () =>
+            {
+                srv.SetAnswering(id, true);
+                int before = win.Store.List().Count;
+                using var p = new Phone();
+                using var q = new Phone();
+                if (!p.Login(k, id) || !q.Login(k, id))
+                    return false;
+                win.BeforeCommit = () =>
+                {
+                    q.Send(new { t = "lock" });
+                    Thread.Sleep(500);
+                };
+                string why = Why(Send(p, "x"));
+                win.BeforeCommit = () => { };
+                return why != "" && win.Store.List().Count == before;
+            }
+        );
+        T(
             "server: a removed phone changes nothing",
             () =>
             {

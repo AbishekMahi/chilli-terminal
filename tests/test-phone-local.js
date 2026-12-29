@@ -1,13 +1,12 @@
 // Chats with the models of the computer on the phone page (web/remote-phone): the rules, then the real page in a browser
 // without a window, with a stand-in computer behind its line.
 //   node tests/test-phone-local.js [--shots <folder>]
-// Browser: PHONE_BROWSER, else one that Playwright downloaded, on a build server also Chrome or Edge. Own empty profile.
+// The browser: tests/headless.js
 "use strict";
 const fs = require("fs"),
-  os = require("os"),
   path = require("path"),
   http = require("http"),
-  cp = require("child_process");
+  headless = require("./headless.js");
 const PAGE = path.join(__dirname, "..", "web", "remote-phone"),
   C = require(path.join(PAGE, "core.js"));
 const at = process.argv.indexOf("--shots"),
@@ -261,35 +260,6 @@ function computer() {
   window.PW = !!got;
 }
 
-/* ---- a browser of our own over two pipes ---- */
-function program() {
-  if (process.env.PHONE_BROWSER) return process.env.PHONE_BROWSER;
-  const cache =
-    process.platform === "darwin"
-      ? path.join(os.homedir(), "Library/Caches/ms-playwright")
-      : path.join(process.env.LOCALAPPDATA || os.homedir(), "ms-playwright");
-  const dirs = fs.existsSync(cache)
-    ? fs
-        .readdirSync(cache)
-        .filter(d => /^chromium_headless_shell-/.test(d))
-        .sort()
-        .reverse()
-    : [];
-  for (const d of dirs)
-    for (const s of fs.readdirSync(path.join(cache, d)))
-      for (const n of ["chrome-headless-shell", "chrome-headless-shell.exe", "headless_shell"]) {
-        const f = path.join(cache, d, s, n);
-        if (fs.existsSync(f)) return f;
-      }
-  if (!process.env.CI) return "";
-  return (
-    [
-      "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-      "C:/Program Files/Google/Chrome/Application/chrome.exe",
-      "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
-    ].find(fs.existsSync) || ""
-  );
-}
 const MEASURE = `(() => { const W = document.documentElement.clientWidth, over = [], small = [];
   for (const e of document.querySelectorAll("body *")) { if (e.closest("[hidden]") || !e.getClientRects().length) continue; const r = e.getBoundingClientRect();
     if (!e.closest("pre,#chips,#files,.sr") && (r.right > W + 0.5 || r.left < -0.5)) over.push((e.id || e.className || e.tagName) + " " + Math.round(r.left) + ".." + Math.round(r.right));
@@ -313,61 +283,10 @@ async function page(exe) {
     r.end(b);
   });
   await new Promise(r => server.listen(0, "127.0.0.1", r));
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), "chilli-phone-page-")),
-    url = "http://127.0.0.1:" + server.address().port + "/";
-  const b = cp.spawn(
-    exe,
-    [
-      "--headless",
-      "--disable-gpu",
-      "--no-first-run",
-      "--disable-extensions",
-      "--disable-background-networking",
-      "--disable-sync",
-      "--mute-audio",
-      "--remote-debugging-pipe",
-      "--user-data-dir=" + profile,
-      "about:blank",
-    ],
-    { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"], windowsHide: true },
-  );
-  const ended = new Promise(r => b.once("exit", r));
-  let n = 0,
-    buf = "",
-    session;
-  const wait = new Map();
-  b.stdio[4].on("data", d => {
-    const l = (buf + d).split("\0");
-    buf = l.pop();
-    for (const x of l) {
-      const m = JSON.parse(x),
-        w = wait.get(m.id);
-      if (!w) continue;
-      wait.delete(m.id);
-      m.error ? w.rej(new Error(m.error.message)) : w.res(m.result);
-    }
-  });
-  const send = (method, params = {}) =>
-    new Promise((res, rej) => {
-      const id = ++n;
-      wait.set(id, { res, rej });
-      b.stdio[3].write(JSON.stringify({ id, method, params, sessionId: session }) + "\0");
-    });
-  const ev = async x => {
-    const r = await send("Runtime.evaluate", { expression: x, awaitPromise: true, returnByValue: true });
-    if (r.exceptionDetails)
-      throw new Error((r.exceptionDetails.exception || {}).description || r.exceptionDetails.text);
-    return r.result.value;
-  };
+  const url = "http://127.0.0.1:" + server.address().port + "/",
+    browser = await headless.open(exe),
+    { send, ev } = browser;
   try {
-    const { targetInfos } = await send("Target.getTargets");
-    session = (
-      await send("Target.attachToTarget", {
-        targetId: targetInfos.find(t => t.type === "page").targetId,
-        flatten: true,
-      })
-    ).sessionId;
-    await send("Page.enable");
     await send("Page.addScriptToEvaluateOnNewDocument", { source: "(" + computer + ")()" });
     const size = (width, height = 800) =>
       send("Emulation.setDeviceMetricsOverride", {
@@ -387,11 +306,9 @@ async function page(exe) {
     await tour({ ev, send, size, url });
     ok("no script errors on the page", !(await ev("__errs.length")), await ev("__errs"));
   } finally {
-    b.kill();
-    await ended;
+    await browser.close();
     server.closeAllConnections && server.closeAllConnections();
     server.close();
-    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
   }
 }
 
@@ -609,7 +526,9 @@ async function tour({ ev, send, size }) {
     "the file goes along by its key",
     (await until("PC.busy")) && (await ev(`PC.log.filter(m=>m.op==="send").pop().files.join()`)) === "k1",
   );
-  await ev("(PC.live.text='ok',PC.end(),true)");
+  await ev("(PC.live.text='The file was read.',PC.end(),true)");
+  // until then the page may still show the answer before it
+  await until(`/The file was read\\./.test(document.getElementById("talk").innerText)`);
   await rested();
 
   // change a question
@@ -765,7 +684,7 @@ async function tour({ ev, send, size }) {
 
 (async () => {
   rules();
-  const exe = program();
+  const exe = headless.program();
   if (exe) await page(exe);
   else console.log("NOTE no browser found: only the rules were tested");
   console.log("phone local: " + pass + "/" + (pass + fail) + " passed");

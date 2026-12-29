@@ -20,6 +20,7 @@ partial class MainForm : RemoteServer.IHost
         remoteOpen = "", // a page of Tailscale the user has to visit first
         tailscaleStep = "",
         tailscaleHost;
+    bool remoteLocals; // may change while the start still waits for a download
     bool tailscaleHere,
         tailscaleKnown;
     int remoteFetch = -1;
@@ -57,7 +58,8 @@ partial class MainForm : RemoteServer.IHost
             }
             case "locals":
                 // like the shells: only Chilli's own page may open the chats
-                remote?.SetLocals(r.TryGetProperty("on", out var lv) && lv.ValueKind == JsonValueKind.True && uiMsgFromApp);
+                remoteLocals = r.TryGetProperty("on", out var lv) && lv.ValueKind == JsonValueKind.True && uiMsgFromApp;
+                remote?.SetLocals(remoteLocals);
                 RemoteServer.Audit(remote != null && remote.LocalsOn ? "chats with local models shown to phones" : "chats with local models hidden from phones");
                 break;
             case "awake":
@@ -263,6 +265,7 @@ partial class MainForm : RemoteServer.IHost
     {
         if (remote != null || remoteFetchStop != null)
             return;
+        remoteLocals = locals;
         remoteWhy = remoteOpen = "";
         if (!PhonePass.IsSet)
         {
@@ -360,8 +363,8 @@ partial class MainForm : RemoteServer.IHost
         }
         remote = srv;
         phoneNewWeb = false;
-        srv.SetLocals(locals);
-        if (locals)
+        srv.SetLocals(remoteLocals);
+        if (remoteLocals)
             RemoteServer.Audit("chats with local models shown to phones");
         RemoteKeepAwake();
         remoteMode = mode;

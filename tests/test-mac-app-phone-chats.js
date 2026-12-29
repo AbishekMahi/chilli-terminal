@@ -33,7 +33,11 @@ const model = http.createServer((q, r) => {
       say({ content: "Answer to: " + messages[messages.length - 1].content.slice(-60) });
       r.end('data: {"choices":[{"finish_reason":"stop","delta":{}}]}\n\ndata: [DONE]\n\n');
     };
-    slow ? setTimeout(end, slow) : end();
+    if (!slow) return end();
+    // a real model writes its thoughts piece by piece
+    const more = setInterval(() => say({ reasoning_content: "One more step. " }), 200),
+      last = setTimeout(end, slow);
+    r.on("close", () => (clearInterval(more), clearTimeout(last)));
   });
 });
 const listen = s => new Promise(r => s.listen(0, "127.0.0.1", () => r(s.address().port)));
@@ -132,9 +136,9 @@ t.run(async () => {
       await text(),
     );
     await picture("off");
-    await until("[...document.querySelectorAll('#set .row')].some(r=>/Chats with models/.test(r.textContent))");
+    await until("[...document.querySelectorAll('#set .sr')].some(r=>/Chats with models/.test(r.textContent))");
     await t.click(
-      "[...document.querySelectorAll('#set .row')].find(r=>/Chats with models/.test(r.textContent)).querySelector('button')",
+      "[...document.querySelectorAll('#set .sr')].find(r=>/Chats with models/.test(r.textContent)).querySelector('button')",
     );
     ok(
       "the button in Settings turns it on",
@@ -158,7 +162,7 @@ t.run(async () => {
     await write("two plus two");
     ok(
       "the answer is on the phone",
-      await sees("/Answer to: two plus two/.test(document.getElementById('chat').innerText)"),
+      await sees("/Answer to: two plus two/.test(document.getElementById('view').parentElement.innerText)"),
       await text(),
     );
     const all = await p("document.body.textContent");
@@ -178,7 +182,7 @@ t.run(async () => {
     await write("three plus three");
     ok(
       "it goes on in the same chat",
-      await sees("/Answer to: three plus three/.test(document.getElementById('chat').innerText)"),
+      await sees("/Answer to: three plus three/.test(document.getElementById('view').parentElement.innerText)"),
       await text(),
     );
     ok("once", saved().length === 1 && saved()[0].messages.length === 4 && asked.length === 2, [
@@ -191,7 +195,7 @@ t.run(async () => {
     await write("a long one");
     ok(
       "the phone shows that the model thinks",
-      await sees("/Thinking/.test(document.getElementById('chat').innerText)"),
+      await sees("/Thinking/.test(document.getElementById('view').parentElement.innerText)"),
       await text(),
     );
     await sees("!document.getElementById('stop').hidden");
@@ -202,7 +206,7 @@ t.run(async () => {
     await write("after the stop");
     ok(
       "and the next question works",
-      await sees("/Answer to: after the stop/.test(document.getElementById('chat').innerText)"),
+      await sees("/Answer to: after the stop/.test(document.getElementById('view').parentElement.innerText)"),
       await text(),
     );
   });
@@ -213,7 +217,7 @@ t.run(async () => {
       "(()=>{const e=document.querySelector('.chline textarea');e.value='half written here';e.dispatchEvent(new Event('input'));return true})()",
     );
     await write("while you write");
-    await sees("/Answer to: while you write/.test(document.getElementById('chat').innerText)");
+    await sees("/Answer to: while you write/.test(document.getElementById('view').parentElement.innerText)");
     ok(
       "what is typed on the computer stays",
       (await ev("document.querySelector('.chline textarea').value")) === "half written here",

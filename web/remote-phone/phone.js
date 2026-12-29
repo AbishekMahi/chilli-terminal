@@ -2542,7 +2542,12 @@
   }
   function takeLive(l) {
     talking.live = l
-      ? { text: String(l.text || ""), thought: String(l.thought || ""), read: l.read == null ? -1 : +l.read }
+      ? {
+          text: String(l.text || ""),
+          thought: String(l.thought || ""),
+          read: l.read == null ? -1 : +l.read,
+          run: l.run,
+        }
       : null;
   }
   // the answer while it is written: only what is new, and nothing while nobody looks
@@ -2562,6 +2567,8 @@
           $("say").textContent = "The answer is complete.";
           return seeTalk(true);
         }
+        // another answer began since the last look: its words do not belong behind these
+        if (m.ok && m.live.run !== now.run) return seeTalk(true);
         if (m.ok) {
           now.text += String(m.live.text || "");
           now.thought += String(m.live.thought || "");

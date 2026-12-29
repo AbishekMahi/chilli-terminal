@@ -81,7 +81,10 @@ async function open(exe) {
       throw new Error((r.exceptionDetails.exception || {}).description || r.exceptionDetails.text);
     return r.result.value;
   };
-  const { targetId } = await send("Target.createTarget", { url: "about:blank" });
+  // its first tab: a second one would count as in the background, without the keyboard
+  let first;
+  while (!first) first = (await send("Target.getTargets")).targetInfos.find(t => t.type === "page");
+  const { targetId } = first;
   ({ sessionId: session } = await send("Target.attachToTarget", { targetId, flatten: true }));
   await send("Page.enable");
   await send("Runtime.enable");
