@@ -281,7 +281,7 @@ function shows() {
         then(b, all.indexOf(b));
       };
   };
-  choose(".seg button", b => ($("panes").dataset.l = b.dataset.l));
+  choose("#split .seg button", b => ($("panes").dataset.l = b.dataset.l));
   choose(".pg button", b => {
     $("tag").textContent = b.dataset.t;
     $("qn").textContent = b.dataset.q;
@@ -293,6 +293,19 @@ function shows() {
     $("lno").textContent = "Line " + b.querySelector("i").textContent;
     $("lq").textContent = about[i];
   });
+  // the old picture stays until the new one is ready, and the last click wins
+  let mood = 0;
+  choose("#mb button", b => {
+    const turn = ++mood, next = new Image();
+    next.onload = () => {
+      if (turn !== mood) return;
+      $("mood").src = next.src;
+      $("mood").alt = b.dataset.alt;
+      if (!calm.matches) $("mood").animate({ opacity: [0.3, 1] }, 300);
+    };
+    next.src = b.dataset.src;
+  });
+  $("rain").onclick = () => document.querySelector('[data-src$="mood-rain.webp"]').click();
   let at = 0;
   $("nx").onclick = () => {
     const all = [...$("tasks").children];
