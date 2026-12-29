@@ -2647,7 +2647,7 @@
         title = String(s.title || (u ? u.host : "Source")).slice(0, 200),
         li = el("li");
       li.append(u ? PT.link(title, u) : title);
-      if (u) li.append(el("small", "", u.host)); // a title never hides where the link goes
+      if (u) li.append(el("small", "", u.host + (s.via ? ", with the help of " + String(s.via).slice(0, 40) : ""))); // a title never hides where the link goes
       ol.append(li);
     }
     return d;
@@ -2813,7 +2813,8 @@
       none = !$("text").value.trim() && !att.length,
       says = t.maybe
         ? "The connection broke while this went out. Looking whether it arrived…"
-        : t.note || (t.edit ? "You change an earlier question. The model answers it again." : "");
+        : t.note ||
+          (t.edit ? "You change an earlier question. The model answers it again." : C.localLinks($("text").value));
     $("stop").hidden = !t.live;
     $("send").hidden = !!t.live;
     $("send").disabled = none || !!t.writes || !!t.maybe;

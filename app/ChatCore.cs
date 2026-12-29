@@ -22,7 +22,9 @@ sealed class ChatMessage
     public string Role { get; set; } // "user" or "assistant"
     public string Text { get; set; } = "";
     public List<ChatFile> Files { get; set; } // of a question, null = none
-    public List<ChatSource> Sources { get; set; } // of an answer after a web search, null = none
+    public List<string> Pages { get; set; } // links in a question that Chilli opens for it, null = none
+    public List<ChatSource> Sources { get; set; } // of an answer after a web search or with pages, null = none
+    public List<ChatMissed> Missed { get; set; } // pages this answer had to do without, null = none
     public string Thought { get; set; }
     public string Model { get; set; }
     public string End { get; set; } // of an answer: "stop", "length" (longest answer reached), "full" (no room left), "limit" (the file is full), "cut" (not finished)
@@ -321,7 +323,15 @@ static class ChatCore
                 return null;
             c.From = Math.Clamp(c.From, 0, c.Messages.Count);
             foreach (var m in c.Messages.Where(m => m.Sources != null))
-                m.Sources = m.Sources.Where(s => s?.Title != null && ChatWeb.UrlOk(s.Url)).Take(ChatWeb.MostResults).ToList();
+                m.Sources = m.Sources.Where(s => s?.Title != null && ChatWeb.UrlOk(s.Url)).Take(ChatWeb.MostResults + ChatPage.MostLinks).ToList();
+            foreach (var m in c.Messages)
+            {
+                // only what stands in the question, whoever wrote the file
+                m.Pages = m.Role == "user" ? ChatPage.Chosen(m.Text, m.Pages) : null;
+                m.Missed = m.Missed?.Where(x => x != null && ChatPage.WhyOk(x.Why) && ChatPage.LinkOk(x.Url) != null).Take(ChatPage.MostLinks).ToList();
+                foreach (var s in m.Sources ?? new List<ChatSource>())
+                    s.Via = s.Via == ChatPage.JinaName ? s.Via : null;
+            }
             // written by hand or by another version: the same limits as from the page
             c.Settings = c.Settings == null ? null : Settings(JsonSerializer.SerializeToElement(c.Settings, Json));
             return c;

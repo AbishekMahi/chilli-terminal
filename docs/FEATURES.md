@@ -79,7 +79,7 @@ How to use:
 
 ### Chat with a local model
 
-Ask a built-in model something without an agent. It is quicker than an agent, and nothing leaves this computer unless you turn on web search or choose your own service.
+Ask a built-in model something without an agent. It is quicker than an agent, and nothing leaves this computer unless you write a link, turn on web search or choose your own service.
 
 How to use:
 
@@ -89,13 +89,15 @@ How to use:
 4. The gear has the settings of this chat: thinking on, short or off, longest answer, creativity and your own instructions. More has Top P, Top K, Min P, the penalties, seed, stop words and answers in JSON. The context size is the same for all chats. Sentences about instructions are taken out of the thoughts you see.
 5. Save settings as a preset to use them again, or click Use for new chats.
 6. The pencil below a question changes it and asks again. An earlier question goes on in a copy of the chat.
-7. The paper clip attaches text files, or drop them on the page. Up to 8 files with 200,000 characters together.
-8. Search looks in titles and messages. At the end of the settings you can save a chat as text or as a file; the folder beside New chat imports such a file.
-9. A smaller context size needs less memory. While sessions use the model, a change waits until they are closed.
-10. The model sees only what you write or attach, and runs no commands. For work in a folder, start a session with an agent.
-11. Chats are saved on this computer, up to 500. Point at one in the list to rename or delete it.
-12. When a chat gets longer than the model can hold, the oldest messages are left out. A line shows from where on the model still reads.
-13. Ollama, LM Studio and services on the internet work as your own service. For the phone, see Local chats on the phone.
+7. Use the open page, under the paper clip, attaches the text of the page you have open in the browser of Chilli, also where you signed in, such as X or LinkedIn. It happens only when you click it, and what you typed into the page stays out.
+8. The paper clip attaches text files, or drop them on the page. Up to 8 files with 200,000 characters together.
+9. Write a link, and the model reads the page: articles, documentation, PDF files, and public posts on X, Reddit, YouTube, Instagram, Facebook, Bluesky and Mastodon. Up to 3 links in a question; the x beside "Opens …" leaves one out. Chilli opens the page itself. If it cannot read it, Jina AI (r.jina.ai) gets the address, never your question; addresses that look secret are not given to it. For a page that needs a login, open it in the browser of Chilli and choose Use the open page under the paper clip.
+10. Search looks in titles and messages. At the end of the settings you can save a chat as text or as a file; the folder beside New chat imports such a file.
+11. A smaller context size needs less memory. While sessions use the model, a change waits until they are closed.
+12. The model sees only what you write or attach, and runs no commands. For work in a folder, start a session with an agent.
+13. Chats are saved on this computer, up to 500. Point at one in the list to rename or delete it.
+14. When a chat gets longer than the model can hold, the oldest messages are left out. A line shows from where on the model still reads.
+15. Ollama, LM Studio and services on the internet work as your own service. For the phone, see Local chats on the phone.
 
 **Where:** + > Chat with a local model; Home; palette "Chat with a local model"  
 **Palette:** *Chat with a local model*  
@@ -114,7 +116,7 @@ How to use:
 5. The model you choose counts for this chat and for new ones. Other chats keep theirs.
 6. Keys are kept sealed for your user account and go only to the address they were saved for. An address without https works only on this computer and in your own network.
 7. Thinking, context size, Top K, Min P and the repeat penalty are for local models. A setting that the service does not know is left out.
-8. Web pages can hold wrong or hostile text. The model can only write text in the chat: it opens no page and runs no command. Check the sources.
+8. Web pages can hold wrong or hostile text. The model can only write text in the chat: it opens only the links you write yourself, and runs no command. Check the sources.
 
 **Where:** Chat: the globe, the model's name, or the gear > Your own services  
 **Help link:** `help:chat-services`
@@ -2172,6 +2174,7 @@ Pane focus, resize and zoom keys only act inside a split; elsewhere they reach y
 ### Unreleased ()
 
 - Chat: instructions are taken out of the thoughts of a model, and a short greeting is answered at once.
+- Chat: write a link and the model reads the page, also PDF files and public posts of social sites.
 - Phone: read and continue your chats with local models. Turn it on in Settings > Phone.
 
 ### 1.8.0 (2026-12-29)

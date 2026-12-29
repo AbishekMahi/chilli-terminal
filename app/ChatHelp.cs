@@ -76,9 +76,9 @@ static class ChatHelp
     }
 
     // What the model reads beside the user's own messages and what was found for them. Its thoughts must not repeat this
-    public static List<string> Untold(Chat chat, ChatSettings s, string about, bool searched)
+    public static List<string> Untold(Chat chat, ChatSettings s, string about, bool searched, bool opened = false)
     {
-        return new[] { s.Instructions, For(chat), Who(chat, about), searched ? ChatWeb.Rules : null }.Where(t => !string.IsNullOrWhiteSpace(t)).ToList();
+        return new[] { s.Instructions, For(chat), Who(chat, about), searched ? ChatWeb.Rules : null, opened ? ChatPage.Rules : null }.Where(t => !string.IsNullOrWhiteSpace(t)).ToList();
     }
 
     static string Asked(Chat chat)

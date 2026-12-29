@@ -45,6 +45,10 @@ function rules() {
     "an unknown or odd code gets a general sentence",
     C.localSays("constructor") === C.localSays("x") && !C.localEnd("toString"),
   );
+  ok(
+    "a link is announced before it is opened",
+    /Jina AI/.test(C.localLinks("see https://a.org/x")) && !C.localLinks("http://a.org") && !C.localLinks("no link"),
+  );
   ok("only text files", C.TEXT_FILE.test("a.MD") && !C.TEXT_FILE.test("a.png") && !C.TEXT_FILE.test("a.docx"));
 }
 

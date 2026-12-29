@@ -153,6 +153,7 @@ static class Tests
         G("NoteTests", () => NoteTests.Run(T));
         G("VaultTests", () => VaultTests.Run(T));
         G("ChatServiceTests", () => ChatServiceTests.Run(T));
+        G("ChatPageTests", () => ChatPageTests.Run(T));
         G("ModelHubTests", () => ModelHubTests.Run(T));
         G("ModelDownloadTests", () => ModelDownloadTests.Run(T));
         G("ModelLibraryTests", () => ModelLibraryTests.Run(T));

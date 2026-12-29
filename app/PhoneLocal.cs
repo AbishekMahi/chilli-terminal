@@ -257,7 +257,7 @@ static class PhoneLocal
             ["text"] = text,
             ["cut"] = text.Length < m.Text.Length,
             ["files"] = new JsonArray((m.Files ?? new List<ChatFile>()).Select(f => (JsonNode)JsonValue.Create(f.Name)).ToArray()),
-            ["sources"] = Array((m.Sources ?? new List<ChatSource>()).Select(s => new JsonObject { ["title"] = s.Title, ["url"] = s.Url })),
+            ["sources"] = Array((m.Sources ?? new List<ChatSource>()).Select(s => new JsonObject { ["title"] = s.Title, ["url"] = s.Url, ["via"] = s.Via })),
             ["thought"] = thought,
             ["thoughtCut"] = thought != null && thought.Length < m.Thought.Length,
             ["model"] = m.Model,

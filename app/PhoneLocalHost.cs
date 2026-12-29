@@ -376,11 +376,13 @@ partial class MainForm
         if (chat == null && ask.Id.Length > 0)
             return PhoneLocal.No("gone");
         var defaults = store.Settings();
+        var links = ChatPage.Links(ask.Text);
         var question = new ChatMessage
         {
             Role = "user",
             Text = ask.Text,
             Files = files.Count > 0 ? files : null,
+            Pages = links.Count > 0 ? links : null, // the phone says so before it sends
         };
         var done = new TaskCompletionSource<JsonObject>(TaskCreationOptions.RunContinuationsAsynchronously);
         // the question is written, or an old answer taken away, only if the phone may still do it at that moment
@@ -392,7 +394,7 @@ partial class MainForm
             {
                 made =
                     ask.Op == "send" ? s.Ask(ask.Id, question, own, ChatNow, out problem)
-                    : ask.Op == "edit" ? s.Edit(ask.Id, ask.At, ask.Text, own, ChatNow, out problem)
+                    : ask.Op == "edit" ? s.Edit(ask.Id, ask.At, ask.Text, own, ChatNow, out problem, question.Pages)
                     : ChatWithoutAnswer(s.Find(ask.Id));
                 return made == null ? problem ?? "gone" : null;
             });

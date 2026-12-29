@@ -4,6 +4,8 @@ What changed for you in each version, newest first. Versions before 1.7.0 were n
 
 ## Unreleased
 
+- **The chat reads pages:** write a link in your question and the model gets the text of the page, also of PDF files and public posts on sites such as X, Reddit, YouTube and Instagram. Chilli opens the page itself; only if it cannot read it, Jina AI gets the address. You see it before you send and can leave a link out.
+- **Use the open page:** the paper clip in the chat attaches the text of the page you have open in the browser of Chilli, also one where you signed in.
 - **Local chats on the phone:** read and continue your chats with local models from a paired phone: search, new chats, the model, text files, web search, change a question, stop. The model works on your computer. Off until you turn it on in Settings > Phone, and only a phone that may answer can write.
 - **Chat: thoughts without instructions:** an ordinary question goes to the model as you wrote it. When the model also reads instructions, for example the ones you wrote for the chat, sentences about them are taken out of its thoughts and the rest stays. A short greeting is answered at once.
 

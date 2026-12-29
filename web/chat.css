@@ -398,6 +398,20 @@ body.light #chat {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.chchoice {
+  padding: 5px 10px;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--fg);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.chchoice:hover,
+.chchoice:focus-visible {
+  border-color: var(--accent);
+}
 .chline {
   display: flex;
   align-items: flex-end;
@@ -406,6 +420,9 @@ body.light #chat {
   border: 1px solid var(--line2);
   border-radius: 10px;
   background: var(--panel);
+}
+.chline + .chfiles {
+  padding: 6px 0 0;
 }
 .chline:focus-within {
   border-color: var(--accent);

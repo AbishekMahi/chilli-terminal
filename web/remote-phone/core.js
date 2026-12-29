@@ -139,13 +139,20 @@
   const localWait = read =>
     read === -2
       ? "Searching the web…"
-      : read === -3
-        ? "Waiting for the service…"
-        : read < 0
-          ? "Loading the model…"
-          : read < 100
-            ? "Reading the chat… " + Math.round(read) + "%"
-            : "Thinking…";
+      : read === -4
+        ? "Reading the page…"
+        : read === -3
+          ? "Waiting for the service…"
+          : read < 0
+            ? "Loading the model…"
+            : read < 100
+              ? "Reading the chat… " + Math.round(read) + "%"
+              : "Thinking…";
+  // said before a question goes out: the computer opens what stands in it
+  const localLinks = text =>
+    /https:\/\/[^\s<>"'`\\]/i.test(text)
+      ? "Your computer opens the links for the model. A page it cannot read is read by Jina AI (r.jina.ai), which then gets the address."
+      : "";
   const LOCAL_ENDS = {
     length: "Stopped at the longest answer you set.",
     full: "No room left in the context. Start a new chat, or choose a larger context size on your computer.",
@@ -189,6 +196,7 @@
   const C = {
     localSays,
     localWait,
+    localLinks,
     localEnd,
     THINKING,
     groupOf,
