@@ -1879,6 +1879,12 @@ SCENES.push(
   notesScene("notes", NOTES, 0),
   notesScene("notes-empty", [], 0),
   notesScene(
+    "notes-deleted",
+    NOTES,
+    0,
+    `[...document.querySelectorAll("#notes button")].find(b => /^Deleted/.test(b.textContent)).click()`,
+  ),
+  notesScene(
     "notes-versions",
     NOTES,
     2,

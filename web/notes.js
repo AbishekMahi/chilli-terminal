@@ -1,5 +1,6 @@
 /* Quick notes: a panel of sticky notes above everything. Each text is kept in the page until the window says that it is on the
-   disk (app/NotesHost.cs). There is no way to delete a note, only to archive it. */
+   disk (app/NotesHost.cs). A deleted note moves to "Deleted" and can be brought back: its file stays ("archived"),
+   until the user deletes it there for good. */
 (function () {
   "use strict";
   const COLORS = ["", "pink", "green", "blue", "plain"],
@@ -18,6 +19,7 @@
     max = 100000,
     hidden = 0,
     archive = false,
+    notErased = [],
     shown = SHOWN,
     words = "",
     group = null, // the one that is shown, null = all
@@ -55,14 +57,38 @@
   // half a character, from a strange paste, could not be sent to the window
   const whole = text => new TextDecoder("utf-8", { ignoreBOM: true }).decode(new TextEncoder().encode(text));
   function changed(n, now) {
-    if (n.fresh && !n.text) return;
+    if (n.going || (n.fresh && !n.text)) return;
     n.fresh = false;
+    if (cards.has(n.id)) cards.get(n.id).del.hidden = false;
     drafts[n.id] = { ...pick(n), turn: ++turn };
     store.set("noteDrafts", drafts);
     say(n.id, "Saving…");
     // at once: the last letters must be on the disk when the window closes right after them
     if (now || n.text.length < LONG) return sendDrafts();
     if (!timer) timer = setTimeout(sendDrafts, SAVE_MS);
+  }
+  function eraseForGood(list, all) {
+    const many = all || list.length > 1;
+    const text =
+      (many ? "The notes and their earlier versions are" : "The note and its earlier versions are") +
+      " removed from the disk. Nothing can bring them back.";
+    const go = () => {
+      for (const n of list) n.going = true; // a text that is still on its way must not make it again
+      sendDrafts();
+      // nor may the next start send it again
+      for (const n of list) delete drafts[n.id];
+      store.set("noteDrafts", drafts);
+      for (const n of list) J({ t: "notes", op: "erase", id: n.id });
+    };
+    choose(
+      many ? "Delete everything in the bin (" + list.length + ") forever?" : "Delete this note forever?",
+      text,
+      [
+        ["Keep", ""],
+        ["Delete forever", "danger", go],
+      ],
+      true,
+    );
   }
   function sendDrafts() {
     clearTimeout(timer);
@@ -113,7 +139,7 @@
       draw();
     });
     ui.side = el("button", "lk");
-    ui.side.title = "Switch between your notes and the archived ones";
+    ui.side.title = "Switch between your notes and the deleted ones";
     ui.side.onclick = () => {
       archive = !archive;
       shown = SHOWN;
@@ -138,9 +164,17 @@
     ui.list = el("div", "ls");
     ui.foot = el("div", "ft");
     ui.info = el("span");
-    const folder = el("button", "lk", "Open folder");
+    const folder = el("button", "lk", Os.mac ? "Show in Finder" : "Show in Explorer");
+    folder.title = "Your notes are files. This opens their folder, to copy or back them up";
     folder.onclick = () => J({ t: "notes", op: "folder" });
-    ui.foot.append(ui.info, folder);
+    ui.empty = el("button", "lk", "Empty bin");
+    ui.empty.title = "Delete all notes in the bin forever";
+    ui.empty.onclick = () =>
+      eraseForGood(
+        notes.filter(n => n.archived),
+        true,
+      );
+    ui.foot.append(ui.info, ui.empty, folder);
     panel.append(head, ui.find, ui.groups, ui.list, ui.foot, ui.names);
     panel.addEventListener("keydown", e => {
       if (e.key !== "Escape" || e.isComposing) return;
@@ -256,6 +290,21 @@
     });
     pin.setAttribute("aria-pressed", String(n.pinned));
     pin.classList.add("pn");
+    const del = button(
+      n.archived ? "undo" : "trash",
+      n.archived ? "Bring back" : "Delete (you can bring it back)",
+      () => {
+        n.archived = !n.archived;
+        changed(n, true);
+        draw();
+      },
+    );
+    del.classList.add("dl");
+    const erase = button("trash", "Delete forever", () => eraseForGood([n]));
+    erase.classList.add("dl");
+    erase.hidden = !n.archived;
+    del.hidden = !!n.fresh; // nothing to delete yet
+    c.del = del;
     const acts = el("div", "ac");
     bar.append(state, label, acts);
     acts.append(
@@ -274,13 +323,9 @@
         sendDrafts();
         J({ t: "notes", op: "versions", id: n.id });
       }),
-      button(n.archived ? "undo" : "archive", n.archived ? "Put back to the notes" : "Archive (never deletes)", () => {
-        if (n.fresh) return;
-        n.archived = !n.archived;
-        changed(n, true);
-        draw();
-      }),
       pin,
+      del,
+      erase,
     );
     box.append(area, field, bar, old);
     cards.set(n.id, c);
@@ -305,8 +350,8 @@
     ui.list.textContent = "";
     // the empty one first, then the pinned ones; the rest keeps its place
     all.sort((a, b) => !!b.fresh - !!a.fresh || !!b.pinned - !!a.pinned);
-    ui.title.textContent = archive ? "Archived notes" : "Notes";
-    ui.side.textContent = archive ? "Back to notes" : "Archived (" + put + ")";
+    ui.title.textContent = archive ? "Deleted notes" : "Notes";
+    ui.side.textContent = archive ? "Back to notes" : "Deleted (" + put + ")";
     ui.side.hidden = !archive && !put;
     ui.find.hidden = notes.length < 4;
     for (const n of all.slice(0, shown)) ui.list.append(card(n).box);
@@ -322,7 +367,10 @@
     }
     ui.info.textContent = hidden
       ? hidden + (hidden === 1 ? " more note is" : " more notes are") + " only in the folder."
-      : "Notes are never deleted.";
+      : archive
+        ? "You can bring these back."
+        : "Deleted notes can be brought back.";
+    ui.empty.hidden = !archive || !put;
     for (const c of cards.values()) grow(c.area);
     for (const id in drafts) say(id, "Saving…");
     if (at && cards.has(at[0])) {
@@ -418,10 +466,25 @@
         // someone writes the name of a group: the list is drawn when that is done
         if (isOpen() && !document.activeElement.matches("#notes .gi")) draw();
       }
+    } else if (o.t === "noteErased") {
+      const n = notes.find(x => x.id === o.id);
+      if (n) n.going = false;
+      if (o.ok) {
+        notes = notes.filter(x => x !== n);
+        delete drafts[o.id];
+        store.set("noteDrafts", drafts);
+      } else {
+        notErased.push(o.id);
+        if (n) changed(n, true); // what was typed meanwhile
+      }
+      if (notes.some(x => x.going)) return true; // drawn once, after the last one
+      if (!notes.some(x => x.archived)) archive = false;
+      draw();
+      for (const id of notErased.splice(0)) say(id, "Could not be deleted. Try again.", true);
     } else if (o.t === "notesTrouble") {
       loaded = true;
       if (panel)
-        ui.info.textContent = "The notes could not be read from the disk. They are still there: open the folder.";
+        ui.info.textContent = "The notes could not be read from the disk. They are still there: look in their folder.";
     } else if (o.t === "notesAll") {
       max = o.max;
       hidden = o.hidden;

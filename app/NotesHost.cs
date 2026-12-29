@@ -1,12 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
 // The quick notes, window side: answers web/notes.js. The files are in NoteStore.cs.
-//   page -> {t:"notes", op:...}   window -> notesAll, noteSaved, noteVersions
+//   page -> {t:"notes", op:...}   window -> notesAll, noteSaved, noteErased, noteVersions
 partial class MainForm
 {
     readonly object noteTurn = new object();
@@ -98,7 +99,38 @@ partial class MainForm
                         }
                     );
                 break;
+            case "erase": // the user said yes in the page
+                if (ChatCore.IdOk(id))
+                    NoteWork(() =>
+                    {
+                        bool gone = false;
+                        try
+                        {
+                            NoteFiles.Erase(id);
+                            gone = true;
+                        }
+                        catch (Exception e) when (IsFileTrouble(e) || e is ArgumentException) { }
+                        if (gone)
+                            lock (notesUnsaved)
+                                notesUnsaved.Remove(id);
+                        return new
+                        {
+                            t = "noteErased",
+                            id,
+                            ok = gone,
+                        };
+                    });
+                break;
             case "folder":
+                try
+                {
+                    Directory.CreateDirectory(Profile.NotesDir); // it is not there before the first note
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    PostToast("The folder of the notes cannot be opened: " + Profile.NotesDir);
+                    break;
+                }
                 RevealFile(Profile.NotesDir);
                 break;
         }

@@ -23,8 +23,8 @@ sealed class NoteVersion
     public string Text { get; set; } = "";
 }
 
-// The quick notes, one file each. No window code. Nothing here deletes a note or a file: a note can only be archived, and text
-// that is changed or removed goes to a second file beside it first.
+// The quick notes, one file each. No window code. A deleted note is only marked ("archived") and can be
+// brought back; text that is changed or removed goes to a second file beside it first. Only Erase removes files.
 sealed class NoteStore
 {
     public const int MaxText = 100000,
@@ -160,6 +160,26 @@ sealed class NoteStore
                 Pinned = pinned,
             };
             SafeFile.WriteAtomic(file, JsonSerializer.Serialize(note, ChatCore.Json));
+        }
+    }
+
+    // For good, with every copy and earlier version. Only a note that was deleted before. Throws when the disk refuses
+    public void Erase(string id)
+    {
+        lock (gate)
+        {
+            string file = FileOf(id);
+            // the file itself must say so: its copy can be older than "bring back"
+            bool there = File.Exists(file);
+            var note = there ? Parse(SafeFile.ReadCapped(file), id) : Load(id);
+            if (note == null && !there)
+                return;
+            if (note == null || !note.Archived)
+                throw new ArgumentException("not a deleted note");
+            // the note itself goes last: when something is locked, it is still there and can be erased again
+            foreach (string f in Directory.GetFiles(dir, id + ".*").OrderBy(f => f == file))
+                File.Delete(f);
+            kept.Remove(id);
         }
     }
 

@@ -222,6 +222,35 @@ static class NoteTests
                 }
             );
             T(
+                "notes: only a deleted note can be erased, then all its files are gone and the others stay",
+                () =>
+                {
+                    const string B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+                    var s = Fresh();
+                    s.Save(A, "a long first text", "", false, 1);
+                    s.Save(A, "", "", false, 2);
+                    s.Save(B, "other", "", false, 3);
+                    bool refused = Throws(() => s.Erase(A));
+                    s.Save(A, "", "", true, 4);
+                    bool had = Directory.GetFiles(dir, A + ".*").Length > 1;
+                    s.Erase(A);
+                    s.Erase(A);
+                    return refused && had && Directory.GetFiles(dir, A + ".*").Length == 0 && Only(new NoteStore(dir)).Id == B;
+                }
+            );
+            T(
+                "notes: a damaged file is not erased because its copy says deleted",
+                () =>
+                {
+                    var s = Fresh();
+                    s.Save(A, "text", "", true, 1);
+                    s.Save(A, "text", "", false, 2);
+                    string file = Path.Combine(dir, A + ".json");
+                    File.WriteAllText(file, "broken");
+                    return Throws(() => s.Erase(A)) && File.ReadAllText(file) == "broken";
+                }
+            );
+            T(
                 "notes: the longest text can be read back, whatever is in it",
                 () =>
                 {
