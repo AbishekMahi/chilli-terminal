@@ -1498,18 +1498,19 @@
     typeof window.screenCells === "function" &&
     typeof window.agentCheck === "function" &&
     typeof window.agentRuns === "function";
-  // Claude's own input field is at the bottom of the screen: a line, "\u276f", a line, then only its indented notes. Any other
+  // Claude's own input field is at the bottom of the screen: a line, "\u276f" (on Windows also ">" and a hard space), a line, then only its indented notes. Any other
   // program in front (an editor, the shell after Claude ended) does not look like this. Returns its first and last row, or null.
   function phoneField(L) {
-    const rule = /^\u2500{10}/;
+    const rule = /^\u2500{10}/,
+      mark = /^(?:\u276f|>(?:\u00a0|$))/; // the hard space tells it from a quote or a menu
     const x = L.map(s => s.replace(/\s+$/, ""));
     while (x.length && !x[x.length - 1]) x.pop();
     let i = x.length - 1;
-    while (i >= 0 && (!x[i] || (/^ {2}\S/.test(x[i]) && !/^ {2}\u276f/.test(x[i])))) i--;
+    while (i >= 0 && (!x[i] || (/^ {2}\S/.test(x[i]) && !/^ {2}[\u276f>]/.test(x[i])))) i--;
     if (i < 2 || !rule.test(x[i]) || x.length - i > 30) return null;
     let j = i - 1;
-    while (j > i - 40 && j > 0 && !/^\u276f/.test(x[j]) && !rule.test(x[j])) j--;
-    return /^\u276f/.test(x[j]) && rule.test(x[j - 1] || "") ? [j, i - 1] : null;
+    while (j > i - 40 && j > 0 && !mark.test(x[j]) && !rule.test(x[j])) j--;
+    return mark.test(x[j]) && rule.test(x[j - 1] || "") ? [j, i - 1] : null;
   }
   // what the field holds, without white space. empty: nothing but Claude's own grey hint (dim cells, web\queue.js reads them)
   const bare = s => String(s).replace(/\s+/g, "");
@@ -1520,7 +1521,7 @@
     const all = k =>
       bare(
         R.slice(at[0], at[1] + 1)
-          .map((r, i) => (i ? r[k] : r[k].replace(/^\u276f/, "")))
+          .map((r, i) => (i ? r[k] : r[k].replace(/^[\u276f>]/, "")))
           .join(""),
       );
     return { text: all("s"), empty: at[0] === at[1] && !all("e") };
@@ -1530,7 +1531,7 @@
   function phoneFence(t) {
     const R = screenCells(t).rows.map(r => r.s),
       at = phoneField(R);
-    if (!at || (/^\u276f\s*\d+\.\s/.test(R[at[0]]) && fenceAsk(t) !== false)) return fenceAsk(t);
+    if (!at || (/^[\u276f>]\s*\d+\.\s/.test(R[at[0]]) && fenceAsk(t) !== false)) return fenceAsk(t);
     const L = R.slice(at[1] + 1);
     return L.some(x => FENCE_RE.test(x)) || fenceSelector(L);
   }

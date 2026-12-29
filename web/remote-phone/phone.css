@@ -639,9 +639,13 @@ details.steps[open] > summary {
   padding: 11px 4px;
   min-height: 44px;
   max-height: 132px;
+  scrollbar-width: none;
 }
 #text::placeholder {
   color: var(--mu);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 #mic[aria-pressed="true"] {
   color: var(--bad);

@@ -2587,6 +2587,7 @@
           now.text += String(m.live.text || "");
           now.thought += String(m.live.thought || "");
           now.read = m.live.read == null ? now.read : +m.live.read;
+          if (m.context > 0 && !(t.model && t.model.service)) t.context = +m.context;
           drawTalk();
         }
         followTalk();
@@ -2830,7 +2831,8 @@
     $("reply").hidden = off || !can;
     $("ro").hidden = off || can;
     $("ro").textContent = C.localSays("not_allowed");
-    $("text").placeholder = name ? "Message " + name : "Message";
+    // the name of a model is long and stands right above
+    $("text").placeholder = "Message";
     $("text").setAttribute("aria-label", name ? "Message to " + name : "Message to the model");
     $("stop").setAttribute("aria-label", t.live && t.live.compact ? "Stop compacting" : "Stop the answer");
     const room = C.localRoom(t.used, t.context);

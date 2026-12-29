@@ -110,6 +110,7 @@ partial class MainForm
         {
             var o = PhoneLocal.Yes(ask.Id);
             o["live"] = PhoneLocal.More(seen.Live, ask.HasText, ask.HasThought);
+            o["context"] = seen.Context; // the first question starts the model: its size is known only after that
             return o;
         }
         if (ask.Op == "list")

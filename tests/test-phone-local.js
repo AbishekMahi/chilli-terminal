@@ -185,6 +185,7 @@ function computer() {
     if (m.op === "live")
       return {
         ok: true,
+        context: PC.liveContext || 0,
         live: live && {
           text: live.text.slice(m.text),
           thought: live.thought.slice(m.thought),
@@ -429,7 +430,8 @@ async function tour({ ev, send, size }) {
   ok("files are named", (await text("#talk")).includes("File: notes.txt"));
   ok(
     "the box names the model, not Claude",
-    (await ev(`document.getElementById("text").placeholder`)) === "Message Gemma 4" &&
+    (await ev(`document.getElementById("text").placeholder`)) === "Message" &&
+      (await ev(`document.getElementById("text").getAttribute("aria-label")`)) === "Message to Gemma 4" &&
       !/claude/i.test(await ev("document.body.innerText")),
   );
   await press("#talk", "Show all");
@@ -444,6 +446,8 @@ async function tour({ ev, send, size }) {
   );
 
   // asking
+  await ev(`(PC.chats[0].used=21,PC.chats[0].ver++,true)`);
+  await until(`document.getElementById("roomText").textContent==="Context: 21 tokens"`);
   await type("What now? 😀");
   await click("#send");
   ok(
@@ -458,6 +462,12 @@ async function tour({ ev, send, size }) {
   ok("says that it thinks", await talk("Thinking…"));
   await ev(`(PC.live.text="Here is **the start** of an answer:\\n\\n\`\`\`js\\nlet sea = 1;\\n\`\`\`\\n",true)`);
   ok("the answer grows", await talk("the start"));
+  await ev(`(PC.liveContext=32768,true)`);
+  ok(
+    "the size of a model that started for this question is shown while it answers",
+    await until(`document.getElementById("roomText").textContent.includes(" of 32.8k (")`),
+  );
+  await ev(`(PC.liveContext=PC.chats[0].used=0,true)`);
   await picture("live");
   const l0 = await ops("live");
   await sleep(1300);
@@ -616,7 +626,10 @@ async function tour({ ev, send, size }) {
   await ev(`(PC.refuse={},true)`);
   await click("#talkModel");
   await press("#sheetB", "big-model");
-  ok("a service answers now", await until(`document.getElementById("text").placeholder==="Message big-model"`));
+  ok(
+    "a service answers now",
+    await until(`document.getElementById("text").getAttribute("aria-label")==="Message to big-model"`),
+  );
   await click("#more");
   await press("#sheetB", "Thinking");
   await press("#sheetB", "Short");

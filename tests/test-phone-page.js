@@ -304,6 +304,64 @@ function world(opt = {}) {
     if (q.kind !== "tool") ok(name + " is recognised", false, q);
   }
 
+  // Claude on Windows draws ">" and a hard space
+  const win = rows => rows.map(x => x.replace(/^\u276f /, ">\u00a0"));
+  w = world({ draw: x => x });
+  t = w.t;
+  {
+    const plain = t.draw;
+    t.draw = rows => plain(win(rows));
+  }
+  t.draw(rest('~Try "fix the export"~'));
+  q = await w.look();
+  ok("the field of Claude on Windows: a message is possible", q.kind === "idle", q);
+  ok(
+    "it is typed and sent there",
+    (await w.say(q.hash, "go on")) === "sent" && JSON.stringify(t.keys) === '["go on","\\r"]',
+    t.keys,
+  );
+  t.av = "working";
+  t.draw(rest(""));
+  q = await w.look();
+  ok(
+    "while it works too",
+    q.kind === "idle" && (await w.say(q.hash, "one more")) === "sent" && t.keys.slice(-2).join("|") === "one more|\r",
+    [q, t.keys],
+  );
+  t.av = "resting";
+  t.keys.length = 0;
+  t.draw(rest("my own words"));
+  q = await w.look();
+  await w.say(q.hash, "from the phone");
+  ok("words of the user in it: put aside first, never mixed", t.keys[0] === "\x13", t.keys);
+  for (const calm of [0, 1]) {
+    w = world({ calm });
+    t = w.t;
+    t.draw(ask("npm run lint").map(x => x.replace(" ❯ 1.", " > 1.")));
+    q = await w.look();
+    r = await w.say(q.hash || "", "go on");
+    ok("a question with that sign: nothing is typed", q.kind !== "idle" && r === "changed" && !t.keys.length, [q, r]);
+    ok(
+      "but Yes and No are offered and work",
+      q.kind === "tool" && q.options.map(o => o.label).join() === "Yes,No" && (await w.yes(q.hash)) === "sent",
+      q,
+    );
+  }
+  for (const [name, rows] of [
+    ["an old message", ["> go on", "", "\u25cf Done."]],
+    ["a quote below one line", [RULE, "> a quote", "text"]],
+    ["a menu", [RULE, "> 1. Yes", "  2. No", RULE, "  Enter to confirm"]],
+    ["a menu below the field", [RULE, "> ", RULE, "  > 1. Yes", "    2. No"]],
+    ["a list with lines around it", [RULE, "> Yes", "  No", RULE, "  up and down to choose"]],
+    ["a search with lines around it", [RULE, "> ~Search~", RULE, "  one", "  two"]],
+    ["a shell", ["PS C:\\x> "]],
+  ]) {
+    w = world();
+    w.t.draw(rows);
+    q = await w.look();
+    ok("not taken for the field: " + name, q.kind !== "idle", q);
+  }
+
   // messages
   w = world();
   t = w.t;

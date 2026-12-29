@@ -369,7 +369,7 @@
   // -> {kind:"tool", tool, about, command[], note, question, options, yes, region, hidden, wrapped, detail} | none | other
   const R_RULE = /^─{10,}$/,
     R_DASH = /^╌{10,}$/,
-    R_OPT = /^ ([❯ ]) ([1-9])\. (\S.*)$/,
+    R_OPT = /^ ([❯> ]) ([1-9])\. (\S.*)$/,
     R_CUT = /[↑↓]\s*\d+ more lines?/;
   function recognizeRows(input, cols) {
     if (!Array.isArray(input) || !input.length || !(cols >= 20)) return { kind: "none" };
@@ -422,7 +422,7 @@
       const m = R_OPT.exec(L[i]);
       if (m) {
         if (+m[2] !== opts.length + 1) return other("numbers");
-        if (m[1] === "❯") marks++;
+        if (m[1] !== " ") marks++; // Claude on Windows draws ">"
         opts.push({ n: +m[2], label: m[3] });
       } else if (!opts.length) q = (q + " " + L[i].trim()).trim();
       else if (/^ {6,}\S/.test(L[i])) opts[opts.length - 1].label += " " + L[i].trim();
