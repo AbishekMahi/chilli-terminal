@@ -7,7 +7,7 @@ const stacked = matchMedia("(max-width: 900px) and (min-height: 521px)");
 
 // The download for this computer comes first, and so does its picture
 const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-document.documentElement.classList.toggle("pc", !mac);
+document.documentElement.classList.toggle("not-mac", !mac);
 if (!mac) {
   for (const img of document.querySelectorAll('img[src^="assets/mac-split"]')) {
     const win = s => s.replaceAll("assets/mac-split", "assets/win-split");

@@ -86,9 +86,9 @@ time{font-size:var(--t-l);font-weight:600;font-variant-numeric:tabular-nums;marg
 .x i,.tl{width:14px;height:14px;border-radius:50%;background:#ff5f57}
 .x:hover i{box-shadow:0 0 0 4px #ff5f5755}
 /* on Windows the button is a cross on the right, as in the app there */
-.pc .bar{padding-left:.75rem}.pc .tl{display:none}
-.pc .bar .x{order:9;margin:0 -.3rem 0 0;border-radius:.3rem}.pc .x i{width:12px;height:12px;border-radius:0;background:linear-gradient(45deg,transparent 45%,currentColor 45% 55%,transparent 55%),linear-gradient(-45deg,transparent 45%,currentColor 45% 55%,transparent 55%)}
-.pc .x:hover{background:#e5482f}.pc .x:hover i{box-shadow:none}
+.not-mac .bar{padding-left:.75rem}.not-mac .tl{display:none}
+.not-mac .bar .x{order:9;margin:0 -.3rem 0 0;border-radius:.3rem}.not-mac .x i{width:12px;height:12px;border-radius:0;background:linear-gradient(45deg,transparent 45%,currentColor 45% 55%,transparent 55%),linear-gradient(-45deg,transparent 45%,currentColor 45% 55%,transparent 55%)}
+.not-mac .x:hover{background:#e5482f}.not-mac .x:hover i{box-shadow:none}
 .y{background:#febc2e}.g{background:#28c840;margin-right:.6rem}
 .wm{font:700 .75rem JBM,monospace;letter-spacing:.32em;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
 .ics{display:flex;gap:.9rem;color:var(--accent);margin-left:.3rem}.needs~.ics{color:var(--muted)}
