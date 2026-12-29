@@ -1487,6 +1487,7 @@ Version Unreleased
 - Browser: chilli-cli preview text also reads a part that is only a frame around others, and parts can be named main, nav or form.
 - Chat knows the date: a local model gets the date, the time and your system when a question needs them, and says when its knowledge may be old.
 - Browser on a Mac: a click also works on links that cannot have the keyboard focus, and Back no longer waits on sites that only change what they show. preview fill also takes a field and its text as two words.
+- The cursor of an agent moves like a hand: it glides in a light bow and shows its clicks; before, it jumped from place to place. It stays in sight while the agent thinks, and is there at once on a new page.
 - A glowing border in the colour of your theme shows that an agent works in the page. It stays on while the agent thinks, and goes when you take the page.
 - Lists in the browser: the chosen entry is set in one go, so a page that builds its list again gets the right one. The last button of an order, such as "Finish", is asked about too.
 - You are asked before it counts: on websites an agent asks you before it clicks a button that buys, deletes, sends or gives access. One switch in Settings > Preview turns it off.

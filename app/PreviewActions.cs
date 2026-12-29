@@ -20,7 +20,7 @@ partial class MainForm
 
         bool pvActing; // a call that clicks or types runs now
 
-        sealed class ActFailed : Exception
+        class ActFailed : Exception
         {
             public ActFailed(string why)
                 : base(why) { }
@@ -419,7 +419,30 @@ partial class MainForm
         }
 
         // Also makes sure that nothing else lies over the element.
+        // A page that has just changed can have another thing at the place for a moment, so a covered element is tried again.
         static async Task<double[]> PvPlaceOf(CoreWebView2 c, int id)
+        {
+            for (int left = CoveredTries; ; left--)
+                try
+                {
+                    return await PvPlaceNow(c, id);
+                }
+                catch (Covered) when (left > 0)
+                {
+                    await Task.Delay(CoveredMs);
+                }
+        }
+
+        const int CoveredTries = 5,
+            CoveredMs = 120;
+
+        sealed class Covered : ActFailed
+        {
+            public Covered()
+                : base("something else lies over this element, look at a screenshot") { }
+        }
+
+        static async Task<double[]> PvPlaceNow(CoreWebView2 c, int id)
         {
             try
             {
@@ -428,7 +451,7 @@ partial class MainForm
                 if (at != null)
                 {
                     if (!await PvIsOnTop(c, id, at))
-                        throw new ActFailed("something else lies over this element, look at a screenshot");
+                        throw new Covered();
                     return at;
                 }
             }

@@ -1089,6 +1089,7 @@ partial class MainForm
                 else
                     PvTellWaiters(e.IsSuccess || e.HttpStatusCode >= 400);
                 PvState();
+                PvCursorNewPage();
                 PvKeepSoon();
             };
             // A site that sets a cookie may just have signed the user in. Only that it did is looked at, not the cookie.

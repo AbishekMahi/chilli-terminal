@@ -11,7 +11,7 @@ partial class MainForm
 {
     sealed partial class PreviewPane
     {
-        const int CursorMs = 900; // the longest that a movement may hold an action back
+        const int CursorMs = 1300; // the longest that a movement may hold an action back
         static string pvCursorScript;
         double[] pvCursorAt; // the next page starts where the last one ended
         bool pvCursorOn = true;
@@ -157,9 +157,35 @@ partial class MainForm
             if (say.Length == 0)
                 return;
             PvPost(new { ev = "agentStep", say });
+            pvStepShort = PreviewSteps.Short(t, r);
+            pvStepAt = Environment.TickCount64;
+            PvCursorWorks();
+        }
+
+        string pvStepShort = "";
+        long pvStepAt = -StepMs;
+        const int StepMs = 45000; // as long as the frame stays (web/preview-cursor.js)
+
+        void PvCursorWorks()
+        {
             if (PvCursorShows)
-                _ = PvCursor(new { @do = "work", say = PreviewSteps.Short(t, r), who = "Chilli",
-                    colour = pvColour });
+                _ = PvCursor(
+                    new
+                    {
+                        @do = "work",
+                        from = pvCursorAt,
+                        say = pvStepShort,
+                        who = "Chilli",
+                        colour = pvColour,
+                    }
+                );
+        }
+
+        // A new page came: the cursor is drawn there too, and not only at the next click.
+        void PvCursorNewPage()
+        {
+            if (Environment.TickCount64 - pvStepAt < StepMs && !f.PvHeld(Session))
+                PvCursorWorks();
         }
     }
 }

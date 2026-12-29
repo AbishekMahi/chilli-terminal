@@ -6,9 +6,8 @@
   "use strict";
   if (globalThis.chilliCursor) return;
   const NS = "http://www.w3.org/2000/svg",
-    IDLE_MS = 6000,
-    FRAME_MS = 45000, // an agent also thinks between two steps
-    EASE = "cubic-bezier(.32, .08, .16, 1)",
+    AWAY_MS = 45000, // an agent also thinks between two steps
+    // Windows says this for everyone who turned its animations off. The way to the place is still shown, but plainly.
     calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   // The drawing in 24 x 24, and the point of it that touches the page.
   const SHAPES = {
@@ -40,8 +39,9 @@
     ],
     ["M24.6 12.4C25.6 10.2 25.4 8.2 24 6.9", "none", 2.6],
   ];
+  // "important" also wins over an animation, so what is moved or faded goes without it
   const css = (e, all) => {
-    for (const k in all) e.style.setProperty(k, String(all[k]), "important");
+    for (const k in all) e.style.setProperty(k, String(all[k]), /^(transform|opacity)$/.test(k) ? "" : "important");
     return e;
   };
   const box = (up, all) => {
@@ -103,7 +103,7 @@
     colour = "#cf3f29",
     at = null,
     hidden = false,
-    idle = 0;
+    walk = null;
 
   function build() {
     host = document.createElement("div");
@@ -194,14 +194,13 @@
 
   function rest() {
     css(frame, { opacity: "0" });
+    css(mark, { opacity: "0" });
     if (breath) breath.cancel();
     breath = null;
   }
   function awake() {
-    clearTimeout(idle);
     clearTimeout(out);
-    idle = setTimeout(() => css(mark, { opacity: "0" }), IDLE_MS);
-    out = setTimeout(rest, FRAME_MS);
+    out = setTimeout(rest, AWAY_MS);
     css(frame, { opacity: "1" });
     // only the strength changes, which costs the page nothing to draw
     if (!breath && !calm())
@@ -225,23 +224,49 @@
     css(tag, { top: y > innerHeight - 60 ? "-22px" : "20px" });
   }
 
-  // A light bow instead of a straight line, longer for a longer way.
+  // Like a hand: slow at the start and the end, faster on a long way, in a light bow, and on a long way a little too far and
+  // back. given = the time of a drag, where the mouse of the page goes straight.
   function glide(to, s, given) {
-    const from = at || [innerWidth / 2, innerHeight / 2],
+    const from = at || middle(),
       dx = to[0] - from[0],
       dy = to[1] - from[1],
       way = Math.hypot(dx, dy);
     at = to;
+    if (walk) walk.cancel();
+    walk = null;
     css(mark, { transform: spot(to, s), opacity: "1" });
-    if (way < 3 || calm()) return 0;
-    const ms = given || Math.min(450, 180 + way * 0.35),
-      bow = given ? 0 : Math.min(32, way * 0.1),
-      mid = [from[0] + dx * 0.5 - (dy / way) * bow, from[1] + dy * 0.5 + (dx / way) * bow];
-    mark.animate([{ transform: spot(from, s) }, { transform: spot(mid, s) }, { transform: spot(to, s) }], {
-      duration: ms,
-      easing: given ? "linear" : EASE,
-    });
+    if (way < 3 || document.hidden) return 0; // nobody sees it, and the clock of a hidden page is slow
+    const ms = given || Math.min(950, 320 + way * 0.7),
+      plain = !!given || calm(),
+      bow = plain ? 0 : Math.min(60, way * 0.14) * (dx < 0 ? -1 : 1),
+      over = plain || way < 160 ? 0 : Math.min(7, way * 0.015),
+      steps = [];
+    for (let i = 0; i <= 30; i++) {
+      const t = i / 30,
+        // the speed of a hand (minimum jerk); a drag goes evenly
+        k = given ? t : t * t * t * (10 - 15 * t + 6 * t * t),
+        side = Math.sin(Math.PI * k) * bow,
+        far = over * Math.sin(Math.PI * Math.max(0, (t - 0.7) / 0.3));
+      steps.push({
+        transform: spot(
+          [
+            from[0] + dx * k + (dx / way) * far + (dy / way) * side,
+            from[1] + dy * k + (dy / way) * far - (dx / way) * side,
+          ],
+          s,
+        ),
+      });
+    }
+    walk = mark.animate(steps, { duration: ms, easing: "linear" });
     return ms;
+  }
+
+  const middle = () => [innerWidth / 2, innerHeight * 0.45];
+  // It is there from the first step on, also while the agent only reads or thinks.
+  function stand() {
+    at = at || middle();
+    at = [Math.max(4, Math.min(at[0], innerWidth - 12)), Math.max(4, Math.min(at[1], innerHeight - 12))];
+    css(mark, { transform: spot(at, shape(kind || "arrow")), opacity: "1" });
   }
 
   function ring(delay) {
@@ -283,7 +308,6 @@
       return "ok";
     }
     if (o.do === "off") {
-      clearTimeout(idle);
       clearTimeout(out);
       if (!host) return "ok";
       rest();
@@ -308,7 +332,10 @@
       css(mark, { transform: spot(at, shape("scroll")), opacity: "1" });
       label(o);
       nudge("translateY(0)", `translateY(${o.by > 0 ? 10 : -10}px)`, "translateY(0)");
-    } else if (o.do === "work") label(o); // it reads or waits: the frame, and the words if the cursor is there
+    } else if (o.do === "work") {
+      stand();
+      label(o);
+    }
     return "ok";
   };
 })();

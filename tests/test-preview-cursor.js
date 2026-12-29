@@ -33,4 +33,57 @@ assert.strictEqual(who({ kind: "claude" }), "Claude");
 assert.strictEqual(who({ kind: "shell", agentExe: "codex.exe" }), "Codex");
 assert.strictEqual(who({ kind: "shell", agentExe: "aider" }), "Aider");
 assert.strictEqual(who({ kind: "shell" }), "AI");
-console.log("ok: colours of the cursor and names of agents");
+
+// The cursor itself: it must really move (a style with "important" would win over the animation), also with reduced motion.
+(async () => {
+  for (const calm of [false, true]) {
+    const walks = [],
+      loud = [];
+    const node = () => {
+      const style = {
+        setProperty(k, v, how) {
+          if (how && /^(transform|opacity)$/.test(k)) loud.push(k);
+          style[k] = v;
+        },
+      };
+      return {
+        style,
+        offsetWidth: 80,
+        setAttribute() {},
+        appendChild() {},
+        replaceChildren() {},
+        remove() {},
+        attachShadow: node,
+        animate(frames, how) {
+          walks.push({ frames, how });
+          return { cancel() {} };
+        },
+      };
+    };
+    const page = {
+      document: { createElement: node, createElementNS: node, documentElement: node(), hidden: false },
+      matchMedia: () => ({ matches: calm }),
+      innerWidth: 1000,
+      innerHeight: 700,
+      setTimeout: (f, ms) => ms < 2000 && setImmediate(f),
+      clearTimeout() {},
+    };
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "web", "preview-cursor.js"), "utf8"), page);
+    await page.chilliCursor({ do: "work", say: "Reading", who: "Chilli", colour: "#cf3f29" });
+    walks.length = 0;
+    await page.chilliCursor({ do: "to", x: 900, y: 100, kind: "arrow", say: "Clicking" });
+    const walk = walks.find(w => w.frames.length > 10);
+    assert.ok(walk && walk.how.duration > 400, "it glides, calm: " + calm);
+    assert.ok(new Set(walk.frames.map(f => f.transform)).size > 10, "over many places");
+    assert.strictEqual(walk.frames.at(-1).transform, "translate(896.8px, 96.8px)");
+    assert.deepStrictEqual(loud, [], "nothing that moves is important");
+    walks.length = 0;
+    page.document.hidden = true;
+    await page.chilliCursor({ do: "to", x: 100, y: 600, kind: "arrow", say: "Clicking" });
+    assert.ok(!walks.some(w => w.frames.length > 10), "a page out of sight does not wait");
+  }
+  console.log("ok: colours and movement of the cursor, names of agents");
+})().catch(e => {
+  console.error(e);
+  process.exit(1);
+});
