@@ -86,7 +86,49 @@ static class NoteTests
                     s.Save(A, text, "", false, 2);
                     for (int n = text.Length - 1; n >= 0; n--)
                         s.Save(A, text.Substring(0, n), "", false, 3);
-                    return s.Versions(A).Any(v => v.Text == text);
+                    return s.Versions(A).Single().Text == text;
+                }
+            );
+            T(
+                "notes: what was written after a small correction is kept too",
+                () =>
+                {
+                    var s = Fresh();
+                    string text = "a text that was written after the correction";
+                    s.Save(A, "a texd", "", false, 1);
+                    s.Save(A, "a tex", "", false, 1000000);
+                    s.Save(A, "a text", "", false, 1000001);
+                    s.Save(A, "a tex", "", false, 1000002);
+                    s.Save(A, text, "", false, 1000003);
+                    s.Save(A, "", "", false, 1000004);
+                    return s.Versions(A)[0].Text == text;
+                }
+            );
+            T(
+                "notes: a short number that is replaced is kept, also digit by digit",
+                () =>
+                {
+                    var s = Fresh();
+                    s.Save(A, "x call 5551", "", false, 1);
+                    s.Save(A, "call 5551", "", false, 1000000); // takes the first version, five minutes are over
+                    s.Save(A, "call 9999", "", false, 1000001);
+                    bool atOnce = s.Versions(A)[0].Text == "call 5551";
+                    foreach (string t in new[] { "call 1999", "call 1299", "call 1239", "call 1234" })
+                        s.Save(A, t, "", false, 1000002);
+                    return atOnce && s.Versions(A).Any(v => v.Text == "call 9999");
+                }
+            );
+            T(
+                "notes: a broken file is copied aside also when its copy is good",
+                () =>
+                {
+                    var s = Fresh();
+                    s.Save(A, "one", "", false, 1);
+                    s.Save(A, "one two", "", false, 2);
+                    File.WriteAllText(file, "{ newer words");
+                    s.Save(A, "one three", "", false, 5);
+                    s.Save(A, "one three four", "", false, 6);
+                    return Directory.GetFiles(dir, "*.unreadable-5").Any(f => File.ReadAllText(f) == "{ newer words");
                 }
             );
             T(

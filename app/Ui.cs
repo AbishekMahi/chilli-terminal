@@ -128,12 +128,12 @@ partial class MainForm : Form
 
     bool LosesWork
     {
-        get { return dirtyN > 0 || MachLosesWork; }
+        get { return dirtyN > 0 || MachLosesWork || NotesLoseWork; }
     }
 
     void AskQuit(bool all)
     {
-        Post("{\"t\":\"confirmQuit\"" + (all ? ",\"all\":true" : "") + ",\"mach\":" + (MachLosesWork ? "true" : "false") + "}");
+        Post("{\"t\":\"confirmQuit\"" + (all ? ",\"all\":true" : "") + ",\"mach\":" + (MachLosesWork ? "true" : "false") + ",\"notes\":" + (NotesLoseWork ? "true" : "false") + "}");
     }
 
     // ends every session and the window. With unsaved edits the page asks first and sends the message again with "force"

@@ -988,7 +988,7 @@ function route(o) {
       const all = !!o.all,
         dirty = window.Edit ? Edit.dirtyPaths() : [];
       const quit = () => J({ t: all ? "quitAll" : "quit", force: true });
-      const go = () =>
+      const machines = () =>
         o.mach
           ? choose(
               "End work on a machine?",
@@ -999,6 +999,17 @@ function route(o) {
               ],
             )
           : quit();
+      const go = () =>
+        o.notes
+          ? choose(
+              "A note is not saved yet",
+              "The disk does not take it: it may be full. Cancel, make room or copy the note, and Chilli saves it by itself.",
+              [
+                ["Cancel", null],
+                ["Close anyway", "danger", machines],
+              ],
+            )
+          : machines();
       if (!dirty.length) {
         go();
         break;

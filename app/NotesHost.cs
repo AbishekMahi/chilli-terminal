@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 
 // The quick notes, window side: answers web/notes.js. The files are in NoteStore.cs.
@@ -10,6 +12,9 @@ partial class MainForm
     readonly object noteTurn = new object();
     Task noteWork = Task.CompletedTask;
     NoteStore noteStore;
+    readonly Dictionary<string, long> noteNewest = new Dictionary<string, long>(); // note: the number of its last save
+    long noteSaves;
+    readonly HashSet<string> notesUnsaved = new HashSet<string>(); // the disk refused them; closing the window asks first
 
     void OnNotes(JsonElement r)
     {
@@ -40,12 +45,24 @@ partial class MainForm
                 });
                 break;
             case "save":
-                string text = Str(r, "text"),
+                string text = null,
                     color = Str(r, "color");
+                try
+                {
+                    text = Str(r, "text");
+                }
+                catch (InvalidOperationException) { } // half a character: answered as not saved below
                 bool archived = IsTrue(r, "archived");
                 long turn = r.TryGetProperty("turn", out var n) && n.TryGetInt64(out long v) ? v : 0;
+                // every key sends the whole note: a text that still waits for the disk gives way to the newer one
+                long mine = Interlocked.Increment(ref noteSaves);
+                lock (noteNewest)
+                    noteNewest[id] = mine;
                 NoteWork(() =>
                 {
+                    lock (noteNewest)
+                        if (noteNewest[id] != mine)
+                            return null;
                     bool ok = false;
                     try
                     {
@@ -53,6 +70,11 @@ partial class MainForm
                         ok = true;
                     }
                     catch (Exception e) when (IsFileTrouble(e) || e is ArgumentException) { }
+                    lock (notesUnsaved)
+                        if (ok)
+                            notesUnsaved.Remove(id);
+                        else
+                            notesUnsaved.Add(id);
                     return new
                     {
                         t = "noteSaved",
@@ -79,6 +101,15 @@ partial class MainForm
         }
     }
 
+    bool NotesLoseWork
+    {
+        get
+        {
+            lock (notesUnsaved)
+                return notesUnsaved.Count > 0;
+        }
+    }
+
     // Beside the window's thread, one after the other: an older text never overtakes a newer one
     void NoteWork(Func<object> work)
     {
@@ -95,7 +126,8 @@ partial class MainForm
                     {
                         answer = new { t = "notesTrouble" };
                     }
-                    LocalOnWindow(() => LocalPost(answer));
+                    if (answer != null)
+                        LocalOnWindow(() => LocalPost(answer));
                 },
                 TaskScheduler.Default
             );

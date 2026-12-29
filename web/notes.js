@@ -4,7 +4,8 @@
   "use strict";
   const COLORS = ["", "pink", "green", "blue", "plain"],
     COLOR_NAMES = ["yellow", "pink", "green", "blue", "plain"],
-    SAVE_MS = 300,
+    SAVE_MS = 300, // only for very long notes
+    LONG = 20000,
     AGAIN_MS = 5000,
     SHOWN = 40;
   const css = document.createElement("link");
@@ -50,13 +51,16 @@
     new Date(ms).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
   // ---------------- saving ----------------
+  // half a character, from a strange paste, could not be sent to the window
+  const whole = text => new TextDecoder("utf-8", { ignoreBOM: true }).decode(new TextEncoder().encode(text));
   function changed(n, now) {
     if (n.fresh && !n.text) return;
     n.fresh = false;
     drafts[n.id] = { text: n.text, color: n.color, archived: n.archived, turn: ++turn };
     store.set("noteDrafts", drafts);
     say(n.id, "Saving…");
-    if (now) return sendDrafts();
+    // at once: the last letters must be on the disk when the window closes right after them
+    if (now || n.text.length < LONG) return sendDrafts();
     if (!timer) timer = setTimeout(sendDrafts, SAVE_MS);
   }
   function sendDrafts() {
@@ -67,7 +71,7 @@
       if (d.sent) continue;
       d.sent = true;
       d.turn = d.turn || ++turn;
-      J({ t: "notes", op: "save", id, text: d.text, color: d.color, archived: !!d.archived, turn: d.turn });
+      J({ t: "notes", op: "save", id, text: whole(d.text), color: d.color, archived: !!d.archived, turn: d.turn });
     }
   }
   function saved(o) {
@@ -209,6 +213,9 @@
         n => n.archived === archive && (n.fresh || !words || n.text.toLowerCase().includes(words)),
       ),
       put = notes.filter(n => n.archived).length;
+    // someone writes: the same note has the keyboard again afterwards
+    const at = [...cards].find(([, c]) => c.area === document.activeElement),
+      caret = at && [at[1].area.selectionStart, at[1].area.selectionEnd];
     cards.clear();
     ui.list.textContent = "";
     ui.title.textContent = archive ? "Archived notes" : "Notes";
@@ -231,7 +238,10 @@
       : "Notes are never deleted.";
     for (const c of cards.values()) grow(c.area);
     for (const id in drafts) say(id, "Saving…");
-    if (focusNew && loaded) {
+    if (at && cards.has(at[0])) {
+      cards.get(at[0]).area.focus();
+      cards.get(at[0]).area.setSelectionRange(...caret);
+    } else if (focusNew && loaded) {
       focusNew = false;
       const first = all.find(n => n.fresh);
       if (first) cards.get(first.id).area.focus();

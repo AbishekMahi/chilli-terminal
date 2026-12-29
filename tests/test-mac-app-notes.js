@@ -10,7 +10,7 @@ const J = JSON.stringify;
 const label = (l, n = 0) => `document.querySelectorAll('#notes [aria-label=${J(l)}]')[${n}]`;
 const texts = "[...document.querySelectorAll('#notes textarea')].map(a=>a.value)";
 const typing = "document.activeElement.matches('#notes textarea')&&document.activeElement.value===''";
-const dir = path.join(t.root, "notes");
+const dir = path.join(t.data, "notes");
 const disk = () =>
   fs.existsSync(dir)
     ? fs
@@ -63,9 +63,29 @@ async function main() {
     await click(t.button("#notes", "Back to notes"));
     const second = await ev(`${texts}.indexOf('second note')`);
     await click(`document.querySelectorAll('#notes textarea')[${second}]`);
-    await key("cmd+a");
+    await ev("(document.activeElement.select(),true)");
     await type("x");
     ok("text can be replaced", await onDisk("x"), disk());
+  });
+
+  await step("the disk refuses", async () => {
+    // a file stands where the folder should be
+    fs.renameSync(dir, dir + "-away");
+    fs.writeFileSync(dir, "");
+    await click(label("New note"));
+    await until(typing);
+    await type("no room");
+    ok("the note says that it is not saved", await until("!!document.querySelector('#notes .sy.bad')", 8000));
+    await t.send("CLOSE").catch(() => {});
+    ok(
+      "closing the window asks first",
+      await until("/note/i.test(document.querySelector('#cfm')?.textContent||'')", 8000),
+    );
+    ok("and it stays open", t.running());
+    await key("escape");
+    fs.rmSync(dir);
+    fs.renameSync(dir + "-away", dir);
+    ok("later it is saved by itself", await onDisk("no room"), disk());
   });
 
   await step("the window ends while a note is written", async () => {

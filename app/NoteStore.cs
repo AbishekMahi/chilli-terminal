@@ -27,8 +27,8 @@ sealed class NoteStore
 {
     public const int MaxText = 100000,
         MaxListed = 2000,
-        MaxVersions = 30;
-    const int MuchRemoved = 20; // characters
+        MaxVersions = 100;
+    const int Typo = 3; // characters
     const long KeepEveryMs = 5 * 60 * 1000,
         MaxOldBytes = 4 * 1024 * 1024;
     static readonly string[] Colors = { "", "pink", "green", "blue", "plain" }; // "" = yellow
@@ -39,8 +39,11 @@ sealed class NoteStore
 
     sealed class Kept
     {
-        public long At;
-        public string Fullest; // the text before something was removed from it
+        public long At; // the last version
+        public int Small; // characters that were removed since then
+        public string First, // the text before the first of them
+            Run; // the text before the deletion that goes on now, null = none
+        public bool RunKept;
     }
 
     public NoteStore(string folder)
@@ -126,10 +129,11 @@ sealed class NoteStore
             Os.PrivateDir(dir);
             if (old != null)
                 KeepOld(old, text, now);
-            else
-                foreach (string f in new[] { file, file + ".bak" })
-                    if (File.Exists(f))
-                        File.Copy(f, f + ".unreadable-" + now, false); // someone may still be able to repair it
+            // what cannot be read is copied before it is written over: someone may still be able to repair it. A file that is only
+            // locked throws here, and the page tries again
+            foreach (string f in new[] { file, file + ".bak" })
+                if (File.Exists(f) && Parse(SafeFile.ReadCapped(f), id) == null)
+                    File.Copy(f, f + ".unreadable-" + now, true);
             var note = new Note
             {
                 Id = id,
@@ -143,20 +147,36 @@ sealed class NoteStore
         }
     }
 
-    // Before a change: the text as it was, once in five minutes and always before more than a few characters are gone
+    // Before a change: the text as it was, as soon as more than a typing mistake is gone. One long deletion is one version, the
+    // text before it
     void KeepOld(Note old, string text, long now)
     {
         if (!kept.TryGetValue(old.Id, out var k))
-            kept[old.Id] = k = new Kept { Fullest = old.Text };
-        int removed = Removed(k.Fullest, text);
-        if (removed > MuchRemoved || (removed > 0 && now - k.At >= KeepEveryMs))
+            kept[old.Id] = k = new Kept();
+        int removed = Removed(old.Text, text);
+        if (removed == 0)
         {
-            Append(old.Id, new NoteVersion { At = old.Changed, Text = k.Fullest });
-            k.At = now;
-            k.Fullest = text;
+            if (text != old.Text)
+                k.Run = null;
+            return;
         }
-        else if (removed == 0)
-            k.Fullest = text;
+        bool onlyRemoved = text.Length == old.Text.Length - removed;
+        if (k.Run == null || !onlyRemoved)
+            (k.Run, k.RunKept) = (old.Text, false);
+        if (!k.RunKept)
+        {
+            k.First ??= k.Run;
+            k.Small += removed;
+            if (k.Small > Typo || now - k.At >= KeepEveryMs)
+            {
+                if (k.First != k.Run)
+                    Append(old.Id, new NoteVersion { At = old.Changed, Text = k.First });
+                Append(old.Id, new NoteVersion { At = old.Changed, Text = k.Run });
+                (k.RunKept, k.First, k.Small, k.At) = (true, null, 0, now);
+            }
+        }
+        if (!onlyRemoved)
+            k.Run = null;
     }
 
     // how many characters of a are not in b, when b is a with one place changed
