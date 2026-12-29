@@ -34,6 +34,10 @@ chilli-cli ui open-file PATH [--line N] [--editor]  a folder opens the folder vi
 chilli-cli ui panel explorer|viewer|activity|help on|off
 chilli-cli ui settings                              settings an agent may change, their values and choices
 chilli-cli ui set KEY VALUE | KEY --default
+chilli-cli ui set mood NAME                         colours, text and background together; "ui action styleUndo" takes it back
+chilli-cli ui set background NAME                   none, a drawn one, or own = the picture of the user
+chilli-cli ui background FILE                       a PNG, JPEG or WebP picture on this computer; "ui action pictureBack" brings the user's own back
+chilli-cli ui note TEXT [--group NAME] [--color C]  adds a quick note
 chilli-cli ui actions                               buttons and menu entries an agent may use
 chilli-cli ui action NAME [ARG]
 chilli-cli ui processes [ID]                        programs of a session (names only)

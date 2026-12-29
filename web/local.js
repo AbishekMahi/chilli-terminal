@@ -221,6 +221,18 @@
     return list;
   }
 
+  // many people only want to ask something: no folder and no agent needed
+  function talkPart() {
+    const line = el("div", "lmline");
+    line.append(
+      el("span", "lmnote", "Only want to ask something?"),
+      button("Chat without an agent", () => {
+        close();
+        window.localModels.chat({ fresh: true });
+      }),
+    );
+    return line;
+  }
   function openModels() {
     close();
     window.localModels.models();
@@ -369,6 +381,7 @@
     const middle = el("div", "lmbody");
     middle.append(
       el("p", "lmnote", "The model runs on this computer. An agent uses it to work in your folder."),
+      talkPart(),
       ...folderPart(),
       ...modelPart(),
     );

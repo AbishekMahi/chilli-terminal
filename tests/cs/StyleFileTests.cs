@@ -85,10 +85,24 @@ static class StyleFileTests
                 Png(0, 10),
                 Png(100_000, 100_000),
                 Png(8000, 8000),
+                // a mark without a length hides the real size
+                new byte[] { 0xFF, 0xD8, 0xFF, 0xD0, 0xFF, 0xC0, 0, 17, 8, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
                 new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
             }
         )
             T("picture: refused: " + (bad == null ? "null" : bad.Length + " bytes"), () => Wallpaper.Kind(bad, out _, out _) == null);
+        T(
+            "picture: an agent can name a file on this disk, but no link",
+            () =>
+            {
+                string file = put("plain.png", Png(10, 10)),
+                    link = file + ".link";
+                if (!Os.Mac) // a link needs special rights on Windows
+                    return UiAgentCore.OnThisDisk(file);
+                File.CreateSymbolicLink(link, file);
+                return UiAgentCore.OnThisDisk(file) && !UiAgentCore.OnThisDisk(link) && !UiAgentCore.OnThisDisk("/Volumes/stick/a.png");
+            }
+        );
         T(
             "picture: more than 10 MB is refused",
             () => Wallpaper.Read(put("huge", new byte[Wallpaper.MaxBytes + 1]), out string e) == null && e.Contains("too large")
@@ -101,9 +115,20 @@ static class StyleFileTests
                 bool kept = Wallpaper.Load(dir).StartsWith("data:image/png;base64,");
                 File.WriteAllText(Path.Combine(dir, Wallpaper.FileName), "not a picture, but something long enough to look at");
                 bool checkedAgain = Wallpaper.Load(dir) == null;
+                Wallpaper.Store(dir, Png(20, 10));
+                bool nothingBefore = !Wallpaper.HasBefore(dir) && !Wallpaper.Back(dir);
+                string mine = Wallpaper.Load(dir);
+                Wallpaper.Store(dir, Png(30, 10), true);
+                Wallpaper.Store(dir, Png(30, 10), true);
+                Wallpaper.Store(dir, Png(40, 10), true);
+                bool changed = Wallpaper.Load(dir) != mine;
+                // three pictures of an agent later the one of the user is still there
+                if (!nothingBefore || !changed || !Wallpaper.Back(dir) || Wallpaper.Load(dir) != mine || Wallpaper.HasBefore(dir))
+                    return false;
+                Wallpaper.Store(dir, Png(30, 10), true);
                 Wallpaper.Remove(dir);
                 Wallpaper.Remove(dir);
-                return kept && checkedAgain && !File.Exists(Path.Combine(dir, Wallpaper.FileName));
+                return kept && checkedAgain && !Wallpaper.HasBefore(dir) && !File.Exists(Path.Combine(dir, Wallpaper.FileName));
             }
         );
     }

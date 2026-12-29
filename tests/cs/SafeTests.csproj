@@ -30,6 +30,7 @@
     <Compile Include="..\..\app\GitTrust.cs" Link="app\GitTrust.cs" />
     <Compile Include="..\..\app\InstallPaths.cs" Link="app\InstallPaths.cs" />
     <Compile Include="..\..\app\KeepAwake.cs" Link="app\KeepAwake.cs" />
+    <Compile Include="..\..\app\LidAwake.cs" Link="app\LidAwake.cs" />
     <Compile Include="..\..\app\LaunchArgs.cs" Link="app\LaunchArgs.cs" />
     <Compile Include="..\..\app\LauncherSeal.cs" Link="app\LauncherSeal.cs" />
     <Compile Include="..\..\app\MachineFiles.cs" Link="app\MachineFiles.cs" />
@@ -101,6 +102,21 @@
     <Compile Include="..\..\app\LocalModels.cs" Link="app\LocalModels.cs" />
     <Compile Include="..\..\app\LocalProbe.cs" Link="app\LocalProbe.cs" />
     <Compile Include="..\..\app\PhoneShell.cs" Link="app\PhoneShell.cs" />
+    <Compile Include="..\..\app\ChatCore.cs" Link="app\ChatCore.cs" />
+    <Compile Include="..\..\app\ChatHelp.cs" Link="app\ChatHelp.cs" />
+    <Compile Include="..\..\app\NoteStore.cs" Link="app\NoteStore.cs" />
+    <Compile Include="..\..\app\ChatStore.cs" Link="app\ChatStore.cs" />
+    <Compile Include="..\..\app\VaultCore.cs" Link="app\VaultCore.cs" />
+    <Compile Include="..\..\app\VaultMask.cs" Link="app\VaultMask.cs" />
+    <Compile Include="..\..\app\VaultStore.cs" Link="app\VaultStore.cs" />
+    <Compile Include="..\..\app\VaultCall.cs" Link="app\VaultCall.cs" />
+    <Compile Include="..\..\app\VaultAgent.cs" Link="app\VaultAgent.cs" />
+    <Compile Include="..\..\app\VaultServices.cs" Link="app\VaultServices.cs" />
+    <Compile Include="..\..\app\VaultSetup.cs" Link="app\VaultSetup.cs" />
+    <Compile Include="..\..\tools\chilli-cli\KeysRun.cs" Link="chilli-cli\KeysRun.cs" />
+    <Compile Include="..\..\app\ChatServices.cs" Link="app\ChatServices.cs" />
+    <Compile Include="..\..\app\ChatWeb.cs" Link="app\ChatWeb.cs" />
+    <Compile Include="..\..\app\ChatRemote.cs" Link="app\ChatRemote.cs" />
     <Compile Include="..\..\app\EngineCore.cs" Link="app\EngineCore.cs" />
     <Compile Include="..\..\app\EngineFiles.cs" Link="app\EngineFiles.cs" />
     <Compile Include="..\..\app\EngineRun.cs" Link="app\EngineRun.cs" />

@@ -69,6 +69,17 @@ static class Profile
         }
     }
 
+    // Beside Chilli's own folder, so removing Chilli or its settings leaves the notes
+    public static string NotesDir
+    {
+        get
+        {
+            return Name.Length == 0
+                ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Chilli Notes")
+                : Path.Combine(root, "notes");
+        }
+    }
+
     // %LOCALAPPDATA%\Chilli: WebView2 data (wv2) and Claude status files (status)
     public static string LocalDir
     {

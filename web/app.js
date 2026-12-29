@@ -374,9 +374,12 @@ function refreshTab(t, soon) {
 // The browser engine keeps at most 16 drawing surfaces and takes the oldest away, which leaves a white terminal for seconds. So at
 // most 12 sessions have one. The hidden session used longest ago gives its own up and gets one again when it is shown.
 const GL_MAX = 12;
-// The ones used last stay ready, because making a surface again takes about 50 ms. Each of the others costs about 3.5 MB.
-const GL_KEEP = 6;
+// The ones used last stay ready, because making a surface again takes about 50 ms. Each of them costs about 30 MB.
+const GL_KEEP = 3;
 const GL_TRIM_MS = 2000;
+let glRestMs = 60000; // so long out of sight before the window gives up all its surfaces
+let glRestTimer = 0;
+let glRests = false; // the surfaces were given up: a size measured now would be a little wrong
 let glUse = 0;
 let glTrimTimer = 0;
 function dropGl(t) {
@@ -406,6 +409,7 @@ function addGl(t) {
     });
     t.term.loadAddon(w);
     t.gl = w;
+    if (outOfSight()) glRestLater(); // a session opened from the phone, for example
   } catch (e) {
     // the terminal goes on with the light renderer
   }
@@ -415,6 +419,26 @@ function addGl(t) {
 const glShown = () => {
   if (CFG.engine && CFG.engine.renderer === "webgl") for (const t of tabs) if (t.el.classList.contains("on")) addGl(t);
 };
+// A window out of sight draws nothing: without surfaces it needs about 80 MB less. They come back before it is seen again.
+let windowAway = false; // minimized, as the program on Windows says
+const outOfSight = () => document.hidden || windowAway;
+function glRestLater() {
+  clearTimeout(glRestTimer);
+  if (!outOfSight()) return;
+  glRestTimer = setTimeout(() => {
+    if (!outOfSight()) return;
+    glRests = true;
+    for (const t of tabs) if (t.gl) dropGl(t);
+  }, glRestMs);
+}
+function sightChanged() {
+  glRestLater();
+  if (outOfSight() || !glRests) return;
+  glRests = false;
+  glShown();
+  fitAll(); // the window may have another size now
+}
+document.addEventListener("visibilitychange", sightChanged);
 // xterm notices only after the next frame that a terminal came into view and would show an old picture until then.
 // Told at once, it draws in the same frame. The names belong to xterm's inside: without them it is just that frame late.
 function setShown(t, on) {
@@ -457,7 +481,8 @@ function activate(t) {
 // A hidden session takes the size of the one on screen. Measured by itself it could get other columns, because the two
 // renderers have slightly different letter widths, and its program would be resized for nothing.
 function sizeTab(t) {
-  const alone = x => !x.view && x.el.classList.contains("on") && (x.gl || CFG.engine.renderer !== "webgl");
+  if (glRests && !t.gl && t.el.classList.contains("on")) return; // measured when the window is seen again
+  const alone = x => !x.view && x.el.classList.contains("on") && (x.gl || glRests || CFG.engine.renderer !== "webgl");
   const shown = !t.view && !t.el.classList.contains("on") && tabs.find(alone);
   try {
     if (shown) t.term.resize(shown.term.cols, shown.term.rows);
@@ -838,6 +863,10 @@ function route(o) {
     case "defTerm":
       onDefaultTerminal(o);
       break;
+    case "windowAway":
+      windowAway = !!o.away;
+      sightChanged();
+      break;
     case "memtrimmed":
       onMemTrimmed();
       break;
@@ -959,7 +988,7 @@ function route(o) {
       const all = !!o.all,
         dirty = window.Edit ? Edit.dirtyPaths() : [];
       const quit = () => J({ t: all ? "quitAll" : "quit", force: true });
-      const go = () =>
+      const machines = () =>
         o.mach
           ? choose(
               "End work on a machine?",
@@ -970,6 +999,17 @@ function route(o) {
               ],
             )
           : quit();
+      const go = () =>
+        o.notes
+          ? choose(
+              "A note is not saved yet",
+              "The disk does not take it: it may be full. Cancel, make room or copy the note, and Chilli saves it by itself.",
+              [
+                ["Cancel", null],
+                ["Close anyway", "danger", machines],
+              ],
+            )
+          : machines();
       if (!dirty.length) {
         go();
         break;

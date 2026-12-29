@@ -247,6 +247,21 @@ async function main() {
       await until("/Mac stays awake/.test($('#cAwake').textContent)"),
       await ev("$('#cAwake').textContent"),
     );
+    const screen = () => {
+      const r = cp.spawnSync("/usr/bin/pmset", ["-g", "assertions"], { encoding: "utf8", windowsHide: true });
+      return r.stdout.split("\n").some(l => l.includes(`pid ${pid()}(`) && l.includes("PreventUserIdleDisplaySleep"));
+    };
+    ok("the screen may turn off", !screen());
+    await ev("(setPrefExt('keepAwake.screen',true),true)");
+    ok("with the switch it stays on", await t.waitFor(async () => screen(), 20000));
+    await ev("(setPrefExt('keepAwake.screen',false),true)");
+    ok("and off again, the Mac still stays awake", (await t.waitFor(async () => !screen(), 20000)) && asked());
+    await ev("openSettings('awake')");
+    ok(
+      "the lid switch is off at first",
+      await until("$$('#set .tg').at(-1).getAttribute('aria-checked')==='false'", 5000),
+    );
+    await ev("(closeOverlays(),$('#set').classList.remove('on'),$('#veil').classList.remove('on'),true)");
     await ev("(setPrefExt('keepAwake.on',false),true)");
     ok("switched off, the Mac may sleep again", await t.waitFor(async () => !asked(), 20000));
     await ev(`(setPrefExt('keepAwake.on',true),closeTab(byId[${id}]),true)`);

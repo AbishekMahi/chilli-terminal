@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 // Says whether a model fits into this computer's memory and how long a conversation it can hold. Estimates, on the safe side.
 // No file, network or window code. Tested in tests/cs/ModelFitTests.cs.
@@ -8,6 +9,13 @@ sealed class FitResult
     public string Level; // "good", "tight" (shorter conversation), "no", "unknown"
     public int Context; // tokens to start with, 0 = do not start
     public long Needed; // bytes, 0 = cannot say
+}
+
+sealed class ContextChoice
+{
+    public int Tokens;
+    public long Needed; // bytes, 0 = cannot say
+    public bool Fits;
 }
 
 static class ModelFit
@@ -22,6 +30,7 @@ static class ModelFit
     const long LeastGuessedContextBytes = 2 * Gigabyte;
 
     static readonly int[] Contexts = { 65536, 49152, 32768 };
+    static readonly int[] ChatContexts = { 8192, 16384, 32768, 65536, 131072, 262144 };
 
     // a short-sighted layer keeps its window for up to four conversations side by side, and one batch
     const int SlidingSlots = 4,
@@ -65,7 +74,7 @@ static class ModelFit
     {
         if (fileBytes <= 0 || totalMemory <= 0)
             return Result("unknown", 0, 0);
-        long budget = totalMemory - Math.Max(LeastForSystem, totalMemory / 4);
+        long budget = Budget(totalMemory);
         int most = g?.ContextLength > 0 ? g.ContextLength : int.MaxValue;
         if (most < LocalModels.MinContext || fileBytes > budget - EngineBytes)
             return Result("no", 0, Sum(fileBytes, EngineBytes));
@@ -88,6 +97,64 @@ static class ModelFit
                 return Result(context == Math.Min(Contexts[0], most) ? "good" : "tight", context, smallest);
         }
         return Result("no", 0, smallest);
+    }
+
+    static long Budget(long totalMemory)
+    {
+        return totalMemory - Math.Max(LeastForSystem, totalMemory / 4);
+    }
+
+    // Whether the model fits with a conversation of this many tokens
+    public static bool Holds(long fileBytes, GgufInfo g, long totalMemory, int context)
+    {
+        if (g == null || context < EngineCore.MinContext || g.ContextLength > 0 && context > g.ContextLength)
+            return false;
+        long conversation = ContextBytes(g, context);
+        if (conversation == 0)
+            return context <= Contexts[^1]; // cannot say: no more than such a model gets anyway
+        return Sum(fileBytes + EngineBytes, conversation) <= Budget(totalMemory);
+    }
+
+    // The sizes to choose from in the settings of the chat, small to large
+    public static List<ContextChoice> Choices(long fileBytes, GgufInfo g, long totalMemory)
+    {
+        var list = new List<ContextChoice>();
+        foreach (int size in ChatContexts)
+        {
+            int tokens = g.ContextLength > 0 ? Math.Min(size, g.ContextLength) : size;
+            if (tokens < EngineCore.MinContext || list.Count > 0 && list[^1].Tokens == tokens)
+                break;
+            long conversation = ContextBytes(g, tokens);
+            list.Add(
+                new ContextChoice
+                {
+                    Tokens = tokens,
+                    Needed = conversation == 0 ? 0 : Sum(fileBytes + EngineBytes, conversation),
+                    Fits = Holds(fileBytes, g, totalMemory, tokens),
+                }
+            );
+        }
+        return list;
+    }
+
+    // The size the engine gets, 0 = not possible. wanted: chosen for the chat, 0 = none. now: the size it runs or ran with.
+    // Running sessions were told a size at their start: less would cut their conversation without a word, and more would load the
+    // model again between two of their questions. A session that starts needs the usual size, whatever the chat had chosen; more
+    // than that is fine.
+    public static int Context(long fileBytes, GgufInfo g, long totalMemory, int wanted, int now, bool inUse, bool forSession)
+    {
+        int usual = Judge(fileBytes, g, totalMemory).Context,
+            most = g.ContextLength > 0 ? g.ContextLength : int.MaxValue,
+            chosen = Math.Min(wanted, most);
+        if (forSession || chosen <= 0 || !Holds(fileBytes, g, totalMemory, chosen))
+            chosen = usual;
+        if (now > 0 && (inUse || forSession && now > chosen))
+        {
+            if (now == usual || Holds(fileBytes, g, totalMemory, now))
+                return now;
+            return inUse ? 0 : chosen;
+        }
+        return chosen;
     }
 
     static long Saturated(double bytes)

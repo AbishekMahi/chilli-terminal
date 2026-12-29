@@ -328,6 +328,28 @@ const ok = (n, v, d) => {
     (await ev(gl)) <= 12 && !!(await ev("!!active.gl")),
     await ev(gl),
   );
+  await sleep(2500);
+  ok("20 sessions: at rest only three keep a surface", (await ev(gl)) <= 3, await ev(gl));
+  // 10. a window out of sight gives its drawing surfaces back
+  const hide = on =>
+    ev(
+      `(()=>{glRestMs=50;Object.defineProperty(document,'hidden',{get:()=>${on},configurable:true});document.dispatchEvent(new Event('visibilitychange'));return true})()`,
+    );
+  const cols = await ev("active.term.cols");
+  await hide(true);
+  await sleep(300);
+  ok("out of sight: no drawing surface", (await ev(gl)) === 0, await ev(gl));
+  await hide(false);
+  await sleep(300);
+  ok(
+    "in sight again: it has its surface and its size",
+    (await ev("!!active.gl")) && (await ev("active.term.cols")) === cols,
+    [await ev("!!active.gl"), await ev("active.term.cols"), cols],
+  );
+  await hide(true);
+  await hide(false);
+  await sleep(300);
+  ok("hidden for a moment: nothing is given up", await ev("!!active.gl"));
   console.log(`${pass} passed, ${fail} failed`);
   c.close();
   process.exit(fail ? 1 : 0);

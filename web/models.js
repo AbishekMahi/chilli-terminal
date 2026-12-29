@@ -5,6 +5,7 @@
   "use strict";
   const C = window.ModelsCore;
   const ANSWER_MS = 30000,
+    TYPE_MS = 400, // a pause in typing
     TOLD = "modelsSwitchTold";
 
   const el = (tag, cls, text) => {
@@ -36,6 +37,7 @@
     files = null, // { rid, repo, loading, problem, files, skipped }
     request = 0,
     waitTimer = 0,
+    typeTimer = 0,
     added = "", // the id of the model just added
     said = null, // { text, bad } in the foot of the dialog
     switching = "", // the id of the model asked for
@@ -202,6 +204,11 @@
     close(true);
     window.localModels.open({ server: "chilli", model: id });
   }
+  function chatWith(e, id) {
+    if (!trusted(e)) return;
+    close(true);
+    window.localModels.chat({ model: id, fresh: true });
+  }
   function askRemove(e, m) {
     if (!trusted(e)) return;
     const parts = [],
@@ -256,7 +263,12 @@
         "start",
       );
       go.setAttribute("aria-label", "Start a session with " + C.nameOf(m));
-      acts.append(go);
+      const talk = act(
+        button("Chat", e => chatWith(e, m.id), "", "Talk to this model, without an agent"),
+        "chat",
+      );
+      talk.setAttribute("aria-label", "Chat with " + C.nameOf(m));
+      acts.append(go, talk);
     }
     const drop = act(
       button("Remove…", e => askRemove(e, m), "mdquiet"),
@@ -324,7 +336,20 @@
       drawFind();
     }, ANSWER_MS);
   }
+  // while typing: after a short pause, from two letters on, and a link only when it is whole
+  function typed() {
+    clearTimeout(typeTimer);
+    const w = C.searchWords(words);
+    if (!w) {
+      search = null;
+      return drawFind();
+    }
+    if (w.length < 2 || (/^https?:/i.test(w) && !C.isLink(w)) || (search && search.words === w && !search.problem))
+      return;
+    typeTimer = setTimeout(lookFor, TYPE_MS);
+  }
   function lookFor() {
+    clearTimeout(typeTimer);
     const w = C.searchWords(words);
     if (!w) return;
     search = { rid: ++request, words: w, loading: true, problem: "", repos: [], sizes: new Map(), asked: new Set() };
@@ -461,13 +486,19 @@
               ? "list"
               : "none";
     const sign = state + (search ? "|" + search.rid : "");
+    // the list before stays, paler, until the next one is here
+    const old = state === "loading" && part.firstChild && part.firstChild.tagName === "UL";
+    part.classList.toggle("mdold", !!old);
+    part.inert = !!old;
+    part.setAttribute("aria-busy", String(state === "loading"));
+    if (old) return;
     if (part.mdSign !== sign) {
       part.mdSign = sign;
       part.textContent = "";
       if (state === "list") part.append(el("ul", "mdlist"));
       else {
         const text = {
-          start: "Type a name, for example qwen coder, or paste a link to a model on huggingface.co.",
+          start: "Results appear while you type. Try qwen coder, or paste a link to a model on huggingface.co.",
           loading: "Searching…",
           none: "Nothing found. Try fewer or other words, for example qwen or llama.",
         }[state];
@@ -593,7 +624,10 @@
     input.placeholder = "Name or link of a model";
     input.setAttribute("aria-label", "Name or link of a model");
     input.value = words;
-    input.oninput = () => (words = input.value);
+    input.oninput = () => {
+      words = input.value;
+      typed();
+    };
     go.type = "submit";
     form.onsubmit = e => {
       e.preventDefault();
@@ -670,6 +704,7 @@
   // quiet: something else takes the keyboard next
   function close(quiet) {
     if (!box) return;
+    clearTimeout(typeTimer);
     clearTimeout(waitTimer);
     // a search without an answer is asked again next time
     if (search && search.loading) search = null;
@@ -708,6 +743,7 @@
   }
   function use(e, id) {
     if (!trusted(e) || switching) return;
+    if (pop.extra) pop.extra.local();
     store.set(TOLD, true);
     switching = id;
     outcome = null;
@@ -717,14 +753,17 @@
   }
   function choice(e, m) {
     if (!trusted(e) || switching || !C.usable(m)) return;
-    if (C.inUse(engine(), m.id)) return closeMenu(true);
+    if (C.inUse(engine(), m.id)) {
+      if (pop.extra) pop.extra.local();
+      return closeMenu(true);
+    }
     if (store.get(TOLD, false)) return use(e, m.id);
     pop.confirm = m.id;
     drawMenu();
   }
   function menuItem(m) {
     const b = el("button", "mdmi"),
-      on = C.inUse(engine(), m.id),
+      on = C.inUse(engine(), m.id) && !(pop.extra && pop.extra.items.some(x => x.on)),
       note = m.missing ? "File not found" : m.tools === false ? "No tools" : C.fitInfo(m.fit).text,
       text = el("span", "mdgrow");
     b.type = "button";
@@ -739,6 +778,26 @@
     b.append(check, text);
     b.onclick = e => choice(e, m);
     b.dataset.id = m.id;
+    return b;
+  }
+  // the models of the user's own services, in the chat only
+  function extraItem(x, i) {
+    const b = el("button", "mdmi"),
+      text = el("span", "mdgrow"),
+      check = el("span", "mdcheck", x.on ? "✓" : "");
+    b.type = "button";
+    b.setAttribute("role", "menuitemradio");
+    b.setAttribute("aria-checked", !!x.on);
+    b.tabIndex = -1;
+    b.dataset.id = "extra" + i;
+    text.append(el("span", "mdname", C.clean(x.name, 200)), el("small", "", C.clean(x.note, 200)));
+    check.setAttribute("aria-hidden", "true");
+    b.append(check, text);
+    b.onclick = e => {
+      if (!trusted(e) || !pop) return;
+      closeMenu(true);
+      x.pick();
+    };
     return b;
   }
   function drawMenu() {
@@ -787,6 +846,21 @@
         if (!data) items.append(el("p", "mdnote mdlater", "Loading…"));
         else if (!list.length) items.append(el("p", "mdnote", "No models yet. Choose Models… to get one."));
         items.append(...list.map(menuItem));
+        if (pop.extra) {
+          items.append(...pop.extra.items.map(extraItem));
+          const add = el("button", "mdmi mdmore", "Add your own service…");
+          add.type = "button";
+          add.tabIndex = -1;
+          add.setAttribute("role", "menuitem");
+          add.dataset.id = "add";
+          add.onclick = e => {
+            if (!trusted(e)) return;
+            const go = pop.extra.add;
+            closeMenu();
+            go();
+          };
+          items.append(add);
+        }
         const more = el("button", "mdmi mdmore", "Models…");
         more.type = "button";
         more.tabIndex = -1;
@@ -843,19 +917,26 @@
     e.preventDefault();
     all[n].focus();
   }
-  // anchor: the button of the status bar the menu belongs to; a second use closes it
-  function menu(anchor) {
+  // anchor: the button of the status bar the menu belongs to; a second use closes it. extra, from the chat: { items: [{ name, note,
+  // on, pick }], add, local } = the services beside the built-in models; local is called when one of those is chosen
+  function menu(anchor, extra) {
     if (pop) return closeMenu(true);
     const node = el("div");
     node.id = "mdmenu";
     node.tabIndex = -1;
-    pop = { node, anchor, anchorId: (anchor && anchor.id) || "", confirm: "" };
+    pop = { node, anchor, anchorId: (anchor && anchor.id) || "", confirm: "", extra: extra || null };
     node.addEventListener("keydown", menuKey);
     node.addEventListener("mousedown", e => e.stopPropagation());
     const r = anchor ? anchor.getBoundingClientRect() : { left: innerWidth, top: innerHeight - 32 };
     document.body.append(node);
-    node.style.bottom = Math.max(4, innerHeight - r.top + 4) + "px";
-    node.style.maxHeight = Math.max(160, r.top - 8) + "px";
+    // above a button of the status bar, below one at the top of a page
+    if (r.top > innerHeight / 2) {
+      node.style.bottom = Math.max(4, innerHeight - r.top + 4) + "px";
+      node.style.maxHeight = Math.max(160, r.top - 8) + "px";
+    } else {
+      node.style.top = r.bottom + 4 + "px";
+      node.style.maxHeight = Math.max(160, innerHeight - r.bottom - 12) + "px";
+    }
     node.style.left = Math.max(8, Math.min(r.left, innerWidth - node.offsetWidth - 8)) + "px";
     document.addEventListener("mousedown", outside, true);
     addEventListener("resize", leave);

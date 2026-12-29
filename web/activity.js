@@ -11,6 +11,7 @@
   const TICK_MS = 250;
   const SUB_ROWS = 200;
   const HEIGHTS_CAP = 4000;
+  const KEPT_SESSIONS = 6; // the others are read again when their panel is shown
   const ST = new Map(); // tab id -> {model, file, offset, loaded, why, subs: Map(agent -> {...}), bg: Map(path -> {...})}
   const UI = {
     chip: "all",
@@ -83,6 +84,13 @@
     }
     return s;
   }
+  // called for the session on screen: the ones shown longest ago go
+  function keepFew(id) {
+    const s = state(id);
+    ST.delete(id);
+    ST.set(id, s);
+    for (const old of [...ST.keys()].slice(0, -KEPT_SESSIONS)) forget(old);
+  }
   function forget(id) {
     const s = ST.get(id);
     if (!s) return;
@@ -122,6 +130,7 @@
     const t = active;
     if (!isShown() || !isClaude(t) || !t.cwd) return;
     if (!force && (isTerm() ? document.hidden : !document.hasFocus())) return; // a build is watched while you work in another window
+    keepFew(t.id);
     const s = state(t.id);
     if (!(UI.busy && performance.now() - UI.sent < REPLY_LIMIT_MS)) {
       UI.busy = true;
@@ -172,7 +181,7 @@
   }
 
   function onHost(o) {
-    if (!byId[o.id]) return; // the session closed while the answer was on its way
+    if (!byId[o.id] || !ST.has(o.id)) return; // closed or given up while the answer was on its way
     const s = state(o.id);
     if (o.t === "activityLive") {
       window.Terminals && Terminals.onHost(o, s);
@@ -203,7 +212,10 @@
       sub.file = String(o.subFile || "");
       sub.offset = +o.offset || 0;
       M.ingest(sub.model, String(o.text || ""));
-      if (o.more) setTimeout(() => poll(true), 0);
+      if (o.more) {
+        sub.at = -Infinity; // the rest at once
+        setTimeout(() => poll(true), 0);
+      }
       return softRender(o.id);
     }
     if (o.id === UI.tid) {

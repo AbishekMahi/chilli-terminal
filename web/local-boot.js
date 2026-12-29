@@ -59,7 +59,35 @@
       .then(action)
       .catch(() => {}); // already said in withModels
   const models = () => useModels(ui => ui.open());
-  window.localModels = { open, models };
+
+  // the chat with the built-in model: chat-core.js, chat-services.js, chat.js, chat.css. It uses the texts and the menu of the Models page
+  let chatReady = null;
+  function withChat() {
+    if (window.ChatUI) return Promise.resolve(window.ChatUI);
+    if (!chatReady) {
+      const css = document.createElement("link");
+      css.rel = "stylesheet";
+      css.href = "chat.css";
+      document.head.append(css);
+      chatReady = withModels()
+        .then(() => loadScript("chat-core.js"))
+        .then(() => loadScript("chat-services.js"))
+        .then(() => loadScript("chat.js"))
+        .then(() => window.ChatUI)
+        .catch(e => {
+          chatReady = null;
+          css.remove();
+          toast("The chat could not load. Close Chilli's window and open it again.", "err");
+          throw e;
+        });
+    }
+    return chatReady;
+  }
+  const chat = opts =>
+    withChat()
+      .then(ui => ui.open(opts))
+      .catch(() => {}); // already said in withChat
+  window.localModels = { open, models, chat };
 
   /* ---------- the label of a local session ---------- */
   const modelOf = t => (t.local && t.local.model) || "";
@@ -155,6 +183,17 @@
       case "modelsAdded":
         if (window.ModelsUI) ModelsUI.message(o);
         return;
+      case "chatState":
+      case "chatOne":
+      case "chatPart":
+      case "chatEnd":
+      case "chatFailed":
+      case "chatFiles":
+      case "chatFound":
+      case "chatAdded":
+      case "chatService":
+        if (window.ChatUI) ChatUI.message(o);
+        return;
       case "startFolder":
         if (window.LocalUI && LocalUI.folder(o)) return;
         break;
@@ -177,8 +216,15 @@
       menu.classList.remove("on");
       open();
     };
-    if (after) after.before(entry);
-    else menu.append(entry);
+    const talk = document.createElement("div");
+    talk.textContent = "Chat with a local model";
+    talk.dataset.icon = "chat";
+    talk.onclick = () => {
+      menu.classList.remove("on");
+      chat({ fresh: true });
+    };
+    if (after) after.before(entry, talk);
+    else menu.append(entry, talk);
     return result;
   };
   const items0 = window.items;
@@ -188,6 +234,11 @@
       label: "New session with a local model",
       hint: "Built in, Ollama, LM Studio, llama.cpp",
       fn: () => open(),
+    });
+    list.push({
+      label: "Chat with a local model",
+      hint: "Private, on this computer, no agent",
+      fn: () => chat({ fresh: true }),
     });
     list.push({ label: "Models: download, add or remove", hint: "Built-in local models", fn: models });
     return list;

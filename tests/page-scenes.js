@@ -57,7 +57,7 @@ async function prompt(p, id, name) {
 const needs = async p => {
   await prompt(p, 3, "bash-fullscreen");
   await p.ev(
-    `(()=>{const t=byId[2];t.done=true;agentFinished(t);t.doneAt=Date.now()-240000;NeedsYou.put({key:"w",session:0,title:"Watcher tickets",where:"Works on its own",text:"2 questions were left for you",note:"They were answered No, or are still open. ",command:"Dev server: git push origin main\\n  on the never-allowed list: git-push",buttons:[{label:"Watcher panel",main:true,fn(){}},{label:"Mark as read",fn(){}}]})})()`,
+    `(()=>{const t=byId[2];t.done=true;agentFinished(t);t.doneAt=Date.now()-240000;NeedsYou.put({key:"w",session:0,title:"Watcher tickets",header:"",login:false,where:"Works on its own",text:"2 questions were left for you",note:"They were answered No, or are still open. ",command:"Dev server: git push origin main\\n  on the never-allowed list: git-push",buttons:[{label:"Watcher panel",main:true,fn(){}},{label:"Mark as read",fn(){}}]})})()`,
   );
 };
 const MACH = [
@@ -1429,6 +1429,111 @@ const SCENES = [
   },
   { name: "git-settings-empty", go: open("git") },
   {
+    name: "api-keys-empty",
+    before: `__reply.vault=()=>({t:"vault",broken:false,services:[{id:"coolify",label:"Coolify",name:"COOLIFY_TOKEN",url:"",example:"https://coolify.example.com",header:"",login:false,where:"In Coolify: Keys & Tokens > API tokens."},{id:"github",label:"GitHub",name:"GITHUB_TOKEN",url:"https://api.github.com",example:"https://api.github.com",header:"",login:false,where:"In GitHub: Settings > Developer settings > Fine-grained tokens."},{id:"other",label:"Another service",name:"MY_SERVICE_KEY",url:"",example:"https://api.example.com",header:"",login:false,where:"Make a key only for this."}],keys:[]})`,
+    go: open("apikeys"),
+  },
+  {
+    name: "api-keys",
+    before: `__reply.vault=()=>({t:"vault",broken:false,services:[{id:"coolify",label:"Coolify",name:"COOLIFY_TOKEN",url:"",example:"https://coolify.example.com",header:"",login:false,where:"In Coolify: Keys & Tokens > API tokens."},{id:"github",label:"GitHub",name:"GITHUB_TOKEN",url:"https://api.github.com",example:"https://api.github.com",header:"",login:false,where:"In GitHub: Settings > Developer settings > Fine-grained tokens."},{id:"other",label:"Another service",name:"MY_SERVICE_KEY",url:"",example:"https://api.example.com",header:"",login:false,where:"Make a key only for this."}],keys:[
+      {id:"a",name:"COOLIFY_TOKEN",service:"coolify",url:"https://coolify.example.com",header:"",user:"",state:"works",folder:"",run:false,grants:[{folder:"C:\\\\work\\\\shop-app",use:"read"}]},
+      {id:"b",name:"STRIPE_TEST_KEY",service:"other",url:"",header:"",user:"",state:"",folder:"C:\\\\work\\\\a-very-long-folder-name-for-a-customer-project\\\\frontend",run:true,grants:[]}]})`,
+    go: open("apikeys"),
+  },
+  {
+    name: "api-keys-form",
+    before: `__reply.vault=()=>({t:"vault",broken:false,services:[{id:"coolify",label:"Coolify",name:"COOLIFY_TOKEN",url:"",example:"https://coolify.example.com",header:"",login:false,where:"In Coolify: Keys & Tokens > API tokens."},{id:"github",label:"GitHub",name:"GITHUB_TOKEN",url:"https://api.github.com",example:"https://api.github.com",header:"",login:false,where:"In GitHub: Settings > Developer settings > Fine-grained tokens."},{id:"other",label:"Another service",name:"MY_SERVICE_KEY",url:"",example:"https://api.example.com",header:"",login:false,where:"Make a key only for this."}],keys:[]})`,
+    go: async p => {
+      await p.ev(`openSettings("apikeys")`);
+      await p.wait(400);
+      for (const b of ["Add key", "GitHub"])
+        await p.ev(
+          `[...document.querySelectorAll(".vk button")].find(b=>b.textContent===${JSON.stringify(b)}).click()`,
+        );
+    },
+  },
+  {
+    name: "api-keys-ask",
+    go: async p => {
+      await p.host({
+        t: "uiAgent",
+        rid: 1,
+        op: "keys-ask",
+        args: {
+          id: "x",
+          by: 1,
+          use: "change",
+          names: ["COOLIFY_TOKEN"],
+          folder: "C:\\work\\shop-app",
+          method: "POST",
+          address: "https://coolify.example.com/api/v1/applications/4f2a/restart",
+          body: '{"force":true}',
+          always: false,
+          seconds: 100,
+        },
+      });
+      await p.wait(400);
+    },
+  },
+  ...[1, 2].map(many => ({
+    name: "api-keys-setup-" + many,
+    go: async p => {
+      const item = {
+        name: "UMAMI_API_KEY",
+        service: "umami",
+        label: "Umami",
+        where: "In Umami: your profile > Settings > API keys > Create key.",
+        example: "https://umami.example.com/api",
+        address: "https://umami.example.com/api",
+        header: "",
+        login: false,
+        user: "",
+        run: false,
+        folder: "C:\\work\\shop-app",
+        test: "/websites",
+        note: "",
+        replace: false,
+      };
+      const shop = {
+        ...item,
+        name: "SHOP_KEY",
+        label: "",
+        address: "https://api.example.com",
+        header: "X-Api-Key",
+        run: true,
+        note: "Shop admin > Integrations > New key",
+      };
+      await p.host({
+        t: "uiAgent",
+        rid: 1,
+        op: "keys-ask",
+        args: { id: "x", by: 1, use: "setup", names: [], items: [item, shop].slice(0, many), folder: item.folder },
+      });
+      await p.wait(600);
+    },
+  })),
+  {
+    name: "api-keys-ask-run",
+    go: async p => {
+      await p.host({
+        t: "uiAgent",
+        rid: 1,
+        op: "keys-ask",
+        args: {
+          id: "x",
+          by: 1,
+          use: "run",
+          names: ["STRIPE_TEST_KEY", "DATABASE_URL"],
+          folder: "C:\\work\\shop-app",
+          command: ["npm", "test", "--", "check out"],
+          always: true,
+          seconds: 100,
+        },
+      });
+      await p.wait(400);
+    },
+  },
+  {
     name: "git-settings",
     before: `window.__git=[{top:"C:\\\\work\\\\shop-app"},{top:"C:\\\\work\\\\a-very-long-folder-name-for-a-customer-project\\\\frontend\\\\packages\\\\ui"}]`,
     go: open("git"),
@@ -1595,6 +1700,100 @@ const SCENES = [
     },
   },
   {
+    name: "chat",
+    go: async p => {
+      await chatPage(p);
+      await openSaved(p, CHAT);
+      await p.wait(500);
+    },
+  },
+  {
+    name: "chat-empty",
+    go: async p => {
+      await p.ev("window.__noModel=true");
+      await chatPage(p);
+    },
+  },
+  {
+    name: "chat-settings",
+    go: async p => {
+      await chatPage(p);
+      await openSaved(p, CHAT);
+      await p.click('#chat [title="Chat settings"]');
+      await p.wait(300);
+    },
+  },
+  {
+    name: "chat-list",
+    go: async p => {
+      await chatPage(p);
+      await openSaved(p, { ...CHAT, live: { text: "", thought: "" } });
+      if (p.w < 800) await p.click(".chtoggle");
+      await p.wait(300);
+    },
+  },
+  {
+    name: "chat-service",
+    go: async p => {
+      await p.ev("window.__service={web:true};1");
+      await chatPage(p);
+      const answer = JSON.parse(JSON.stringify(CHAT));
+      answer.chat.settings = { service: "0123456789abcdef", model: "big-model-1", web: true };
+      answer.chat.messages[3] = {
+        role: "assistant",
+        text: "You're welcome [1].",
+        end: "stop",
+        model: "big-model-1 (OpenRouter)",
+        sources: [
+          {
+            title: "Intl.Collator, a page with a long title that goes over more than one line on a phone",
+            url: "https://developer.mozilla.org/x",
+          },
+          { title: "not a web address", url: "javascript:alert(1)" },
+        ],
+      };
+      await openSaved(p, answer);
+    },
+  },
+  {
+    name: "chat-service-menu",
+    go: async p => {
+      await p.ev("window.__service={};1");
+      await chatPage(p);
+      await p.click("#chModel");
+      await p.wait(300);
+    },
+  },
+  {
+    name: "chat-service-form",
+    go: async p => {
+      await p.ev("window.__service={};1");
+      await chatPage(p);
+      await p.click('[aria-label="Chat settings"]');
+      await p.wait(200);
+      await p.ev("[...document.querySelectorAll('.chown button')].find(b=>/^OpenRouter/.test(b.textContent)).click()");
+      await p.wait(300);
+    },
+  },
+  {
+    name: "chat-web-form",
+    go: async p => {
+      await chatPage(p);
+      await p.click(".chweb");
+      await p.wait(300);
+    },
+  },
+  {
+    name: "chat-services-settings",
+    go: async p => {
+      await p.ev("window.__service={};1");
+      await chatPage(p);
+      await p.click('[aria-label="Chat settings"]');
+      await p.ev("document.querySelector('.chown').scrollIntoView();1");
+      await p.wait(200);
+    },
+  },
+  {
     name: "phone-page",
     page: "remote-phone/index.html",
     go: async p => {
@@ -1606,5 +1805,91 @@ const recent = p =>
   p.ev(
     `__reply.preview=()=>null;store.set("preview.recent",[{u:"https://example.org/",t:"Example: A sample site"},{u:"https://example.org/pricing",t:"Pricing | Example"},{u:"https://github.com/",t:"GitHub"},{u:"http://localhost:3000/",t:""}])`,
   );
+
+const CHAT_ID = "0f8fad5b-d9cb-469f-a165-70867728950e",
+  CHAT = {
+    t: "chatOne",
+    chat: {
+      id: CHAT_ID,
+      title: "How do I sort a list of names in JavaScript when some of them have accents?",
+      from: 0,
+      messages: [
+        { role: "user", text: "How do I sort a list of names in JavaScript when some of them have accents?" },
+        {
+          role: "assistant",
+          thought: "localeCompare is the right tool here.",
+          text: 'Use `localeCompare`. It knows the order of the language:\n\n```js\nconst names = ["Zoë", "Émile", "anna"];\nnames.sort((a, b) => a.localeCompare(b));\n// a long line that has to scroll inside its own box and never makes the page wider than the window\n```\n\n| Way | Accents | Speed |\n| --- | --- | --- |\n| `sort()` | wrong | fast |\n| `localeCompare` | right | good |\n\n1. It keeps **É** beside E.\n2. For many names, make one [Intl.Collator](https://developer.mozilla.org/) and use it again.\n\n<img src=x onerror="window.__bad=1"><button>Click me</button>',
+          end: "stop",
+        },
+        { role: "user", text: "Thanks!" },
+        { role: "assistant", text: "You're welcome.", end: "stop", used: 9000, speed: 38.4 },
+      ],
+    },
+  };
+async function openSaved(p, answer) {
+  await p.ev(
+    `(()=>{const f=__reply.localChat;__reply.localChat=o=>o.op==="open"?${JSON.stringify(answer)}:f(o);document.querySelector(".chopen").click()})()`,
+  );
+  await p.wait(400);
+}
+async function chatPage(p) {
+  await p.ev(`__reply.localChat=o=>o.op==="list"?{t:"chatState",busy:null,chats:window.__noModel?[]:[{id:"${CHAT_ID}",title:"How do I sort a list of names in JavaScript when some of them have accents?",changed:Date.now()},{id:"1",title:"Ideas for a birthday",changed:Date.now()-9e7},{id:"2",title:"Recipe",changed:Date.now()-9e9}],
+    settings:{thinking:"auto",context:0,longest:0,instructions:""},
+    services:window.__service?[{id:"0123456789abcdef",name:"OpenRouter",url:"https://openrouter.ai/api/v1",host:"openrouter.ai",here:false,hasKey:true,models:["big-model-1","maker/small-model"]},{id:"0123456789abcdee",name:"Ollama",url:"http://localhost:11434/v1",host:"localhost",here:true,hasKey:false,models:["qwen"]}]:[],
+    web:window.__service?{provider:"tavily",url:"",tavily:true,brave:false}:{provider:"",url:"",tavily:false,brave:false},lost:false,
+    model:window.__noModel?null:{id:"a",label:"A-model-with-a-very-long-name-12B-instruct-Q4_K",thinks:true,auto:65536,context:65536,sizes:[{tokens:8192,bytes:6e9,fits:true},{tokens:65536,bytes:9e9,fits:true},{tokens:131072,bytes:2e10,fits:false}]}}:null`);
+  await p.ev("localModels.chat()");
+  await p.wait(400);
+}
+
+const NOTE = (n, text, color, archived, group = "", pinned = false) => ({
+  group,
+  pinned,
+  id: "0000000" + n + "-0000-4000-8000-000000000000",
+  text,
+  color,
+  made: 1766000000000 + n * 1e7,
+  archived: !!archived,
+});
+const NOTES = [
+  NOTE(4, "Ask about the invoice from March", "pink"),
+  NOTE(
+    3,
+    "Before the release:\n- run all tests\n- look at the page at 400 px\n- write the changelog",
+    "",
+    false,
+    "Work",
+    true,
+  ),
+  NOTE(2, "Server room code is on the board, not here", "blue", false, "Home"),
+  NOTE(1, "Averylongwordwithoutanyspacesthatmustnotmakethenotewiderthanthepanelwhatever", "green"),
+  NOTE(5, "An old one", "plain", true),
+];
+const notesScene = (name, list, hidden, more) => ({
+  name,
+  before: `__reply.notes=o=>o.op==="list"?{t:"notesAll",notes:${JSON.stringify(list)},hidden:${hidden},max:100000}:o.op==="versions"?{t:"noteVersions",id:o.id,versions:[{at:1766000000000,text:"Before the release:\\n- run all tests"}]}:null`,
+  go: async p => {
+    await p.ev(`document.querySelector("#bNote").click()`);
+    await p.wait(500);
+    if (more) await p.ev(more);
+    await p.wait(300);
+  },
+});
+SCENES.push(
+  notesScene("notes", NOTES, 0),
+  notesScene("notes-empty", [], 0),
+  notesScene(
+    "notes-deleted",
+    NOTES,
+    0,
+    `[...document.querySelectorAll("#notes button")].find(b => /^Deleted/.test(b.textContent)).click()`,
+  ),
+  notesScene(
+    "notes-versions",
+    NOTES,
+    2,
+    `document.querySelectorAll('#notes [aria-label="Earlier versions"]')[2].click()`,
+  ),
+);
 
 module.exports = { SCENES, setup };

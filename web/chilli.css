@@ -2157,6 +2157,10 @@ body.tabs-top .ghead.sec {
 
 /* the title bar in a very narrow window */
 @media (max-width: 420px) {
+  /* no room for it beside the buttons; the shortcut opens the same search */
+  #title #sbox {
+    display: none;
+  }
   #title .l,
   #title .r {
     gap: 0;
@@ -2219,4 +2223,31 @@ body.tabs-top .ghead.sec {
 }
 .chip.lookchip {
   border-bottom: 2px solid var(--look);
+}
+
+/* a chat in the list of sessions (chat-boot.js) */
+body:not(.tabs-top) #cards .chatcard .cx {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--muted);
+  opacity: 0;
+  cursor: pointer;
+}
+body:not(.tabs-top) #cards .chatcard:hover .cx,
+body:not(.tabs-top) #cards .chatcard:focus-within .cx,
+body:not(.tabs-top) #cards .chatcard.on .cx {
+  opacity: 1;
+}
+.chatcard .cx:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+body.list-hex:not(.tabs-top) #cards .chatcard .cx {
+  display: none;
 }

@@ -733,8 +733,12 @@
       set: v => setPrefExt(["updates", k].join("."), v),
     }),
     picture: () => (window.Wallpaper ? Wallpaper.settings() : {}),
-    setPicture: (k, v) => Wallpaper.set({ [k]: v == null ? { strength: 0.3, blur: 0 }[k] : v }),
-    dropPicture: () => Wallpaper.remove(),
+    setPicture: (k, v) =>
+      Wallpaper.set({ [k]: v == null ? { strength: Wallpaper.settings().scene ? 0.6 : 0.3, blur: 0 }[k] : v }),
+    // Chilli's copy of the user's picture stays: only the user deletes it
+    dropPicture: () => Wallpaper.choose(""),
+    pictureBack: () =>
+      window.Wallpaper && Wallpaper.hasBefore() ? Wallpaper.back() : { error: "there is no picture before this one" },
     settings: (p, row) => {
       if (p === "remote") return { error: "the phone link is the owner's" };
       if (p && !settingsSections.some(s => s[0] === p)) return { error: 'no Settings page "' + p + '"' };
@@ -832,6 +836,16 @@
         .then(
           r => reply(o.rid, r),
           e => reply(o.rid, { ok: false, error: "internal", message: String((e && e.message) || e).slice(0, 200) }),
+        );
+      return;
+    }
+    if (o.op === "keys-ask") {
+      (window.VaultCore ? Promise.resolve() : loadScript("vault-core.js"))
+        .then(() => window.VaultAsk || loadScript("vault-ask.js"))
+        .then(() => VaultAsk.show(o.args || {}, suggestCtx))
+        .then(
+          r => reply(o.rid, r),
+          () => reply(o.rid, { ok: false, error: "internal", message: "the question could not be shown" }),
         );
       return;
     }

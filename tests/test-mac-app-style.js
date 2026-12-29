@@ -96,6 +96,85 @@ async function main() {
     await click(card("normal"));
   });
 
+  await step("moods and backgrounds", async () => {
+    await shut();
+    const file = path.join(t.roaming, "a picture.png"),
+      own = path.join(t.roaming, "background-before.img");
+    // only a program inside a session may do this, so it is typed there
+    const sid = await ev("active.id");
+    let turn = 0;
+    const inside = async f => {
+      const out = path.join(t.roaming, "answer" + ++turn);
+      await t.put(sid, `chilli-cli ui background '${f}' > '${out}' 2>&1; echo "CODE-$?" >> '${out}'\r`);
+      await t.waitFor(async () => fs.existsSync(out) && fs.readFileSync(out, "utf8").includes("CODE-"));
+      const text = fs.existsSync(out) ? fs.readFileSync(out, "utf8") : "";
+      return { code: text.includes("CODE-0") ? 0 : 1, out: text };
+    };
+    let r = await inside(path.join(t.roaming, "none.png"));
+    ok("a file that is not there is refused", /no such file/.test(r.out), J(r));
+    fs.writeFileSync(file, "not a picture, but long enough to be looked at by Chilli");
+    r = await inside(file);
+    ok("a file that is no picture is refused", /PNG, JPEG or WebP/.test(r.out), J(r));
+    r = await t.cli(["ui", "background", file]);
+    ok("a program outside of a session is refused", /only a program inside/.test(r.out), J(r));
+    const png = c =>
+      ev(
+        `(()=>{const c=document.createElement('canvas');c.width=800;c.height=500;const g=c.getContext('2d');g.fillStyle='${c}';g.fillRect(0,0,800,500);return c.toDataURL('image/png').split(',')[1]})()`,
+      );
+    const mine = Buffer.from(await png("#335577"), "base64");
+    fs.writeFileSync(path.join(t.roaming, "background.img"), mine);
+    for (const c of ["#aa3377", "#33aa77"]) {
+      fs.writeFileSync(file, Buffer.from(await png(c), "base64"));
+      r = await inside(file);
+      ok("an agent can set a picture", r.code === 0, J(r));
+    }
+    ok("it is shown", await until("!!$('#wall')&&Wallpaper.shown()>0", 20000));
+    ok("the user's own picture is kept through two of them", fs.existsSync(own) && fs.readFileSync(own).equals(mine));
+    r = await t.cli(["ui", "action", "pictureBack"]);
+    ok(
+      "and comes back",
+      r.code === 0 &&
+        (await t.waitFor(async () => fs.readFileSync(path.join(t.roaming, "background.img")).equals(mine))),
+      J(r),
+    );
+    r = await t.cli(["ui", "set", "mood", "rain"]);
+    ok(
+      "an agent can set a mood",
+      r.code === 0 && (await until("CFG.scene==='rain'&&Wallpaper.chosen()==='rain'")),
+      J(r),
+    );
+    r = await t.cli(["ui", "action", "styleUndo"]);
+    ok("Undo takes the mood back", r.code === 0 && (await until("Wallpaper.chosen()==='own'")), J(r));
+    r = await t.cli(["ui", "set", "background", "none"]);
+    ok("no background", r.code === 0 && (await until("!$('#wall')")), J(r));
+    for (const id of await ev("StyleData.MOODS.map(m=>m.id)")) {
+      await open();
+      await top();
+      await click(card("mood-" + id));
+      ok(
+        "mood " + id,
+        await until(
+          `(()=>{const m=StyleData.MOODS.find(x=>x.id===${J(id)});return active.term.options.theme.background===THEMES[m.theme].background&&Wallpaper.chosen()===m.scene&&Wallpaper.shown()>0.02&&${card("mood-" + id)}.classList.contains('on')})()`,
+        ),
+        await ev("[CFG.theme,CFG.scene,Wallpaper.shown()]"),
+      );
+      if (["space", "morning"].includes(id)) await shot("mood-page-" + id);
+      await shut();
+      await shot("mood-" + id);
+    }
+    console.log("speed mood: [scroll, typing] ms per frame " + J(await measure(await ev("active.id"))));
+    await open();
+    await top();
+    await click(card("normal"));
+    ok(
+      "Back to normal: no background, and the user's picture is still there",
+      (await until("!$('#wall')&&!CFG.scene")) && fs.existsSync(path.join(t.roaming, "background.img")),
+    );
+    await ev("(StyleBoot.undo(),prefsStore.set({}),store.set('wall',null),true)");
+    fs.rmSync(path.join(t.roaming, "background.img"));
+    await shut();
+  });
+
   await step("keyboard", async () => {
     await open();
     await ev(`(${card("look-neon")}.focus(),true)`);
@@ -284,7 +363,7 @@ async function main() {
     await ev("(Wallpaper.set({blur:12}),true)");
     console.log("speed blurred picture: [scroll, typing] ms per frame " + J(await measure(await ev("active.id"))));
     await shot("picture-blur-window");
-    ok("Undo and agents leave it alone", await ev("!StyleModel.LOOK_KEYS.includes('wall')"));
+    ok("Undo leaves the user's picture alone", await ev("!StyleModel.LOOK_KEYS.includes('wall')"));
     await open();
     await show("wall-remove");
     await click(card("wall-remove"));

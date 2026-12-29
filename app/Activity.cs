@@ -13,8 +13,8 @@ using System.Text.RegularExpressions;
 // file of a background command and the record of a sub-agent.
 static class ActivityTail
 {
-    public const long InitialCap = 3L * 1024 * 1024; // the first read of a file
-    public const long ChunkCap = 3L * 1024 * 1024; // one later read
+    public const long InitialCap = 3L * 1024 * 1024; // how far back the first read of a file starts
+    public const long ChunkCap = 1024 * 1024; // one read. More at once needs buffers that .NET keeps for minutes
     public const int LineCap = 1024 * 1024; // a longer line becomes a small stub
     public const int StubText = 64 * 1024; // text kept of such a line
     public const long ScanCap = 256L * 1024 * 1024; // how far to look for its end
@@ -79,8 +79,9 @@ static class ActivityTail
                 int first = Array.IndexOf(buf, Lf);
                 if (first < 0)
                 {
-                    res.Offset = end;
-                    res.More = end < len;
+                    long next = end < len ? FindNewline(fs, end, len) : -1;
+                    res.Offset = next < 0 ? 0 : next + 1; // 0 = that line is still being written: looked at anew next time
+                    res.More = next >= 0 && next + 1 < len;
                     return res;
                 }
                 from = first + 1;
@@ -92,7 +93,7 @@ static class ActivityTail
                 long lineStart = start + from;
                 if (end < len)
                 {
-                    // longer than one read: pass on a stub and go on after it
+                    // it does not end in this read: taken by itself, whole or as a stub
                     long nl = FindNewline(fs, end, len);
                     if (nl < 0)
                     {
@@ -100,7 +101,8 @@ static class ActivityTail
                         return res;
                     }
                     var sb0 = new StringBuilder();
-                    AddLine(sb0, buf, from, buf.Length - from, nl - lineStart, lineCap, res);
+                    byte[] whole = ReadRange(fs, lineStart, (int)Math.Min(nl - lineStart, lineCap));
+                    AddLine(sb0, whole, 0, whole.Length, nl - lineStart, lineCap, res);
                     res.Text = sb0.ToString();
                     res.Offset = nl + 1;
                     res.More = nl + 1 < len;

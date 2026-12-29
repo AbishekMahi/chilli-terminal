@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Web.WebView2.Core;
 
@@ -184,6 +185,29 @@ partial class MainForm
         roundsLeft--;
         allocatedAt = now;
         Task.Run(() => GC.Collect(2, GCCollectionMode.Aggressive, true, true));
+    }
+
+    const long HeavyReads = 8L * 1024 * 1024;
+    const int ReadsRestMs = 2000;
+    long readSince;
+
+    // Text of long chats becomes garbage at once, but .NET would let hundreds of MB pile up. bytes = how much text was passed on
+    void GiveBackReads(long bytes)
+    {
+        if (bytes <= 0)
+            return;
+        long before = Interlocked.Add(ref readSince, bytes) - bytes;
+        if (before >= HeavyReads || before + bytes < HeavyReads)
+            return; // a clean-up is on its way, or it is not worth one
+        Task.Delay(ReadsRestMs)
+            .ContinueWith(
+                _ =>
+                {
+                    Interlocked.Exchange(ref readSince, 0);
+                    GC.Collect(2, GCCollectionMode.Aggressive, true, true);
+                },
+                TaskScheduler.Default
+            );
     }
 
     void MemTrim()

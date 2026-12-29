@@ -143,6 +143,16 @@ static class EngineTests
             () => EngineCore.State(Models("{\"value\":\"loaded\"}"), out int c) == EngineState.Loaded && c == 65536
         );
         T(
+            "engine: only an unused one that sleeps is stopped",
+            () =>
+                EngineCore.MayStop(EngineState.Sleeping, false, false)
+                && EngineCore.MayStop(EngineState.Unloaded, false, false)
+                && !EngineCore.MayStop(EngineState.Loaded, false, false)
+                && !EngineCore.MayStop(EngineState.None, false, false)
+                && !EngineCore.MayStop(EngineState.Sleeping, true, false)
+                && !EngineCore.MayStop(EngineState.Sleeping, false, true)
+        );
+        T(
             "engine: failed wins over unloaded",
             () => EngineCore.State(Models("{\"value\":\"unloaded\",\"failed\":true}"), out _) == EngineState.Failed
         );

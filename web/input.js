@@ -70,7 +70,7 @@ addEventListener("drop", e => {
   e.preventDefault();
   dragN = 0;
   dropOn(false);
-  if (!active) return;
+  if (!active || (window.ChatUI && ChatUI.isOpen())) return; // the session is hidden under the chat
   if (active.machine && e.dataTransfer.files.length)
     return toast("To copy files to a machine, drop them on its files in the file explorer");
   if (e.dataTransfer.files.length) host.postMessageWithAdditionalObjects("D" + active.id + "\n", e.dataTransfer.files);

@@ -491,3 +491,6 @@ body.light #mdmenu {
     visibility: hidden;
   }
 }
+.mdresults.mdold {
+  opacity: 0.5;
+}

@@ -936,6 +936,25 @@ static class MacTests
         {
             MacSeal.DirOverride = had;
         }
+        T("lid: sudo accepts the rule, and it is for this user and three commands only", () =>
+        {
+            string rule = MacPower.RuleText(MacNative.getuid()),
+                file = Path.Combine(Path.GetTempPath(), "chilli-lid-" + Guid.NewGuid().ToString("N"));
+            File.WriteAllText(file, rule + "\n");
+            try
+            {
+                using (var p = System.Diagnostics.Process.Start("/usr/sbin/visudo", new[] { "-cqf", file }))
+                {
+                    p.WaitForExit();
+                    return p.ExitCode == 0 && rule.StartsWith("#" + MacNative.getuid() + " ") && rule.Split(',').Length == 3 && !rule.Contains('*');
+                }
+            }
+            finally
+            {
+                File.Delete(file);
+            }
+        });
+        T("lid: the setup command needs no quoting", () => MacPower.SetupScript(501).IndexOfAny("\"\\$`".ToCharArray()) < 0);
     }
 }
 #endif

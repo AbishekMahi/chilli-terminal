@@ -395,7 +395,10 @@ function copyNode(to) {
   fs.chmodSync(to, 0o755);
   const parts = fs.existsSync(from) ? fs.readdirSync(from).filter(f => /^libnode\..*dylib$/.test(f)) : [];
   if (parts.length) fs.mkdirSync(lib, { recursive: true });
-  for (const f of parts) fs.copyFileSync(path.join(from, f), path.join(lib, f));
+  for (const f of parts) {
+    fs.rmSync(path.join(lib, f), { force: true }); // Homebrew's file is read-only, and so is a copy made before
+    fs.copyFileSync(path.join(from, f), path.join(lib, f));
+  }
 }
 
 module.exports = { create, copyNode };

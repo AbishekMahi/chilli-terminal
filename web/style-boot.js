@@ -178,6 +178,7 @@
     return (
       wallReady ||
       (wallReady = (window.StyleData ? Promise.resolve() : loadScript("style-data.js"))
+        .then(() => loadScript("scenes.js"))
         .then(() => loadScript("wallpaper.js"))
         .catch(e => {
           wallReady = null;
@@ -185,8 +186,17 @@
         }))
     );
   }
+  // a picture that an agent chose, before the code for it was needed
+  const routeWall = window.route;
+  window.route = function (o) {
+    if (o && o.t === "wall" && !window.Wallpaper)
+      return void withWallpaper()
+        .then(() => window.route(o))
+        .catch(() => {});
+    return routeWall.apply(this, arguments);
+  };
   const wall = store.get("wall", null);
-  if (wall && wall.on === true) withWallpaper().catch(() => {});
+  if ((wall && wall.on === true) || CFG.scene) withWallpaper().catch(() => {});
 
   window.StyleBoot = {
     withWallpaper,

@@ -148,6 +148,7 @@ partial class MainForm
                         text = sr.Text,
                     }
                 );
+                GiveBackReads(sr.Text?.Length ?? 0);
                 return;
             }
             var res = ActivityTail.Read(fi.FullName, offset, string.Equals(file0, fi.FullName, StringComparison.OrdinalIgnoreCase));
@@ -167,6 +168,7 @@ partial class MainForm
                     text = res.Text,
                 }
             );
+            GiveBackReads(res.Text?.Length ?? 0);
         }
         catch
         {

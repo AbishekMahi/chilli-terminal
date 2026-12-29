@@ -284,5 +284,18 @@ t("a background picture is faded until text passes, whatever is in it", () => {
   }
   assert.strictEqual(D.pictureStrength(D.completeTheme(THEMES.clean), "#000000", true, 0.4), 0.4);
 });
+t("moods: each has a theme and a scene that exist, and is recognised after a click", () => {
+  const scenes = require("fs").readFileSync(__dirname + "/../web/scenes.js", "utf8");
+  assert.strictEqual(new Set(D.MOODS.map(m => m.id)).size, 9);
+  for (const m of D.MOODS) {
+    assert.ok(THEMES[m.theme], m.theme);
+    assert.ok(new RegExp("\\b" + m.scene + "\\b").test(scenes), m.scene);
+    const p = D.moodPrefs({ other: 1 }, m);
+    assert.strictEqual(D.moodOf(p.theme, p.accent, p.scene), m.id);
+    assert.strictEqual(p.other, 1);
+  }
+  assert.strictEqual(D.moodOf("paper", "", "rain"), "");
+  assert.ok(M.LOOK_KEYS.includes("scene") && !("scene" in M.clearLook({ scene: "rain" })));
+});
 console.log(ok + " passed" + (bad ? ", " + bad + " failed" : ""));
 process.exit(bad ? 1 : 0);

@@ -25,7 +25,7 @@ With one coding agent, any terminal will do. With four, you keep switching betwe
 - **Know which agent is waiting for an answer.** "Needs you" lists every session with an open question. For Claude Code you can answer right there.
 - **Keep terminal sessions running after closing the window.** Shells and agents run in the background and are back when you open Chilli again.
 - **Check your sessions from your phone.** Read along, and answer if you allow it, in the phone's browser.
-- **Use a local LLM as a coding agent.** Pick a model from Ollama, LM Studio or llama.cpp and start OpenCode, Codex or Claude Code with it.
+- **Use a local LLM, also without an agent.** Download a model in Chilli and chat with it, or start Claude Code or OpenCode with it. Ollama, LM Studio and llama.cpp work too.
 - **See what changed.** Files, git history and who changed each line are beside the terminal.
 
 ## Why Chilli
@@ -37,7 +37,9 @@ With one coding agent, any terminal will do. With four, you keep switching betwe
 | **The real terminal of your agent** | Claude Code, Codex and OpenCode run as they are, with their own screen and commands. No chat window is put in front of them. |
 | **A browser beside the session** | Click a part of your page, write your question, and the agent gets the element and a picture. If you allow it, the agent can test the page itself. |
 | **It feels like a chat** | Text starts at the bottom and grows upwards, so your input stays in one place. One setting brings back the classic way. |
-| **It looks the way you like** | Ready-made looks, your own themes, prompt styles and a background picture, with a live sample while you choose. |
+| **It looks the way you like** | Nine moods change colours, text and background in one click. Or ask Claude: "make Chilli feel like a rainy evening". |
+| **Notes beside your sessions** | Sticky notes that save themselves, in groups, with earlier versions. Tell Claude "add a note" and it is there. |
+| **Keys that agents use but do not see** | Save an API key once. Agents use it by its name, and Chilli asks you first. |
 | **Your phone as a second screen** | Read, answer and send photos from the phone's browser. No app and no Chilli account. |
 | **The same on Windows and Mac** | One program with the same features. The few things macOS does not allow are [listed](docs/BROWSER.md). |
 | **You decide what agents may do** | A switch for each part of agent access, and a sign in the status bar. Answering permission questions is off. |
@@ -84,14 +86,18 @@ The full list, with every shortcut and setting, is in [docs/FEATURES.md](docs/FE
 - Split panes, groups, saved workspaces, layouts, and launchers for the folders and agents you use often.
 - "Needs you" shows open questions, usage limits and errors of all sessions in one list.
 - A task queue sends the next task when a session is idle, and never into an open question.
-- The computer stays awake while an agent works.
+- The computer stays awake while an agent works; if you want, also the screen, and with the lid closed.
 - Each session has its own files, pictures, activity and browser tabs. They change with the session.
+- *Home*, a click on the logo: open sessions with their state, recent folders, and a start for new ones.
+- *Quick notes*: sticky notes in groups, with a pin, a bin and earlier versions.
 - "Open with Chilli" on a folder, in File Explorer and in Finder.
 - Pasting several lines into a shell shows them first, so nothing runs by surprise.
 - Terminals and files on your own servers, over SSH.
 
 **Look and feel**
 
+- *Moods*: colours, text and a background together, in one click. Undo takes it back.
+- Nine backgrounds that Chilli draws itself, or a picture of your own, faded until text stays readable.
 - Text grows from the bottom, as in a chat, or from the top, as in a classic terminal.
 - The *Style* page shows every choice at once in a sample terminal: looks, themes, accent, font and cursor. Undo goes back step by step.
 - Prompt styles with folder, git branch and the result of the last command, without editing your shell's files. New in PowerShell on Windows and not yet checked there by hand.
@@ -105,7 +111,8 @@ The full list, with every shortcut and setting, is in [docs/FEATURES.md](docs/FE
 - Claude Code, Codex and OpenCode show as working, needs you or finished. Other programs can be [added in the settings file](docs/AGENTS.md).
 - *Activity* shows the builds, tests and other commands of a session with their live output.
 - *Files* lists what the session edited, with added and removed lines, and its pictures.
-- *Local model* starts an agent with a model that runs on your computer, without changing the agent's own settings ([docs/LOCAL-MODELS.md](docs/LOCAL-MODELS.md)). This is new and has been checked with stand-ins, not yet with every model program.
+- Agents can suggest a launcher or a watcher, change the look and add notes. What protects you is changed only by you.
+- *API keys*: 28 services are ready to choose, or import a `.env` file. Ask Claude to set one up: it fills in the rest, and you paste the key.
 - The status bar shows how full the context window is and how much of your plan is used. This needs Node.js. For Codex it shows the 5-hour and weekly limits.
 - *Continue after the usage limit*: if you switch it on for a session, Chilli sends your text once the limit is over, after checking the screen.
 - *Copy clean* takes text out of an agent without its indent and trailing spaces, or as one paragraph.
@@ -113,10 +120,22 @@ The full list, with every shortcut and setting, is in [docs/FEATURES.md](docs/FE
 
 Claude Code has the deepest support. The support for Codex and OpenCode was built from their public source and has not been checked with the live programs yet.
 
+**Local models and chat**
+
+- Find a model on Hugging Face while you type. Chilli shows its size and if it runs well on your computer, and needs no other program.
+- *Chat with a local model*: for questions that need no agent. It runs on your computer, reads only what you write or attach, and runs no commands.
+- *Web search* for each chat, off by default. It works without a key, about 100 searches a day, or with your own Tavily, Brave Search or SearXNG.
+- Start Claude Code or OpenCode with a local model, and switch the model while the session runs. Codex works with Ollama and LM Studio.
+- Any OpenAI-compatible service with your own key, such as OpenRouter, if a model on your computer is not enough.
+
+[docs/LOCAL-MODELS.md](docs/LOCAL-MODELS.md) explains the setup and the limits.
+
 **Files and git**
 
 - File explorer, search, a viewer for Markdown, code, pictures, PDF and tables, and a small editor.
 - *Ask about lines*: choose lines of a change, write a question, and the agent of that folder gets them with the file and line numbers.
+- A folder with several git projects shows each one with its branch and changes.
+- Pictures as in a gallery: next, zoom and full view.
 - Git view: changed files, history with a commit graph, the differences of each commit, the history of one file, and who changed each line. It only reads and runs only in folders you allowed.
 
 **A browser beside every session**
@@ -131,12 +150,17 @@ Claude Code has the deepest support. The support for Codex and OpenCode was buil
 
 **Phone access**
 
-- Read a session as a chat, send messages, photos and files, and answer permission questions with Yes or No.
+- Read the whole session as a chat, send messages, photos and files, and answer permission questions with Yes or No.
+- Type commands into your plain shells, if you switch it on.
 - Choose how to connect: a free Cloudflare address without an account, Tailscale for your own devices only, a public Tailscale address that stays, or your own tunnel or server.
 - Off until you start it, and it switches itself off again.
 - Paired with a one-time code and a password, encrypted between phone and computer. A new phone can only look.
 
 [docs/REMOTE.md](docs/REMOTE.md) explains the setup, [docs/REMOTE-SECURITY.txt](docs/REMOTE-SECURITY.txt) the protection and its limits.
+
+![The nine moods of Chilli: deep space, northern lights, neon sunset, city at night, moonlit sea, misty mountains, rainy evening, by the fire and soft morning](docs/screenshots/mac-moods.jpg)
+
+The nine moods. Each is one click in Settings > Appearance.
 
 | | |
 |---|---|
@@ -151,6 +175,7 @@ Claude Code has the deepest support. The support for Codex and OpenCode was buil
 | Action | Windows | Mac |
 |---|---|---|
 | New shell | `Ctrl+Shift+T` | `Cmd+T` |
+| Quick notes | `Ctrl+N` | `Cmd+N` |
 | New Claude Code session | `Ctrl+Shift+L` | `Cmd+Shift+L` |
 | Next session that needs you | `Ctrl+Shift+J` | `Cmd+Shift+J` |
 | "Needs you" list | `Ctrl+Shift+Y` | `Cmd+Shift+Y` |
@@ -179,6 +204,10 @@ No account, no analytics, no tracking. Chilli itself uses the network only for t
 | Once a day, and when you open Settings > Updates | Asks GitHub for the list of versions. If a newer one is out, it is downloaded and checked, unless you switch that off or the connection is metered. The daily check can be switched off too. |
 | You install an update | Downloads it from this project's GitHub releases if it is not here yet, and compares its checksum with the one on GitHub. |
 | You start phone access | Connects through Cloudflare, Tailscale or your own server, as you chose. For the free address it first asks, then downloads Cloudflare's helper program from GitHub. |
+| You search for or download a local model | Asks Hugging Face, and downloads the model from there. The program that runs it comes from GitHub, once, after you agree. |
+| You switch on web search in a chat | Your question goes to the search you chose. The free search asks You.com first, and if there is no answer also Exa, then Wikipedia. The rest of the chat stays here. |
+| You connect the chat to an online service | Your messages in that chat go to that service. A line below the message says where. |
+| You or an agent use a saved API key | Connects to the service of that key. Chilli asks you first, unless you allowed that key for the project. |
 | You add a machine | Connects to that computer with SSH. |
 | You use the preview | Loads the page you open and, like any browser, the files it takes from other sites. Settings > Preview can block those for local pages. Words typed into the address box are searched with Google. |
 
@@ -216,7 +245,13 @@ Click **+**, choose **Claude with another account…**, type a name such as `wor
 Yes. Ask it to change a setting, make a launcher or prepare a watcher. It shows a launcher or watcher to you first, and nothing is added or started until you click. What protects you, such as what agents may do, only you can change; it tells you the steps.
 
 **Can I run a coding agent with a local model, without a cloud account?**
-Yes, with OpenCode or Codex and a model program such as Ollama, LM Studio or llama.cpp. Choose *Local model* under **+**. The model must be able to use tools and needs a large context, 64k tokens or more is best. Claude Code can also be chosen, but Anthropic does not support it with other models.
+Yes. Choose *Local model* under **+**, download a model in Chilli, and start OpenCode or Claude Code with it. A model from Ollama, LM Studio or llama.cpp works too; Codex works with the first two. The model must be able to use tools and needs a large context, 64k tokens or more is best. Anthropic does not support Claude Code with other models.
+
+**Can I just chat with a local model, without an agent?**
+Yes. Choose **+ > Chat with a local model**. It answers any question, and your text stays on this computer unless you switch on web search or connect an online service.
+
+**Can Claude see my API keys?**
+Not when it uses them by name with `chilli-cli keys`: Chilli sends the request itself and asks you first. A program that is started with a key can read it, so allow that only for programs you trust. [docs/CLI.md](docs/CLI.md#api-keys) has the details.
 
 **Does it cost anything?**
 No. The agents you use may have their own prices.

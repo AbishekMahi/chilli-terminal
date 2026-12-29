@@ -273,9 +273,9 @@ const ok = (n, c, x) => {
       await ev("openHelp('whatsnew');true");
       await sleep(300);
       ok(
-        "what's new shows 1.8.0, then 1.7.0",
+        "what's new shows the newest first",
         await ev(
-          "(()=>{const h=[...document.querySelectorAll('#help .hcath')].map(x=>x.textContent);return h[0].startsWith('1.8.0')&&h[1].startsWith('1.7.0')})()",
+          "(()=>{const h=[...document.querySelectorAll('#help .hcath')].map(x=>x.textContent);return h.length===HelpData.WHATS_NEW.length&&h.every((x,i)=>x.startsWith(HelpData.WHATS_NEW[i].v))})()",
         ),
       );
       await ev("openHelp('about');true");

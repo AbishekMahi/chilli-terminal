@@ -626,6 +626,7 @@ async function showFile(o) {
           "form",
           "input",
           "button",
+          "label", // it would press any button of Chilli that it names
           "textarea",
           "iframe",
           "object",

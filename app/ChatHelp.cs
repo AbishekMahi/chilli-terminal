@@ -1,0 +1,90 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+
+// What a model in the chat reads about Chilli, from the help that ships with it, and only when a question is about Chilli.
+// The rest of the time the model answers anything, like every other assistant. No window code.
+static class ChatHelp
+{
+    const int MaxParts = 2,
+        MaxPart = 1200, // characters; it must leave room in a small context
+        MaxQuestion = 500,
+        MaxFollow = 80;
+
+    // "this app" could be the user's own program
+    static readonly Regex Named = new Regex(@"\bchill?i\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    // "and on Windows?" belongs to the question before it
+    static readonly Regex Follows = new Regex(
+        @"^\W*(and|but|or|also|then|what about|how about|where)\b|\b(it|its|that|there)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    );
+    static readonly Regex Food = new Regex(
+        @"\b(recipes?|con carne|cook(ing)?|sauces?|peppers?|powder|flakes?|spicy|food|dish|eat|plants?|grow(ing)?|seeds?|scoville)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    );
+    static readonly Regex Self = new Regex(
+        @"^\W*((hi|hey|hello|so|and|ok)\W+)*(who|what) (are|r) (you|u)\W*$|\b(what is|what's|whats|tell me) your name\b|\b(which|what) (ai |llm |language )?model (are you|is this|do you use|am i)\b|\bintroduce yourself\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    );
+    static readonly Lazy<List<Guide.Part>> Parts = new Lazy<List<Guide.Part>>(() => Guide.Parse(Guide.Load()));
+
+    const string Intro =
+        "[Notes for you about the app Chilli Terminal, from its own help. Use them only if the question below is about this app; "
+        + "if it is about the plant, the food or anything else, ignore them.]\n"
+        + "Chilli Terminal is a free terminal app for Windows and macOS. It runs many coding agent sessions, such as Claude Code, Codex "
+        + "and OpenCode, and normal shells side by side. Sessions keep running when the window is closed, and Chilli shows which one needs "
+        + "the user. It also has a file explorer, a Git view, a browser preview, phone access, local AI models with this chat, saved API "
+        + "keys and quick notes. Answer from these notes. If they do not say it, say that you are not sure and that Help (the ? button at the "
+        + "top) explains every feature. Never make up a button or a feature.";
+
+    // null = the question is not about Chilli
+    public static string For(Chat chat)
+    {
+        var asked = chat.Messages.Skip(chat.From).Where(m => m.Role == "user").Select(m => m.Text ?? "").Reverse().Take(2).Select(Short).ToList();
+        if (asked.Count == 0 || Food.IsMatch(asked[0]))
+            return null;
+        bool follows = !Named.IsMatch(asked[0]);
+        if (follows && (asked.Count < 2 || asked[0].Length > MaxFollow || !Follows.IsMatch(asked[0]) || !Named.IsMatch(asked[1])))
+            return null;
+        var found = Topics(follows ? asked[0] + " " + asked[1] : asked[0]);
+        return Intro + string.Concat(found.Select(p => "\n\n## " + p.Name + "\n" + Cut(p.Body))) + "\n[End of the notes]";
+    }
+
+    // Beside the question, because a small model forgets what stood at the top. null = it is not asked about itself
+    public static string Who(Chat chat, string model)
+    {
+        return Self.IsMatch(Asked(chat)) ? "[You are Chilli, the chat of Chilli Terminal, running the model " + model + ". Say so if that is what the user asks.]" : null;
+    }
+
+    // The answer is in what the model is given: thinking about it only takes time and shows these notes to the user
+    public static bool NeedsNoThought(Chat chat)
+    {
+        return Self.IsMatch(Asked(chat)) || Named.IsMatch(Asked(chat)) && For(chat) != null;
+    }
+
+    static string Asked(Chat chat)
+    {
+        return Short(chat.Messages.LastOrDefault(m => m.Role == "user")?.Text ?? "");
+    }
+
+    static string Short(string text)
+    {
+        return text.Length > MaxQuestion ? text.Substring(0, MaxQuestion) : text;
+    }
+
+    static List<Guide.Part> Topics(string question)
+    {
+        // the first part is written for agents
+        return Guide.Find(Parts.Value.Skip(1).ToList(), Named.Replace(question, " ").Replace("terminal", " ", StringComparison.OrdinalIgnoreCase)).Take(MaxParts).ToList();
+    }
+
+    static string Cut(string body)
+    {
+        if (body.Length <= MaxPart)
+            return body;
+        int end = body.LastIndexOf('\n', MaxPart);
+        return body.Substring(0, end > 0 ? end : MaxPart);
+    }
+}

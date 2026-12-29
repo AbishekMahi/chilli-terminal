@@ -8,7 +8,8 @@ static class Wallpaper
     public const int MaxBytes = 10 * 1024 * 1024;
     public const long MaxPixels = 24_000_000;
     const int MaxSide = 12_000;
-    public const string FileName = "background.img";
+    public const string FileName = "background.img",
+        BeforeName = "background-before.img";
 
     // "image/png", "image/jpeg" or "image/webp" with its size in pixels, or null
     public static string Kind(byte[] b, out int width, out int height)
@@ -76,7 +77,8 @@ static class Wallpaper
                 return true;
             }
             int length = Big(b, at + 2, 2);
-            if (length < 2)
+            // a mark that has no length would let a file show us another size than it has
+            if (length < 2 || mark < 0xC0 || (mark >= 0xD0 && mark <= 0xD9))
                 return false;
             at += 2 + length;
         }
@@ -112,7 +114,10 @@ static class Wallpaper
         try
         {
             var file = new FileInfo(path);
-            if (!file.Exists)
+            if (file.LinkTarget != null)
+                file = file.ResolveLinkTarget(true) as FileInfo;
+            // a pipe or a device has no length, and opening it could wait forever
+            if (file == null || !file.Exists || file.Length == 0)
                 return null;
             using var stream = file.OpenRead();
             if (stream.Length > MaxBytes)
@@ -130,19 +135,40 @@ static class Wallpaper
             error = null;
             return bytes;
         }
-        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is NotSupportedException)
         {
             return null;
         }
     }
 
-    public static void Store(string folder, byte[] bytes)
+    // byAgent: the picture of the user is put aside once, and no later picture of an agent takes its place
+    public static void Store(string folder, byte[] bytes, bool byAgent = false)
     {
         string path = Path.Combine(folder, FileName),
             tmp = path + ".tmp";
         Directory.CreateDirectory(folder);
         File.WriteAllBytes(tmp, bytes);
+        string before = Path.Combine(folder, BeforeName);
+        if (byAgent && !File.Exists(before) && Load(folder) != null)
+            File.Move(path, before);
         File.Move(tmp, path, true);
+        if (!byAgent)
+            File.Delete(before);
+    }
+
+    public static bool HasBefore(string folder)
+    {
+        return File.Exists(Path.Combine(folder, BeforeName));
+    }
+
+    // The picture that an agent replaced is there again. false = there is none
+    public static bool Back(string folder)
+    {
+        byte[] before = Read(Path.Combine(folder, BeforeName), out _);
+        if (before == null)
+            return false;
+        Store(folder, before);
+        return true;
     }
 
     // the kept copy as the page shows it, or null; it is checked again, since anything can write into the folder
@@ -154,10 +180,11 @@ static class Wallpaper
 
     public static void Remove(string folder)
     {
-        try
-        {
-            File.Delete(Path.Combine(folder, FileName));
-        }
-        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { } // not there, or held open: the next one replaces it
+        foreach (string name in new[] { FileName, BeforeName })
+            try
+            {
+                File.Delete(Path.Combine(folder, name));
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { } // not there, or held open: the next one replaces it
     }
 }

@@ -1,4 +1,4 @@
-// The user's background picture, a layer over the terminals: the text below is drawn as always (no see-through terminal,
+// The background picture, the user's own or one that Chilli draws (web/scenes.js): a layer over the terminals: the text below is drawn as always (no see-through terminal,
 // which would make letters thinner). The window keeps the file (app/Wallpaper.cs); how strong it may be so that text stays
 // readable is worked out in web/style-data.js from the worst pixel of the picture.
 (function () {
@@ -10,21 +10,29 @@
     blurred = { px: 0, url: "" },
     extremes = null,
     shown = 0,
-    layer = null;
+    layer = null,
+    have = "", // what is in `picture`: "own" or the name of a scene
+    asked = false; // the window was asked for the user's own picture
+  const scene = () => (Scenes.title(CFG.scene) ? CFG.scene : "");
+  const place = () => (scene() ? "scenery" : "wall");
   const settings = () => {
-    const v = store.get("wall", null) || {};
+    const drawn = scene(),
+      v = store.get(place(), null) || {};
     const within = (n, min, max, or) => (typeof n === "number" && n >= min && n <= max ? n : or);
-    return { on: v.on === true, strength: within(v.strength, 0.05, 0.6, 0.3), blur: within(v.blur, 0, 20, 0) };
+    return {
+      on: !!drawn || v.on === true,
+      scene: drawn,
+      strength: within(v.strength, 0.05, 0.6, drawn ? 0.6 : 0.3),
+      blur: within(v.blur, 0, 20, 0),
+    };
   };
   const hex = channels => "#" + channels.map(n => n.toString(16).padStart(2, "0")).join("");
 
   // smaller for the screen, and the brightest and darkest of each colour in it
-  function take(image) {
-    const scale = Math.min(1, MAX_WIDTH / image.naturalWidth),
-      canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-    canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+  function take(image, width, height, what) {
+    const scale = Math.min(1, MAX_WIDTH / width),
+      canvas = scaled(image, width * scale, height * scale);
+    have = what;
     picture = canvas.toDataURL("image/jpeg", 0.92);
     source = canvas;
     blurred = { px: 0, url: "" };
@@ -69,6 +77,14 @@
 
   function draw() {
     const s = settings();
+    if (s.scene && have !== s.scene) {
+      const canvas = Scenes.draw(s.scene);
+      take(canvas, canvas.width, canvas.height, s.scene);
+    } else if (s.on && !s.scene && have !== "own") {
+      picture = have = "";
+      if (!asked) J({ t: "wallLoad" });
+      asked = true;
+    }
     if (!s.on || !picture) {
       if (layer) layer.remove();
       layer = null;
@@ -96,17 +112,21 @@
   }
 
   function arrived(o) {
+    const mine = asked && !o.picked;
+    asked = false;
     if (o.error) return toast(o.error, "err");
+    if (mine && scene()) return; // another one was chosen meanwhile
     if (!o.data) {
       // the copy is gone or is no picture any more
-      store.set("wall", { ...settings(), on: false });
-      picture = "";
+      store.set("wall", { ...settings(), on: false, kept: false });
+      picture = have = "";
       return draw();
     }
     const image = new Image();
     image.onload = () => {
-      take(image);
-      store.set("wall", { ...settings(), on: true });
+      if (scene()) setScene(""); // the user picked a picture of their own
+      take(image, image.naturalWidth, image.naturalHeight, "own");
+      store.set("wall", { ...(store.get("wall", null) || {}), on: true, before: !!o.before });
       if (layer) layer.remove();
       layer = null;
       draw();
@@ -116,16 +136,37 @@
     image.src = o.data;
   }
 
+  function setScene(id) {
+    const p = prefsStore.get();
+    if (id) p.scene = id;
+    else delete p.scene;
+    prefsStore.set(p);
+  }
+  // "" = none, "own" = the user's picture, else a scene
+  function choose(id) {
+    const v = store.get("wall", null) || {};
+    if (!Scenes.title(id)) store.set("wall", { ...v, on: id === "own", kept: v.on === true || !!v.kept });
+    setScene(Scenes.title(id) ? id : "");
+    draw();
+  }
   window.Wallpaper = {
     settings,
+    choose,
+    chosen: () => scene() || (settings().on ? "own" : ""),
+    // is there a picture of the user to go back to?
+    hasOwn: () => (v => !!v && (v.on === true || !!v.kept))(store.get("wall", null)),
+    hasBefore: () => !!(store.get("wall", null) || {}).before,
+    back: () => J({ t: "wallBack" }),
     shown: () => shown,
     set(values) {
-      store.set("wall", { ...settings(), ...values });
+      const { on, strength, blur } = { ...settings(), ...values };
+      store.set(place(), { ...(store.get(place(), null) || {}), strength, blur, ...(scene() ? {} : { on }) });
       draw();
     },
     remove() {
-      store.set("wall", { ...settings(), on: false });
-      picture = "";
+      if (scene()) return choose("");
+      store.set("wall", { ...settings(), on: false, kept: false, before: false });
+      picture = have = "";
       draw();
       J({ t: "wallDrop" });
     },
@@ -147,5 +188,6 @@
     draw();
     return r;
   };
-  if (settings().on) J({ t: "wallLoad" });
+  // the sessions come first when Chilli starts
+  if (settings().on) setTimeout(draw, scene() ? 200 : 0);
 })();

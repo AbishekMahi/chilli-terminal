@@ -72,5 +72,17 @@ c.dropInline(one);
 ok("a removed picture leaves the text too", t.placed[0].isDisposed);
 show(t, "/tmp/two.png");
 ok("and its place is free again", t.placed.length === 2);
+// the activity list asks for the same picture, so two answers come
+t = session(text, { images: new Set() });
+c.tabs = [t];
+c.drawShots = () => {};
+c.capSet = () => {};
+const answer = { path: "/tmp/one.png", ok: true, data: "" };
+c.scanImages(t, "see /tmp/one.png\n");
+c.onThumb(answer);
+ok("a printed picture is shown", t.shots.length === 1);
+t.shots = []; // Clear
+c.onThumb(answer);
+ok("a second answer does not bring it back", t.shots.length === 0);
 console.log(passed + " passed, " + failed + " failed");
 process.exit(failed ? 1 : 0);

@@ -33,6 +33,8 @@
   </ItemGroup>
   <ItemGroup>
     <!-- the page for the phone comes out of the program itself (RemoteServer.cs), never from the disk -->
+    <Compile Include="..\tools\chilli-cli\Guide.cs" Link="cli\Guide.cs" />
+    <EmbeddedResource Include="..\tools\chilli-cli\guide.txt" LogicalName="guide.txt" />
     <EmbeddedResource Include="..\web\remote-phone\*.*" LogicalName="phone/%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\web\lib\ui\nerd-symbols.woff2" LogicalName="phone/symbols.woff2" />
   </ItemGroup>
