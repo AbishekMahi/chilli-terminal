@@ -672,7 +672,7 @@ body.light #chat {
   align-items: center;
   gap: 4px 14px;
 }
-#chat .chlink {
+#chat .chtextbtn {
   min-height: 24px;
   margin-top: 6px;
   padding: 0;
@@ -683,10 +683,10 @@ body.light #chat {
   font-size: 12px;
   cursor: pointer;
 }
-#chat .chlink:hover {
+#chat .chtextbtn:hover {
   text-decoration: underline;
 }
-#chat .chlink[hidden] {
+#chat .chtextbtn[hidden] {
   display: none;
 }
 .chlinks small {
@@ -761,7 +761,7 @@ body.light #chat {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
-#chat .chhead .chlink {
+#chat .chhead .chtextbtn {
   min-height: 0;
   margin: 0;
 }

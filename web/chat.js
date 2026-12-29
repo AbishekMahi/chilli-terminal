@@ -862,11 +862,11 @@
             drawPresets();
             toast("New chats start with these settings", "ok");
           },
-          "chlink",
+          "chtextbtn",
         ),
       );
     if (at >= 0)
-      acts.append(button("Delete preset", e => trusted(e) && presets(list.filter((p, i) => i !== at)), "chlink"));
+      acts.append(button("Delete preset", e => trusted(e) && presets(list.filter((p, i) => i !== at)), "chtextbtn"));
     box.append(row, acts);
     const back = keep && box.querySelector('[data-key="' + keep + '"]');
     if (back) back.focus();
@@ -973,7 +973,7 @@
       says = el("output"),
       i = el("input"),
       ends = el("div", "chends"),
-      reset = button("Reset", e => trusted(e) && set(null), "chlink", "Use the model's own value again");
+      reset = button("Reset", e => trusted(e) && set(null), "chtextbtn", "Use the model's own value again");
     i.type = "range";
     i.id = label.htmlFor = "ch-temperature";
     [i.min, i.max, i.step] = [0, 2, 0.1];
@@ -1046,7 +1046,7 @@
       ),
     );
     const acts = el("div", "chlinks");
-    acts.append(button(w ? "Change web search" : "Set up web search", () => showForm("web"), "chlink"));
+    acts.append(button(w ? "Change web search" : "Set up web search", () => showForm("web"), "chtextbtn"));
     if (st.web && st.web.always) acts.append(el("small", "", "On in new chats"));
     search.append(acts);
     box.append(
@@ -1239,7 +1239,7 @@
     box.setAttribute("role", "region");
     box.setAttribute("aria-label", "Chat");
     const attach = iconButton("clip", "Attach", () => showAttach(parts.attach.hidden), "chattach"),
-      bring = button("Import a chat…", () => send("import"), "chlink chimport", "Open a chat you saved as a file"),
+      bring = button("Import a chat…", () => send("import"), "chtextbtn chimport", "Open a chat you saved as a file"),
       first = el("div", "chfirst"),
       side = el("aside"),
       main = el("section"),
