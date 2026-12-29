@@ -95,8 +95,65 @@
   ];
   // names, one on each line
   const lines = text => [...new Set(text.split("\n").map(l => l.trim()))].filter(Boolean);
+  // The links in a question that Chilli opens for the model, found the same way as in app/ChatPage.cs
+  const MOST_LINKS = 3;
+  const many = (text, sign) => text.split(sign).length;
+  function linksIn(text) {
+    const found = [];
+    for (let url of String(text).match(/https:\/\/[^\s<>"'`\\]+/gi) || []) {
+      while (
+        /[.,;:!?*_|}»”’…]$/.test(url) ||
+        (url.endsWith(")") && many(url, ")") > many(url, "(")) ||
+        (url.endsWith("]") && many(url, "]") > many(url, "["))
+      )
+        url = url.slice(0, -1);
+      try {
+        const u = new URL(url);
+        if (url.length > 2000 || u.protocol !== "https:" || u.port || u.username || u.password) continue;
+        if (!/[.:]/.test(u.hostname) || found.some(f => f.url === url)) continue;
+        found.push({ url, host: u.hostname });
+      } catch {
+        // half an address
+      }
+    }
+    return found.slice(0, MOST_LINKS);
+  }
+  const hostOf = url => {
+    try {
+      return new URL(url).hostname;
+    } catch {
+      return "";
+    }
+  };
+  // Who learns about a link, said before it is sent
+  const opensText = links =>
+    links.length
+      ? "Chilli opens " +
+        (links.length > 1 ? "these links" : "this link") +
+        " and gives the text to the model. A page that Chilli cannot read itself is read by Jina AI (r.jina.ai), which then gets its address."
+      : "";
+  const MISSED = {
+    login: "it needs a login. Copy its text into your message",
+    refused: "the site does not let programs in. Copy its text into your message",
+    gone: "there is no such page",
+    kind: "it is not a text page",
+    pdf: "it is a PDF without readable text",
+    large: "it is too large",
+    empty: "it has no text",
+    address: "it is not on the open internet",
+    moved: "it leads to an address that cannot be opened",
+    answer: "the site did not answer",
+  };
+  const missedText = (host, why) =>
+    host + " was not read: " + (Object.hasOwn(MISSED, why) ? MISSED[why] : MISSED.answer) + ".";
+
   // What leaves this computer with the next message, "" = nothing. service: of this chat or null. search: id or ""
-  function goesTo(service, search) {
+  function goesTo(service, search, links = []) {
+    const text = asked(service, search),
+      opens = opensText(links);
+    return !opens ? text : opens + " " + (text || "The rest of the chat stays on this computer.");
+  }
+  function asked(service, search) {
     const found = SEARCHES.find(s => s.id === search),
       name = found ? found.goes || found.name.split(",")[0] : "",
       where = service && !service.here ? service.name + " (" + service.host + ")" : "";
@@ -223,13 +280,15 @@
   const waitText = read =>
     read === -2
       ? "Searching the web…"
-      : read === -3
-        ? "Waiting for the service…"
-        : read < 0
-          ? "Loading the model…"
-          : read < 100
-            ? "Reading the chat… " + read + "%"
-            : "Thinking…";
+      : read === -4
+        ? "Reading the page…"
+        : read === -3
+          ? "Waiting for the service…"
+          : read < 0
+            ? "Loading the model…"
+            : read < 100
+              ? "Reading the chat… " + read + "%"
+              : "Thinking…";
 
   return {
     MAX_MESSAGE,
@@ -255,5 +314,8 @@
     facts,
     groupOf,
     waitText,
+    linksIn,
+    hostOf,
+    missedText,
   };
 });

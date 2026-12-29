@@ -114,7 +114,7 @@
       id: "local-chat",
       cat: "sessions",
       name: "Chat with a local model",
-      what: "Ask a built-in model something without an agent. It is quicker than an agent, and nothing leaves this computer unless you turn on web search or choose your own service.",
+      what: "Ask a built-in model something without an agent. It is quicker than an agent, and nothing leaves this computer unless you write a link, turn on web search or choose your own service.",
       how: [
         "+ > Chat with a local model. Enter sends, Shift+Enter makes a new line, and the stop button ends an answer.",
         "Click the model's name at the top to switch it. The chat stays. One built-in model is loaded at a time, so sessions with a local model change too.",
@@ -123,6 +123,7 @@
         "Save settings as a preset to use them again, or click Use for new chats.",
         "The pencil below a question changes it and asks again. An earlier question goes on in a copy of the chat.",
         "The paper clip attaches text files, or drop them on the page. Up to 8 files with 200,000 characters together.",
+        'Write a link, and the model reads the page: articles, documentation, PDF files, and public posts on X, Reddit, YouTube, Instagram, Facebook, Bluesky and Mastodon. Up to 3 links in a question; the x beside "Opens …" leaves one out. Chilli opens the page itself. If it cannot read it, Jina AI (r.jina.ai) gets the address, never your question; addresses that look secret are not given to it. Pages that need a login cannot be read: copy their text into your message.',
         "Search looks in titles and messages. At the end of the settings you can save a chat as text or as a file; the folder beside New chat imports such a file.",
         "A smaller context size needs less memory. While sessions use the model, a change waits until they are closed.",
         "The model sees only what you write or attach, and runs no commands. For work in a folder, start a session with an agent.",
@@ -147,7 +148,7 @@
         "The model you choose counts for this chat and for new ones. Other chats keep theirs.",
         "Keys are kept sealed for your user account and go only to the address they were saved for. An address without https works only on this computer and in your own network.",
         "Thinking, context size, Top K, Min P and the repeat penalty are for local models. A setting that the service does not know is left out.",
-        "Web pages can hold wrong or hostile text. The model can only write text in the chat: it opens no page and runs no command. Check the sources.",
+        "Web pages can hold wrong or hostile text. The model can only write text in the chat: it opens only the links you write yourself, and runs no command. Check the sources.",
       ],
       where: "Chat: the globe, the model's name, or the gear > Your own services",
     },
@@ -2278,6 +2279,7 @@
       date: "",
       items: [
         "Chat: instructions are taken out of the thoughts of a model, and a short greeting is answered at once.",
+        "Chat: write a link and the model reads the page, also PDF files and public posts of social sites.",
         "Phone: read and continue your chats with local models. Turn it on in Settings > Phone.",
       ],
     },

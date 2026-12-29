@@ -93,10 +93,56 @@ ok(
 );
 ok("the service is no difference between presets", C.sameSettings({ service: "a", model: "b", web: true }, {}));
 ok("names, one on each line", C.lines(" a \n\nb\na").join() === "a,b");
+const linked = t =>
+  C.linksIn(t)
+    .map(l => l.url)
+    .join(" ");
+// the same cases as in tests/cs/ChatPageTests.cs
+for (const [text, want] of [
+  ["see https://a.org/x, and (https://b.org/y_(z)).", "https://a.org/x https://b.org/y_(z)"],
+  ["[t](https://a.org/x)", "https://a.org/x"],
+  ["http://a.org ftp://a.org https://localhost/x https://u:p@a.org/ https://a.org:8443/ https://", ""],
+  [
+    "https://a.org https://a.org https://b.org https://c.org https://d.org",
+    "https://a.org https://b.org https://c.org",
+  ],
+  ["https://a.org/" + "x".repeat(3000), ""],
+])
+  ok("links of a question: " + text.slice(0, 40), linked(text) === want, linked(text));
+ok(
+  "the page and the program open as many links",
+  read("app/ChatPage.cs").includes(
+    "MostLinks = " + C.linksIn("https://a.org https://b.org https://c.org https://d.org").length,
+  ),
+);
+const link = C.linksIn("https://a.org/x");
+ok(
+  "a link is said before it is sent, with who else gets the address",
+  /opens this link.*Jina AI \(r\.jina\.ai\).*address.*stays on this computer/.test(C.goesTo(null, "", link)) &&
+    /Jina AI.*OpenRouter/.test(C.goesTo(far, "", link)) &&
+    !/stays/.test(C.goesTo(far, "", link)),
+  C.goesTo(null, "", link),
+);
+const reasons = read("app/ChatPage.cs").match(/\["\w+"\] = "/g) || [];
+ok(
+  "every reason of the program has words",
+  reasons.length === 10 &&
+    reasons.every(c => {
+      const why = c.match(/\w+/)[0];
+      return why === "answer" || C.missedText("a.org", why) !== C.missedText("a.org", "answer");
+    }),
+);
+ok(
+  "an unknown reason is a plain one",
+  C.missedText("a.org", "toString") === "a.org was not read: the site did not answer.",
+);
 ok("the page waits in words", /Searching/.test(C.waitText(-2)) && /service/.test(C.waitText(-3)));
 ok(
   "the numbers of the program",
-  /ChatStageSearch = -2/.test(read("app/ChatHost.cs")) && /ChatStageService = -3/.test(read("app/ChatHost.cs")),
+  /ChatStageSearch = -2/.test(read("app/ChatHost.cs")) &&
+    /ChatStageService = -3/.test(read("app/ChatHost.cs")) &&
+    /ChatStagePage = -4/.test(read("app/ChatHost.cs")) &&
+    /Reading the page/.test(C.waitText(-4)),
 );
 ok("what a service says is quoted", C.saidText("no") === " It says: “no”" && C.saidText("") === "");
 const forms = read("web/chat-services.js");

@@ -63,7 +63,7 @@ Where: + > Local model…; palette "New session with a local model" and "Models:
 In the command palette: New session with a local model, Models: download, add or remove
 
 === local-chat | Chat with a local model | Sessions
-Ask a built-in model something without an agent. It is quicker than an agent, and nothing leaves this computer unless you turn on web search or choose your own service.
+Ask a built-in model something without an agent. It is quicker than an agent, and nothing leaves this computer unless you write a link, turn on web search or choose your own service.
 - + > Chat with a local model. Enter sends, ⇧↩ makes a new line, and the stop button ends an answer.
 - Click the model's name at the top to switch it. The chat stays. One built-in model is loaded at a time, so sessions with a local model change too.
 - Open chats have their own cards below your sessions, also after a restart. The x or ⌘W closes a card; the chat stays in your chats.
@@ -71,6 +71,7 @@ Ask a built-in model something without an agent. It is quicker than an agent, an
 - Save settings as a preset to use them again, or click Use for new chats.
 - The pencil below a question changes it and asks again. An earlier question goes on in a copy of the chat.
 - The paper clip attaches text files, or drop them on the page. Up to 8 files with 200,000 characters together.
+- Write a link, and the model reads the page: articles, documentation, PDF files, and public posts on X, Reddit, YouTube, Instagram, Facebook, Bluesky and Mastodon. Up to 3 links in a question; the x beside "Opens …" leaves one out. Chilli opens the page itself. If it cannot read it, Jina AI (r.jina.ai) gets the address, never your question; addresses that look secret are not given to it. Pages that need a login cannot be read: copy their text into your message.
 - Search looks in titles and messages. At the end of the settings you can save a chat as text or as a file; the folder beside New chat imports such a file.
 - A smaller context size needs less memory. While sessions use the model, a change waits until they are closed.
 - The model sees only what you write or attach, and runs no commands. For work in a folder, start a session with an agent.
@@ -89,7 +90,7 @@ Let the chat search the web, or chat with a model of a service you have a key fo
 - The model you choose counts for this chat and for new ones. Other chats keep theirs.
 - Keys are kept sealed for your user account and go only to the address they were saved for. An address without https works only on this computer and in your own network.
 - Thinking, context size, Top K, Min P and the repeat penalty are for local models. A setting that the service does not know is left out.
-- Web pages can hold wrong or hostile text. The model can only write text in the chat: it opens no page and runs no command. Check the sources.
+- Web pages can hold wrong or hostile text. The model can only write text in the chat: it opens only the links you write yourself, and runs no command. Check the sources.
 Where: Chat: the globe, the model's name, or the gear > Your own services
 
 === agent-not-installed | When an agent is not installed | Sessions
@@ -1430,6 +1431,7 @@ All take --json and --out FILE. Exit codes: 0 ok, 1 error, 2 timeout, 3 refused.
 === whats-new | What is new (this is version 1.8.0) | Start
 Version Unreleased
 
+- The chat reads pages: write a link in your question and the model gets the text of the page, also of PDF files and public posts on sites such as X, Reddit, YouTube and Instagram. Chilli opens the page itself; only if it cannot read it, Jina AI gets the address. You see it before you send and can leave a link out.
 - Local chats on the phone: read and continue your chats with local models from a paired phone: search, new chats, the model, text files, web search, change a question, stop. The model works on your computer. Off until you turn it on in Settings > Phone, and only a phone that may answer can write.
 - Chat: thoughts without instructions: an ordinary question goes to the model as you wrote it. When the model also reads instructions, for example the ones you wrote for the chat, sentences about them are taken out of its thoughts and the rest stays. A short greeting is answered at once.
 Version 1.8.0 - 2026-12-29

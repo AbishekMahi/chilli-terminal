@@ -117,6 +117,9 @@
     <Compile Include="..\..\app\ChatServices.cs" Link="app\ChatServices.cs" />
     <Compile Include="..\..\app\ChatWeb.cs" Link="app\ChatWeb.cs" />
     <Compile Include="..\..\app\ChatRemote.cs" Link="app\ChatRemote.cs" />
+    <Compile Include="..\..\app\ChatPage.cs" Link="app\ChatPage.cs" />
+    <Compile Include="..\..\app\ChatPageLoad.cs" Link="app\ChatPageLoad.cs" />
+    <Compile Include="..\..\app\ChatPageRoutes.cs" Link="app\ChatPageRoutes.cs" />
     <Compile Include="..\..\app\EngineCore.cs" Link="app\EngineCore.cs" />
     <Compile Include="..\..\app\EngineFiles.cs" Link="app\EngineFiles.cs" />
     <Compile Include="..\..\app\EngineRun.cs" Link="app\EngineRun.cs" />

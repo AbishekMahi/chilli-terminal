@@ -288,14 +288,14 @@ static class ChatTests
             "chat: all that the model reads beside the user's messages is known to the filter of its thoughts",
             () =>
             {
-                bool Told(string q, string own = "", bool web = false)
+                bool Told(string q, string own = "", bool web = false, bool pages = false)
                 {
                     var c = new Chat();
                     c.Messages.Add(new ChatMessage { Role = "user", Text = q });
                     var s = new ChatSettings { Instructions = own };
-                    string about = ChatCore.About("x", true, web),
-                        rest = JsonSerializer.Serialize(ChatCore.Messages(c, s, web ? "\u0001" + ChatWeb.Rules : null, about), ChatCore.Json);
-                    var untold = ChatHelp.Untold(c, s, about, web);
+                    string about = ChatCore.About("x", true, web || pages),
+                        rest = JsonSerializer.Serialize(ChatCore.Messages(c, s, web || pages ? "\u0001" + (pages ? ChatPage.Rules : "") + (web ? ChatWeb.Rules : "") : null, about), ChatCore.Json);
+                    var untold = ChatHelp.Untold(c, s, about, web, pages);
                     foreach (string u in untold)
                     {
                         string part = JsonSerializer.Serialize(u, ChatCore.Json)[1..^1];
@@ -308,7 +308,7 @@ static class ChatTests
                         throw new Exception("the filter does not know: " + left);
                     return untold.Count > 0;
                 }
-                return Told("who are you?") && Told("what is chilli") && Told("2+2", "Be kind") && Told("2+2", "", true) && !Told("hellow") && !Told("2+2", "  ");
+                return Told("who are you?") && Told("what is chilli") && Told("2+2", "Be kind") && Told("2+2", "", true) && Told("2+2", "", false, true) && Told("2+2", "", true, true) && !Told("hellow") && !Told("2+2", "  ");
             }
         );
         T(

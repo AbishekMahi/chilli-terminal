@@ -17,8 +17,9 @@ partial class MainForm
     const int ChatPostMs = 50,
         ChatSaveMs = 5000,
         ChatShorterTries = 4,
-        ChatStageSearch = -2, // the page knows these two numbers (chat-core.js)
-        ChatStageService = -3;
+        ChatStageSearch = -2, // the page knows these numbers (chat-core.js)
+        ChatStageService = -3,
+        ChatStagePage = -4;
 
     sealed class ChatJob
     {
@@ -86,13 +87,17 @@ partial class MainForm
                 text = text.Replace("\r\n", "\n").Replace("\0", "").Trim();
                 var files = ChatCore.Files(r.TryGetProperty("files", out var given) ? given : default);
                 bool edit = Str(r, "op") == "edit";
+                // links the user saw below the field and left in
+                var pages = ChatPage.Chosen(text, r.TryGetProperty("pages", out var links) && links.ValueKind == JsonValueKind.Array
+                    ? links.EnumerateArray().Take(20).Where(l => l.ValueKind == JsonValueKind.String).Select(l => l.GetString())
+                    : null);
                 int at = r.TryGetProperty("at", out var n) && n.TryGetInt32(out int number) ? number : -1;
                 if (text.Length > ChatCore.MaxMessage)
                     ChatFailed(id, "message");
                 else if (files == null)
                     ChatFailed(id, "files");
                 else if (edit && text.Length > 0)
-                    ChatStart(id, r, (store, own) => (store.Edit(id, at, text, own, ChatNow, out string problem), problem));
+                    ChatStart(id, r, (store, own) => (store.Edit(id, at, text, own, ChatNow, out string problem, pages), problem));
                 else if (!edit && (text.Length > 0 || files.Count > 0))
                 {
                     var question = new ChatMessage
@@ -100,6 +105,7 @@ partial class MainForm
                         Role = "user",
                         Text = text,
                         Files = files.Count > 0 ? files : null,
+                        Pages = pages,
                     };
                     ChatStart(id, r, (store, own) => (store.Ask(id, question, own, ChatNow, out string problem), problem));
                 }
@@ -626,25 +632,54 @@ partial class MainForm
             string question = settings.Web ? ChatWeb.Question(chat.Messages[^1].Text) : "";
             List<ChatFound> found = null;
             int webRoom = ChatWeb.Room(context);
+            List<ChatPageText> pages = null;
+            if (chat.Messages[^1].Pages is { Count: > 0 } links)
+            {
+                read = ChatStagePage;
+                Show();
+                pages = await ChatPageLoad.All(links, stop);
+                var missed = pages.Where(p => p.Why != null).Select(p => new ChatMissed { Url = p.Url, Why = p.Why }).ToList();
+                answer.Missed = missed.Count > 0 ? missed : null;
+                read = stage;
+            }
+            var opened = (pages ?? new List<ChatPageText>()).Where(p => p.Why == null).ToList();
             if (question.Length > 0)
             {
                 read = ChatStageSearch;
                 Show();
                 found = await ChatRemote.Search(web, question, stop);
-                answer.Sources =
-                    found.Count == 0 ? null : found.Select(f => new ChatSource { Title = f.Title, Url = f.Url }).ToList();
-                room -= found.Sum(f => (long)ChatStore.Bytes(f.Title) + ChatStore.Bytes(f.Url) + 40);
                 read = stage;
             }
-            if (read < -1 || found != null)
+            var sources = opened
+                .Select(p => new ChatSource { Title = p.Title, Url = p.Url, Via = p.Via })
+                .Concat((found ?? new List<ChatFound>()).Select(f => new ChatSource { Title = f.Title, Url = f.Url }))
+                .ToList();
+            answer.Sources = sources.Count == 0 ? null : sources;
+            room -= sources.Sum(s => (long)ChatStore.Bytes(s.Title) + ChatStore.Bytes(s.Url) + 60);
+            if (read < -1 || found != null || pages != null)
                 Show();
+            // the pages stand first, so that their numbers are those below the answer
+            string Beside()
+            {
+                int each = pages != null && found != null ? webRoom / 2 : webRoom;
+                return pages == null && found == null
+                    ? null
+                    : string.Join(
+                        "\n\n",
+                        new[]
+                        {
+                            pages == null ? null : ChatPage.Block(pages, each, chat.Messages[^1].Text),
+                            found == null ? null : ChatWeb.Block(found, each, DateTime.Now, opened.Count),
+                        }.Where(t => t != null)
+                    );
+            }
             filter = new ThoughtFilter(
-                ChatHelp.Untold(chat, settings, ChatCore.About(label, stage != ChatStageService, found != null), found != null),
+                ChatHelp.Untold(chat, settings, ChatCore.About(label, stage != ChatStageService, found != null || pages != null), found != null, pages != null),
                 chat.Messages[^1].Text
             );
             for (int turn = 0; ; turn++)
             {
-                int tooLong = await ask(found == null ? null : ChatWeb.Block(found, webRoom, DateTime.Now), Got);
+                int tooLong = await ask(Beside(), Got);
                 if (tooLong == 0)
                     break;
                 if (turn >= ChatShorterTries)
@@ -653,7 +688,7 @@ partial class MainForm
                 int from = context > 0 ? ChatCore.Shorter(chat, tooLong, context) : ChatCore.Shorter(chat, 1, 1);
                 if (from == chat.From)
                 {
-                    if (found == null || !ChatWeb.Less(ref webRoom))
+                    if (found == null && pages == null || !ChatWeb.Less(ref webRoom))
                         return "long";
                 }
                 else if (!Shorten(from))

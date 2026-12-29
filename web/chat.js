@@ -179,7 +179,8 @@
         a.rel = "noreferrer";
         a.title = linkTip(s.url);
       }
-      li.append(a, el("small", "", cleanText(check.host || "", 80)));
+      const host = cleanText(check.host || "", 80);
+      li.append(a, el("small", "", s.via ? host + ", read by " + cleanText(s.via, 40) : host));
       ol.append(li);
     }
     box.append(el("small", "", "Sources"), ol);
@@ -202,6 +203,7 @@
     if (m.text) row.append(d);
     finish(d);
     if (m.sources && m.sources.length) row.append(sourcesPart(m.sources));
+    for (const x of m.missed || []) row.append(el("p", "chnote", cleanText(C.missedText(C.hostOf(x.url), x.why), 300)));
     const note = C.endText(m.end);
     if (note) row.append(el("p", "chnote", note));
     const acts = el("div", "chacts");
@@ -353,7 +355,7 @@
         saveSettings();
         keepDraft();
         asked = "edit";
-        send("edit", { id: chat.id, at, text: t, settings: toSend() });
+        send("edit", { id: chat.id, at, text: t, pages: linksOf(t).map(l => l.url), settings: toSend() });
         drawBar();
       };
     text.value = m.text;
@@ -370,7 +372,16 @@
     };
     acts.append(button("Ask again", go, "pill go"), button("Cancel", stop));
     row.textContent = "";
-    row.append(...fileParts(m), text);
+    const links = el("div", "chfiles"),
+      opens = el("p", "chnote"),
+      drawOpens = () => {
+        linkChips(links, text.value, drawOpens);
+        opens.textContent = C.goesTo(serviceNow(), searching(), linksOf(text.value));
+        opens.hidden = links.hidden;
+      };
+    text.oninput = drawOpens;
+    drawOpens();
+    row.append(...fileParts(m), text, links, opens);
     if (later) row.append(el("p", "chnote", "This goes on in a copy. The messages after it stay in this chat."));
     row.append(acts);
     text.style.height = Math.min(TALLEST, text.scrollHeight + 2) + "px";
@@ -409,6 +420,41 @@
       parts.files.append(chip);
     });
   }
+  /* links in the question: Chilli opens them, unless the user takes one out for this message */
+  let leftOut = new Set();
+  const linksOf = text => C.linksIn(text).filter(l => !leftOut.has(l.url));
+  function linkChips(box, text, changed) {
+    const list = linksOf(text);
+    box.textContent = "";
+    box.hidden = !list.length;
+    for (const l of list) {
+      const chip = el("span", "chchip chlink"),
+        host = cleanText(l.host, 80);
+      chip.append(
+        el("span", "", "Opens " + host),
+        iconButton("close", "Do not open " + host, () => {
+          leftOut.add(l.url);
+          changed();
+        }),
+      );
+      chip.title = cleanText(l.url, 300);
+      box.append(chip);
+    }
+  }
+  function drawLinks() {
+    const text = parts.input.value,
+      key = linksOf(text)
+        .map(l => l.url)
+        .join("\n");
+    if (!text.includes("://")) leftOut.clear();
+    if (key === parts.links.key) return;
+    parts.links.key = key;
+    linkChips(parts.links, text, () => {
+      drawLinks();
+      parts.input.focus();
+    });
+    if (st) drawBar();
+  }
   function addFiles(files, code) {
     const all = [...given, ...files];
     if (all.length > C.MAX_FILES || all.reduce((n, f) => n + f.text.length, 0) > C.MAX_FILE_TEXT) code = "files";
@@ -445,7 +491,13 @@
     problem("");
     asked = "send";
     saveSettings();
-    send("send", { id: chat ? chat.id : "", text, files: given, settings: toSend() });
+    send("send", {
+      id: chat ? chat.id : "",
+      text,
+      files: given,
+      pages: linksOf(text).map(l => l.url),
+      settings: toSend(),
+    });
     drawBar();
   }
   function again(e) {
@@ -471,6 +523,7 @@
   }
   function grow() {
     const i = parts.input;
+    drawLinks();
     i.style.height = "auto";
     i.style.height = Math.min(TALLEST, i.scrollHeight + 2) + "px";
   }
@@ -487,7 +540,7 @@
       ? name + (own ? " from " + cleanText(own.name, 40) : "") + ". Click to switch the model."
       : "Choose the model that answers";
     // said before the message is sent: where it goes
-    const away = C.goesTo(own, searching());
+    const away = C.goesTo(own, searching(), linksOf(parts.input.value));
     parts.away.textContent = away;
     parts.away.hidden = !away;
     parts.web.setAttribute("aria-pressed", !!searching());
@@ -1011,6 +1064,7 @@
       input: el("textarea"),
       search: el("input", "chsearch"),
       files: el("div", "chfiles"),
+      links: el("div", "chfiles"),
       go: iconButton("send", "Send (Enter)", ask, "chgo"),
       web: iconButton("globe", "Search the web", toggleWeb, "chweb"),
       away: el("p", "chaway"),
@@ -1022,7 +1076,7 @@
     parts.search.placeholder = "Search chats";
     parts.search.setAttribute("aria-label", "Search your chats");
     parts.search.oninput = search;
-    parts.files.hidden = true;
+    parts.files.hidden = parts.links.hidden = true;
     first.append(button("New chat", newChat, "pill chnew"), bring);
     side.append(first, parts.search, parts.chats);
     parts.model.id = "chModel";
@@ -1038,7 +1092,7 @@
     );
     parts.empty.append(
       el("h2", "", "Ask the model on this computer"),
-      el("p", "", "Nothing leaves your computer. The model sees only what you write or attach, and runs no commands."),
+      el("p", "", "The model sees only what you write or attach, and runs no commands."),
     );
     parts.none.append(
       el("p", "", "You have no model chosen yet."),
@@ -1064,7 +1118,7 @@
     const line = el("div", "chline");
     parts.away.setAttribute("role", "status");
     line.append(attach, parts.web, parts.input, parts.go, parts.stop);
-    foot.append(parts.problem, parts.files, line, parts.away);
+    foot.append(parts.problem, parts.files, line, parts.links, parts.away);
     main.append(top, parts.scroll, foot);
     box.append(side, main, parts.settings);
     $("#main").append(box);
