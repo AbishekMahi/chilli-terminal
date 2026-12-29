@@ -112,6 +112,7 @@
       draw();
     });
     ui.side = el("button", "lk");
+    ui.side.title = "Switch between your notes and the archived ones";
     ui.side.onclick = () => {
       archive = !archive;
       shown = SHOWN;
