@@ -62,7 +62,10 @@ partial class MainForm
                 return Js(Jo(d.RootElement, "result"), "value");
         }
 
-        public bool MayBeRead => pcore != null && pvNavigated && !pvSecret && pvFail.Length == 0;
+        string pvLastSeen = ""; // the address the user saw when the page went out of sight
+
+        // Only what the user really looked at: an agent can open or change a page that is out of sight
+        public bool MayBeRead => pcore != null && pvNavigated && !pvSecret && pvFail.Length == 0 && (!pvAway || pvLastSeen == pcore.Source);
 
         // For the chat, after a click of the user (app/PreviewRead.cs). A page that changed meanwhile is not the one they saw.
         public async Task<(string Url, string Json)> PvReadPage(string script)

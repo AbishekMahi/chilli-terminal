@@ -748,6 +748,8 @@ partial class MainForm
                 pvCssW = cssW;
                 pvCssH = cssH;
             }
+            if (away && !pvAway)
+                pvLastSeen = pcore?.Source ?? "";
             pvAway = away;
             if (away)
                 pvMax = false;

@@ -146,7 +146,9 @@ static class ChatPage
             if (SecretName.IsMatch(Uri.UnescapeDataString(both[0])) || both.Any(IsRandom))
                 return false;
         }
-        return !u.AbsolutePath.Split('/').Any(IsRandom);
+        string[] parts = u.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(Uri.UnescapeDataString).ToArray();
+        // what follows such a word opens something for whoever has it
+        return !parts.Any(IsRandom) && !parts.SkipLast(1).Any(OpensMore.IsMatch);
     }
 
     static readonly Regex SecretName = new Regex(
@@ -154,8 +156,18 @@ static class ChatPage
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
     );
 
-    // Long, and it changes all the time between capitals, small letters and digits. Words with dashes do not
+    static readonly Regex OpensMore = new Regex(
+        "^(reset|invite|invitation|join|share|shared|verify|confirm|activate|magic|unsubscribe|sharing|download|dl|private)$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    );
+
+    // An id, or something that changes all the time between capitals, small letters and digits. Words with dashes do not
     static bool IsRandom(string text)
+    {
+        return Guid.TryParse(text, out _) || Mixed(text, 32, 8) || text.Split('-', '_', '.', '~', '+', ' ').Any(t => Mixed(t, 14, 4) || t.Length >= 28 && t.All(char.IsAsciiLetterOrDigit));
+    }
+
+    static bool Mixed(string text, int longest, int most)
     {
         int changes = 0,
             before = 0,
@@ -173,9 +185,10 @@ static class ChatPage
             changes += before != 0 && kind != before ? 1 : 0;
             before = kind;
         }
-        return length >= 32 && changes >= 8;
+        return length >= longest && changes >= most;
     }
 
+    const int MostMarked = 400000;
     static readonly Regex Picture = new Regex("!\\[[^\\]\n]{0,500}\\]\\([^)\n]{0,3000}\\)", RegexOptions.CultureInvariant),
         MarkedLink = new Regex("\\[([^\\[\\]\n]{0,500})\\]\\([^)\n]{0,3000}\\)", RegexOptions.CultureInvariant);
 
@@ -193,7 +206,8 @@ static class ChatPage
         if (head.Contains("Warning: Target URL returned error", StringComparison.Ordinal))
             return Missing(page, "refused");
         page.Title = head.StartsWith(Name, StringComparison.Ordinal) ? head.Substring(Name.Length).Split('\n')[0] : at.Host;
-        page.Text = Tidy(MarkedLink.Replace(Picture.Replace(said.Substring(body + Mark.Length), ""), "$1"));
+        // cut first: each bracket of a hostile text costs a look at what follows
+        page.Text = Tidy(MarkedLink.Replace(Picture.Replace(ChatCore.Cut(said.Substring(body + Mark.Length), MostMarked), ""), "$1"));
         page = Judged(page);
         return page.Why == null && page.Text.Length < (at.AbsolutePath.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) || at.AbsolutePath.Contains("/pdf/") ? 10 : 150) ? Missing(page, "empty") : page;
     }
@@ -354,9 +368,12 @@ static class ChatPage
     {
         var b = new StringBuilder(Math.Min(text.Length, 1 << 20));
         int lines = 2;
-        foreach (char c in text)
+        for (int i = 0; i < text.Length; i++)
         {
-            if (c == '\n')
+            char c = text[i];
+            if (TextClean.IsTag(text, i))
+                i++; // a whole hidden text can be written with these
+            else if (c == '\n')
             {
                 while (b.Length > 0 && (b[^1] == ' ' || b[^1] == '\t'))
                     b.Length--;
@@ -587,8 +604,9 @@ static class ChatPage
         {
             if (hidden > 0)
                 return;
-            int have = 0;
-            for (int i = text.Length - 1; i >= 0 && (text[i] == '\n' || text[i] == ' '); i--)
+            int have = 0,
+                far = Math.Max(0, text.Length - 64); // a page may consist of empty space: never look back over all of it each time
+            for (int i = text.Length - 1; i >= far && have < lines && (text[i] == '\n' || text[i] == ' '); i--)
                 have += text[i] == '\n' ? 1 : 0;
             for (; have < lines; have++)
                 text.Append('\n');

@@ -217,6 +217,8 @@ partial class MainForm
                     }
                     pvMax = B("max");
                     pvWantShow = B("show") && pvRect.Width > 4 && pvRect.Height > 4;
+                    if (B("away") && !pvAway)
+                        pvLastSeen = pv == null ? "" : PvUrl;
                     pvAway = B("away");
                     if (pvAway)
                         pvMax = false;
@@ -1772,7 +1774,10 @@ try{new PerformanceObserver(l=>{for(const e of l.getEntries()){if(window.__chill
         bool pvPicking;
         byte[] pvPickPng;
 
-        public bool MayBeRead => pv != null && pvNavigated && !pvSecret && !pvWaiting && pvFail.Length == 0;
+        string pvLastSeen = ""; // the address the user saw when the page went out of sight
+
+        // Only what the user really looked at: an agent can open or change a page that is out of sight
+        public bool MayBeRead => pv != null && pvNavigated && !pvSecret && !pvWaiting && pvFail.Length == 0 && (!pvAway || pvLastSeen == PvUrl);
 
         // For the chat, after a click of the user (app/PreviewRead.cs). A page that changed meanwhile is not the one they saw.
         public async Task<(string Url, string Json)> PvReadPage(string script)

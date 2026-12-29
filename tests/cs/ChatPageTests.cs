@@ -334,11 +334,34 @@ static class ChatPageTests
                 "https://docs.google.com/document/d/1aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3zA5bC7dE9f/edit",
                 "https://a.org/share/3f2b1c9e-8d47-4a6b-9c1e-5f7a2b3c4d5e",
                 "https://8.8.8.8/",
+                "https://a.org/reset/Ab3dE9xQ2kLm7pQr",
+                "https://a.org/invite/abcdef",
+                "https://a.org/d/kqzjxwvbnmasdfghjklqwertyuiop",
+                "https://a.org/x?h=Ab3dE9xQ2kLm7pQr",
             }
         )
             T("page: never given to anybody else: " + url, () => !ChatPage.MayPassOn(new Uri(url)));
         foreach (string url in new[] { "https://a.org/", "https://a.org/2026/12/a-very-long-title-with-many-words-about-one-thing-and-another", "https://a.org/watch?v=jNQXAC9IVRw&page=2" })
             T("page: may be given to Jina AI: " + ChatCore.Cut(url, 60), () => ChatPage.MayPassOn(new Uri(url)));
+        T(
+            "page: a hostile page does not keep the computer busy",
+            () =>
+            {
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                ChatPage.PlainText("<pre>" + new string(' ', 800000) + string.Concat(Enumerable.Repeat("<br>", 200000)));
+                ChatPage.FromJina(new Uri("https://a.org/x"), "Title: T\n\nMarkdown Content:\n" + string.Concat(Enumerable.Repeat("[](", 600000)));
+                Load(
+                    "https://a.org/aaaaaaaa-0123456789ab",
+                    new Dictionary<string, ChatPageLoad.Answer> { ["a.org"] = Ok(string.Concat(Enumerable.Repeat("<item>", 330000)), "text/xml") },
+                    new List<string>()
+                );
+                return clock.ElapsedMilliseconds < 15000 ? true : throw new Exception(clock.ElapsedMilliseconds + " ms");
+            }
+        );
+        T(
+            "page: a text hidden in tag characters does not reach the model",
+            () => ChatPage.Tidy("a" + char.ConvertFromUtf32(0xE0041) + char.ConvertFromUtf32(0xE0042) + "b \U0001F336") == "ab \U0001F336"
+        );
         T(
             "page: Jina AI is asked last, without the part behind #, and it is said",
             () =>

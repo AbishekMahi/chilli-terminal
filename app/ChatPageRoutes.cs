@@ -266,9 +266,15 @@ static class ChatPageRoutes
         if (id.Length == 0 || who == "p")
             return null;
         var got = await ask(who.Length > 0 ? "https://medium.com/feed/" + who : "https://" + link.Host + "/feed", true).ConfigureAwait(false);
-        foreach (Match item in Regex.Matches(got?.Text ?? "", "<item>(.*?)</item>", RegexOptions.Singleline | RegexOptions.CultureInvariant))
+        const string Starts = "<item>",
+            Ends = "</item>";
+        string feed = got?.Text ?? "";
+        for (int from = 0, to; (from = feed.IndexOf(Starts, from, StringComparison.Ordinal)) >= 0; from = to)
         {
-            string text = item.Groups[1].Value;
+            to = feed.IndexOf(Ends, from, StringComparison.Ordinal);
+            if (to < 0)
+                break;
+            string text = feed.Substring(from + Starts.Length, to - from - Starts.Length);
             if (!Tag(text, "guid").Contains(id, StringComparison.Ordinal) && !Tag(text, "link").Contains(id, StringComparison.Ordinal))
                 continue;
             string body = ChatPage.PlainText(Tag(text, "content:encoded"));
