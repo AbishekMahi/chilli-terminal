@@ -4,6 +4,9 @@ What changed for you in each version, newest first. Versions before 1.7.0 were n
 
 ## 1.8.0 - 2026-12-29
 
+- **Moods:** change the whole feeling of Chilli in one click: colours, text and a background together. Nine to choose from, such as northern lights, city at night, rainy evening and soft morning. Undo takes it back.
+- **Backgrounds:** nine pictures that Chilli draws itself, without a download, or a picture of your own. When an agent changes your picture, you can bring yours back.
+- **Claude can change the mood:** say "make Chilli feel like a rainy evening", or let it make or find a picture and use it as the background.
 - **Quick notes:** sticky notes above your sessions, with a button in the title bar and Ctrl+N (Cmd+N on a Mac). Make as many as you like, in groups, and pin the important ones; they save themselves. A deleted note can be brought back until you delete it forever, and earlier versions are kept. Tell Claude "add a note" and it appears there. The files have a folder of their own, which stays when Chilli is removed.
 - **Chat with a local model:** ask a built-in model something without an agent, quicker and private. Switch the model at the top, stop an answer or ask for another one. Your chats are saved on this computer. The model sees only what you write or attach, and runs no commands. Open it from the + menu or Home.
 - **Settings for each chat:** thinking on, short or off, longest answer, creativity, your own instructions, seed, stop words, answers in JSON and more. Save them as presets. The context size shows the memory it needs.
@@ -14,7 +17,7 @@ What changed for you in each version, newest first. Versions before 1.7.0 were n
 - **The chat answers anything, and knows Chilli:** a model helps with every subject. Ask about Chilli and it gets the matching pages of the built-in help, so it does not guess. Ask who it is and it says so, with the name of its model.
 - **More for the chat:** attach text files, change a question and ask again, search in all chats, save a chat to a file and import it.
 - **Stay awake, now also the screen and the lid:** two new switches in Settings > Keep awake. "Keep the screen on too" stops the screen from turning off and locking while an agent works. "Also with the lid closed" lets agents go on when you close the laptop; Chilli puts the setting back when they are finished.
-- **Web search in the chat:** a globe for each chat, off by default. Use your own key of Tavily or Brave Search, or your own SearXNG. The pages found stand below the answer.
+- **Web search in the chat, also without a key:** a globe for each chat, off by default. The free search needs no account, about 100 searches a day: your question goes to You.com first, and if there is no answer also to Exa, then to Wikipedia. Or use your own key of Tavily or Brave Search, or your own SearXNG. The pages found stand below the answer.
 - **Your own service in the chat:** any OpenAI-compatible address with your key, such as OpenRouter, or Ollama on your computer. It works without a local model. A line below the message says where your text goes, and keys are kept sealed.
 - **Less memory:** Chilli keeps the graphics of fewer hidden sessions ready, frees them all when its window is out of sight for a minute, and stops the engine for local models when nothing used it for a while.
 - **Long chats need much less memory:** with the Activity panel open, Chilli no longer grows with a chat of 100 MB and more. For old steps the panel keeps only the start of the output.

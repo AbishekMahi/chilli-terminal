@@ -77,8 +77,8 @@
       id: "free",
       name: "Free search",
       free: true,
-      goes: "You.com, or to Exa or Wikipedia if it has no answer",
-      note: "No key and no account, about 100 searches a day. It asks You.com, and Exa or Wikipedia only if that gives nothing.",
+      goes: "You.com, then to Exa and Wikipedia if there is no answer",
+      note: "No key and no account, about 100 searches a day. It asks You.com first. If there is no answer, your question also goes to Exa, then to Wikipedia.",
     },
     { id: "tavily", name: "Tavily", key: true, note: "From app.tavily.com. Kept sealed on this computer." },
     {

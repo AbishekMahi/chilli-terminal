@@ -81,39 +81,84 @@ partial class MainForm
                 return;
             path = dialog.FileName;
         }
-        string folder = CfgDir;
+        Task.Run(() => PostLater(WallMessage(UseWallpaper(path), true)));
+    }
+
+    readonly object wallGate = new object();
+
+    // null = done, else a sentence for the user. Not on the window's thread
+    string UseWallpaper(string path, bool byAgent = false)
+    {
+        byte[] bytes = Wallpaper.Read(path, out string error);
+        if (bytes != null)
+            try
+            {
+                lock (wallGate)
+                    Wallpaper.Store(CfgDir, bytes, byAgent);
+            }
+            catch (System.Exception ex) when (ex is IOException || ex is System.UnauthorizedAccessException)
+            {
+                error = "The picture could not be copied. Check that the disk has room.";
+            }
+        return error;
+    }
+
+    // picked: a new choice, not the picture that was already there
+    object WallMessage(string error, bool picked)
+    {
+        lock (wallGate)
+            return new
+            {
+                t = "wall",
+                data = error == null ? Wallpaper.Load(CfgDir) : null,
+                error,
+                picked,
+                before = Wallpaper.HasBefore(CfgDir),
+            };
+    }
+
+    void WallpaperBack()
+    {
         Task.Run(() =>
         {
-            byte[] bytes = Wallpaper.Read(path, out string error);
-            if (bytes != null)
-                try
-                {
-                    Wallpaper.Store(folder, bytes);
-                }
-                catch (System.Exception ex) when (ex is IOException || ex is System.UnauthorizedAccessException)
-                {
-                    error = "The picture could not be copied. Check that the disk has room.";
-                }
-            PostLater(
-                new
-                {
-                    t = "wall",
-                    data = error == null ? Wallpaper.Load(folder) : null,
-                    error,
-                }
-            );
+            string error = null;
+            try
+            {
+                lock (wallGate)
+                    if (!Wallpaper.Back(CfgDir))
+                        error = "The picture before is not there any more.";
+            }
+            catch (System.Exception ex) when (ex is IOException || ex is System.UnauthorizedAccessException)
+            {
+                error = "The picture could not be copied. Check that the disk has room.";
+            }
+            PostLater(WallMessage(error, true));
         });
+    }
+
+    // chilli-cli ui background FILE
+    string BackgroundFromAgent(string path)
+    {
+        if (!UiAgentCore.OnThisDisk(path))
+            return UiAgentCore.Fail("bad_request", "the picture must be a file on a fixed drive of this computer, not behind a link; copy it first");
+        string error = UseWallpaper(path, true);
+        if (error != null)
+            return UiAgentCore.Fail("bad_request", error);
+        PostLater(WallMessage(null, true));
+        return UiAgentCore.Ok(new { shown = true });
     }
 
     void SendWallpaper()
     {
-        string folder = CfgDir;
-        Task.Run(() => PostLater(new { t = "wall", data = Wallpaper.Load(folder) }));
+        Task.Run(() => PostLater(WallMessage(null, false)));
     }
 
     void DropWallpaper()
     {
-        string folder = CfgDir;
-        Task.Run(() => Wallpaper.Remove(folder));
+        Task.Run(() =>
+        {
+            lock (wallGate)
+                Wallpaper.Remove(CfgDir);
+        });
     }
 }

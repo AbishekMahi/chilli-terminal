@@ -294,6 +294,18 @@ Your own session id is in $env:CHILLI_SESSION_ID (sessions started by Chilli 1.4
                     r["arg"] = a[1];
                 a.Clear();
                 break;
+            case "background":
+            {
+                if (a.Count != 1)
+                    throw new ArgumentException("background FILE (a PNG, JPEG or WebP picture)");
+                string picture = LocalPath(a[0], "FILE");
+                if (!File.Exists(picture))
+                    throw new ArgumentException("no such file: " + picture);
+                r["op"] = "background";
+                r["path"] = picture;
+                a.Clear();
+                break;
+            }
             case "note":
                 string color = Opt(a, "--color");
                 if (color != null)

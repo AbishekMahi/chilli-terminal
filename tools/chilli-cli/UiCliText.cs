@@ -33,6 +33,9 @@ static partial class UiCli
                 o.Append("Shown to the user, waiting for their decision.\n")
                     .Append("Nothing is added or started unless they confirm it in the window; do not send it again.");
                 break;
+            case "background":
+                o.Append("The picture is the background now. To go back: chilli-cli ui action pictureBack");
+                break;
             case "note":
                 o.Append("The note is saved in the user's quick notes.");
                 break;

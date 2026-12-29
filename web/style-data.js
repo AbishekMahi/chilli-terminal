@@ -59,6 +59,61 @@
       retro: true,
     }),
   ];
+  // a look and a background that Chilli draws (web/scenes.js), in one click
+  const mood = (id, name, about, scene, ...rest) => ({ ...look(id, name, about, ...rest), scene });
+  const MOODS = [
+    mood("space", "Deep space", "Violet clouds and stars", "nebula", "neon", 14, 400, 1.3, 0, "bar", true),
+    mood(
+      "northern",
+      "Northern lights",
+      "Green light over dark hills",
+      "aurora",
+      "aurora",
+      14,
+      400,
+      1.35,
+      0,
+      "bar",
+      true,
+    ),
+    mood(
+      "sunset",
+      "Neon sunset",
+      "The eighties, with a grid",
+      "synthwave",
+      "synthwave",
+      14,
+      500,
+      1.3,
+      0.2,
+      "block",
+      true,
+    ),
+    mood("city", "City at night", "Lit windows under the moon", "city", "tokyo-night", 14, 400, 1.3, 0, "bar", true),
+    mood("ocean", "Moonlit sea", "Quiet water, deep blue", "ocean", "midnight", 14, 400, 1.35, 0, "underline", true),
+    mood(
+      "mountains",
+      "Misty mountains",
+      "Soft greens and fog",
+      "mountains",
+      "forest",
+      14,
+      400,
+      1.35,
+      0,
+      "block",
+      false,
+    ),
+    mood("rain", "Rainy evening", "Street lights behind wet glass", "rain", "charcoal", 14, 400, 1.35, 0, "bar", true),
+    mood("fire", "By the fire", "Embers in the dark", "embers", "coal", 14, 400, 1.3, 0, "block", true),
+    mood("morning", "Soft morning", "Light and calm, for daytime", "dawn", "paper", 15, 400, 1.35, 0, "bar", false),
+  ];
+  const moodPrefs = (prefs, m) => ({ ...lookPrefs(prefs, m), scene: m.scene });
+  // the mood these settings are, or "". Another font size or cursor is still the same mood
+  const moodOf = (theme, accent, scene) => {
+    const m = MOODS.find(x => !accent && x.theme === theme && x.scene === scene);
+    return m ? m.id : "";
+  };
   // the preferences one click on a ready-made look stores
   const lookPrefs = (prefs, l) => {
     const out = { ...prefs, theme: l.theme, font: { ...l.font }, cursor: { ...l.cursor } };
@@ -431,6 +486,9 @@
     LOOKS,
     lookPrefs,
     lookOf,
+    MOODS,
+    moodPrefs,
+    moodOf,
     colour,
     pictureStrength,
     under,

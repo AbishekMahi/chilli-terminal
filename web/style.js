@@ -604,15 +604,83 @@
     );
   }
   /* ---------- background picture: not part of Undo, because switching it off removes Chilli's copy ---------- */
+  function moodCard(m) {
+    const t = THEMES[m.theme],
+      on = D.moodOf(themeId(CFG.theme), prefsStore.get().accent, CFG.scene) === m.id && !StyleBoot.followed(),
+      card = button("", "mood-" + m.id, () => setMood(m), "slook smood" + (on ? " on" : ""));
+    card.setAttribute("aria-pressed", String(on));
+    card.setAttribute("aria-label", "Mood " + m.name + ": " + m.about);
+    const screen = el("span", "sscreen");
+    paint(screen, t, m.font);
+    thumb(screen, m.scene);
+    screen.append(line([["❯ ", t.cursor], ["ls  "], ["src  ", t.blue], ["run.sh", t.green]]));
+    const label = el("span", "slabel");
+    label.append(el("b", "", m.name), el("small", "", m.about));
+    card.append(screen, label);
+    return card;
+  }
+  const setMood = m =>
+    change(p => {
+      Object.assign(p, D.moodPrefs(p, m));
+      delete p.accent;
+      byHand(p);
+    });
+  const thumbs = {}; // small pictures of the scenes, drawn once and one after the other
+  let drawing = Promise.resolve();
+  function thumb(box, id) {
+    box.style.backgroundSize = "cover";
+    box.style.backgroundPosition = "center";
+    const show = () => (box.style.backgroundImage = `url("${thumbs[id]}")`);
+    if (thumbs[id]) return show();
+    drawing = drawing
+      .then(() => new Promise(r => setTimeout(r, 0)))
+      .then(() => {
+        thumbs[id] ||= Scenes.draw(id, 360).toDataURL("image/jpeg", 0.85);
+        show();
+      });
+  }
+  function backgroundRow(into) {
+    const now = Wallpaper.chosen(),
+      row = el("div", "sbacks");
+    row.setAttribute("role", "group");
+    row.setAttribute("aria-label", "Background");
+    const add = (id, name) => {
+      const b = button(
+          "",
+          "back-" + (id || "none"),
+          () => (Wallpaper.choose(id), settingsRefresh()),
+          "sback" + (now === id ? " on" : ""),
+        ),
+        box = el("span");
+      if (id && id !== "own") thumb(box, id);
+      b.append(box, el("small", "", name));
+      b.setAttribute("aria-pressed", String(now === id));
+      row.append(b);
+    };
+    add("", "None");
+    if (Wallpaper.hasOwn()) add("own", "Your picture");
+    for (const id of Scenes.names()) add(id, Scenes.title(id));
+    into.append(row);
+  }
   function pictureRows(into) {
     const now = Wallpaper.settings();
-    const choose = button(now.on ? "Change picture…" : "Choose picture…", "wall-pick", () => J({ t: "wallPick" }));
+    const choose = button(now.on && !now.scene ? "Change picture…" : "Choose picture…", "wall-pick", () =>
+      J({ t: "wallPick" }),
+    );
     const note = !now.on
       ? "Off. A PNG, JPEG or WebP file of yours; Chilli keeps its own copy of it"
       : Wallpaper.shown() < now.strength
         ? "Faded to " + Math.round(Wallpaper.shown() * 100) + "% so that text stays readable"
         : "Chilli fades it as far as text needs to stay readable";
     into.append(row("Background picture", note, choose));
+    if (Wallpaper.hasBefore())
+      into.append(
+        row(
+          "The picture before",
+          "An agent changed the background. Yours is kept until you choose another one",
+          button("Bring back", "wall-back", () => Wallpaper.back()),
+        ),
+      );
     if (!now.on) return;
     const range = (key, min, max, step, format) => {
       const control = slider(min, max, step, now[key], format, v => {
@@ -636,7 +704,7 @@
       ),
       row(
         "Remove the picture",
-        "Chilli's copy is deleted; your file stays",
+        now.scene ? "The background is plain again" : "Chilli's copy is deleted; your file stays",
         button("Remove", "wall-remove", () => {
           Wallpaper.remove();
           settingsRefresh();
@@ -660,7 +728,7 @@
     surprise.title = "A new mix of colours, font and cursor";
     const normal = button("Back to normal", "normal", () => {
       StyleBoot.reset();
-      if (Wallpaper.settings().on) Wallpaper.remove();
+      Wallpaper.choose(""); // a picture of the user stays, it can be chosen again
       toast("Back to normal. Your themes and folder looks stay.", "ok");
     });
     normal.title = "Theme, accent, text and cursor as before you changed them";
@@ -669,6 +737,20 @@
     root.append(top);
     if (draft) maker(root, holder);
     else {
+      const moods = el("div", "slooks smoods");
+      moods.append(...D.MOODS.map(moodCard));
+      root.append(
+        el("h3", "", "Moods"),
+        el(
+          "p",
+          "note",
+          "Colours, text and a background in one click. Undo takes it back. Or ask Claude: \u201cmake Chilli feel like a rainy evening\u201d.",
+        ),
+        moods,
+        el("h3", "", "Background"),
+      );
+      backgroundRow(root);
+      pictureRows(root);
       const looks = el("div", "slooks");
       looks.append(...D.LOOKS.map(lookCard));
       root.append(el("h3", "", "Ready-made looks"), looks, el("h3", "", "Theme"), themeGrid());
@@ -679,10 +761,9 @@
         root.append(el("h3", "", s.title));
         s.build(root);
       }
-      const fold = SettingsUi.more(root, "More looks: picture, effects, day and night, own themes, folders");
+      const fold = SettingsUi.more(root, "More looks: effects, day and night, own themes, folders");
       fold.append(el("h3", "", "Effects"));
       effectRows(fold);
-      pictureRows(fold);
       fold.append(el("h3", "", "Day and night"));
       dayNight(fold);
       fold.append(el("h3", "", "Your own themes"));
@@ -728,6 +809,12 @@
         byHand(p);
       });
     },
+    moods: () => D.MOODS.map(m => m.id),
+    mood: () => D.moodOf(themeId(CFG.theme), prefsStore.get().accent, CFG.scene),
+    setMood: id => (id === null ? StyleBoot.reset() : setMood(D.MOODS.find(m => m.id === id))),
+    backgrounds: () => ["none", ...(Wallpaper.hasOwn() ? ["own"] : []), ...Scenes.names()],
+    background: () => Wallpaper.chosen() || "none",
+    setBackground: id => Wallpaper.choose(id === null || id === "none" ? "" : id),
     follows: () => !!(CFG.daynight && CFG.daynight.on),
     follow(on) {
       const d = CFG.daynight || {};

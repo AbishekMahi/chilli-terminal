@@ -23,6 +23,12 @@ const ctx = {
   saved: () => 0,
   themes: () => ["warm", "light"],
   style: {
+    moods: () => ["rain", "city"],
+    mood: () => "",
+    setMood: v => calls.push(["mood", v]),
+    backgrounds: () => ["none", "city"],
+    background: () => "none",
+    setBackground: v => calls.push(["background", v]),
     looks: () => ["clean", "paper"],
     look: () => "",
     setLook: () => {},
@@ -85,6 +91,17 @@ const X = (op, a) => C.exec(op, a || {}, ctx);
   T("style: another colour is taken", (await X("set", { key: "theme.colour", value: "red=#ff0000" })).ok);
   T("style: a long text is not taken", !(await X("set", { key: "theme.save", value: "x".repeat(101) })).ok);
   T("style: only a ready-made look can be chosen", !(await X("set", { key: "look", value: "/etc/passwd" })).ok);
+  T(
+    "style: a mood and a background by name",
+    (await X("set", { key: "mood", value: "rain" })).ok &&
+      (await X("set", { key: "background", value: "city" })).ok &&
+      JSON.stringify(calls).includes('["mood","rain"],["background","city"]'),
+  );
+  T(
+    "style: no other mood, and no path as a background",
+    !(await X("set", { key: "mood", value: "storm" })).ok &&
+      !(await X("set", { key: "background", value: "/etc/passwd" })).ok,
+  );
   T("style: undo with nothing to take back says so", (await X("action", { name: "styleUndo" })).error === "refused");
   const L = (await X("settings")).data.settings;
   T(

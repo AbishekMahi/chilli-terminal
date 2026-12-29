@@ -194,7 +194,12 @@
       ),
       button("Cancel", () => host.back()),
     );
-    if (w.provider) acts.append(button(w.provider === "free" && !w.tavily && !w.brave ? "Remove search" : "Remove search and keys", () => ask("webSave", { provider: "" })));
+    if (w.provider)
+      acts.append(
+        button(w.provider === "free" && !w.tavily && !w.brave ? "Remove search" : "Remove search and keys", () =>
+          ask("webSave", { provider: "" }),
+        ),
+      );
     node.append(
       el(
         "p",
