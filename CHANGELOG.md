@@ -9,6 +9,8 @@ What changed for you in each version, newest first. Versions before 1.7.0 were n
 - **Local chats on the phone:** read and continue your chats with local models from a paired phone: search, new chats, the model, text files, web search, change a question, stop. The model works on your computer. Off until you turn it on in Settings > Phone, and only a phone that may answer can write.
 - **Chat: thoughts without instructions:** an ordinary question goes to the model as you wrote it. When the model also reads instructions, for example the ones you wrote for the chat, sentences about them are taken out of its thoughts and the rest stays. A short greeting is answered at once.
 - **API keys with fewer questions:** the box that asks about a key now also offers Always everything: the project does whatever the key may do, also changes, without asking again. Settings > API keys takes it back.
+- **Keys without questions:** one switch in Settings > API keys lets Claude and other agents use all your keys without asking, for example at night. Off until you turn it on.
+- **Fixed on Windows:** a command with a key in the background, or started by a program that has ended, was refused. Works in sessions started after the update.
 - **Fixed:** statistics of Umami and other services with a start and end time counted as a change, so every request asked and the limit of questions was soon reached. Queries of PostHog are now also known as reading when the saved address ends with /api.
 
 ## 1.8.0 - 2026-12-29

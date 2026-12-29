@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
+using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -264,6 +265,26 @@ static class SessionHostTests
         }
     }
 
+#if !MAC
+    // what lets a background command with a key through: its parent may be gone, its session is still known
+    static bool GroupKnowsItsPrograms()
+    {
+        var p = new Pty(8, "cmd.exe /d /c \"cmd.exe /d /c start /b ping.exe -n 20 127.0.0.1 & ping.exe -n 20 127.0.0.1\"", Path.GetTempPath(), 80, 24);
+        try
+        {
+            p.Start();
+            return Until(() => System.Diagnostics.Process.GetProcessesByName("ping").Count(x => SessionGroup.Has(p.ProcessId, x.Id)) >= 2)
+                && SessionGroup.Has(p.ProcessId, p.ProcessId)
+                && !SessionGroup.Has(p.ProcessId, Environment.ProcessId)
+                && !SessionGroup.Has(Environment.ProcessId, Environment.ProcessId);
+        }
+        finally
+        {
+            p.Dispose();
+        }
+    }
+#endif
+
     static (NamedPipeClientStream caller, Thread served) Call(SessionDaemon host, string request)
     {
         string name = Path.Combine(Path.GetTempPath(), "w" + Guid.NewGuid().ToString("N").Substring(0, 8));
@@ -340,6 +361,9 @@ static class SessionHostTests
         T("attach: a late confirmation never counts below zero", LateConfirmations);
         T("attach: live output comes after the history, not in between", OutputWaitsForTheHistory);
         T("terminal: output and an end before anyone listens are not lost", NothingIsMissed);
+#if !MAC
+        T("host: a program whose parent has ended is still known to its session", GroupKnowsItsPrograms);
+#endif
         Waits(T);
         T("page: loaded again at most three times a minute", Reloads);
     }

@@ -11,7 +11,7 @@
 .vk summary::-webkit-details-marker{display:none}.vk details.lc>summary>span:first-child{flex:1;min-width:0}.vk summary b,.vk summary small{display:block}
 .vk .vbody{padding:0 14px 12px}.vk .vbody>small{display:block;margin-bottom:4px}.vk .vstate{flex:none;font-size:12px;color:var(--muted)}.vk .vstate.good{color:var(--ok)}.vk .vstate.bad{color:var(--bad)}
 .vk .vgr{display:flex;gap:8px;align-items:center;margin-top:6px;font-size:12px}.vk .vgr span{flex:1;min-width:0;overflow-wrap:anywhere}
-.vk .vbar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}.vk .vchk{display:flex;gap:8px;align-items:flex-start;margin:8px 0;font-size:13px}
+.vk .vfree{align-items:center}.vk .vfree .note{flex:1 1 220px;margin:0}.vk .vbar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}.vk .vchk{display:flex;gap:8px;align-items:flex-start;margin:8px 0;font-size:13px}
 .vk .vpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:10px}.vk .vpick button{height:36px;justify-content:flex-start}
 .vk .vgoes{margin:10px 0;overflow-wrap:anywhere}.vk .vgoes b{display:block;font-size:15px}.vk .vgoes small{display:block}.vk .vgoes:empty{display:none}
 .vk .vmore{margin-top:10px}.vk .vmore>summary{cursor:pointer;font-size:12px;color:var(--muted);margin-bottom:8px}
@@ -382,7 +382,8 @@
       el(
         "p",
         "note",
-        "Save the keys of your services here instead of pasting them into a chat. Claude and other agents see the names. Chilli sends the requests, and asks you first.",
+        "Save the keys of your services here instead of pasting them into a chat. Claude and other agents see the names. Chilli sends the requests" +
+          (data && data.free ? "." : ", and asks you first."),
       ),
     );
     if (!data) return void root.append(el("p", "note", "Loading…"));
@@ -431,6 +432,7 @@
     }
     if (!data.keys.length && !draft && !env && !picking)
       root.append(el("p", "note", 'No keys yet. Add one, or ask Claude: "Set up the API key for Umami."'));
+    if ((data.keys.length || data.free) && !draft && !env && !picking) root.append(freeRow());
     const groups = new Map();
     for (const k of data.keys)
       if (!draft || draft.id !== k.id) groups.set(k.folder, [...(groups.get(k.folder) || []), k]);
@@ -444,6 +446,36 @@
       ),
     );
     if (f) root.querySelector(`[data-f="${CSS.escape(f)}"]`)?.focus();
+  }
+
+  // one switch for all keys, for work that goes on while nobody is there to answer
+  function freeRow() {
+    const on = !!data.free,
+      row = el("div", "vbar vfree");
+    row.append(
+      el(
+        "p",
+        "note",
+        (on
+          ? "Questions are off for all keys. What you always allowed stays allowed when you turn them on again. "
+          : "") +
+          "Without questions, Claude and other agents do whatever your keys may do, also change and delete, also while you are away.",
+      ),
+      button(on ? "Ask me again" : "Use keys without asking", e => {
+        if (!e.isTrusted) return;
+        if (on) return J({ t: "vault", op: "free", on: false });
+        window.choose(
+          "Use all keys without asking?",
+          'Every agent in your sessions can then do whatever your saved keys may do, also change and delete, also with keys you add later. Something an agent reads, such as a web page, could mislead it. A command can also read and copy a key that has "Commands may use it": replace that key if something went wrong. So give keys only the rights they need. Claude Code sessions that are open now may still ask for a while.',
+          [
+            ["Cancel", ""],
+            ["Use without asking", "danger", () => J({ t: "vault", op: "free", on: true })],
+          ],
+          true, // Enter does not turn it on
+        );
+      }),
+    );
+    return row;
   }
 
   function show(box) {
@@ -481,7 +513,12 @@
       return draw();
     }
     // typing goes on while a list arrives: the form is drawn from the draft
-    data = { broken: !!o.broken, keys: Array.isArray(o.keys) ? o.keys : [], services: o.services || [] };
+    data = {
+      broken: !!o.broken,
+      free: o.free === true,
+      keys: Array.isArray(o.keys) ? o.keys : [],
+      services: o.services || [],
+    };
     draw();
   }
   window.VaultUI = { show, message };

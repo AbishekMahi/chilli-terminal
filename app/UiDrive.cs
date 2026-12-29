@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -229,6 +230,10 @@ partial class MainForm
         // a program that left its parents (nohup) still belongs to the terminal of its session
         if (id == 0 && map.TryGetValue(MacNative.TerminalOf(pid), out int at))
             id = at;
+#else
+        // a program whose parent has ended, as Git Bash often leaves them, is still in the group of its session
+        if (id == 0)
+            id = map.Where(s => SessionGroup.Has(s.Key, pid)).Select(s => s.Value).FirstOrDefault();
 #endif
         return id;
     }

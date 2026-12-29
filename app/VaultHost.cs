@@ -87,6 +87,13 @@ partial class MainForm
                     use = Str(r, "use");
                 VaultSaved(Vault.Change(d => d.Grants.RemoveAll(g => g.Key == id && g.Folder == folder && g.Use == use) > 0) ? null : "unsaved");
                 break;
+            case "free":
+                bool free = IsTrue(r, "on");
+                string not = free ? VaultGate() : null; // turning it off is never refused
+                VaultSaved(not ?? (Vault.Change(d => (d.Free = free) == free) ? null : "unsaved"));
+                if (not == null)
+                    UiAudit(free ? "keys are used without questions (owner)" : "keys ask again (owner)");
+                break;
             case "forget":
                 VaultSaved(Vault.Read() == null && Vault.Forget() ? null : "unsaved");
                 break;
@@ -141,6 +148,7 @@ partial class MainForm
             {
                 t = "vault",
                 broken = d == null,
+                free = d?.Free == true,
                 services = VaultServices.All.Select(s => new
                 {
                     id = s.Id,

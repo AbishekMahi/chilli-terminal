@@ -56,6 +56,7 @@ sealed class VaultData
 {
     public List<VaultKey> Keys { get; set; } = new List<VaultKey>();
     public List<VaultGrant> Grants { get; set; } = new List<VaultGrant>();
+    public bool Free { get; set; } // the owner turned the questions off for every key; an older version drops it and asks again
 }
 
 static class VaultCore

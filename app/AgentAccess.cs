@@ -157,6 +157,9 @@ static class AgentHint
         "Bash(chilli-cli keys list)",
     };
 
+    // Only while the owner has turned the questions about keys off. Never "keys run": it starts any program
+    public const string AllowKeys = "Bash(chilli-cli keys call:*)";
+
     // The rules above name the bare command. With a relative folder in PATH a project could bring its own chilli-cli.
     public static bool PathFixed(string path, bool mac)
     {

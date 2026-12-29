@@ -97,7 +97,13 @@ function run([name, file, maySkip]) {
 (async () => {
   const results = [];
   for (const test of chosen) results.push(await run(test));
-  fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+  // a shell that is just ending may still write its history there
+  for (let i = 0; i < 5 && fs.existsSync(home); i++)
+    try {
+      fs.rmSync(home, { recursive: true, force: true });
+    } catch {
+      await new Promise(r => setTimeout(r, 1000));
+    }
   console.log("\n" + "area".padEnd(12) + "passed  failed");
   for (const r of results)
     console.log(

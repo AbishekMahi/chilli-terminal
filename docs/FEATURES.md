@@ -733,10 +733,11 @@ How to use:
 6. With an address, Chilli sends the request itself, only to that address, and gives the agent the answer.
 7. For tests and scripts turn on "Commands may use it": one command gets the key as a variable. Chilli hides it in what the command prints, but the command itself can read it.
 8. Chilli asks you before a key is used. Allow this time, Always read, or Always everything: then the project does whatever the key may do without more questions, also change and delete. Take it back with Ask again in the settings.
-9. For Always everything, create the key at the service with only the rights Claude needs: they are the limit. A new value for the key ends it.
-10. Always counts for the whole project: also for another agent that you let type into a session of that project.
-11. This stops a key from getting into a chat by accident. It does not stop a program on this computer that really tries. Use keys with few rights, and replace keys you already pasted in a chat.
-12. Sessions with a local model, watchers, sessions they steer and sessions that an agent started and you have not opened get no keys.
+9. For work at night: Settings > API keys > Use keys without asking turns the questions off for all keys. Commands (keys run) use only keys with "Commands may use it", and Claude Code may ask by itself before it runs one.
+10. For Always everything, create the key at the service with only the rights Claude needs: they are the limit. A new value for the key ends it.
+11. Always counts for the whole project: also for another agent that you let type into a session of that project.
+12. This stops a key from getting into a chat by accident. It does not stop a program on this computer that really tries. Use keys with few rights, and replace keys you already pasted in a chat.
+13. Sessions with a local model, watchers, sessions they steer and sessions that an agent started and you have not opened get no keys.
 
 **Where:** Settings > API keys  
 **Help link:** `help:api-keys`

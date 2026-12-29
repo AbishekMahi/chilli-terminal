@@ -45,7 +45,8 @@ Before keys setup: the owner often does not know the address, so find out everyt
   - Check the address without a key: the --test path should answer 401 or 403, not 404 or a web page.
 
 The owner allows each key in the Chilli window: once, always for reading, or always for everything the key may do. What is always
-allowed does not ask and does not count as a question. For a task with many requests tell the owner before the first one, so that
+allowed does not ask and does not count as a question. The owner can also turn all questions off in Settings > API keys, for
+example for work at night. For a task with many requests tell the owner before the first one, so that
 they can choose it.
 A question waits up to 100 seconds. Works only inside a Chilli session, also in the background, as long as the shell that
 started the command waits for it.

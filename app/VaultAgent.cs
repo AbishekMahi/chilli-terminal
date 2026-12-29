@@ -22,7 +22,7 @@ sealed partial class VaultAgent
         NoSeconds = 300,
         QuestionsPerWindow = 12,
         WindowMinutes = 10,
-        UsesPerMinute = 60,
+        UsesPerMinute = 300, // a script with many reads is fine, an endless loop is not
         MaxTickets = 20,
         MaxNames = 20,
         MaxCommand = 8000;
@@ -225,7 +225,7 @@ sealed partial class VaultAgent
             );
         }
         var ticket = New(pid, start, Work);
-        bool everything = VaultCore.Allowed(data, key, folder, "all");
+        bool everything = data.Free || VaultCore.Allowed(data, key, folder, "all");
         if (everything || !changes && VaultCore.Allowed(data, key, folder, "read"))
         {
             // nobody was asked, so the log says that it happened
@@ -284,8 +284,11 @@ sealed partial class VaultAgent
             return Task.FromResult(UiAgentCore.Ok(new { state = "done", values }));
         }
         var ticket = New(pid, start, Work);
-        if (used.All(k => VaultCore.Allowed(data, k, folder, "run")))
+        if (data.Free || used.All(k => VaultCore.Allowed(data, k, folder, "run")))
+        {
+            h.Audit("keys given to a command, always allowed s=" + session + " key=" + string.Join(",", used.Select(k => k.Id)));
             return Go(ticket);
+        }
         ticket.No = session + " " + string.Join(",", used.Select(k => k.Id)) + " run";
         ticket.Always = used.Select(k => Grant(k, folder, "run")).ToList();
         return Ask(

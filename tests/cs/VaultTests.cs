@@ -928,6 +928,21 @@ static class VaultTests
             }
         );
         T(
+            "agent: with the questions off nothing asks, commands only with keys that allow them, and it can be turned on again",
+            () =>
+            {
+                Fresh();
+                store.Change(d => d.Free = true);
+                asked = null;
+                Wait(Ticket(Do(Get(method: "DELETE", path: "/api/v1/x"))));
+                Wait(Ticket(Do(Get())));
+                bool free = asked == null && sends == 2 && store.Read().Free;
+                store.Change(d => !(d.Free = false));
+                Do(Get(method: "DELETE", path: "/api/v1/x"));
+                return free && asked != null && sends == 2;
+            }
+        );
+        T(
             "agent: a GET that deploys asks every time",
             () =>
             {

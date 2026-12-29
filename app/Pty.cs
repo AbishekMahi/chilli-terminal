@@ -155,6 +155,123 @@ static class Native
     public static extern bool TerminateJobObject(IntPtr job, uint code);
 }
 
+// All programs of a session are in one job, also those whose parent has ended. Its name lets the window ask whether a program
+// belongs to the session. Under that name it can only be asked, not changed or filled.
+static class SessionGroup
+{
+    const uint Query = 4,
+        ProcessQueryLimited = 0x1000;
+    const int AlreadyExists = 183;
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct SECURITY_ATTRIBUTES
+    {
+        public int Length;
+        public IntPtr Descriptor;
+        public int Inherit;
+    }
+
+    [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern IntPtr CreateJobObjectW(ref SECURITY_ATTRIBUTES attrs, string name);
+
+    [DllImport("advapi32", CharSet = CharSet.Unicode)]
+    static extern bool ConvertStringSecurityDescriptorToSecurityDescriptorW(string text, uint revision, out IntPtr descriptor, IntPtr size);
+
+    [DllImport("kernel32")]
+    static extern IntPtr LocalFree(IntPtr memory);
+
+    [DllImport("kernel32", CharSet = CharSet.Unicode)]
+    static extern IntPtr OpenJobObjectW(uint access, bool inherit, string name);
+
+    [DllImport("kernel32")]
+    static extern bool IsProcessInJob(IntPtr process, IntPtr job, out bool inside);
+
+    [DllImport("kernel32")]
+    static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+
+    [DllImport("kernel32")]
+    static extern bool GetProcessTimes(IntPtr h, out long created, out long exited, out long kernel, out long user);
+
+    // with the start time, because a process id is used again
+    static string Name(int shell)
+    {
+        IntPtr p = OpenProcess(ProcessQueryLimited, false, shell);
+        if (p == IntPtr.Zero)
+            return null;
+        try
+        {
+            return GetProcessTimes(p, out long start, out _, out _, out _) ? "Local\\Chilli-session-" + shell + "-" + start : null;
+        }
+        finally
+        {
+            Native.CloseHandle(p);
+        }
+    }
+
+    public static IntPtr Create(int shell)
+    {
+        string name = Name(shell);
+        IntPtr job = name == null ? IntPtr.Zero : Named(name);
+        // without a name everything works as before, only background programs are not recognised
+        return job != IntPtr.Zero ? job : Native.CreateJobObjectW(IntPtr.Zero, null);
+    }
+
+    static IntPtr Named(string name)
+    {
+        // whoever opens it by name may only ask, also the owner (OW); the handle made here can do everything
+        string user;
+        using (var me = System.Security.Principal.WindowsIdentity.GetCurrent())
+            user = me.User?.Value;
+        if (user == null || !ConvertStringSecurityDescriptorToSecurityDescriptorW("D:(A;;0x4;;;OW)(A;;0x4;;;" + user + ")", 1, out IntPtr rights, IntPtr.Zero))
+            return IntPtr.Zero;
+        try
+        {
+            var attrs = new SECURITY_ATTRIBUTES { Length = Marshal.SizeOf<SECURITY_ATTRIBUTES>(), Descriptor = rights };
+            IntPtr job = CreateJobObjectW(ref attrs, name);
+            if (job == IntPtr.Zero || Marshal.GetLastWin32Error() != AlreadyExists)
+                return job;
+            Native.CloseHandle(job); // somebody else has this name
+            return IntPtr.Zero;
+        }
+        finally
+        {
+            LocalFree(rights);
+        }
+    }
+
+    // false also for a session that an older version of the session host started
+    public static bool Has(int shell, int pid)
+    {
+        string name = Name(shell);
+        IntPtr job = name == null ? IntPtr.Zero : OpenJobObjectW(Query, false, name);
+        if (job == IntPtr.Zero)
+            return false;
+        try
+        {
+            return Inside(job, shell) && Inside(job, pid);
+        }
+        finally
+        {
+            Native.CloseHandle(job); // at once: the last handle that closes ends the session
+        }
+    }
+
+    static bool Inside(IntPtr job, int pid)
+    {
+        IntPtr p = OpenProcess(ProcessQueryLimited, false, pid);
+        if (p == IntPtr.Zero)
+            return false;
+        try
+        {
+            return IsProcessInJob(p, job, out bool inside) && inside;
+        }
+        finally
+        {
+            Native.CloseHandle(p);
+        }
+    }
+}
+
 sealed class Pty : IDisposable
 {
     const uint EXTENDED_STARTUPINFO_PRESENT = 0x80000,
@@ -315,7 +432,7 @@ sealed class Pty : IDisposable
                 inherited.Free();
         }
         // it only runs once it is in the job, so nothing it starts can be outside
-        job = Native.CreateJobObjectW(IntPtr.Zero, null);
+        job = SessionGroup.Create(process.dwProcessId);
         var limits = new Native.JOBOBJECT_EXTENDED_LIMIT_INFORMATION { LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE };
         Native.SetInformationJobObject(
             job,
