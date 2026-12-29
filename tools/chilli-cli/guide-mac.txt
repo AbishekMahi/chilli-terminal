@@ -1477,6 +1477,7 @@ Version Unreleased
 - Models: all that are on this computer. Beside the usual folders, Chilli asks Spotlight on a Mac and takes a short look through your folders and drives on Windows. Search this computer looks in every folder and can be stopped, and Add a folder… takes all models in one. Files stay where they are.
 - Chat knows the date: a local model gets the date, the time and your system when a question needs them, and says when its knowledge may be old.
 - Browser on a Mac: a click also works on links that cannot have the keyboard focus, and Back no longer waits on sites that only change what they show. preview fill also takes a field and its text as two words.
+- A glowing border in the colour of your theme shows that an agent works in the page. It stays on while the agent thinks, and goes when you take the page.
 - You are asked before it counts: on websites an agent asks you before it clicks a button that buys, deletes, sends or gives access. One switch in Settings > Preview turns it off.
 - Fill from 1Password: when an agent hands you a sign-in, one click fills it in from 1Password. The agent is never told the password.
 - Record what an agent does: chilli-cli preview video start --gif makes a moving GIF for a pull request or a chat.

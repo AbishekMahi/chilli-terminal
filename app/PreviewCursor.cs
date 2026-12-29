@@ -68,6 +68,12 @@ partial class MainForm
             );
         }
 
+        // The user has the page now: nothing of an agent stays on it.
+        public void PvCursorAway()
+        {
+            _ = PvCursor(new { @do = "off" }, true);
+        }
+
         void PvCursorPress(int times)
         {
             _ = PvCursor(new { @do = "press", times });

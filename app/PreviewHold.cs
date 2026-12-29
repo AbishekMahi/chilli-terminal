@@ -40,6 +40,8 @@ partial class MainForm
         pvHoldGen++;
         pvHoldSaid.Remove(session);
         pvHolds[session] = h;
+        foreach (var pane in pvPanes.Where(p => p.Key.Session == session).Select(p => p.Value).ToList())
+            pane.PvCursorAway();
         PvHoldTell(session);
     }
 

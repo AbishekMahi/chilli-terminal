@@ -1,5 +1,5 @@
 // The cursor of an AI in the page of the preview: it glides to the place, presses, grabs, types and scrolls, with the name
-// Chilli beside it and a thin frame while it works, in the colour of the user's theme. Only for the eye: it takes no click,
+// Chilli beside it and a glowing frame while it works, in the colour of the user's theme. Only for the eye: it takes no click,
 // and the page cannot reach it. app/PreviewCursor.cs runs this in a script world of its own. Styles are set one by one,
 // because the rules of a website (CSP) forbid style sheets and HTML text from others.
 (() => {
@@ -7,6 +7,7 @@
   if (globalThis.chilliCursor) return;
   const NS = "http://www.w3.org/2000/svg",
     IDLE_MS = 6000,
+    FRAME_MS = 45000, // an agent also thinks between two steps
     EASE = "cubic-bezier(.32, .08, .16, 1)",
     calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   // The drawing in 24 x 24, and the point of it that touches the page.
@@ -90,6 +91,9 @@
   };
   let host = null,
     frame,
+    glow,
+    breath = null,
+    out = 0,
     mark,
     pic,
     tag,
@@ -121,6 +125,7 @@
     });
     const root = host.attachShadow({ mode: "closed" });
     frame = box(root, { position: "absolute", inset: "0", opacity: "0", transition: "opacity .3s ease" });
+    glow = box(frame, { position: "absolute", inset: "0" });
     rings = box(root, { position: "absolute", inset: "0" });
     mark = box(root, {
       position: "absolute",
@@ -151,7 +156,8 @@
   // White words can be read on every colour that comes (web/preview-steps.js).
   function paint(name) {
     if (/^#[0-9a-f]{6}$/i.test(name || "")) colour = name;
-    css(frame, { "box-shadow": `inset 0 0 0 2px ${colour}, inset 0 0 18px ${colour}40` });
+    css(frame, { "box-shadow": `inset 0 0 0 2px ${colour}` });
+    css(glow, { "box-shadow": `inset 0 0 14px ${colour}b3, inset 0 0 44px ${colour}73` });
     css(tag, { background: colour, color: "#fff" });
     words = box(tag, { overflow: "hidden", "text-overflow": "ellipsis", "white-space": "nowrap" });
     tag.replaceChildren(chilli(), words);
@@ -186,13 +192,25 @@
 
   const spot = (p, s) => `translate(${p[0] - s.at[0]}px, ${p[1] - s.at[1]}px)`;
 
+  function rest() {
+    css(frame, { opacity: "0" });
+    if (breath) breath.cancel();
+    breath = null;
+  }
   function awake() {
     clearTimeout(idle);
-    idle = setTimeout(() => {
-      css(frame, { opacity: "0" });
-      css(mark, { opacity: "0" });
-    }, IDLE_MS);
+    clearTimeout(out);
+    idle = setTimeout(() => css(mark, { opacity: "0" }), IDLE_MS);
+    out = setTimeout(rest, FRAME_MS);
     css(frame, { opacity: "1" });
+    // only the strength changes, which costs the page nothing to draw
+    if (!breath && !calm())
+      breath = glow.animate([{ opacity: 1 }, { opacity: 0.45 }], {
+        duration: 1600,
+        direction: "alternate",
+        iterations: Infinity,
+        easing: "ease-in-out",
+      });
   }
 
   function label(o) {
@@ -266,7 +284,10 @@
     }
     if (o.do === "off") {
       clearTimeout(idle);
-      if (host) host.remove();
+      clearTimeout(out);
+      if (!host) return "ok";
+      rest();
+      host.remove();
       return "ok";
     }
     if (!host) build();
