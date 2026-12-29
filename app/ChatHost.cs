@@ -23,6 +23,7 @@ partial class MainForm
     sealed class ChatJob
     {
         public string Id;
+        public long Run; // another number for each answer
         public readonly CancellationTokenSource Stop = new CancellationTokenSource();
 
         // what the page has got so far, for a page that opens this chat in the middle. Window's thread only
@@ -35,6 +36,8 @@ partial class MainForm
     ChatServiceStore chatServices;
     ChatJob chatJob;
     bool chatOpen;
+    long chatRuns;
+    (string id, string problem) chatTrouble; // why the last answer failed, for a phone that opens the chat
     int chatEnds; // answers that ended: a chat read before one of them is out of date
 
     ChatStore Chats
@@ -92,7 +95,7 @@ partial class MainForm
                 else if (files == null)
                     ChatFailed(id, "files");
                 else if (edit && text.Length > 0)
-                    ChatStart(id, r, (store, own) => (store.Edit(id, at, text, own, ChatNow, out string problem), problem));
+                    ChatStart(id, ChatGiven(r), (store, own) => (store.Edit(id, at, text, own, ChatNow, out string problem), problem));
                 else if (!edit && (text.Length > 0 || files.Count > 0))
                 {
                     var question = new ChatMessage
@@ -101,11 +104,11 @@ partial class MainForm
                         Text = text,
                         Files = files.Count > 0 ? files : null,
                     };
-                    ChatStart(id, r, (store, own) => (store.Ask(id, question, own, ChatNow, out string problem), problem));
+                    ChatStart(id, ChatGiven(r), (store, own) => (store.Ask(id, question, own, ChatNow, out string problem), problem));
                 }
                 break;
             case "again":
-                ChatStart(id, r, (store, own) => (ChatWithoutAnswer(store.Find(id)), "gone"));
+                ChatStart(id, ChatGiven(r), (store, own) => (ChatWithoutAnswer(store.Find(id)), "gone"));
                 break;
             case "stop":
                 chatJob?.Stop.Cancel();
@@ -152,6 +155,12 @@ partial class MainForm
                 OnChatService(Str(r, "op"), r);
                 break;
         }
+    }
+
+    // sent along: a change made just before Enter counts for this answer
+    static ChatSettings ChatGiven(JsonElement r)
+    {
+        return ChatCore.Settings(r.TryGetProperty("settings", out var s) ? s : default);
     }
 
     static long ChatNow
@@ -329,7 +338,32 @@ partial class MainForm
         });
     }
 
-    void ChatPost(Chat chat)
+    // a chat that a phone changed, for a page that may show it
+    void ChatRefresh(string id)
+    {
+        var store = Chats;
+        int ends = chatEnds;
+        Task.Run(() =>
+        {
+            Chat chat = null;
+            try
+            {
+                chat = store.Find(id);
+            }
+            catch (Exception e) when (IsFileTrouble(e))
+            {
+                // the page keeps what it has
+            }
+            LocalOnWindow(() =>
+            {
+                if (chat != null && ends == chatEnds)
+                    ChatPost(chat, true);
+            });
+        });
+    }
+
+    // phone: it was changed or asked from a phone, the page did not ask for it
+    void ChatPost(Chat chat, bool phone = false)
     {
         var job = chatJob?.Id == chat.Id ? chatJob : null;
         // the half answer in the file is older than the one the page gets with "live"
@@ -339,6 +373,7 @@ partial class MainForm
             new
             {
                 t = "chatOne",
+                phone,
                 chat = JsonSerializer.SerializeToElement(chat, ChatCore.Json),
                 live = job == null ? null : new { text = job.Text.ToString(), thought = job.Thought.ToString(), read = job.Read },
             }
@@ -346,30 +381,41 @@ partial class MainForm
     }
 
     // ---------------- one answer ----------------
-    void ChatStart(string id, JsonElement r, Func<ChatStore, ChatSettings, (Chat chat, string problem)> prepare)
+    // phone: hears once whether the question was taken (the id, null) or why not. Trouble after that is kept in chatTrouble
+    void ChatStart(
+        string id,
+        ChatSettings settings,
+        Func<ChatStore, ChatSettings, (Chat chat, string problem)> prepare,
+        Action<string, string> phone = null
+    )
     {
+        void Failed(string why)
+        {
+            if (phone != null)
+                phone(id, why);
+            else
+                ChatFailed(id, why);
+        }
         if (chatJob != null)
         {
-            ChatFailed(id, "busy");
+            Failed("busy");
             return;
         }
-        // sent along: a change made just before Enter counts for this answer
-        var settings = ChatCore.Settings(r.TryGetProperty("settings", out var s) ? s : default);
         bool remote = settings.Service.Length > 0;
         // a switch is under way: which model would answer is not decided yet
         if (!remote && (engineState == "loading" || engineState == "downloading"))
         {
-            ChatFailed(id, "loading");
+            Failed("loading");
             return;
         }
         var entry = remote ? null : ChatModel();
         if (!remote && entry == null)
         {
-            ChatFailed(id, "model");
+            Failed("model");
             return;
         }
-        var own = ChatCore.WithoutContext(ChatCore.Settings(r.TryGetProperty("settings", out s) ? s : default));
-        var job = chatJob = new ChatJob { Id = id };
+        var own = ChatCore.WithoutContext(PhoneLocal.Copy(settings));
+        var job = chatJob = new ChatJob { Id = id, Run = ++chatRuns };
         var store = Chats;
         var services = ChatOwn;
         var library = Library;
@@ -394,8 +440,11 @@ partial class MainForm
                     LocalOnWindow(() =>
                     {
                         job.Id = chat.Id;
-                        ChatPost(chat);
+                        if (chatTrouble.id == chat.Id)
+                            chatTrouble = default;
+                        ChatPost(chat, phone != null);
                         ChatState();
+                        phone?.Invoke(chat.Id, null);
                     });
                     problem = remote
                         ? await ChatAnswer(
@@ -453,8 +502,12 @@ partial class MainForm
             }
             LocalOnWindow(() =>
             {
-                if (problem != null)
+                if (problem != null && chat != null)
+                    chatTrouble = (chat.Id, problem);
+                if (problem != null && phone == null)
                     ChatFailed(chat?.Id ?? id, problem, detail);
+                else if (chat == null)
+                    phone?.Invoke(id, problem ?? "unsure");
                 LocalPost(
                     new
                     {
