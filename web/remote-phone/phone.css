@@ -279,7 +279,8 @@ input {
   font-weight: 600;
 }
 /* sessions */
-#sessions {
+#sessions,
+#chList {
   list-style: none;
   margin: 0 0 16px;
   padding: 0;
@@ -889,6 +890,188 @@ details.steps[open] > summary {
   border-radius: 12px;
   background: var(--card);
   color: inherit;
+}
+/* chats with the models of the computer */
+#chTools {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+#chTools input {
+  flex: 1;
+  min-width: 0;
+}
+#chTools button {
+  flex: none;
+  min-height: 48px;
+}
+#chList > h2 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mu);
+  margin: 16px 4px 6px;
+}
+#chList .row1 {
+  display: flex;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-bottom-width: 0;
+}
+#chList > h2 + .row1 {
+  border-radius: 14px 14px 0 0;
+}
+#chList .row1.last {
+  border-bottom-width: 1px;
+  border-bottom-left-radius: 14px;
+  border-bottom-right-radius: 14px;
+}
+#chList .row1 > button {
+  border: 0;
+  background: none;
+}
+#chList .go {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  min-height: 52px;
+  padding: 8px 4px 8px 14px;
+}
+#chList .go b {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#chList .go small {
+  flex: none;
+  color: var(--mu);
+  font-size: 12.5px;
+}
+#chList .ic {
+  height: 52px;
+}
+#talk > * {
+  margin-bottom: 12px;
+}
+#talk .q {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+#talk .q > .me {
+  margin: 0;
+}
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.acts button {
+  border: 0;
+  background: none;
+  color: var(--mu);
+  font-size: 13px;
+  padding: 8px 10px;
+}
+.acts button:first-child {
+  margin-left: -10px;
+}
+.q .acts button:first-child {
+  margin-left: 0;
+}
+.acts small,
+.fileName {
+  color: var(--mu);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.fileName {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 5px 10px;
+  margin-bottom: 6px;
+  max-width: 86%;
+}
+.thought summary {
+  color: var(--mu);
+  font-size: 13px;
+}
+.thought > .ai {
+  border-left: 2px solid var(--line);
+  padding-left: 12px;
+  margin-bottom: 8px;
+  color: var(--mu);
+  font-size: 14px;
+}
+.sources {
+  font-size: 13px;
+  color: var(--mu);
+}
+.sources ol {
+  margin: 0;
+  padding-left: 22px;
+}
+.sources li {
+  overflow-wrap: anywhere;
+}
+.sources a {
+  display: inline-block;
+  padding: 11px 0;
+}
+.sources li > small {
+  margin-left: 6px;
+}
+#talk .earlier {
+  display: block;
+  margin-left: auto;
+  margin-right: auto;
+  font-size: 13px;
+  color: var(--ac);
+}
+#talkBar {
+  display: flex;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+#talkBar button {
+  font-size: 13px;
+  border-radius: 22px;
+  padding: 6px 14px;
+}
+#talkModel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#talkWeb {
+  flex: none;
+}
+#talkWeb[aria-pressed="true"],
+#sheetB button[aria-pressed="true"] {
+  border-color: var(--ac);
+  color: var(--ac);
+}
+#talkNote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 0 8px 8px;
+}
+#talkNote p {
+  flex: 1;
+}
+#talkNote button {
+  flex: none;
+  font-size: 13px;
+}
+#sheetB .topGap {
+  margin-top: 12px;
 }
 /* plain shells: commands, a row of keys, and the symbols of styled prompts (only there is the font fetched) */
 @font-face {

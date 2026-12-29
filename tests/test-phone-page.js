@@ -519,7 +519,7 @@ function world(opt = {}) {
   };
   vm.createContext(ctx);
   vm.runInContext(
-    "let cur=1,can=true,sending=false,asked='';" + part + ";this.screen=m=>{" + msg + "};this.done=done;",
+    "let cur=1,can=true,sending=false,asked='',talking=null;" + part + ";this.screen=m=>{" + msg + "};this.done=done;",
     ctx,
   );
   const Q = {
