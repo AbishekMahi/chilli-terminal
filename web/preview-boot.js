@@ -89,20 +89,20 @@
       b.setAttribute("aria-checked", String(on));
     }
   };
-  // The cursor of agents in the page. Kept by the page, because it is only for the eye.
-  window.cursorSwitch = function () {
+  // A switch that the page keeps and sends along with the place of the preview (web/preview.js), on until it is turned off.
+  window.keptSwitch = function (key, label) {
     const b = document.createElement("button"),
       draw = () => {
-        const on = store.get("preview.cursor", true) !== false;
+        const on = store.get(key, true) !== false;
         b.className = "tg" + (on ? " on" : "");
         b.setAttribute("aria-checked", String(on));
       };
     b.type = "button";
     b.appendChild(document.createElement("i"));
     b.setAttribute("role", "switch");
-    b.setAttribute("aria-label", "Show the cursor of agents");
+    b.setAttribute("aria-label", label);
     b.onclick = () => {
-      store.set("preview.cursor", store.get("preview.cursor", true) === false);
+      store.set(key, store.get(key, true) === false);
       draw();
       if (window.Preview) Preview.measure();
     };

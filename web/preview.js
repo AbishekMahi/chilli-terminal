@@ -558,6 +558,7 @@
       max: maxed,
       accent: PvSteps.accent(),
       cursor: PvSteps.cursorOn(),
+      ask: PvSteps.asksFirst(),
       cw: S.cw || Math.round(r.width),
       ch: S.ch || Math.round(r.height),
     };
@@ -1371,6 +1372,7 @@
         S.act = !!o.act;
         S.agentWeb = !!o.agentWeb;
         if ("agentHold" in o) PvSteps.setHold(S.sid, o.agentHold);
+        if ("agentRisk" in o) PvSteps.setRisk(S.sid, o.agentRisk);
         if (agentsAll() && window.NeedsYou) NeedsYou.drop("pv-agent-" + S.sid);
         S.engine = o.engine;
         S.watch = o.watch;
@@ -1514,6 +1516,14 @@
         break;
       case "agentHold":
         PvSteps.setHold(S.sid, o.hold);
+        if (!quiet && root) drawBar();
+        break;
+      case "agentRisk":
+        PvSteps.setRisk(S.sid, o.risk);
+        if (!quiet && root) drawBar();
+        break;
+      case "agentFill":
+        PvSteps.setFill(S.sid, o);
         if (!quiet && root) drawBar();
         break;
       case "agentCall":

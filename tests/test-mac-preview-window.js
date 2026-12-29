@@ -18,6 +18,7 @@ if (process.platform !== "darwin" || !app) {
 const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "chilli-macpv-"))),
   drive = path.join(root, "drive"),
   work = path.join(root, "work"),
+  bin = path.join(root, "bin"),
   PORT = 9586,
   SITE = "http://localhost:" + PORT,
   CLI = path.join(app, "Contents/Resources/bin/chilli-cli");
@@ -28,7 +29,18 @@ const env = {
   CHILLI_DATA_DIR: path.join(root, "data"),
   CHILLI_TEST_HIDDEN: "1",
   CHILLI_TEST_DRIVE: drive,
+  CHILLI_TEST_RISK: "1", // pages of this Mac count as websites here
+  CHILLI_TEST_PATH: bin + ":/usr/bin:/bin:/usr/sbin:/sbin",
 };
+// a stand-in for the program of 1Password
+fs.mkdirSync(bin);
+fs.writeFileSync(
+  path.join(bin, "op"),
+  `#!/bin/sh
+if [ "$2" = list ]; then echo '[{"id":"one1","title":"Probe","additional_information":"anna","urls":[{"href":"http://localhost"}]},{"id":"two2","title":"Probe 2","additional_information":"bert","urls":[{"href":"http://localhost"}]}]'; else echo '{"fields":[{"purpose":"USERNAME","value":"'$3'"},{"purpose":"PASSWORD","value":"geheim-'$3'"}]}'; fi
+`,
+  { mode: 0o755 },
+);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let bad = 0,
   count = 0,
@@ -97,7 +109,7 @@ const PAGE =
 <select id=s onmousedown="out.textContent='select trusted='+event.isTrusted" aria-label=Colour><option>Red<option>Green</select>
 <div id=plain onclick="out.textContent='plain trusted='+event.isTrusted">A div</div><div id=hidden style="height:30px"></div>
 <script>hidden.attachShadow({mode:'closed'}).innerHTML='<select style="width:100%;height:30px"><option>a</select>'</script>
-<a id=file href="/file.html">Get the file</a><input id=bare><i class=twin hidden>x</i><button class=twin onclick="out.textContent='twin'">Twin</button><i class=both>1</i><i class=both>2</i><div style="width:3000px" id=wide>wide</div>
+<a id=file href="/file.html">Get the file</a><input id=bare><i class=twin hidden>x</i><button class=twin onclick="out.textContent='twin'">Twin</button><form onsubmit="out.textContent='bought';return false"><input name=user id=user><input type=password id=pw><button id=buy>Buy now</button></form><button id=wipe onclick="out.textContent='wiped'">Wipe</button><label><input type=checkbox id=open>Make public</label><i class=both>1</i><i class=both>2</i><div style="width:3000px" id=wide>wide</div>
 <p id=out>nothing</p><p id=keys></p>
 <img src="http://10.255.0.1/blocked.png" alt=""><img id=pic src="/pic.png" alt="">` + "<p>line</p>".repeat(120);
 const GIF = Buffer.from("R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==", "base64");
@@ -183,6 +195,39 @@ async function main() {
   await ev("([...document.querySelectorAll('.pvmsg button')].find(b=>b.textContent==='Continue').click(),true)");
   await sleep(500);
   ok("continued", /Press/.test(await agent("text")));
+  // ---- something that counts is asked about first ----
+  const press = words =>
+    ev(
+      `([...document.querySelectorAll('.pvmsg button')].find(b=>b.textContent===${JSON.stringify(words)}).click(),true)`,
+    );
+  const asks = () =>
+    until("/wants to click .Buy now. on localhost/.test(document.querySelector('.pvmsg').textContent)");
+  let buy = agent("type '#user' anna --enter");
+  ok("Enter in a form is asked about like its button", await asks());
+  ok("nothing was bought yet", !/bought/.test(await ev("document.body.innerText")));
+  await press("Allow once");
+  t = await buy;
+  ok("a yes lets it go on", !/denied|confirm/.test(t) && /bought/.test(await agent("text")), t);
+  buy = agent("click '#buy'");
+  ok("the next time the user is asked again", await asks());
+  await press("Don't allow");
+  ok("a no reaches the agent", /denied: The user said no/.test(await buy), await buy);
+  ok("and the same is not asked again", /denied/.test(await agent("click '#buy'")));
+  // ways around it
+  await agent("scroll '#wipe'");
+  const waysAsked = async words => {
+    const tried = agent(words);
+    const asked = await until("/wants to click/.test(document.querySelector('.pvmsg').textContent)", 8000);
+    if (asked) await press("Don't allow");
+    return asked && /denied/.test(await tried);
+  };
+  ok("a drag on the spot is asked about", await waysAsked("drag '#wipe' 0,0"));
+  ok("a box that gives access is asked about", await waysAsked("check '#open'"));
+  t = await agent("type '#wipe' ' ' --slowly");
+  ok("the no counts for a space typed on the button too", /denied/.test(t), t);
+  ok("nothing was wiped", !/wiped/.test(await agent("text")));
+  ok("other buttons are not asked about", !/confirm|denied/.test(await agent("click '#b'")));
+
   const asked = agent("handover 'Please sign in'");
   ok(
     "the page is handed over with the words of the agent",
@@ -192,9 +237,25 @@ async function main() {
     "and a card says so",
     await until("/Please sign in/.test(JSON.stringify(NeedsYou.list?NeedsYou.list():document.body.textContent))"),
   );
-  await ev("([...document.querySelectorAll('.pvmsg button')].find(b=>b.textContent==='Done').click(),true)");
+  await press("Fill from 1Password");
+  ok(
+    "two sign-ins: the user chooses",
+    await until("/Which sign-in/.test(document.querySelector('.pvmsg').textContent)"),
+  );
+  await press("bert");
+  ok(
+    "filled in",
+    await until("/Filled in/.test(document.querySelector('.pvmsg').textContent)"),
+    await ev("document.querySelector('.pvmsg').textContent"),
+  );
+  await press("Done");
   ok("Done lets the agent go on", /the user is done/.test(await asked), await asked);
-  ok("and it sees the page again", /Press/.test(await agent("text")));
+  t = await agent("text");
+  ok(
+    "the password was taken out again",
+    !/two2|geheim/.test(await agent("text '#pw'")) && !/•/.test(await agent("text '#pw'")),
+  );
+  ok("and it sees the page again, without the password", /Press/.test(t) && /two2/.test(t) && !/geheim/.test(t), t);
   const passing = agent("wait 'typed by the user' --timeout 6");
   await sleep(1500);
   await ev("(J({t:'preview',op:'agentHold',sid:active.id,on:true}),true)");

@@ -22,6 +22,7 @@ partial class MainForm
         void PvCursorFrom(JsonElement r)
         {
             bool on = !(r.TryGetProperty("cursor", out var v) && v.ValueKind == JsonValueKind.False);
+            f.pvAskFirst = !(r.TryGetProperty("ask", out var a) && a.ValueKind == JsonValueKind.False);
             pvColour = PreviewSteps.Colour(Ts(r, "accent"));
             if (pvCursorOn && !on)
                 _ = PvCursor(new { @do = "off" }, true);

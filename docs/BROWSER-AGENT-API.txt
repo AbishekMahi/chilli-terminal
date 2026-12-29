@@ -176,6 +176,7 @@ More for every tab (reading: the first switch; using: the switch for clicking an
   preview.emulate {colour?, motion?, contrast?, forced?, media?, touch?, reset?}
   preview.full {off?}   preview.pick   preview.close      for the window; only while the user looks at this session (close: always)
   preview.video {do:"start"|"chapter"|"actions"|"stop"}      an AVI file, 10 pictures a second, at most 5 minutes. With gif:true at the start a GIF of up to 60 seconds
+  Before a click or Enter that buys, deletes, sends or gives access on a website the user is asked: the answer has the code "confirm", and the same call again waits for them (chilli-cli does it by itself). "denied" = they said no.
   preview.steps {do:"start"|"stop"}      the calls since then as commands for "chilli-cli preview run". Passwords and single keys are not kept
   preview.trace {do:"start"|"stop"}      one HTML file: up to 200 steps with pictures, console, requests; typed words only as their length
 

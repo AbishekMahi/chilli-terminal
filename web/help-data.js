@@ -1250,6 +1250,8 @@
         "A test can be done again: the agent keeps its steps as commands in a file (chilli-cli preview steps start), and chilli-cli preview run FILE does them again. Passwords are not kept; there it hands the page to you.",
         'Below the page you read the step now, for example: Claude: Clicking "Save". Click it for the last steps. Pause gives you the page: agents wait and do not see it until you click Continue.',
         "For a sign-in, a captcha or a payment an agent can hand the page to you. A line above the page and a card in Needs you say what to do; click Done and it goes on. Meanwhile it does not see the page.",
+        "With 1Password and its command line program (op) on your computer, Fill from 1Password is beside Done. 1Password asks you, and the sign-in goes into the page; the agent is never told the password. Turn on Integrate with 1Password CLI in 1Password, Settings > Developer.",
+        "Before an agent clicks a button that buys, deletes, sends or gives access on a website, you are asked: allow once, do not allow, or allow all on this site in this session. It goes by the words on the button, so it is no lock against a page that hides what a button does. Turn it off in Settings > Preview, for example for a night without questions.",
         "An agent can test like a person: it checks a page at every size for errors, broken pictures, missing names and parts that stick out (chilli-cli preview audit), and gets the files that its own clicks download. They are deleted after 10 minutes.",
         'Claude Code, Codex and OpenCode know about it by themselves when they start in a Chilli session. Tell another agent once: "You run in Chilli, read chilli-cli guide and chilli-cli preview help".',
         "Your own sign-ins stay yours: scripts, cookies, saved storage, made-up answers and the content of requests work only in incognito tabs that an agent opened itself. The clipboard, the camera and the microphone are never for agents.",
@@ -1267,6 +1269,7 @@
       settings: [
         ["preview", "Agents may use the browser in every session"],
         ["preview", "Show the cursor of agents"],
+        ["preview", "Ask before an agent does something that counts"],
       ],
       config: ["preview.allowAgent"],
     },
@@ -2293,7 +2296,7 @@
         "Chat: instructions are taken out of the thoughts of a model, and a short greeting is answered at once.",
         "Chat: write a link and the model reads the page, also PDF files and public posts of social sites.",
         "Phone: read and continue your chats with local models. Turn it on in Settings > Phone.",
-        "Browser: watch your agent work, with a chilli cursor, its steps below the page and Pause. It can hand the page to you for a sign-in.",
+        "Browser: watch your agent work, with a chilli cursor, its steps below the page and Pause. It can hand the page to you for a sign-in, and asks before it buys, deletes or sends something.",
       ],
     },
     {

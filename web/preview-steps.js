@@ -12,10 +12,10 @@
     if (txt !== undefined) e.textContent = txt;
     return e;
   };
-  const sets = new Map(); // by session: {list, live: until when, hold}
+  const sets = new Map(); // by session: {list, live: until when, hold, risk, fill}
   const of = sid => {
     let s = sets.get(sid);
-    if (!s) sets.set(sid, (s = { list: [], live: 0, hold: null }));
+    if (!s) sets.set(sid, (s = { list: [], live: 0, hold: null, risk: null, fill: null }));
     return s;
   };
   let els = null,
@@ -58,6 +58,7 @@
     return (hex = solid([...probe.getImageData(0, 0, 1, 1).data].slice(0, 3)));
   }
   const cursorOn = () => store.get("preview.cursor", true) !== false;
+  const asksFirst = () => store.get("preview.ask", true) !== false;
 
   function mount(foot, c) {
     ctx = c;
@@ -104,11 +105,21 @@
     return live;
   }
 
-  // The line above the page while the user has it.
+  const answerRisk = (sid, risk, what) => J({ t: "preview", op: "agentRisk", sid, id: risk.id, what });
+  const riskButtons = (sid, risk) => [
+    ["Allow once", () => answerRisk(sid, risk, "yes")],
+    ["Don't allow", () => answerRisk(sid, risk, "no")],
+    ["Allow all on this site", () => answerRisk(sid, risk, "site")],
+  ];
+
+  // The line above the page while the user has it, or while an agent waits for a yes.
   function banner() {
-    const { hold: h } = of(ctx.sid());
+    const sid = ctx.sid(),
+      { hold: h, risk, fill } = of(sid);
+    const name = who(byId[sid]);
+    if (!h && risk) return { kind: "hand", text: name + " " + risk.text, btns: riskButtons(sid, risk) };
     if (!h) return null;
-    const name = who(byId[ctx.sid()]);
+    const ask = item => J({ t: "preview", op: "agentFill", sid, item: item || "" });
     return h.byUser
       ? {
           kind: "hand",
@@ -117,9 +128,11 @@
         }
       : {
           kind: "hand",
-          text: name + " needs you: " + h.text,
+          text: name + " needs you: " + h.text + (fill && fill.say ? " " + fill.say : ""),
           btns: [
             ["Done", () => hold(false, true)],
+            ...((fill && fill.pick) || []).map(x => [cleanText(x.name, 60) || "Sign-in", () => ask(x.id)]),
+            ...(h.fill && !(fill && fill.pick) ? [["Fill from 1Password", () => ask()]] : []),
             ["Not now", () => hold(false, false)],
           ],
         };
@@ -131,6 +144,7 @@
       t = byId[sid],
       fresh = h && !h.byUser && !(s.hold && s.hold.text === h.text);
     s.hold = h || null;
+    if (!h || fresh) s.fill = null;
     if (!window.NeedsYou) return;
     if (!h || h.byUser) return NeedsYou.drop(key);
     if (!fresh || !t) return;
@@ -154,6 +168,25 @@
     });
   }
 
+  function setRisk(sid, risk) {
+    const s = of(sid),
+      t = byId[sid],
+      key = "pv-risk-" + sid,
+      fresh = risk && !(s.risk && s.risk.id === risk.id);
+    s.risk = risk ? { id: risk.id, text: cleanText(risk.text, 300) } : null;
+    if (!window.NeedsYou) return;
+    if (!risk) return NeedsYou.drop(key);
+    if (!fresh || !t) return;
+    NeedsYou.put({
+      key,
+      open: sid,
+      title: who(t) + " asks you first",
+      where: "Session " + sid + " · " + tabTitle(t),
+      text: who(t) + " " + s.risk.text,
+      buttons: riskButtons(sid, s.risk).map(([label, fn], i) => ({ label, main: i === 0, fn })),
+    });
+  }
+
   window.PvSteps = {
     who,
     accent,
@@ -162,7 +195,12 @@
     mount,
     draw,
     banner,
+    asksFirst,
     setHold,
+    setRisk,
+    setFill(sid, o) {
+      of(sid).fill = { say: cleanText(o.say, 300), pick: Array.isArray(o.pick) ? o.pick.slice(0, 8) : null };
+    },
     step(sid, say) {
       const s = of(sid);
       s.list.push({ say: cleanText(say, 160), at: Date.now() });
@@ -176,7 +214,7 @@
     },
     gone(sid) {
       sets.delete(sid);
-      if (window.NeedsYou) NeedsYou.drop("pv-hold-" + sid);
+      if (window.NeedsYou) for (const k of ["pv-hold-", "pv-risk-"]) NeedsYou.drop(k + sid);
     },
   };
 })();

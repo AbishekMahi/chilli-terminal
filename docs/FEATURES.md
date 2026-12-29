@@ -708,18 +708,20 @@ How to use:
 6. A test can be done again: the agent keeps its steps as commands in a file (chilli-cli preview steps start), and chilli-cli preview run FILE does them again. Passwords are not kept; there it hands the page to you.
 7. Below the page you read the step now, for example: Claude: Clicking "Save". Click it for the last steps. Pause gives you the page: agents wait and do not see it until you click Continue.
 8. For a sign-in, a captcha or a payment an agent can hand the page to you. A line above the page and a card in Needs you say what to do; click Done and it goes on. Meanwhile it does not see the page.
-9. An agent can test like a person: it checks a page at every size for errors, broken pictures, missing names and parts that stick out (chilli-cli preview audit), and gets the files that its own clicks download. They are deleted after 10 minutes.
-10. Claude Code, Codex and OpenCode know about it by themselves when they start in a Chilli session. Tell another agent once: "You run in Chilli, read chilli-cli guide and chilli-cli preview help".
-11. Your own sign-ins stay yours: scripts, cookies, saved storage, made-up answers and the content of requests work only in incognito tabs that an agent opened itself. The clipboard, the camera and the microphone are never for agents.
-12. A program can use only the preview of the session it was started in. Each new session has a secret key for that (CHILLI_SESSION_KEY); programs outside Chilli are refused. Sessions started while the background part is still an older version have no key and work as before (Finish update in the status bar).
-13. Take back Always allow in Settings > Preview > Agents may use the browser in every session.
-14. To let agents look from the start: put "preview": {"allowAgent": true} in config.json. Websites, clicking and typing need your click first.
-15. While it is on the pane shows "Agents can see this preview", "Agents can use this preview" or "Agents can use this browser"; click it to turn access off.
-16. While the preview is signed in, agents are blocked until you click "Agents blocked: signed in" and allow it; that ends when the preview closes. No call returns cookies.
-17. What a button on your page does, it really does, also when an agent clicks it.
-18. When you allowed it, agents act as you on websites where you signed in yourself in this preview, and text on a website can try to trick them. Turn it off when the work is done.
-19. Agents may open and read only localhost pages, and local files from a folder you opened in the preview yourself in this run; LAN and allowHosts pages stay yours. Websites only when you allowed the browser.
-20. Every call is logged without content in %LOCALAPPDATA%\Chilli\logs\preview-agent.log. Details: docs/BROWSER-AGENT-API.txt.
+9. With 1Password and its command line program (op) on your computer, Fill from 1Password is beside Done. 1Password asks you, and the sign-in goes into the page; the agent is never told the password. Turn on Integrate with 1Password CLI in 1Password, Settings > Developer.
+10. Before an agent clicks a button that buys, deletes, sends or gives access on a website, you are asked: allow once, do not allow, or allow all on this site in this session. It goes by the words on the button, so it is no lock against a page that hides what a button does. Turn it off in Settings > Preview, for example for a night without questions.
+11. An agent can test like a person: it checks a page at every size for errors, broken pictures, missing names and parts that stick out (chilli-cli preview audit), and gets the files that its own clicks download. They are deleted after 10 minutes.
+12. Claude Code, Codex and OpenCode know about it by themselves when they start in a Chilli session. Tell another agent once: "You run in Chilli, read chilli-cli guide and chilli-cli preview help".
+13. Your own sign-ins stay yours: scripts, cookies, saved storage, made-up answers and the content of requests work only in incognito tabs that an agent opened itself. The clipboard, the camera and the microphone are never for agents.
+14. A program can use only the preview of the session it was started in. Each new session has a secret key for that (CHILLI_SESSION_KEY); programs outside Chilli are refused. Sessions started while the background part is still an older version have no key and work as before (Finish update in the status bar).
+15. Take back Always allow in Settings > Preview > Agents may use the browser in every session.
+16. To let agents look from the start: put "preview": {"allowAgent": true} in config.json. Websites, clicking and typing need your click first.
+17. While it is on the pane shows "Agents can see this preview", "Agents can use this preview" or "Agents can use this browser"; click it to turn access off.
+18. While the preview is signed in, agents are blocked until you click "Agents blocked: signed in" and allow it; that ends when the preview closes. No call returns cookies.
+19. What a button on your page does, it really does, also when an agent clicks it.
+20. When you allowed it, agents act as you on websites where you signed in yourself in this preview, and text on a website can try to trick them. Turn it off when the work is done.
+21. Agents may open and read only localhost pages, and local files from a folder you opened in the preview yourself in this run; LAN and allowHosts pages stay yours. Websites only when you allowed the browser.
+22. Every call is logged without content in %LOCALAPPDATA%\Chilli\logs\preview-agent.log. Details: docs/BROWSER-AGENT-API.txt.
 
 **Where:** Preview pane, … menu and footer  
 **Setting:** `preview.allowAgent`  
@@ -2184,7 +2186,7 @@ Pane focus, resize and zoom keys only act inside a split; elsewhere they reach y
 - Chat: instructions are taken out of the thoughts of a model, and a short greeting is answered at once.
 - Chat: write a link and the model reads the page, also PDF files and public posts of social sites.
 - Phone: read and continue your chats with local models. Turn it on in Settings > Phone.
-- Browser: watch your agent work, with a chilli cursor, its steps below the page and Pause. It can hand the page to you for a sign-in.
+- Browser: watch your agent work, with a chilli cursor, its steps below the page and Pause. It can hand the page to you for a sign-in, and asks before it buys, deletes or sends something.
 
 ### 1.8.0 (2026-12-29)
 

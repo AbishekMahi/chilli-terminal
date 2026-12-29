@@ -40,7 +40,8 @@ partial class MainForm
                 throw new ActFailed("the page changed, read it again (preview.text)");
             if (!PvAgentMayAct)
                 throw new ActFailed("clicking and typing was turned off");
-            if (f.PvHeld(Session))
+            // the sign-in that the user lets Chilli fill in is only typed while they still have the page
+            if (pvByUser.Value is int gen ? !f.PvHeld(Session) || f.pvHoldGen != gen : f.PvHeld(Session))
                 throw new ActFailed(HeldText);
             if (pvPicking)
                 throw new ActFailed("the user is picking a part of the page, try again in a moment");
@@ -234,6 +235,8 @@ partial class MainForm
             PvUseBegin();
             try
             {
+                pvRiskCall.Value = new RiskCall { Text = r.GetRawText() };
+                await PvRiskBefore(c, nav, t, r);
                 // A click on a file field must not open a window of the system.
                 await c.CallDevToolsProtocolMethodAsync("Page.setInterceptFileChooserDialog", "{\"enabled\":true}");
                 switch (t)
@@ -325,6 +328,10 @@ partial class MainForm
                 await Task.Delay(SettleMs);
                 if (pvLoadWatch.IsRunning)
                     await PvWaitNav(PvNavigateMs);
+            }
+            catch (RiskStop e)
+            {
+                return e.Answer;
             }
             catch (ActFailed e)
             {
@@ -451,9 +458,11 @@ partial class MainForm
             DragMoveMs = 20,
             MaxSlow = 500;
 
-        Task<bool> PvMouseSend(CoreWebView2 c, string type, double[] at, string button, int buttons, int clickCount, int mods = 0)
+        async Task<bool> PvMouseSend(CoreWebView2 c, string type, double[] at, string button, int buttons, int clickCount, int mods = 0)
         {
-            return PvInput(
+            if (type == "mousePressed" && button != "right" && clickCount <= 1)
+                await PvRiskAt(c, pvNavSeq, at, null);
+            return await PvInput(
                 c,
                 "Input.dispatchMouseEvent",
                 new
@@ -620,9 +629,12 @@ partial class MainForm
             return true;
         }
 
-        Task<bool> PvKeySend(CoreWebView2 c, string type, PreviewInput.Key k, string command, int mods)
+        async Task<bool> PvKeySend(CoreWebView2 c, string type, PreviewInput.Key k, string command, int mods)
         {
-            return PvInput(
+            // a button takes Enter when it goes down and Space when it comes up
+            if (k.Name == "Enter" || k.Name == " ")
+                await PvRiskAt(c, pvNavSeq, null, k.Name == "Enter" ? "enter" : "space");
+            return await PvInput(
                 c,
                 "Input.dispatchKeyEvent",
                 new

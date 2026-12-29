@@ -13,6 +13,7 @@ partial class MainForm
     {
         public bool ByUser;
         public string Text = "";
+        public bool Fill; // 1Password is there
     }
 
     readonly Dictionary<int, PvHold> pvHolds = new Dictionary<int, PvHold>();
@@ -29,7 +30,7 @@ partial class MainForm
 
     object PvHoldNow(int session)
     {
-        return pvHolds.TryGetValue(session, out var h) ? new { byUser = h.ByUser, text = h.Text } : null;
+        return pvHolds.TryGetValue(session, out var h) ? new { byUser = h.ByUser, text = h.Text, fill = h.Fill } : null;
     }
 
     void PvHoldPut(int session, PvHold h)
@@ -52,11 +53,19 @@ partial class MainForm
             return;
         if (on && !PvHeld(session))
             PvHoldPut(session, new PvHold { ByUser = true });
-        else if (!on && pvHolds.Remove(session))
-        {
-            pvHoldSaid[session] = done;
-            PvHoldTell(session);
-        }
+        else if (!on && PvHeld(session))
+            PvHoldEnd(session, done);
+    }
+
+    async void PvHoldEnd(int session, bool done)
+    {
+        var pane = PvPane(session);
+        if (pane != null && pane.PvHasFilled)
+            await pane.PvUnfill();
+        if (!pvHolds.Remove(session))
+            return;
+        pvHoldSaid[session] = done;
+        PvHoldTell(session);
     }
 
     void PvHoldForget(int session)
@@ -64,6 +73,7 @@ partial class MainForm
         pvHolds.Remove(session);
         pvHoldSaid.Remove(session);
         pvSteps.Remove(session);
+        PvRiskForget(session);
     }
 
     // Answers at once; chilli-cli asks again until the user is done, so that nobody else waits.
@@ -100,7 +110,7 @@ partial class MainForm
                 .Trim();
             if (text.Length == 0)
                 return Err("say what the user should do, for example: preview handover \"Please sign in\"");
-            PvHoldPut(id, new PvHold { Text = text });
+            PvHoldPut(id, new PvHold { Text = text, Fill = OnePassword.Installed });
         }
         return JsonSerializer.Serialize(
             new

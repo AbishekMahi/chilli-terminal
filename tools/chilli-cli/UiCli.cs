@@ -103,6 +103,8 @@ Your own session id is in $env:CHILLI_SESSION_ID (sessions started by Chilli 1.4
                 return 2;
             case "disabled":
             case "paused":
+            case "denied":
+            case "confirm":
             case "refused":
             case "rate_limited":
             case "window_busy":

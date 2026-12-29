@@ -44,11 +44,11 @@ static class PreviewFullTests
     }
 
     // A small reader of the format, so that the writer is not checked with itself.
-    static List<byte[]> GifRead(byte[] b, int width, int height)
+    static List<int[]> GifRead(byte[] b, int width, int height)
     {
-        var all = new List<byte[]>();
-        var now = new byte[width * height];
-        int at = 13 + 768;
+        var all = new List<int[]>();
+        var now = new int[width * height];
+        int at = 13;
         while (b[at] != 0x3B)
         {
             if (b[at] == 0x21)
@@ -64,7 +64,8 @@ static class PreviewFullTests
                 top = U(3),
                 w = U(5),
                 h = U(7);
-            at += 11;
+            int colours = at + 10;
+            at += 11 + 768;
             var data = new List<byte>();
             while (b[at] != 0)
             {
@@ -108,8 +109,9 @@ static class PreviewFullTests
             if (got.Count != w * h)
                 throw new InvalidDataException("pixels: " + got.Count);
             for (int i = 0; i < got.Count; i++)
-                now[(top + i / w) * width + left + i % w] = got[i];
-            all.Add((byte[])now.Clone());
+                now[(top + i / w) * width + left + i % w] =
+                    b[colours + got[i] * 3] << 16 | b[colours + got[i] * 3 + 1] << 8 | b[colours + got[i] * 3 + 2];
+            all.Add((int[])now.Clone());
         }
         return all;
     }
@@ -250,14 +252,52 @@ static class PreviewFullTests
                     next[(20 * w + 40 + x) * 3] ^= 0xff;
                 using (var ms = new MemoryStream())
                 {
-                    PreviewGif.Write(ms, w, h, new[] { (many, 20), (next, 20), (next, 100), (new byte[w * h * 3], 100) });
+                    var flat = new byte[w * h * 3];
+                    for (int i = 0; i < flat.Length; i++)
+                        flat[i] = (byte)(i % 3 == 0 ? 207 : i % 3 == 1 ? 63 : 41);
+                    PreviewGif.Write(ms, w, h, new[] { (many, 20), (next, 20), (next, 100), (flat, 100) });
                     var frames = GifRead(ms.ToArray(), w, h);
                     return frames.Count == 4
                         && frames[0].Distinct().Count() > 200
                         && frames[0].Zip(frames[1], (a, b) => a != b).Count(x => x) is > 0 and <= 30
-                        && frames[1].SequenceEqual(frames[2])
-                        && frames[3].All(x => x == 0);
+                        && frames[1].Skip(1).SequenceEqual(frames[2].Skip(1)) // nothing new is written as one pixel
+                        && frames[3].All(x => x == 0xcf3f29);
                 }
+            }
+        );
+        T(
+            "ask first: the words that count, not the ones that only sound so",
+            () =>
+                new[] { "Buy now", "Place your order", "Pay €20", "Jetzt kaufen", "Complete purchase" }.All(x => PreviewRisk.Kind(x) == "pay")
+                && new[] { "Delete", "Delete repository", "Close my account", "Konto löschen" }.All(x => PreviewRisk.Kind(x) == "delete")
+                && new[] { "Send", "Post", "Publish", "Submit application", " send \n message " }.All(x => PreviewRisk.Kind(x) == "send")
+                && new[] { "Authorize app", "Create account", "Allow access" }.All(x => PreviewRisk.Kind(x) == "access")
+                && new[] { null, "", "Search", "Next", "Add to cart", "Post office opening hours", "Display", "Payload", "Send feedback later maybe", "Log in", "Undelete" }.All(
+                    x => PreviewRisk.Kind(x) == null
+                )
+                && PreviewRisk.Kind("Donate", true) == null
+                && PreviewRisk.Kind("Delete", true) == "delete"
+                && PreviewRisk.Kind("Subscribe to our newsletter", false, true) == null
+                && PreviewRisk.Kind("Make public", false, true) == "access"
+                && PreviewRisk.Read("{\"good\":true,\"label\":\" Buy  now \",\"card\":true}") is { Label: "Buy now", Good: true, Card: true, Link: false }
+                && new[] { null, "", "7", "[]", "{\"label\":4}" }.All(x => PreviewRisk.Read(x) is { Label: "", Good: false, Card: false })
+        );
+        T(
+            "1password: only the sign-ins of this website",
+            () =>
+            {
+                string list =
+                    "[{\"id\":\"abc1\",\"title\":\"Shop\",\"additional_information\":\"anna\",\"urls\":[{\"href\":\"https://shop.example/login\"}]},{\"id\":\"abc2\",\"title\":\"Other\",\"urls\":[{\"href\":\"https://evil-shop.example\"}]},{\"id\":\"--x\",\"urls\":[{\"href\":\"https://shop.example\"}]},{\"id\":\"n\"}]";
+                var got = OnePassword.Fields("{\"fields\":[{\"purpose\":\"USERNAME\",\"value\":\"anna\"},{\"purpose\":\"PASSWORD\",\"value\":\"p w\"},{\"label\":\"note\",\"value\":\"x\"}]}");
+                return OnePassword.Fitting(list, "shop.example").Single().User == "anna"
+                    && OnePassword.Fitting(list, "my.shop.example").Count == 1
+                    && OnePassword.Fits("www.a.com", "login.a.com")
+                    && !OnePassword.Fits("https://login.a.com", "a.com")
+                    && !OnePassword.Fits("https://a.com", "a.com.evil.org")
+                    && !OnePassword.Fits("https://a.com", "nota.com")
+                    && !OnePassword.Fits("com", "a.com")
+                    && got == ("anna", "p w")
+                    && OnePassword.Fields("{}") == null;
             }
         );
         T(

@@ -12,6 +12,8 @@ What changed for you in each version, newest first. Versions before 1.7.0 were n
 - **Steps and Pause:** below the page you read what the agent does now and what it did before. Pause gives you the page; until you click Continue no agent sees or uses the browser of that session.
 - **An agent can ask you to take over:** for a sign-in, a captcha or a payment it hands the page to you and goes on when you click Done.
 - **Agents test like a tester:** `chilli-cli preview audit` finds errors, failed requests, broken pictures, missing names and labels, and parts that stick out. Files that an agent downloads with a click now also arrive in ordinary tabs; other downloads stay blocked.
+- **You are asked before it counts:** on websites an agent asks you before it clicks a button that buys, deletes, sends or gives access. One switch in Settings > Preview turns it off.
+- **Fill from 1Password:** when an agent hands you a sign-in, one click fills it in from 1Password. The agent is never told the password.
 - **Record what an agent does:** `chilli-cli preview video start --gif` makes a moving GIF for a pull request or a chat.
 - **Tests that can be done again:** `chilli-cli preview steps start` keeps what the agent does as commands, and `preview run FILE` does them again. Passwords are never kept; there the page is handed to you.
 - **Agents see small things:** they can take a picture of one part of the page and enlarge it, scroll to an element, and mark a whole paragraph with a triple click.

@@ -149,6 +149,7 @@ partial class MainForm
                     agentWeb = f.pvYes.Web(Session),
                     agentAlways = f.pvYes.Always,
                     agentHold = f.PvHoldNow(Session),
+                    agentRisk = f.PvRiskNow(Session),
                     panel = pvPanel,
                     engine = "shared",
                     watch = pvWatcher != null,

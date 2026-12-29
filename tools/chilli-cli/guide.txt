@@ -441,6 +441,8 @@ Claude and other agents can open websites and local pages in the preview of thei
 - A test can be done again: the agent keeps its steps as commands in a file (chilli-cli preview steps start), and chilli-cli preview run FILE does them again. Passwords are not kept; there it hands the page to you.
 - Below the page you read the step now, for example: Claude: Clicking "Save". Click it for the last steps. Pause gives you the page: agents wait and do not see it until you click Continue.
 - For a sign-in, a captcha or a payment an agent can hand the page to you. A line above the page and a card in Needs you say what to do; click Done and it goes on. Meanwhile it does not see the page.
+- With 1Password and its command line program (op) on your computer, Fill from 1Password is beside Done. 1Password asks you, and the sign-in goes into the page; the agent is never told the password. Turn on Integrate with 1Password CLI in 1Password, Settings > Developer.
+- Before an agent clicks a button that buys, deletes, sends or gives access on a website, you are asked: allow once, do not allow, or allow all on this site in this session. It goes by the words on the button, so it is no lock against a page that hides what a button does. Turn it off in Settings > Preview, for example for a night without questions.
 - An agent can test like a person: it checks a page at every size for errors, broken pictures, missing names and parts that stick out (chilli-cli preview audit), and gets the files that its own clicks download. They are deleted after 10 minutes.
 - Claude Code, Codex and OpenCode know about it by themselves when they start in a Chilli session. Tell another agent once: "You run in Chilli, read chilli-cli guide and chilli-cli preview help".
 - Your own sign-ins stay yours: scripts, cookies, saved storage, made-up answers and the content of requests work only in incognito tabs that an agent opened itself. The clipboard, the camera and the microphone are never for agents.
@@ -1462,6 +1464,8 @@ Version Unreleased
 - Steps and Pause: below the page you read what the agent does now and what it did before. Pause gives you the page; until you click Continue no agent sees or uses the browser of that session.
 - An agent can ask you to take over: for a sign-in, a captcha or a payment it hands the page to you and goes on when you click Done.
 - Agents test like a tester: chilli-cli preview audit finds errors, failed requests, broken pictures, missing names and labels, and parts that stick out. Files that an agent downloads with a click now also arrive in ordinary tabs; other downloads stay blocked.
+- You are asked before it counts: on websites an agent asks you before it clicks a button that buys, deletes, sends or gives access. One switch in Settings > Preview turns it off.
+- Fill from 1Password: when an agent hands you a sign-in, one click fills it in from 1Password. The agent is never told the password.
 - Record what an agent does: chilli-cli preview video start --gif makes a moving GIF for a pull request or a chat.
 - Tests that can be done again: chilli-cli preview steps start keeps what the agent does as commands, and preview run FILE does them again. Passwords are never kept; there the page is handed to you.
 - Agents see small things: they can take a picture of one part of the page and enlarge it, scroll to an element, and mark a whole paragraph with a triple click.

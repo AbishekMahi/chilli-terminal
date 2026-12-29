@@ -522,6 +522,15 @@ The profile comes from CHILLI_PROFILE (same as the app). The CLI never starts Ch
                 return Fail(code, message);
             PreviewCli.Read(answer, out data, out code, out message);
         }
+        // the user is asked about something that counts: the same call again until they have decided
+        for (until = DateTime.UtcNow.AddSeconds(PreviewCli.HandoverSeconds); code == "confirm" && DateTime.UtcNow < until; )
+        {
+            Thread.Sleep(1500);
+            answer = PipeAsk(pipe, request, out code, out message, PreviewCli.ReplyMs, PreviewCli.MaxReply);
+            if (answer == null)
+                return Fail(code, message);
+            PreviewCli.Read(answer, out data, out code, out message);
+        }
         if (code != null)
         {
             if (code == "dialog" && data.TryGetProperty("dialog", out var asks) && asks.ValueKind == JsonValueKind.Object)

@@ -155,6 +155,13 @@ partial class MainForm
             case "agentHold":
                 PvHoldSet(sid, on, r.TryGetProperty("done", out var hd) && hd.ValueKind == JsonValueKind.True);
                 return true;
+            case "agentRisk":
+                if (r.TryGetProperty("id", out var ri) && ri.TryGetInt32(out int risk))
+                    PvRiskAnswer(sid, risk, r.TryGetProperty("what", out var rw) && rw.ValueKind == JsonValueKind.String ? rw.GetString() : "");
+                return true;
+            case "agentFill":
+                PvFill(sid, r.TryGetProperty("item", out var fi) && fi.ValueKind == JsonValueKind.String ? fi.GetString() : "");
+                return true;
             case "secret": // a new incognito tab
                 if (sid > 0 && r.TryGetProperty("tab", out var st) && st.TryGetInt32(out int secret) && secret > 0)
                     PvPaneOrNew(sid, secret).PvMakeSecret("", false);

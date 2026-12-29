@@ -444,7 +444,7 @@ const SCENES = [
       if (cut) throw new Error("does not fit: " + cut);
     },
   },
-  ...["steps", "handover", "paused"].map(n => ({
+  ...["steps", "handover", "paused", "asks"].map(n => ({
     // what the user reads while an agent uses the page
     name: "preview-agent-" + n,
     go: async p => {
@@ -454,14 +454,29 @@ const SCENES = [
       await p.host({ t: "preview", ev: "state", sid: 1, ...on, agent: true, act: true, agentWeb: true });
       for (const say of ["Opening localhost", "Reading the page", 'Clicking "Save"'])
         await p.host({ t: "preview", ev: "agentStep", sid: 1, say });
-      const hold = { byUser: n === "paused", text: n === "paused" ? "" : "Please sign in, then click Done" };
-      if (n !== "steps") await p.host({ t: "preview", ev: "agentHold", sid: 1, hold });
+      const hold = {
+        byUser: n === "paused",
+        text: n === "paused" ? "" : "Please sign in, then click Done",
+        fill: true,
+      };
+      const risk = {
+        id: 1,
+        site: "shop.example",
+        text: 'wants to click "Place order" on shop.example. It can cost money.',
+      };
+      if (n === "asks") await p.host({ t: "preview", ev: "agentRisk", sid: 1, risk });
+      else if (n !== "steps") await p.host({ t: "preview", ev: "agentHold", sid: 1, hold });
       await p.wait(150);
       const at = n === "steps" ? ".pvnow .t" : ".pvmsg",
         shown = await p.ev(`document.querySelector('${at}').textContent`),
-        want = { steps: /Clicking "Save"/, handover: /needs you: Please sign in/, paused: /You have the page/ }[n];
+        want = {
+          steps: /Clicking "Save"/,
+          handover: /needs you: Please sign in/,
+          paused: /You have the page/,
+          asks: /wants to click "Place order"/,
+        }[n];
       if (!want.test(shown)) throw new Error(n + ": " + shown);
-      if ((await p.ev("document.querySelector('.pvpause').hidden")) !== (n !== "steps"))
+      if ((await p.ev("document.querySelector('.pvpause').hidden")) !== /handover|paused/.test(n))
         throw new Error("the pause button");
     },
   })),

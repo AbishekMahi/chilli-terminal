@@ -27,6 +27,7 @@ partial class MainForm
 
         int pvHeldMods; // keys that an agent holds down (preview.hold)
         string pvHeldButton;
+        string pvDialogSays = "";
         object pvDialog; // the page asks something: alert, confirm, prompt
         TaskCompletionSource<bool> pvDialogCame = new TaskCompletionSource<bool>();
         int pvChooser, // the file field that a click of an agent opened
@@ -40,12 +41,15 @@ partial class MainForm
                 json =>
                 {
                     using (var d = JsonDocument.Parse(json))
+                    {
+                        pvDialogSays = TextClean.Clean(Js(d.RootElement, "message"), 1000);
                         pvDialog = new
                         {
                             type = Js(d.RootElement, "type"),
-                            message = TextClean.Clean(Js(d.RootElement, "message"), 1000),
+                            message = pvDialogSays,
                             suggested = TextClean.Clean(Js(d.RootElement, "defaultPrompt"), 300),
                         };
+                    }
                     pvDialogCame.TrySetResult(true);
                 }
             );
@@ -752,6 +756,19 @@ partial class MainForm
             string text = PreviewInput.Text(Ts(r, "text") ?? "");
             if (text == null)
                 return Err("text has control characters or is longer than " + PreviewInput.MaxText);
+            // "Delete this?" is the question of the page itself
+            if (PvAsksFirst && Tb(r, "accept") && PreviewRisk.Kind(pvDialogSays) is string kind)
+            {
+                string ask = f.PvRiskGate(
+                    Session,
+                    "dialog|" + pvDialogSays + "|" + pcore.Source,
+                    kind,
+                    "OK: " + PreviewRisk.Label(pvDialogSays),
+                    PvRiskSite()
+                );
+                if (ask != null)
+                    return ask;
+            }
             await PvCall(pcore, "Page.handleJavaScriptDialog", new { accept = Tb(r, "accept"), promptText = text });
             await Task.Delay(SettleMs);
             return JsonSerializer.Serialize(new { ok = true, dialog = pvDialog });

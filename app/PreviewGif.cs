@@ -3,17 +3,14 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 
-// Writes pictures into a moving GIF, which every chat, browser and pull request shows. All pictures use the same 252 colours
-// with a fixed pattern of dots between them, so what does not move stays the same, and only the part that changed is written.
+// Writes pictures into a moving GIF, which every chat, browser and pull request shows. Each picture brings the 256 colours it
+// uses most, so words and flat areas stay clean, and only the part that changed is written.
 static class PreviewGif
 {
-    const int Reds = 6,
-        Greens = 7,
-        Blues = 6,
+    const int Colours = 256,
+        Shades = 1 << 15, // five bits of red, green and blue
         MaxCodes = 4096,
         Slots = 8192; // more than there are codes, so that a free one is found soon
-
-    static readonly int[] Dots = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
 
     // rgb: three bytes for each pixel. hundredths: how long the picture stays
     public static void Write(Stream to, int width, int height, IEnumerable<(byte[] Rgb, int Hundredths)> pictures)
@@ -22,15 +19,8 @@ static class PreviewGif
         w.Write(Encoding.ASCII.GetBytes("GIF89a"));
         w.Write((ushort)width);
         w.Write((ushort)height);
-        w.Write((byte)0xF7); // 256 colours for all pictures
+        w.Write((byte)0x70); // the colours come with each picture
         w.Write((ushort)0);
-        for (int i = 0; i < 256; i++)
-        {
-            int c = Math.Min(i, Reds * Greens * Blues - 1);
-            w.Write((byte)(c / (Greens * Blues) * 255 / (Reds - 1)));
-            w.Write((byte)(c / Blues % Greens * 255 / (Greens - 1)));
-            w.Write((byte)(c % Blues * 255 / (Blues - 1)));
-        }
         w.Write(new byte[] { 0x21, 0xFF, 11 });
         w.Write(Encoding.ASCII.GetBytes("NETSCAPE2.0"));
         w.Write(new byte[] { 3, 1, 0, 0, 0 }); // again and again
@@ -38,15 +28,7 @@ static class PreviewGif
         var now = new byte[width * height];
         foreach (var (rgb, hundredths) in pictures)
         {
-            for (int y = 0, at = 0; y < height; y++)
-            for (int x = 0; x < width; x++, at++)
-            {
-                int dot = Dots[(y & 3) * 4 + (x & 3)];
-                now[at] = (byte)(
-                    (Step(rgb[at * 3], Reds, dot) * Greens + Step(rgb[at * 3 + 1], Greens, dot)) * Blues + Step(rgb[at * 3 + 2], Blues, dot)
-                );
-            }
-            var (left, top, right, bottom) = Changed(was, now, width, height);
+            var (left, top, right, bottom) = Changed(was, rgb, width, height);
             w.Write(new byte[] { 0x21, 0xF9, 4, 4 });
             w.Write((ushort)Math.Clamp(hundredths, 2, 6000));
             w.Write((ushort)0);
@@ -55,17 +37,70 @@ static class PreviewGif
             w.Write((ushort)top);
             w.Write((ushort)(right - left));
             w.Write((ushort)(bottom - top));
-            w.Write((byte)0);
+            w.Write((byte)0x87); // 256 colours of its own
+            Paint(w, rgb, now, width, left, top, right, bottom);
             Pack(w, now, width, left, top, right, bottom);
-            (was, now) = (now, was ?? new byte[width * height]);
+            was = rgb;
         }
         w.Write((byte)0x3B);
         w.Flush();
     }
 
-    static int Step(byte v, int steps, int dot)
+    static int Shade(byte[] rgb, int at)
     {
-        return (v * (steps - 1) * 16 + dot * 255 + 127) / (255 * 16);
+        return rgb[at] >> 3 << 10 | rgb[at + 1] >> 3 << 5 | rgb[at + 2] >> 3;
+    }
+
+    // Writes the colours that this part uses most and gives every pixel the nearest one.
+    static void Paint(BinaryWriter w, byte[] rgb, byte[] now, int width, int left, int top, int right, int bottom)
+    {
+        var count = new int[Shades];
+        var sum = new long[Shades, 3];
+        for (int y = top; y < bottom; y++)
+        for (int x = left; x < right; x++)
+        {
+            int at = (y * width + x) * 3,
+                s = Shade(rgb, at);
+            count[s]++;
+            for (int k = 0; k < 3; k++)
+                sum[s, k] += rgb[at + k];
+        }
+        var used = new List<int>();
+        for (int s = 0; s < Shades; s++)
+            if (count[s] > 0)
+                used.Add(s);
+        used.Sort((a, b) => count[b] != count[a] ? count[b].CompareTo(count[a]) : a.CompareTo(b));
+        int n = Math.Min(Colours, used.Count);
+        var table = new byte[Colours * 3];
+        for (int i = 0; i < n; i++)
+        for (int k = 0; k < 3; k++)
+            table[i * 3 + k] = (byte)(sum[used[i], k] / count[used[i]]);
+        w.Write(table);
+        var nearest = new byte[Shades];
+        for (int i = 0; i < used.Count; i++)
+        {
+            int s = used[i],
+                best = i;
+            if (i >= n)
+            {
+                long least = long.MaxValue;
+                for (int j = 0; j < n; j++)
+                {
+                    long far = 0;
+                    for (int k = 0; k < 3; k++)
+                    {
+                        long d = sum[s, k] / count[s] - table[j * 3 + k];
+                        far += d * d;
+                    }
+                    if (far < least)
+                        (least, best) = (far, j);
+                }
+            }
+            nearest[s] = (byte)best;
+        }
+        for (int y = top; y < bottom; y++)
+        for (int x = left; x < right; x++)
+            now[y * width + x] = nearest[Shade(rgb, (y * width + x) * 3)];
     }
 
     // The smallest box around what is new. A picture must have one, so nothing new is one pixel.
@@ -79,16 +114,16 @@ static class PreviewGif
             bottom = 0;
         for (int y = 0; y < height; y++)
         {
-            var a = new ReadOnlySpan<byte>(was, y * width, width);
-            var b = new ReadOnlySpan<byte>(now, y * width, width);
+            var a = new ReadOnlySpan<byte>(was, y * width * 3, width * 3);
+            var b = new ReadOnlySpan<byte>(now, y * width * 3, width * 3);
             int same = a.CommonPrefixLength(b);
-            if (same == width)
+            if (same == width * 3)
                 continue;
-            int end = width;
+            int end = width * 3;
             while (a[end - 1] == b[end - 1])
                 end--;
-            left = Math.Min(left, same);
-            right = Math.Max(right, end);
+            left = Math.Min(left, same / 3);
+            right = Math.Max(right, (end + 2) / 3);
             top = Math.Min(top, y);
             bottom = y + 1;
         }
