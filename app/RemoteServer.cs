@@ -48,6 +48,13 @@ sealed class RemoteServer
         // an older block of the chat, and one item's whole text; the position is the phone's word and is checked there
         Task<string> ChatOlderJson(int id, string sid, long before) => Task.FromResult<string>(null);
         Task<string> ChatFullJson(int id, string sid, long at, int n) => Task.FromResult<string>(null);
+        // the chats with local models, only with that switch on. The defaults refuse
+        Task<JsonObject> LocalRead(PhoneLocal.Ask ask) => Task.FromResult(PhoneLocal.No("off"));
+
+        // files: paths SaveFile returned to this phone. commit runs the last step only if this phone may still do it; it gives
+        // back what the step gave, or why it did not run. null = not known whether it happened
+        Task<JsonObject> LocalWrite(PhoneLocal.Ask ask, string[] files, Func<Func<string>, string> commit) =>
+            Task.FromResult(PhoneLocal.No("off"));
         void Changed(); // devices / connections changed (redraw Settings, sign)
         void Paired(string name); // tell the user that a phone was just paired
         void Stopped(RemoteServer s, string why); // after Stop, whoever called it
@@ -264,6 +271,41 @@ sealed class RemoteServer
         }
     }
 
+    // "Chats with models on this computer": off at every start, gone with Stop, and only the window's page sets it
+    bool locals;
+    internal int LocalMs = 5000, // a write of a phone counts for this long
+        LocalWaitMs = 7000;
+
+    public bool LocalsOn
+    {
+        get
+        {
+            lock (rightsLock)
+                return locals && Running;
+        }
+    }
+
+    public void SetLocals(bool on)
+    {
+        lock (rightsLock)
+            locals = on && Running;
+    }
+
+    // the last step of a phone's change: nothing can take the right away while it runs
+    internal string CommitLocal(string id, int lockAt, long askedAt, Func<string> act)
+    {
+        lock (rightsLock)
+        {
+            if (!CanAnswer(id) || !Known(id) || (NeedPass && LockNo != lockAt))
+                return "not_allowed";
+            if (!locals)
+                return "off";
+            if (Environment.TickCount64 - askedAt > LocalMs)
+                return "late";
+            return act();
+        }
+    }
+
     public bool CanAnswer(string id)
     {
         lock (rightsLock)
@@ -452,7 +494,7 @@ sealed class RemoteServer
         lock (rightsLock)
         {
             answerers.Clear();
-            shells = false;
+            shells = locals = false;
         }
         Bye();
         stop.Cancel();
@@ -1196,6 +1238,8 @@ sealed class RemoteServer
             int number = 0;
             var shown = new Dictionary<int, (int id, long at)>(); // the screens this phone may still answer
             Upload up = null;
+            long lastLocal = 0;
+            bool sawChats = false;
             long lastShell = 0; // each request of a shell has a higher number than the one before: none counts twice
             var files = new Dictionary<string, string>(); // the file on its way, and those that arrived: key -> path. Keys mean nothing to other phones
             await line.Write(
@@ -1586,6 +1630,51 @@ sealed class RemoteServer
                                 lines = res == "ok" ? lines : null,
                             }
                         );
+                    }
+                    else if (t == "local")
+                    {
+                        var ask = PhoneLocal.Read(r);
+                        long at = Environment.TickCount64;
+                        string why = PhoneLocal.Refusal(ask, LocalsOn, CanAnswer(dev.id), ref lastLocal);
+                        string[] put = why == null && ask.Op == "send" ? Pick(r, files) : new string[0];
+                        if (put == null)
+                            why = "files"; // not from this phone
+                        JsonObject a = null;
+                        if (why == null)
+                        {
+                            try
+                            {
+                                var go = ask.Writes
+                                    ? host.LocalWrite(ask, put, act => CommitLocal(dev.id, lockAt, at, act))
+                                    : host.LocalRead(ask);
+                                a = await Task.WhenAny(go, Task.Delay(LocalWaitMs, stop.Token)) == go ? await go : null;
+                            }
+                            catch { }
+                            a ??= PhoneLocal.No("unsure");
+                        }
+                        if (!Known(dev.id))
+                            break; // removed while the window was answering
+                        bool on = LocalsOn;
+                        if (!on)
+                            a = PhoneLocal.No("off"); // switched off in between: nothing of it leaves
+                        a ??= PhoneLocal.No(why);
+                        bool ok = a["ok"] is JsonValue y && y.TryGetValue(out bool b) && b;
+                        // never a title or a text
+                        if (ask.Writes && ok)
+                            Audit("device " + dev.id + " chat " + ask.Op + ": done");
+                        else if (ask.Writes)
+                            AuditRefusal("device " + dev.id + " chat " + ask.Op + ": not done");
+                        else if (ok && !sawChats)
+                        {
+                            sawChats = true;
+                            Audit("device " + dev.id + " looks at the chats with local models");
+                        }
+                        a["t"] = "local";
+                        a["op"] = ask.Op;
+                        a["n"] = ask.N;
+                        a["can"] = CanAnswer(dev.id);
+                        a["on"] = on;
+                        await line.Write(Encoding.UTF8.GetBytes(a.ToJsonString()));
                     }
                     else if (t == "lock")
                     {

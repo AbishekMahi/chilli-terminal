@@ -159,6 +159,7 @@ static class Tests
         G("ModelFinderTests", () => ModelFinderTests.Run(T));
         G("PhoneServerTests", () => PhoneServerTests.Run(T));
         G("PhoneShellTests", () => PhoneShellTests.Run(T));
+        G("PhoneLocalTests", () => PhoneServerTests.RunLocal(T));
         G("PreviewTests", () => PreviewTests.Run(dir, T));
         G("CookieTests", () => CookieTests.Run(dir, T));
         G("FirstMessageTests", () => FirstMessageTests.Run(T));

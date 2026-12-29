@@ -964,11 +964,15 @@ partial class MainForm
         return EngineCore.Read(SafeFile.ReadCapped(EngineRecordFile), SafeFile.ReadCapped(EngineKeyFile));
     }
 
-    void ModelUse(string id)
+    // done: hears the problem, null = it answers now. Only for a caller that looked before that nothing is in the way
+    void ModelUse(string id, Action<string> done = null)
     {
         var entry = Library.Find(id);
         if (entry == null || engineState == "loading")
+        {
+            done?.Invoke("loading");
             return;
+        }
         if (chatJob != null)
         {
             LocalPost(
@@ -1006,6 +1010,7 @@ partial class MainForm
                 foreach (var s in LocalRecords.Where(x => x.Value.Server == LocalModels.BuiltIn).Select(x => x.Key).ToList())
                     LocalInfo(s);
                 ChatState();
+                done?.Invoke(problem);
             });
         });
     }
