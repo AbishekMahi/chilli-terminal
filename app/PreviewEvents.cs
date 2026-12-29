@@ -242,10 +242,8 @@ partial class MainForm
         {
             var o = e.DownloadOperation;
             if (
-                !pvLab
-                || !PvAgentAllowed
+                !PvMayFetch
                 || o == null
-                || pvDowns.Count >= MaxDownloads
                 || (o.TotalBytesToReceive ?? 0) > (ulong)MaxDownloadBytes
             )
                 return false;
@@ -261,6 +259,7 @@ partial class MainForm
             e.ResultFilePath = x.path;
             e.Handled = true; // no window of the browser for it
             pvDowns.Add(x);
+            PvFetchTold(name);
             o.BytesReceivedChanged += (s, a) =>
             {
                 x.bytes = o.BytesReceived;

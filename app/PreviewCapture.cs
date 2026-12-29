@@ -627,7 +627,7 @@ partial class MainForm
             bool signed = PvSignedIn;
             try
             {
-                byte[] png = await PvShotPng(0, false);
+                byte[] png = await PvWithoutCursor(() => PvShotPng(0, false));
                 signed |= PvSignedIn;
                 string f = signed ? null : PvSaveShot(png, 0, false); // a signed-in page is never written to the disk
                 using (var ms = new MemoryStream(png))

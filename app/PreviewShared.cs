@@ -152,6 +152,9 @@ partial class MainForm
             case "agentTab":
                 PvTabsAnswer(sid, r);
                 return true;
+            case "agentHold":
+                PvHoldSet(sid, on, r.TryGetProperty("done", out var hd) && hd.ValueKind == JsonValueKind.True);
+                return true;
             case "secret": // a new incognito tab
                 if (sid > 0 && r.TryGetProperty("tab", out var st) && st.TryGetInt32(out int secret) && secret > 0)
                     PvPaneOrNew(sid, secret).PvMakeSecret("", false);
@@ -172,6 +175,7 @@ partial class MainForm
                 return true;
             case "gone":
                 pvYes.Forget(sid);
+                PvHoldForget(sid);
                 pvOwnerDirs.Remove(sid);
                 return false;
             default:
@@ -526,8 +530,8 @@ partial class MainForm
             PvState();
         }
 
-        // What a website or a signed-in preview does before the user allowed agents stays hidden from them for good.
-        bool PvAgentMayTag => !pvLocalAnswer && (!PvSignedIn && !pvWeb || PvAgentAllowed);
+        // What a website or a signed-in preview does before the user allowed agents, or while the user has the page, stays hidden from them for good.
+        bool PvAgentMayTag => !f.PvHeld(Session) && !pvLocalAnswer && (!PvSignedIn && !pvWeb || PvAgentAllowed);
 
         static string Now()
         {

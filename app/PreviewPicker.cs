@@ -62,6 +62,26 @@ partial class MainForm
                 return Js(Jo(d.RootElement, "result"), "value");
         }
 
+        // A script of Chilli and a call to what it made, in a world that the page cannot see.
+        async Task<string> PvRunOwn(CoreWebView2 c, string world, string script, string call)
+        {
+            string key = world + " " + pvNavSeq;
+            if (pvOwnKey == key && pvOwnCore == c)
+                try
+                {
+                    return await PvInWorld(c, pvOwnWorld, script + "\n" + call);
+                }
+                catch (Exception) { } // the page is another one by now
+            int id = await PvOwnWorld(c, world);
+            (pvOwnKey, pvOwnCore, pvOwnWorld) = (key, c, id);
+            return await PvInWorld(c, id, script + "\n" + call);
+        }
+
+        // the last world is kept, so that a cursor that was drawn is found again
+        string pvOwnKey;
+        CoreWebView2 pvOwnCore;
+        int pvOwnWorld;
+
         string pvLastSeen = ""; // the address the user saw when the page went out of sight
 
         // Only what the user really looked at: an agent can open or change a page that is out of sight

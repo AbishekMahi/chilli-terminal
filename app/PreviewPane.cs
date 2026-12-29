@@ -199,6 +199,7 @@ partial class MainForm
                     act = PvAgentMayAct,
                     agentWeb = f.pvYes.Web(Session),
                     agentAlways = f.pvYes.Always,
+                    agentHold = f.PvHoldNow(Session),
                     panel = pvPanel,
                     engine = pvEngine,
                     watch = pvWatcher != null,
@@ -270,6 +271,7 @@ partial class MainForm
                     break;
                 case "rect":
                     pvMax = B("max");
+                    PvCursorFrom(r);
                     PvRect(
                         D("x", 0),
                         D("y", 0),

@@ -97,6 +97,7 @@ const PAGE =
 <select id=s onmousedown="out.textContent='select trusted='+event.isTrusted" aria-label=Colour><option>Red<option>Green</select>
 <div id=plain onclick="out.textContent='plain trusted='+event.isTrusted">A div</div><div id=hidden style="height:30px"></div>
 <script>hidden.attachShadow({mode:'closed'}).innerHTML='<select style="width:100%;height:30px"><option>a</select>'</script>
+<a id=file href="/file.html">Get the file</a><input id=bare><div style="width:3000px" id=wide>wide</div>
 <p id=out>nothing</p><p id=keys></p>
 <img src="http://10.255.0.1/blocked.png" alt=""><img id=pic src="/pic.png" alt="">` + "<p>line</p>".repeat(120);
 const GIF = Buffer.from("R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==", "base64");
@@ -106,6 +107,10 @@ const site = http.createServer((q, r) => {
   if (q.url.startsWith("/api")) {
     r.writeHead(200, { "Content-Type": "application/json", "X-From": "server" });
     return r.end(JSON.stringify({ real: true, mine: q.headers["x-mine"] || "" }));
+  }
+  if (q.url === "/file.html") {
+    r.writeHead(200, { "Content-Type": "text/html", "Content-Disposition": "attachment; filename=proof.html" });
+    return r.end("proof of the site");
   }
   if (q.url === "/pic.png")
     return (r.writeHead(200, { "Content-Type": "image/gif", "Cache-Control": "no-store" }), r.end(GIF));
@@ -141,6 +146,62 @@ async function main() {
   ok("in the tab of the user a click is made in the page", /clicked trusted=false/.test(t), t.slice(0, 400));
   ok("no script of an agent there", /only in an incognito tab/.test(await agent("eval 1")));
 
+  // ---- what the user sees of it ----
+  ok(
+    "the steps are told below the page",
+    /^Claude|^AI|: /.test(await ev("document.querySelector('.pvnow .t').textContent")),
+  );
+  ok("with a button to pause", await ev("!document.querySelector('.pvpause').hidden"));
+  ok("a cursor is no text of the page", !/AI {2}|Claude {2}/.test(t));
+  t = await agent("audit");
+  ok(
+    "an audit finds what sticks out and what has no label",
+    /sticks out on the right: div#wide/.test(t) &&
+      /a field without a label: input#bare/.test(t) &&
+      !/input#i\b/.test(t),
+    t,
+  );
+  await agent("click '#file'");
+  await sleep(1500);
+  t = await agent("downloads");
+  const saved = /"path":"([^"]+proof[^"]*|[^"]+download-[^"]+)"/.exec(t);
+  ok("a click of the agent downloads a file", saved && fs.readFileSync(saved[1], "utf8") === "proof of the site", t);
+  await sleep(5500);
+  await ev("(Preview.go(" + JSON.stringify(SITE + "/file.html") + "),true)");
+  await sleep(2000);
+  t = await agent("downloads");
+  ok("any other download stays blocked", (t.match(/"path"/g) || []).length === 1, t);
+  await ev("(Preview.go(" + JSON.stringify(SITE + "/") + "),true)");
+  await sleep(1500);
+  await agent("say 'Testing the shop'");
+  ok("a line from the agent", /Testing the shop/.test(await ev("document.querySelector('.pvnow .t').textContent")));
+  await ev("(document.querySelector('.pvpause').click(),true)");
+  await until("/You have the page/.test(document.querySelector('.pvmsg').textContent)");
+  for (const x of ["text", "screenshot", "click '#b'", "tabs"])
+    ok("paused: no " + x, /The user has the page now/.test(await agent(x)), x);
+  ok("an agent cannot end it", /only they/.test(await agent("handover --end")));
+  await ev("([...document.querySelectorAll('.pvmsg button')].find(b=>b.textContent==='Continue').click(),true)");
+  await sleep(500);
+  ok("continued", /Press/.test(await agent("text")));
+  const asked = agent("handover 'Please sign in'");
+  ok(
+    "the page is handed over with the words of the agent",
+    await until("/needs you: Please sign in/.test(document.querySelector('.pvmsg').textContent)"),
+  );
+  ok(
+    "and a card says so",
+    await until("/Please sign in/.test(JSON.stringify(NeedsYou.list?NeedsYou.list():document.body.textContent))"),
+  );
+  await ev("([...document.querySelectorAll('.pvmsg button')].find(b=>b.textContent==='Done').click(),true)");
+  ok("Done lets the agent go on", /the user is done/.test(await asked), await asked);
+  ok("and it sees the page again", /Press/.test(await agent("text")));
+  const passing = agent("wait 'typed by the user' --timeout 6");
+  await sleep(1500);
+  await ev("(J({t:'preview',op:'agentHold',sid:active.id,on:true}),true)");
+  await sleep(500);
+  await ev("(J({t:'preview',op:'agentHold',sid:active.id,on:false}),true)");
+  ok("a call that a pause came into shows nothing", /The user has the page now/.test(await passing), await passing);
+
   // ---- an incognito tab of the agent ----
   t = await agent(`tab new ${SITE}/ --incognito`);
   await sleep(2500);
@@ -148,6 +209,14 @@ async function main() {
   t = await agent("click '#b'");
   ok("a click there is a real one", /clicked trusted=true/.test(await out()), [t, await out()]);
   ok("and the answer has no note", !/note:/.test(t), t);
+  ok("no handover where scripts of the agent can run", /ordinary tab/.test(await agent("handover 'Sign in'")));
+  const drawn = await value(
+    "[...document.documentElement.children].filter(e=>e.getAttribute('aria-hidden')).length+' '+(document.documentElement.lastElementChild.shadowRoot===null)",
+  );
+  ok("the cursor is drawn there, and the page cannot look into it", drawn === "1 true", [
+    drawn,
+    await value("[...document.documentElement.children].map(e=>e.outerHTML.slice(0,300)).slice(2).join('\\n')"),
+  ]);
   t = await agent("click '#b' --double");
   ok("a double click", /trusted=true/.test(await out()), t);
   t = await agent("click '#s'");

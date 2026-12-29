@@ -161,6 +161,12 @@ More for every tab (reading: the first switch; using: the switch for clicking an
   preview.console {level?, clear?}   preview.network {all?, parts?, filter?}      all: the last 500 requests, without contents
   preview.wait {url? | request? | idle? | just?, ms?}
   preview.verify {what:"text"|"visible"|"value"|"list"|"url"|"title", ref?, text?, items?}      ok:false when it does not hold
+  preview.audit      what a tester looks for at this size: {width, height, found:[{what, where}]}. A script of Chilli reads the page in a world of its own
+  preview.downloads      files that clicks of an agent downloaded, in every tab; deleted after 10 minutes, at most 200 MB each
+  preview.say {text}      one line for the user below the page
+  preview.handover {text? | wait? | end?}      the user gets the page; answers {done, waiting} at once, ask again with wait. Not in lab tabs. end closes all
+      tabs of the session, so that nothing typed is left; a pause of the user cannot be ended. Until they are done, and
+      while they paused it themselves, every other call answers code "paused" (exit code 3)
   preview.locate {ref}      names that stay right after a reload
   preview.fill {fields:[{ref,text}]}   preview.check {ref, off?}
   preview.upload {files, ref?}   preview.drop {ref, files? | data?}
@@ -178,7 +184,7 @@ Only in lab tabs:
   preview.route {do:"add"|"list"|"remove", pattern, status?, body?, type?, headers?, without?, stop?}
   preview.request {n, part?}   preview.headers {headers}   preview.auth {user, password}   preview.online {how:"on"|"off"|"slow"}
   preview.permission {name:"geolocation"|"notifications", off?}      never the camera, the microphone or the clipboard
-  preview.emulate also {device?, place?, locale?, timezone?, agent?}   preview.downloads   preview.record {do:"start"|"stop"}
+  preview.emulate also {device?, place?, locale?, timezone?, agent?}   preview.record {do:"start"|"stop"}
 
 Not here from Playwright: the debugger of its test runner. For "annotate" the user has Pick and ask. Anything else answers "unknown call".
 

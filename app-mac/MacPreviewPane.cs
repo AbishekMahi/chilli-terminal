@@ -148,6 +148,7 @@ partial class MainForm
                     act = PvAgentMayAct,
                     agentWeb = f.pvYes.Web(Session),
                     agentAlways = f.pvYes.Always,
+                    agentHold = f.PvHoldNow(Session),
                     panel = pvPanel,
                     engine = "shared",
                     watch = pvWatcher != null,
@@ -216,6 +217,7 @@ partial class MainForm
                         pvCssH = (int)D("ch");
                     }
                     pvMax = B("max");
+                    PvCursorFrom(r);
                     pvWantShow = B("show") && pvRect.Width > 4 && pvRect.Height > 4;
                     if (B("away") && !pvAway)
                         pvLastSeen = pv == null ? "" : PvUrl;
@@ -1228,7 +1230,7 @@ partial class MainForm
                 bool file =
                     !r.CanShowMimeType
                     || mine
-                        && p.pvLab
+                        && (p.pvLab || p.PvMayFetch)
                         && (h?.AllHeaderFields[new NSString("Content-Disposition")]?.ToString() ?? "").StartsWith(
                             "attachment",
                             StringComparison.OrdinalIgnoreCase
@@ -1774,6 +1776,12 @@ try{new PerformanceObserver(l=>{for(const e of l.getEntries()){if(window.__chill
         bool pvPicking;
         byte[] pvPickPng;
 
+        // A script of Chilli and a call to what it made, in a world that the page cannot see.
+        Task<string> PvRunOwn(CoreWebView2 c, string world, string script, string call)
+        {
+            return PvInWorld(world, script + "\nreturn " + call);
+        }
+
         string pvLastSeen = ""; // the address the user saw when the page went out of sight
 
         // Only what the user really looked at: an agent can open or change a page that is out of sight
@@ -1793,6 +1801,16 @@ try{new PerformanceObserver(l=>{for(const e of l.getEntries()){if(window.__chill
             return PvInWorld("chilli-pick", body);
         }
 
+        // Kept, because WebKit forgets a world and what was made in it when nobody holds it.
+        static readonly Dictionary<string, WKContentWorld> pvWorlds = new Dictionary<string, WKContentWorld>();
+
+        static WKContentWorld PvWorld(string name)
+        {
+            if (!pvWorlds.TryGetValue(name, out var w))
+                pvWorlds[name] = w = WKContentWorld.Create(name);
+            return w;
+        }
+
         // Body of a function, in a script world that the page cannot see or change
         Task<string> PvInWorld(string world, string body)
         {
@@ -1801,7 +1819,7 @@ try{new PerformanceObserver(l=>{for(const e of l.getEntries()){if(window.__chill
                 body,
                 null,
                 null,
-                WKContentWorld.Create(world),
+                PvWorld(world),
                 (v, e) =>
                 {
                     if (e != null)

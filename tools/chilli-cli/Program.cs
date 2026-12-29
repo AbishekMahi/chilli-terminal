@@ -506,6 +506,22 @@ The profile comes from CHILLI_PROFILE (same as the app). The CLI never starts Ch
         if (answer == null)
             return Fail(code, message);
         PreviewCli.Read(answer, out var data, out code, out message);
+        var until = DateTime.UtcNow.AddSeconds(PreviewCli.HandoverSeconds);
+        while (sub == "handover" && code == null && data.TryGetProperty("waiting", out var waits) && waits.ValueKind == JsonValueKind.True)
+        {
+            if (DateTime.UtcNow >= until)
+                return Fail(
+                    "timeout",
+                    "the user is not done yet. Wait on: chilli-cli preview handover --wait. Or give up, which closes the pages: chilli-cli preview handover --end"
+                );
+            request.Remove("text");
+            request["wait"] = true;
+            Thread.Sleep(1500);
+            answer = PipeAsk(pipe, request, out code, out message, PreviewCli.ReplyMs, PreviewCli.MaxReply);
+            if (answer == null)
+                return Fail(code, message);
+            PreviewCli.Read(answer, out data, out code, out message);
+        }
         if (code != null)
         {
             if (code == "dialog" && data.TryGetProperty("dialog", out var asks) && asks.ValueKind == JsonValueKind.Object)

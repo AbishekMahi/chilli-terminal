@@ -246,6 +246,11 @@
       "Claude and other agents open websites, read, click and type without asking again. You can still turn it off in one session",
       browserSwitch("always", "Agents may use the browser in every session"),
     );
+    row(
+      "Show the cursor of agents",
+      "While an agent uses a page, you see its cursor, its clicks and a frame in the colour of your theme. The pictures that it takes stay clean",
+      cursorSwitch(),
+    );
     w.appendChild(mk("h3", "", "Pages of this computer"));
     row(
       "Files from other sites",

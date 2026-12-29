@@ -39,6 +39,8 @@ partial class MainForm
                 throw new ActFailed("the page changed, read it again (preview.text)");
             if (!PvAgentMayAct)
                 throw new ActFailed("clicking and typing was turned off");
+            if (f.PvHeld(Session))
+                throw new ActFailed(HeldText);
             if (pvPicking)
                 throw new ActFailed("the user is picking a part of the page, try again in a moment");
         }
@@ -74,6 +76,8 @@ partial class MainForm
             if (down < 0 || down > MaxSteps)
                 throw new ActFailed("no such entry, or it is off. Read the page (preview.text) for the entries");
             await PvCall(c, "DOM.scrollIntoViewIfNeeded", new { backendNodeId = id });
+            await PvPoint(c, id, "arrow", "Choosing");
+            PvStillMay(c, nav);
             await PvCall(c, "DOM.focus", new { backendNodeId = id });
             if (!await PvKeyPress(c, nav, PreviewInput.Find("home")))
                 return false;
@@ -91,6 +95,8 @@ partial class MainForm
                 throw new ActFailed("text is missing, has control characters or is longer than " + PreviewInput.MaxText);
             PvStillMay(c, nav);
             await PvCall(c, "DOM.scrollIntoViewIfNeeded", new { backendNodeId = id });
+            await PvPoint(c, id, "text", "Typing");
+            PvStillMay(c, nav);
             await PvCall(c, "DOM.focus", new { backendNodeId = id });
             if (!append)
             {
@@ -213,7 +219,7 @@ partial class MainForm
                             throw new ActFailed("mods: shift, ctrl, alt or meta");
                         int id = await PvTargetOf(c, S("ref"));
                         await PvShowAction(c, id);
-                        var at = await PvPlaceOf(c, id);
+                        var at = await PvReach(c, nav, id, "arrow", PreviewSteps.Short(t, r));
                         PvStillMay(c, nav);
                         string button = S("button") == "right" || S("button") == "middle" ? S("button") : "left";
                         waits = !await PvMouse(c, nav, at, button, B("double") ? 2 : 1, mods);
@@ -221,7 +227,7 @@ partial class MainForm
                     }
                     case "preview.hover":
                     {
-                        var at = await PvPlaceOf(c, await PvTargetOf(c, S("ref")));
+                        var at = await PvReach(c, nav, await PvTargetOf(c, S("ref")), "arrow", "Pointing");
                         PvStillMay(c, nav);
                         waits = !await PvMouseSend(c, "mouseMoved", at, "none", 0, 0);
                         break;
@@ -259,6 +265,7 @@ partial class MainForm
                         PvStillMay(c, nav);
                         var middle = await PvMiddleOfPage(c);
                         PvStillMay(c, nav);
+                        PvCursorScroll(middle, by);
                         waits = !await PvInput(
                             c,
                             "Input.dispatchMouseEvent",
@@ -294,6 +301,8 @@ partial class MainForm
             finally
             {
                 pvActing = false;
+                if (Array.IndexOf(CanDownload, t) >= 0)
+                    pvActedAt = Environment.TickCount64;
                 if (pcore == c)
                     try
                     {
@@ -402,6 +411,7 @@ partial class MainForm
 
         const int MaxSteps = 500, // entries of a dropdown
             DragMoves = 10,
+            DragMoveMs = 20,
             MaxSlow = 500;
 
         Task<bool> PvMouseSend(CoreWebView2 c, string type, double[] at, string button, int buttons, int clickCount, int mods = 0)
@@ -445,6 +455,8 @@ partial class MainForm
                 if (n > 1 && pvNavSeq != nav)
                     return true; // the first click opened another page
                 PvStillMay(c, nav);
+                if (n == 1)
+                    PvCursorPress(times);
                 if (!await PvMouseSend(c, "mousePressed", at, button, PvButtons(button), n, mods))
                     return false;
                 PvStillMay(c, nav);
@@ -467,6 +479,11 @@ partial class MainForm
             if (target > 0)
                 await PvPlaceOf(c, target);
             var a = await PvPlaceOf(c, from);
+            if (PvCursorShows)
+            {
+                await PvCursorTo(a, "grab", "Dragging");
+                a = await PvPlaceOf(c, from);
+            }
             var b =
                 target > 0
                     ? PreviewInput.Middle(await PvCall(c, "DOM.getContentQuads", new { backendNodeId = target }))
@@ -495,6 +512,8 @@ partial class MainForm
                 if (!await PvMouseSend(c, "mouseMoved", a, "none", 0, 0))
                     return false;
                 PvStillMay(c, nav);
+                PvCursorPress(1);
+                _ = PvCursorTo(b, "grab", "Dragging", DragMoves * DragMoveMs);
                 down = true;
                 if (!await PvMouseSend(c, "mousePressed", a, "left", 1, 1))
                     return false;
@@ -504,7 +523,7 @@ partial class MainForm
                     var at = new[] { a[0] + (b[0] - a[0]) * i / DragMoves, a[1] + (b[1] - a[1]) * i / DragMoves };
                     if (!await PvMouseSend(c, "mouseMoved", at, "left", 1, 0))
                         return false;
-                    await Task.Delay(20);
+                    await Task.Delay(DragMoveMs);
                 }
                 if (held != null)
                     using (var d = JsonDocument.Parse(held))

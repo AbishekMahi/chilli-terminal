@@ -436,6 +436,10 @@ Claude and other agents can open websites and local pages in the preview of thei
 - Off by default. When an agent needs it, Chilli asks in "Needs you"; click Allow for this session, or Always allow for every session, also after a restart. Or use … > Let agents use the browser. The start page and the first empty preview offer it too.
 - An option in the … menu that can be on or off shows On or Off at the end of its row.
 - Then just ask, for example: open my site in the preview, check it at phone width and fix the errors in the console. Commands for agents: chilli-cli preview help.
+- You see what an agent does: its cursor with its name glides over the page, clicks, types, grabs and scrolls, and a thin frame shows that it works. It works for every agent, in the strong colour of your theme. Turn it off in Settings > Preview > Show the cursor of agents.
+- Below the page you read the step now, for example: Claude: Clicking "Save". Click it for the last steps. Pause gives you the page: agents wait and do not see it until you click Continue.
+- For a sign-in, a captcha or a payment an agent can hand the page to you. A line above the page and a card in Needs you say what to do; click Done and it goes on. Meanwhile it does not see the page.
+- An agent can test like a person: it checks a page at every size for errors, broken pictures, missing names and parts that stick out (chilli-cli preview audit), and gets the files that its own clicks download. They are deleted after 10 minutes.
 - Claude Code, Codex and OpenCode know about it by themselves when they start in a Chilli session. Tell another agent once: "You run in Chilli, read chilli-cli guide and chilli-cli preview help".
 - Your own sign-ins stay yours: scripts, cookies, saved storage, made-up answers and the content of requests work only in incognito tabs that an agent opened itself. The clipboard, the camera and the microphone are never for agents.
 - A program can use only the preview of the session it was started in. Each new session has a secret key for that (CHILLI_SESSION_KEY); programs outside Chilli are refused. Sessions started while the background part is still an older version have no key and work as before (Finish update in the status bar).
@@ -1386,6 +1390,9 @@ LOOK
   network [--all] [--parts] [--filter WORDS] [--since N] [--limit N]  failed, blocked, slow ones; --parts: pictures, styles too
   wait TEXT [--gone] | --url U | --request U | --idle | --time SECONDS    [--timeout SECONDS]
   verify text WORDS | visible ELEMENT | value ELEMENT WORDS|on|off | list ELEMENT WORDS... | url U | title WORDS   exit code 1: no
+  audit                                       what a tester looks for at this size: errors, failed requests, broken pictures,
+                                              missing names and labels, parts that stick out. Try it with: size phone, size desktop
+  downloads                                   files that your clicks downloaded, with their paths
   locator ELEMENT                             how to name it so that it still works after a reload
   state | reload | back | forward
 
@@ -1409,6 +1416,11 @@ TABS AND WINDOW
   emulate [--colour dark|light] [--motion reduce] [--contrast more] [--forced active] [--media print] [--touch on|off] [--reset]
   pick                                        the user picks a part of the page and asks you about it
 
+WITH THE USER (they see your cursor and your steps)
+  say TEXT                                    what you do now, in one short sentence, for example: say "Testing the checkout"
+  handover TEXT [--timeout SECONDS]           what only a person may do: a sign-in, a captcha, a payment. Waits until they click Done
+  handover --wait | handover --end            wait on, or give up: all tabs of this browser close, then you can open pages again
+
 RECORD
   video start [--actions] | chapter TITLE | actions [--off] | stop
   trace start | stop                          every step with its picture, as one page
@@ -1423,7 +1435,7 @@ ONLY IN AN INCOGNITO TAB THAT YOU OPENED (tab new URL --incognito). It starts em
   route PATTERN [--status N] [--body TEXT | --body-file FILE] [--type T] [--header 'A: b'] [--without HEADER] [--stop]
   route list | route remove [PATTERN]         the pattern: **/api/*
   request N [url|method|status|request-headers|request-body|response-headers|response-body]      N from: network --all
-  online on|off|slow | headers ['A: b' ...] | auth USER PASSWORD | downloads
+  online on|off|slow | headers ['A: b' ...] | auth USER PASSWORD
   permission geolocation|notifications [--off]
   emulate --device iphone|ipad|android | --place LAT,LON | --locale ta-IN | --timezone Asia/Kolkata | --agent TEXT
   record start | stop                         what is done in the page, as commands for 'run'
@@ -1442,6 +1454,10 @@ Version Unreleased
 - Use the open page: the paper clip in the chat attaches the text of the page you have open in the browser of Chilli, also one where you signed in.
 - Local chats on the phone: read and continue your chats with local models from a paired phone: search, new chats, the model, text files, web search, change a question, stop. The model works on your computer. Off until you turn it on in Settings > Phone, and only a phone that may answer can write.
 - Chat: thoughts without instructions: an ordinary question goes to the model as you wrote it. When the model also reads instructions, for example the ones you wrote for the chat, sentences about them are taken out of its thoughts and the rest stays. A short greeting is answered at once.
+- Watch agents use the browser: a cursor with the name of the agent glides over the page, clicks, types, drags and scrolls, with a thin frame in the colour of your theme. It works for every agent. The pictures that the agent takes stay clean.
+- Steps and Pause: below the page you read what the agent does now and what it did before. Pause gives you the page; until you click Continue no agent sees or uses the browser of that session.
+- An agent can ask you to take over: for a sign-in, a captcha or a payment it hands the page to you and goes on when you click Done.
+- Agents test like a tester: chilli-cli preview audit finds errors, failed requests, broken pictures, missing names and labels, and parts that stick out. Files that an agent downloads with a click now also arrive in ordinary tabs; other downloads stay blocked.
 - API keys with fewer questions: the box that asks about a key now also offers Always everything: the project does whatever the key may do, also changes, without asking again. Settings > API keys takes it back.
 - Keys without questions: one switch in Settings > API keys lets Claude and other agents use all your keys without asking, for example at night. Off until you turn it on.
 - Fixed on Windows: a command with a key in the background, or started by a program that has ended, was refused. Works in sessions started after the update.

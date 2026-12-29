@@ -272,7 +272,7 @@ partial class MainForm
             bool took;
             try
             {
-                took = await PvMouse(c, nav, await PvPlaceOf(c, id));
+                took = await PvMouse(c, nav, await PvReach(c, nav, id, "arrow", on ? "Ticking" : "Unticking"));
             }
             catch (ActFailed)
             {
@@ -317,7 +317,7 @@ partial class MainForm
                         items.Add(new { mimeType = x.Name, data = x.Value.GetString() });
             if (files.Count == 0 && items.Count == 0)
                 throw new ActFailed("name a file, or data like text/plain=hello");
-            var at = await PvPlaceOf(c, await PvTargetOf(c, Ts(r, "ref")));
+            var at = await PvReach(c, nav, await PvTargetOf(c, Ts(r, "ref")), "grab", "Adding");
             foreach (string type in new[] { "dragEnter", "dragOver", "drop" })
             {
                 PvStillMay(c, nav);
@@ -369,23 +369,31 @@ partial class MainForm
                 {
                     pvMouseAt = Place("x", "y");
                     string held = pvHeldButton;
+                    await PvCursorTo(pvMouseAt, held == null ? "arrow" : "grab", held == null ? "Moving" : "Dragging");
+                    PvStillMay(c, nav);
                     return await PvMouseSend(c, "mouseMoved", pvMouseAt, held ?? "none", held == null ? 0 : PvButtons(held), 0, mods);
                 }
                 case "click":
                     pvMouseAt = Place("x", "y");
+                    await PvCursorTo(pvMouseAt, "arrow", "Clicking");
                     return await PvMouse(c, nav, pvMouseAt, button, Tb(r, "double") ? 2 : 1, mods);
                 case "down":
                     if (button == "right")
                         pvRightClick = Environment.TickCount64;
                     pvHeldButton = button;
+                    PvCursorPress(1);
                     return await PvMouseSend(c, "mousePressed", pvMouseAt, button, PvButtons(button), 1, mods);
                 case "up":
                     button = pvHeldButton ?? button;
                     pvHeldButton = null;
                     return await PvMouseSend(c, "mouseReleased", pvMouseAt, button, 0, 1, mods);
                 case "drag":
-                    return await PvDragLine(c, nav, Place("x", "y"), Place("x2", "y2"));
+                    double[] a = Place("x", "y"),
+                        b = Place("x2", "y2");
+                    await PvCursorTo(a, "grab", "Dragging");
+                    return await PvDragLine(c, nav, a, b);
                 case "wheel":
+                    PvCursorScroll(pvMouseAt, Tn(r, "dy"));
                     return await PvInput(
                         c,
                         "Input.dispatchMouseEvent",
@@ -753,12 +761,13 @@ partial class MainForm
                 return Err("no preview is open", "not_open");
             string src = c.Source;
             long nav = pvNavSeq;
+            int hold0 = f.pvHoldGen;
             string file = PvNewFile("page", "pdf");
             PvUseBegin();
             try
             {
                 bool ok = await PvPrint(c, file, landscape);
-                if (ok && PvAgentAllowed && PvAgentMayRead() && !PvAgentLeaving && pcore?.Source == src && pvNavSeq == nav)
+                if (ok && f.pvHoldGen == hold0 && PvAgentAllowed && PvAgentMayRead() && !PvAgentLeaving && pcore?.Source == src && pvNavSeq == nav)
                     return PvFileAnswer(file);
             }
             finally
@@ -870,6 +879,7 @@ partial class MainForm
 
         void PvVideoFrame(string json)
         {
+            bool held = f.PvHeld(Session); // the user may type a password
             try
             {
                 using (var d = JsonDocument.Parse(json))
@@ -877,7 +887,7 @@ partial class MainForm
                     if (pcore != null)
                         _ = PvCall(pcore, "Page.screencastFrameAck", new { sessionId = Ji(d.RootElement, "sessionId") });
                     // a page that agents may not read does not get into the video
-                    if (pvVideo == null || Environment.TickCount64 < pvVideoCard || !PvAgentAllowed || !PvAgentMayRead() || PvAgentLeaving)
+                    if (held || pvVideo == null || Environment.TickCount64 < pvVideoCard || !PvAgentAllowed || !PvAgentMayRead() || PvAgentLeaving)
                         return;
                     pvVideoNext = PvFit(Convert.FromBase64String(Js(d.RootElement, "data")));
                 }
@@ -1037,14 +1047,16 @@ partial class MainForm
                 x.Said = Ts(d.RootElement, "error") ?? "";
             }
             list.Add(x);
-            if (pcore == null || pvDialog != null || !PvAgentMayRead() || PvAgentLeaving)
+            if (pcore == null || pvDialog != null || !PvAgentMayRead() || PvAgentLeaving || f.PvHeld(Session))
                 return;
             string src = pcore.Source;
             long nav = pvNavSeq;
             try
             {
-                string picture = Convert.ToBase64String(await PvShotPng(0, false, new ShotHow { Type = "jpeg" }));
-                if (PvAgentAllowed && PvAgentMayRead() && !PvAgentLeaving && pcore?.Source == src && pvNavSeq == nav)
+                string picture = Convert.ToBase64String(
+                    await PvWithoutCursor(() => PvShotPng(0, false, new ShotHow { Type = "jpeg" }))
+                );
+                if (PvAgentAllowed && !f.PvHeld(Session) && PvAgentMayRead() && !PvAgentLeaving && pcore?.Source == src && pvNavSeq == nav)
                 {
                     x.Picture = picture;
                     x.Url = PreviewRedact.Url(src);
@@ -1054,6 +1066,13 @@ partial class MainForm
         }
 
         // ---- The window: fill it, close the preview, ask the user to pick a part of the page ----
+
+        public async Task<string> PvCloseAll()
+        {
+            if (f.pvPanes.Any(x => x.Key.Session == Session && !x.Value.PvAgentAllowed))
+                return Err("One of the tabs is signed in, so only the owner closes it. Close yours: chilli-cli preview tab close N", "refused");
+            return await PvAskWindow("closeAll");
+        }
 
         async Task<string> PvAskWindow(string what, object more = null)
         {

@@ -257,7 +257,14 @@
     els.ag = mk("button", "pvag", "Agent access");
     els.ag.onclick = () => setAgent(!(S.agent || agentsAll()));
     els.eng = mk("span", "pveng");
-    foot.append(els.blk, els.eng, mk("span", "sp"), els.ag);
+    foot.append(els.blk, els.eng, mk("span", "sp"));
+    PvSteps.mount(foot, {
+      sid: () => S.sid,
+      menu: menuAt,
+      off: () => setAgent(false),
+      draw: () => drawBar(),
+    });
+    foot.append(els.ag);
     root.append(bar, els.msg, els.stage, els.ask, els.dbgBox, foot);
     b.appendChild(root);
     $("#view").classList.add("pvon");
@@ -543,6 +550,9 @@
       show,
       away: !viewOn,
       max: maxed,
+      who: PvSteps.who(byId[S.sid]),
+      accent: PvSteps.accent(),
+      cursor: PvSteps.cursorOn(),
       cw: S.cw || Math.round(r.width),
       ch: S.ch || Math.round(r.height),
     };
@@ -859,7 +869,8 @@
         (S.loadMs >= 0 ? " · loaded in " + S.loadMs + " ms" : "")
       : "";
     els.eng.title = els.eng.textContent;
-    els.ag.hidden = !S.agent && (S.web || !S.paused);
+    const live = PvSteps.draw(S.agent);
+    els.ag.hidden = live || !!PvSteps.banner() || (!S.agent && (S.web || !S.paused));
     els.ag.classList.toggle("off", !S.agent && !agentsAll());
     els.ag.textContent = agentsAll()
       ? "Agents can use this browser"
@@ -877,7 +888,7 @@
           (S.agentWeb ? ", open websites and use its tabs" : "") +
           ". Click to turn it off."
         : "The preview is signed in, so agents cannot see it. Click to allow it until you close the preview.";
-    const none = els.ag.hidden && els.blk.hidden && !(S.keep || S.imported || S.secret) && !S.watch;
+    const none = !live && els.ag.hidden && els.blk.hidden && !(S.keep || S.imported || S.secret) && !S.watch;
     // it does not go while a page loads: the count of blocked requests starts again then, and the page would change its size twice
     if (!none || !S.loading) els.foot.classList.toggle("none", none);
     $("#vt").textContent = S.title ? "Preview: " + S.title : "Preview";
@@ -946,7 +957,9 @@
     if (!root || quiet) return;
     const m = els.msg;
     m.textContent = "";
+    const held = PvSteps.banner();
     const b =
+      held ||
       S.banner ||
       (S.error
         ? { kind: "err", text: S.error, btns: [["Reload", () => P.nav("reload")]] }
@@ -957,10 +970,11 @@
     const t = mk("span", "t", b.text);
     m.appendChild(t);
     for (const [l, fn] of b.btns) {
-      const x = mk("button", "pill", l);
+      const x = mk("button", "pill" + (held && fn === held.btns[0][1] ? " go" : ""), l);
       x.onclick = fn;
       m.appendChild(x);
     }
+    if (held) return P.measure(); // only an answer ends it
     const c = mk("button", "pvc", "×");
     c.title = "Dismiss";
     c.setAttribute("aria-label", "Dismiss");
@@ -1351,6 +1365,7 @@
         S.agent = o.agent;
         S.act = !!o.act;
         S.agentWeb = !!o.agentWeb;
+        if ("agentHold" in o) PvSteps.setHold(S.sid, o.agentHold);
         if (agentsAll() && window.NeedsYou) NeedsYou.drop("pv-agent-" + S.sid);
         S.engine = o.engine;
         S.watch = o.watch;
@@ -1485,7 +1500,19 @@
         });
         break;
       }
+      case "agentStep":
+        PvSteps.step(S.sid, o.say || "");
+        if (!quiet && root) {
+          drawBar();
+          P.measure();
+        }
+        break;
+      case "agentHold":
+        PvSteps.setHold(S.sid, o.hold);
+        if (!quiet && root) drawBar();
+        break;
       case "agentCall":
+        PvSteps.end(S.sid);
         if (els.ag && !quiet) {
           els.ag.classList.add("flash");
           clearTimeout(flashT);

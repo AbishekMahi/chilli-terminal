@@ -30,8 +30,63 @@ static class PreviewInputTests
         return code ?? PreviewCli.Human(sub, d);
     }
 
+    static string Step(string t, string json)
+    {
+        using (var d = JsonDocument.Parse(json))
+            return PreviewSteps.Say(t, d.RootElement);
+    }
+
     public static void Run(string dir, Action<string, Func<bool>> T)
     {
+        T(
+            "the steps for the user: plain words, never what is typed",
+            () =>
+                Step("preview.click", "{\"ref\":\"button=Save\"}") == "Clicking \"Save\""
+                && Step("preview.click", "{\"ref\":\"e12\",\"button\":\"right\"}") == "Right-clicking"
+                && Step("preview.click", "{\"ref\":\"css=nav a\"}") == "Clicking"
+                && Step("preview.type", "{\"ref\":\"text=Password\",\"text\":\"geheim\"}") == "Typing into \"Password\""
+                && !Step("preview.fill", "{\"fields\":[{\"ref\":\"#a\",\"text\":\"geheim\"}]}").Contains("geheim")
+                && Step("preview.open", "{\"url\":\"https://example.org/a?token=geheim\"}") == "Opening example.org"
+                && Step("preview.state", "{}") == ""
+        );
+        T(
+            "the steps hold for wrong input too",
+            () => Step("preview.click", "{\"ref\":7}") == "Clicking" && Step("preview.open", "{}").Length > 0 && Step("preview.say", "{}") == ""
+        );
+        T(
+            "only a plain colour and a clean name get into the page",
+            () =>
+                PreviewSteps.Colour("#cf3f29") == "#cf3f29"
+                && new[] { null, "", "red", "#fff", "#cf3f29\n", "#cf3f29;x" }.All(x => PreviewSteps.Colour(x) == "")
+                && PreviewSteps.Who(null) == "AI"
+                && PreviewSteps.Who("Cla\u001bude") is string w
+                && !w.Contains('\u001b')
+        );
+        T(
+            "an audit is read, whatever the page answers",
+            () =>
+            {
+                var a = PreviewSteps.Findings("{\"w\":390,\"h\":844,\"found\":[{\"what\":\"x\",\"where\":\"a\\u001bb\"},{\"where\":1},7]}", 9999, out int w, out int h);
+                return a.Count == 1
+                    && w == 390
+                    && h == 844
+                    && !a[0].where.Contains('\u001b')
+                    && new[] { null, "", "[]", "7", "{", "{\"found\":1}" }.All(x => PreviewSteps.Findings(x, 9999, out _, out _) == null)
+                    && PreviewSteps.Findings("{\"found\":[]}", 5, out _, out _) == null;
+            }
+        );
+        T(
+            "handover, say and audit",
+            () =>
+                (string)Parse("handover", "Please sign in")["text"] == "Please sign in"
+                && Parse("handover", "--wait").ContainsKey("wait")
+                && Parse("handover", "--end").ContainsKey("end")
+                && Wrong("handover")
+                && Wrong("say")
+                && Show("audit", "{\"ok\":true,\"url\":\"http://localhost/\",\"width\":390,\"height\":844,\"found\":[{\"what\":\"sticks out\",\"where\":\"div\"}]}")
+                    .Contains("- sticks out: div")
+                && Show("handover", "{\"ok\":true,\"done\":true}").Contains("done")
+        );
         T(
             "element numbers",
             () =>

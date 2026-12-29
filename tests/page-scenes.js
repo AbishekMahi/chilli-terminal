@@ -444,6 +444,27 @@ const SCENES = [
       if (cut) throw new Error("does not fit: " + cut);
     },
   },
+  ...["steps", "handover", "paused"].map(n => ({
+    // what the user reads while an agent uses the page
+    name: "preview-agent-" + n,
+    go: async p => {
+      await p.ev("activate(byId[1]);openPreview()");
+      await p.wait(400);
+      const on = { open: true, url: "http://localhost:5173/checkout", title: "Shop", loadMs: 240 };
+      await p.host({ t: "preview", ev: "state", sid: 1, ...on, agent: true, act: true, agentWeb: true });
+      for (const say of ["Opening localhost", "Reading the page", 'Clicking "Save"'])
+        await p.host({ t: "preview", ev: "agentStep", sid: 1, say });
+      const hold = { byUser: n === "paused", text: n === "paused" ? "" : "Please sign in, then click Done" };
+      if (n !== "steps") await p.host({ t: "preview", ev: "agentHold", sid: 1, hold });
+      await p.wait(150);
+      const at = n === "steps" ? ".pvnow .t" : ".pvmsg",
+        shown = await p.ev(`document.querySelector('${at}').textContent`),
+        want = { steps: /Clicking "Save"/, handover: /needs you: Please sign in/, paused: /You have the page/ }[n];
+      if (!want.test(shown)) throw new Error(n + ": " + shown);
+      if ((await p.ev("document.querySelector('.pvpause').hidden")) !== (n !== "steps"))
+        throw new Error("the pause button");
+    },
+  })),
   {
     // an agent gives the page a size: only this tab, and a hidden session answers too
     name: "preview-agent-size",
