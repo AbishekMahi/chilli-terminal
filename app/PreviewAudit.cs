@@ -36,9 +36,9 @@ partial class MainForm
             var found = PreviewSteps.Findings(json, MaxAuditJson, out int w, out int h);
             if (found == null)
                 return Err("the page gave no answer that can be read");
-            foreach (var x in pvCons.Since(pvConsFrom, 1000, x => x.seq, x => x.agentOk && x.level == "error").Take(MaxAuditEntries))
+            foreach (var x in pvCons.Since(Math.Max(pvConsFrom, pvConsPage), 1000, x => x.seq, x => x.agentOk && x.level == "error").Take(MaxAuditEntries))
                 found.Add(new PreviewSteps.Finding { what = "error in the console", where = PreviewRedact.Cap(x.text, 300) });
-            foreach (var x in pvNet.Since(0, 500, x => x.seq, x => x.agentOk && !x.blocked).Take(MaxAuditEntries))
+            foreach (var x in pvNet.Since(pvNetPage, 500, x => x.seq, x => x.agentOk && !x.blocked).Take(MaxAuditEntries))
                 found.Add(
                     new PreviewSteps.Finding
                     {

@@ -75,7 +75,12 @@ partial class MainForm
             pvHeldMods = 0;
             pvHeldButton = null;
             PvNoDialog();
+            pvConsPage = pvCons.LastSeq;
+            pvNetPage = pvNet.LastSeq;
         }
+
+        long pvConsPage, // what came before belongs to the page that was left
+            pvNetPage;
 
         static async Task<string> PvAxTree(CoreWebView2 c)
         {
@@ -827,14 +832,16 @@ partial class MainForm
                     if (pcore == null)
                         return Err("no preview is open", "not_open");
                     if (pvVideo != null)
-                        return Err("a video is being made already");
+                        return Err("a video or a GIF is being made already");
                     pvVideoSize = Size.Empty;
                     pvVideoActions = Tb(r, "actions");
                     pvVideoDone = null;
                     pvVideoNext = null;
+                    pvGif = Tb(r, "gif") ? new List<(byte[], long)>() : null;
                     // the first picture says how large the video is
+                    int hold0 = f.pvHoldGen;
                     var first = await PvShotPng(0, false, new ShotHow { Type = "jpeg" });
-                    if (!PvAgentAllowed || !PvAgentMayRead() || PvAgentLeaving)
+                    if (f.PvHeld(Session) || f.pvHoldGen != hold0 || !PvAgentAllowed || !PvAgentMayRead() || PvAgentLeaving)
                         return Err("the page changed, try again", "refused");
                     var size = PvSizeOf(first);
                     double k = Math.Min(1, 1280.0 / Math.Max(size.Width, size.Height));
@@ -857,7 +864,7 @@ partial class MainForm
                             maxHeight = 1280,
                         }
                     );
-                    return JsonSerializer.Serialize(new { ok = true, minutes = VideoMinutes });
+                    return Ok(pvGif != null ? new { ok = true, seconds = GifSeconds } : new { ok = true, minutes = VideoMinutes });
                 case "chapter":
                     if (pvVideo == null)
                         return Err("no video is being made");
@@ -871,6 +878,8 @@ partial class MainForm
                 case "stop":
                     string file = PvVideoEnd() ?? pvVideoDone;
                     pvVideoDone = null;
+                    if (file != null && pvGif != null)
+                        file = await PvGifOf(file);
                     return file == null ? Err("no video is being made") : PvFileAnswer(file);
                 default:
                     return Err("do: start, stop, chapter or actions");
@@ -905,7 +914,44 @@ partial class MainForm
                 return;
             }
             pvVideo.Add(pvVideoNext);
+            long now = Environment.TickCount64;
+            if (
+                pvGif != null
+                && pvVideoNext != null
+                && (pvGif.Count == 0 || now - pvGif[pvGif.Count - 1].At >= GifEveryMs && now - pvGif[0].At < GifSeconds * 1000)
+            )
+                pvGif.Add((pvVideoNext, now));
             pvVideoNext = null;
+        }
+
+        const int GifEveryMs = 200,
+            GifSeconds = 60,
+            GifWidth = 800;
+        List<(byte[] Jpeg, long At)> pvGif; // the pictures, while a GIF is made
+
+        // The video is only the way to it, so its file goes.
+        async Task<string> PvGifOf(string video)
+        {
+            var all = pvGif;
+            pvGif = null;
+            PvDrop(video);
+            if (all.Count == 0)
+                return null;
+            double k = Math.Min(1, GifWidth / (double)Math.Max(pvVideoSize.Width, pvVideoSize.Height));
+            int w = Math.Max(1, (int)(pvVideoSize.Width * k)),
+                h = Math.Max(1, (int)(pvVideoSize.Height * k));
+            string file = PvNewFile("recording", "gif");
+            IEnumerable<(byte[], int)> Pictures()
+            {
+                for (int i = 0; i < all.Count; i++)
+                    yield return (PvPixels(all[i].Jpeg, w, h), i + 1 < all.Count ? (int)(all[i + 1].At - all[i].At) / 10 : 200);
+            }
+            await Task.Run(() =>
+            {
+                using (var to = new FileStream(file, FileMode.CreateNew))
+                    PreviewGif.Write(to, w, h, Pictures());
+            });
+            return file;
         }
 
         // The finished file, or null when none was being made.

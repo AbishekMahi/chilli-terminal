@@ -54,13 +54,10 @@ static class PreviewInputTests
             () => Step("preview.click", "{\"ref\":7}") == "Clicking" && Step("preview.open", "{}").Length > 0 && Step("preview.say", "{}") == ""
         );
         T(
-            "only a plain colour and a clean name get into the page",
+            "only a plain colour gets into the page",
             () =>
                 PreviewSteps.Colour("#cf3f29") == "#cf3f29"
                 && new[] { null, "", "red", "#fff", "#cf3f29\n", "#cf3f29;x" }.All(x => PreviewSteps.Colour(x) == "")
-                && PreviewSteps.Who(null) == "AI"
-                && PreviewSteps.Who("Cla\u001bude") is string w
-                && !w.Contains('\u001b')
         );
         T(
             "an audit is read, whatever the page answers",

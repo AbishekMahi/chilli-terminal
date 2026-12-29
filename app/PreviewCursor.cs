@@ -4,7 +4,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.Web.WebView2.Core;
 
-// What the user sees while an agent uses the page: a cursor with its name that glides, clicks, grabs, types and scrolls
+// What the user sees while an agent uses the page: a cursor that glides, clicks, grabs, types and scrolls
 // (web/preview-cursor.js), and the steps in the bar below the page. Any agent gets it, because all use the same calls.
 // Only for the eye: nothing here may stop or change what the agent does, and nothing runs when nobody looks at the page.
 partial class MainForm
@@ -15,22 +15,20 @@ partial class MainForm
         static string pvCursorScript;
         double[] pvCursorAt; // the next page starts where the last one ended
         bool pvCursorOn = true;
-        string pvWho = "AI",
-            pvColour = "";
+        string pvColour = "";
         int pvCursorHides;
 
-        // From the page of Chilli: the switch in the settings, and which agent runs in the session.
+        // From the page of Chilli: the switch in the settings.
         void PvCursorFrom(JsonElement r)
         {
             bool on = !(r.TryGetProperty("cursor", out var v) && v.ValueKind == JsonValueKind.False);
-            pvWho = PreviewSteps.Who(Ts(r, "who"));
             pvColour = PreviewSteps.Colour(Ts(r, "accent"));
             if (pvCursorOn && !on)
                 _ = PvCursor(new { @do = "off" }, true);
             pvCursorOn = on;
         }
 
-        bool PvCursorShows => pvCursorOn && pvShown && pcore != null && pvNavigated && pvDialog == null && pvFail.Length == 0;
+        bool PvCursorShows => pvCursorOn && (pvShown || pvVideo != null) && pcore != null && pvNavigated && pvDialog == null && pvFail.Length == 0;
 
         async Task PvCursor(object what, bool always = false)
         {
@@ -63,7 +61,7 @@ partial class MainForm
                     kind,
                     say,
                     ms,
-                    who = pvWho,
+                    who = "Chilli",
                     colour = pvColour,
                 }
             );
@@ -85,7 +83,7 @@ partial class MainForm
                     from = pvCursorAt,
                     by,
                     say = "Scrolling",
-                    who = pvWho,
+                    who = "Chilli",
                     colour = pvColour,
                 }
             );
@@ -153,7 +151,7 @@ partial class MainForm
                 return;
             PvPost(new { ev = "agentStep", say });
             if (PvCursorShows)
-                _ = PvCursor(new { @do = "work", say = PreviewSteps.Short(t, r), who = pvWho,
+                _ = PvCursor(new { @do = "work", say = PreviewSteps.Short(t, r), who = "Chilli",
                     colour = pvColour });
         }
     }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.Web.WebView2.Core;
@@ -130,40 +131,65 @@ partial class MainForm
             if (by == null)
                 return PvRefOf(text);
             long nav = pvNavSeq;
-            int id,
-                found;
-            if (by.Css != null)
-                (id, found) = await PvSelect(c, by.Css);
-            else
+            var all = by.Css != null
+                ? await PvSelect(c, by.Css)
+                : PreviewAx.Named(PreviewAx.Nodes(await PvAxTree(c)), by.Role, by.Name).ConvertAll(x => x.Id);
+            int found = all.Count;
+            // a menu for phones often lies hidden behind the same words: the only one that is seen is meant
+            if (found > 1 && found <= MaxAlike)
             {
-                var all = PreviewAx.Named(PreviewAx.Nodes(await PvAxTree(c)), by.Role, by.Name);
-                found = all.Count;
-                id = found > 0 ? all[0].Id : 0;
+                var seen = new List<int>();
+                foreach (int x in all)
+                    if (await PvIsSeen(c, x))
+                        seen.Add(x);
+                if (seen.Count > 0)
+                    all = seen;
             }
             if (pcore != c || pvNavSeq != nav || PvAgentLeaving || !PvAgentMayRead())
                 throw new ActFailed("the page changed, read it again (preview.text)");
             if (found == 0)
                 throw new ActFailed("there is no such element: " + PreviewRedact.Cap(text, 200));
-            if (found > 1)
-                throw new ActFailed(found + " elements fit \"" + PreviewRedact.Cap(text, 200) + "\": use the number of one (preview.text)");
-            return id;
+            if (all.Count == 1)
+                return all[0];
+            var few = all.GetRange(0, Math.Min(all.Count, MaxListed));
+            PvRefsFrom(few.Concat(pvRefsNav == nav ? pvRefs.ToArray() : new int[0]));
+            throw new ActFailed(
+                all.Count + " elements fit \"" + PreviewRedact.Cap(text, 200) + "\", from the top: " + string.Join(", ", few.Select(x => "e" + x)) + (all.Count > few.Count ? " and more" : "") + ". Use one of these"
+            );
         }
 
-        static async Task<(int Id, int Found)> PvSelect(CoreWebView2 c, string css)
+        const int MaxAlike = 20,
+            MaxListed = 8;
+
+        static async Task<bool> PvIsSeen(CoreWebView2 c, int id)
+        {
+            try
+            {
+                return PreviewInput.Middle(await PvCall(c, "DOM.getContentQuads", new { backendNodeId = id })) != null;
+            }
+            catch (Exception)
+            {
+                return false; // nothing of it is drawn
+            }
+        }
+
+        static async Task<List<int>> PvSelect(CoreWebView2 c, string css)
         {
             try
             {
                 int root;
                 using (var d = JsonDocument.Parse(await c.CallDevToolsProtocolMethodAsync("DOM.getDocument", "{\"depth\":0}")))
                     root = Ji(Jo(d.RootElement, "root"), "nodeId");
+                var all = new List<int>();
                 using (var d = JsonDocument.Parse(await PvCall(c, "DOM.querySelectorAll", new { nodeId = root, selector = css })))
                 {
                     var list = Jo(d.RootElement, "nodeIds");
-                    if (list.GetArrayLength() != 1)
-                        return (0, list.GetArrayLength());
-                    using (var n = JsonDocument.Parse(await PvCall(c, "DOM.describeNode", new { nodeId = list[0].GetInt32() })))
-                        return (Ji(Jo(n.RootElement, "node"), "backendNodeId"), 1);
+                    foreach (var x in list.EnumerateArray())
+                        if (all.Count <= MaxAlike)
+                            using (var one = JsonDocument.Parse(await PvCall(c, "DOM.describeNode", new { nodeId = x.GetInt32() })))
+                                all.Add(Ji(Jo(one.RootElement, "node"), "backendNodeId"));
                 }
+                return all;
             }
             catch (Exception e) when (e is not ActFailed)
             {
@@ -222,7 +248,7 @@ partial class MainForm
                         var at = await PvReach(c, nav, id, "arrow", PreviewSteps.Short(t, r));
                         PvStillMay(c, nav);
                         string button = S("button") == "right" || S("button") == "middle" ? S("button") : "left";
-                        waits = !await PvMouse(c, nav, at, button, B("double") ? 2 : 1, mods);
+                        waits = !await PvMouse(c, nav, at, button, B("triple") ? 3 : B("double") ? 2 : 1, mods);
                         break;
                     }
                     case "preview.hover":
@@ -255,6 +281,17 @@ partial class MainForm
                         var key = PvKeyOf(S("key"), out int mods);
                         PvStillMay(c, nav);
                         waits = !await PvKeyPress(c, nav, key, null, mods | pvHeldMods);
+                        break;
+                    }
+                    case "preview.scroll" when S("ref") != null:
+                    {
+                        int id = await PvTargetOf(c, S("ref"));
+                        PvStillMay(c, nav);
+                        await PvCall(c, "DOM.scrollIntoViewIfNeeded", new { backendNodeId = id });
+                        var at = PreviewInput.Middle(await PvCall(c, "DOM.getContentQuads", new { backendNodeId = id }));
+                        if (at == null)
+                            throw new ActFailed("this element is not visible");
+                        await PvCursorTo(at, "scroll", "Scrolling");
                         break;
                     }
                     case "preview.scroll":

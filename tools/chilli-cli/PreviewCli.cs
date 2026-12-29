@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 // chilli-cli preview ...: turns the words after "preview" into a request for the preview of this session, and its answer into
 // text. Nothing here opens a pipe (Program.cs does), so the tests use it with made-up input. The calls: docs/BROWSER-AGENT-API.txt.
@@ -32,6 +33,7 @@ LOOK
   open URL                                    5173, localhost:3000/cart, example.org; waits until it is loaded
   text [ELEMENT] [--find WORDS|/pattern/i] [--depth N] [--boxes]      the page as text, with the numbers of its elements
   screenshot [ELEMENT] [--width N|phone|tablet|desktop] [--full-page] [--type png|jpeg|webp] [--scale N] [--clear]
+             [--area LEFT,TOP,WIDTH,HEIGHT]   one part, larger with --scale 2 or 3, to read small things
   pdf [--landscape]                           files are deleted after 10 minutes; --out FILE keeps a copy
   console [--level debug|info|warn|error] [--since N] [--limit N] [--clear]
   network [--all] [--parts] [--filter WORDS] [--since N] [--limit N]  failed, blocked, slow ones; --parts: pictures, styles too
@@ -44,12 +46,12 @@ LOOK
   state | reload | back | forward
 
 USE THE PAGE
-  click ELEMENT [--double | --right | --middle] [--with shift,ctrl]
+  click ELEMENT [--double | --triple | --right | --middle] [--with shift,ctrl]
   hover ELEMENT | check ELEMENT | uncheck ELEMENT | select ELEMENT ENTRY
   type ELEMENT TEXT [--enter] [--append] [--slowly]     replaces what is in the field, or adds to it
   fill ELEMENT=TEXT [ELEMENT=TEXT ...]        a whole form; on or off for a box
   key enter | ctrl+a | shift+tab | a          keydown KEY, keyup KEY hold it
-  scroll up|down|PIXELS | drag ELEMENT ELEMENT | drag ELEMENT X,Y
+  scroll up|down|PIXELS|ELEMENT | drag ELEMENT ELEMENT | drag ELEMENT X,Y
   upload [ELEMENT] FILE...                    without an element: into the file window that your click opened
   drop ELEMENT FILE... | drop ELEMENT --data text/plain=WORDS
   mouse move X Y | click X Y [--double|--right] | down | up | wheel DX DY | drag X Y X2 Y2
@@ -69,7 +71,8 @@ WITH THE USER (they see your cursor and your steps)
   handover --wait | handover --end            wait on, or give up: all tabs of this browser close, then you can open pages again
 
 RECORD
-  video start [--actions] | chapter TITLE | actions [--off] | stop
+  video start [--gif] [--actions] | chapter TITLE | actions [--off] | stop
+  steps start | steps stop --out FILE         keeps what you do as commands: a test that 'run FILE' does again
   trace start | stop                          every step with its picture, as one page
   run FILE                                    one command per line, without 'chilli-cli preview'; stops at the first that fails
 
@@ -156,6 +159,14 @@ All take --json and --out FILE. Exit codes: 0 ok, 1 error, 2 timeout, 3 refused.
                     r["fullPage"] = true;
                 if (a.Remove("--clear"))
                     r["clear"] = true;
+                string area = Option(a, "--area");
+                if (area != null)
+                {
+                    var four = area.Split(',');
+                    if (four.Length != 4)
+                        throw new ArgumentException("--area LEFT,TOP,WIDTH,HEIGHT");
+                    r["area"] = Array.ConvertAll(four, x => Whole(x.Trim(), "--area", 0, 10000));
+                }
                 Put(r, "type", OneOf(Option(a, "--type"), "--type", "png", "jpeg", "webp"));
                 string scale = Option(a, "--scale");
                 if (scale != null)
@@ -252,6 +263,8 @@ All take --json and --out FILE. Exit codes: 0 ok, 1 error, 2 timeout, 3 refused.
             case "click":
                 if (a.Remove("--double"))
                     r["double"] = true;
+                if (a.Remove("--triple"))
+                    r["triple"] = true;
                 if (a.Remove("--right"))
                     r["button"] = "right";
                 if (a.Remove("--middle"))
@@ -275,7 +288,12 @@ All take --json and --out FILE. Exit codes: 0 ok, 1 error, 2 timeout, 3 refused.
             case "scroll":
             {
                 const int page = 600;
-                string by = One(a, "up, down or a number of pixels");
+                string by = One(a, "up, down, a number of pixels or an element");
+                if (Regex.IsMatch(by, @"^(e\d+\z|[#.\[]|\w+=)"))
+                {
+                    r["ref"] = by;
+                    break;
+                }
                 r["by"] =
                     by == "down" ? page
                     : by == "up" ? -page
@@ -441,12 +459,15 @@ All take --json and --out FILE. Exit codes: 0 ok, 1 error, 2 timeout, 3 refused.
                 r["do"] = what;
                 if (what == "start" && a.Remove("--actions"))
                     r["actions"] = true;
+                if (what == "start" && a.Remove("--gif"))
+                    r["gif"] = true;
                 if (what == "actions" && a.Remove("--off"))
                     r["off"] = true;
                 if (what == "chapter")
                     r["text"] = One(a, "TITLE");
                 break;
             }
+            case "steps":
             case "trace":
             case "record":
                 r["do"] = OneOf(One(a, "start or stop"), sub, "start", "stop");
@@ -910,6 +931,13 @@ All take --json and --out FILE. Exit codes: 0 ok, 1 error, 2 timeout, 3 refused.
                 break;
             case "saved":
                 b.Append(r.TryGetProperty("state", out var state) ? state.GetRawText() : "ok");
+                break;
+            case "steps":
+                if (r.TryGetProperty("steps", out var kept) && kept.ValueKind == JsonValueKind.Array)
+                    foreach (var e in kept.EnumerateArray())
+                        b.Append(UiCli.Clean(e.GetString(), 100000)).Append('\n');
+                else
+                    b.Append("ok");
                 break;
             case "record":
                 b.Append(r.TryGetProperty("steps", out _) ? Lines(r, "steps") : "ok");

@@ -1,5 +1,5 @@
-// The cursor of an AI in the page of the preview: it glides to the place, presses, grabs, types and scrolls, with the name of
-// the AI beside it and a thin frame while it works, in the colour of the user's theme. Only for the eye: it takes no click,
+// The cursor of an AI in the page of the preview: it glides to the place, presses, grabs, types and scrolls, with the name
+// Chilli beside it and a thin frame while it works, in the colour of the user's theme. Only for the eye: it takes no click,
 // and the page cannot reach it. app/PreviewCursor.cs runs this in a script world of its own. Styles are set one by one,
 // because the rules of a website (CSP) forbid style sheets and HTML text from others.
 (() => {
@@ -25,9 +25,20 @@
     },
     scroll: { d: "M12 2.5 L17 8.3 H7 Z M12 21.5 L7 15.7 H17 Z M12 10 a2 2 0 1 1 0 4 a2 2 0 1 1 0 -4 Z", at: [12, 12] },
   };
-  // the chilli of the logo, in one colour
-  const MARK =
-    "M1 13.6 C6 13 10.4 10.6 12.9 6.6 C14.2 4.7 17.4 4.8 18.2 7 C19 10.6 16.4 13.8 12.6 14.8 C8.6 15.8 4.4 15.2 1 13.6 Z M16 3.6 C16.9 2.4 16.8 1.5 16.2 .8";
+  // the chilli of the logo in its own colours, thicker where it is thin, because it is drawn small
+  const CHILLI = [
+    [
+      "M3.4 24.9C9.6 24.4 16 21 19.6 15.2C21.4 12.6 25.8 12.8 27 15.8C28 20.6 24.4 25.4 19.2 26.8C13.6 28.2 8 27.3 3.4 24.9Z",
+      "#e5321f",
+      1.6,
+    ],
+    [
+      "M18.8 15.6C19.8 12.8 23.2 11.4 26 12.4C27.8 13.2 28.4 15.2 27.6 17C26.4 15.6 24.8 15.2 23.4 15.6C22.2 14.8 20.4 14.8 18.8 15.6Z",
+      "#3f9a2f",
+      1.6,
+    ],
+    ["M24.6 12.4C25.6 10.2 25.4 8.2 24 6.9", "none", 2.6],
+  ];
   const css = (e, all) => {
     for (const k in all) e.style.setProperty(k, String(all[k]), "important");
     return e;
@@ -47,6 +58,35 @@
     css(p, { "stroke-linejoin": "round", "stroke-linecap": "round", ...all });
     svg.appendChild(p);
     return svg;
+  };
+  const chilli = () => {
+    const disc = document.createElement("div"),
+      svg = drawing(14, "1 4.5 29 25", "", {});
+    css(disc, {
+      display: "flex",
+      "align-items": "center",
+      "justify-content": "center",
+      flex: "none",
+      width: "18px",
+      height: "18px",
+      "border-radius": "50%",
+      background: "#fff",
+    });
+    svg.replaceChildren(
+      ...CHILLI.map(([d, fill, thick]) => {
+        const p = document.createElementNS(NS, "path");
+        p.setAttribute("d", d);
+        return css(p, {
+          fill,
+          stroke: fill === "none" ? "#3f9a2f" : fill,
+          "stroke-width": thick,
+          "stroke-linejoin": "round",
+          "stroke-linecap": "round",
+        });
+      }),
+    );
+    disc.appendChild(svg);
+    return disc;
   };
   let host = null,
     frame,
@@ -101,7 +141,7 @@
       "max-width": "260px",
       height: "24px",
       "box-sizing": "border-box",
-      padding: "0 10px 0 8px",
+      padding: "0 10px 0 3px",
       "border-radius": "12px",
       font: "600 12px/24px Inter, system-ui, -apple-system, 'Segoe UI', sans-serif",
       "box-shadow": "0 2px 6px rgba(0, 0, 0, .22)",
@@ -114,7 +154,7 @@
     css(frame, { "box-shadow": `inset 0 0 0 2px ${colour}, inset 0 0 18px ${colour}40` });
     css(tag, { background: colour, color: "#fff" });
     words = box(tag, { overflow: "hidden", "text-overflow": "ellipsis", "white-space": "nowrap" });
-    tag.replaceChildren(drawing(13, "0 0 20 17", MARK, { fill: "#fff", stroke: "#fff", "stroke-width": "1.6" }), words);
+    tag.replaceChildren(chilli(), words);
     kind = "";
   }
 
@@ -156,12 +196,14 @@
   }
 
   function label(o) {
-    const now = [o.who, o.say].filter(Boolean).join("  ");
+    const now = [o.who, o.say].filter(Boolean).join(": ");
     if (now) words.textContent = now;
-    // it stays inside the page at the right and lower edge
+    // it stays inside the page, also on one as narrow as a phone
     const x = at ? at[0] : 0,
       y = at ? at[1] : 0;
-    css(tag, x > innerWidth - 290 ? { left: "auto", right: "20px" } : { left: "18px", right: "auto" });
+    const room = document.documentElement.clientWidth || innerWidth;
+    css(tag, { width: "max-content", "max-width": Math.min(260, room - 16) + "px" });
+    css(tag, { left: Math.max(8 - x, Math.min(18, room - 8 - tag.offsetWidth - x)) + "px" });
     css(tag, { top: y > innerHeight - 60 ? "-22px" : "20px" });
   }
 

@@ -97,7 +97,7 @@ const PAGE =
 <select id=s onmousedown="out.textContent='select trusted='+event.isTrusted" aria-label=Colour><option>Red<option>Green</select>
 <div id=plain onclick="out.textContent='plain trusted='+event.isTrusted">A div</div><div id=hidden style="height:30px"></div>
 <script>hidden.attachShadow({mode:'closed'}).innerHTML='<select style="width:100%;height:30px"><option>a</select>'</script>
-<a id=file href="/file.html">Get the file</a><input id=bare><div style="width:3000px" id=wide>wide</div>
+<a id=file href="/file.html">Get the file</a><input id=bare><i class=twin hidden>x</i><button class=twin onclick="out.textContent='twin'">Twin</button><i class=both>1</i><i class=both>2</i><div style="width:3000px" id=wide>wide</div>
 <p id=out>nothing</p><p id=keys></p>
 <img src="http://10.255.0.1/blocked.png" alt=""><img id=pic src="/pic.png" alt="">` + "<p>line</p>".repeat(120);
 const GIF = Buffer.from("R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==", "base64");
@@ -217,6 +217,36 @@ async function main() {
     drawn,
     await value("[...document.documentElement.children].map(e=>e.outerHTML.slice(0,300)).slice(2).join('\\n')"),
   ]);
+  // the interface size of Chilli does not change the size of a phone
+  for (const by of [-2, 1, 3, 3, 0]) {
+    await ev("(bumpZoom(" + by + "),dispatchEvent(new Event('resize')),true)");
+    await sleep(800);
+    await agent("size phone");
+    await sleep(800);
+    const wide = await value("innerWidth"),
+      size = await ev("getComputedStyle(document.documentElement).getPropertyValue('--pz')");
+    ok("a phone is 400 wide with the interface at " + size, wide === "400", wide);
+    t = await agent("click '#b'");
+    ok("and a click still lands", /clicked trusted=true/.test(await out()), t);
+  }
+  await agent("size fit");
+  t = await agent("click .twin");
+  ok("the only one that is seen is meant", (await out()) === "twin", t);
+  t = await agent("hover .both");
+  const first = (/from the top: (e\d+), e\d+\. Use one/.exec(t) || [])[1];
+  ok("two that fit are listed, and their numbers work", first && !/failed/.test(await agent("hover " + first)), t);
+  // what was done is kept as commands, without a password
+  await agent("steps start");
+  await agent("video start --gif");
+  await agent("click '#b'");
+  await agent("scroll '#b'");
+  const gif = (await agent("video stop")).trim();
+  ok("a GIF of it", /\.gif$/.test(gif) && fs.readFileSync(gif).subarray(0, 6).toString() === "GIF89a", gif);
+  t = await agent("steps stop");
+  ok("the steps as commands", /open .*\n(.*\n)*click \S+.*\n(.*\n)*scroll /.test(t) && !/click e\d/.test(t), t);
+  const part = (await agent("screenshot --area 0,0,100,50 --scale 2")).trim(),
+    png = fs.readFileSync(part);
+  ok("a part of the page, twice as large", png.readUInt32BE(16) === 200 && png.readUInt32BE(20) === 100, part);
   t = await agent("click '#b' --double");
   ok("a double click", /trusted=true/.test(await out()), t);
   t = await agent("click '#s'");

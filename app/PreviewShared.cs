@@ -530,6 +530,10 @@ partial class MainForm
             PvState();
         }
 
+        // a quarter of a device, with the interface of Chilli from 0.7 to 1.7
+        const double MinZoom = 0.17,
+            MaxZoom = 1.7;
+
         // What a website or a signed-in preview does before the user allowed agents, or while the user has the page, stays hidden from them for good.
         bool PvAgentMayTag => !f.PvHeld(Session) && !pvLocalAnswer && (!PvSignedIn && !pvWeb || PvAgentAllowed);
 
@@ -594,10 +598,32 @@ partial class MainForm
         }
 
         // What an agent may want of a picture besides its width.
+        static double[] PvAreaOf(JsonElement r)
+        {
+            if (!r.TryGetProperty("area", out var a))
+                return null;
+            var all = new List<double>();
+            if (a.ValueKind == JsonValueKind.Array && a.GetArrayLength() == 4)
+                foreach (var x in a.EnumerateArray())
+                    if (x.ValueKind == JsonValueKind.Number && x.TryGetDouble(out double n) && n >= 0 && n <= MaxShotHeight)
+                        all.Add(n);
+            if (all.Count != 4 || all[2] < 1 || all[3] < 1)
+                throw new ActFailed("area: left, top, width and height in pixels of the page");
+            return all.ToArray();
+        }
+
+        static double[] PvInside(double[] a, double w, double h)
+        {
+            if (a[0] >= w || a[1] >= h)
+                throw new ActFailed("this area is not on the visible part of the page (" + w + " x " + h + ")");
+            return new[] { a[0], a[1], Math.Min(a[2], w - a[0]), Math.Min(a[3], h - a[1]) };
+        }
+
         sealed class ShotHow
         {
             public string Type = "png"; // or jpeg, webp
             public int Element; // only this one
+            public double[] Area; // or this part of what is seen: left, top, width, height
             public double Scale = 1;
             public bool Clear; // without the white behind the page
         }

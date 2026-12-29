@@ -713,7 +713,7 @@ partial class MainForm
                 }
                 if (PvShotWidth(width) > 0)
                     await Size(PvShotWidth(width), Math.Max(300, ph));
-                double[] part = null;
+                double[] part = how.Area == null ? null : PvInside(how.Area, pw, ph);
                 if (how.Element > 0)
                 {
                     part = await PvPartOf(c, how.Element);
@@ -870,16 +870,37 @@ partial class MainForm
             {
                 try
                 {
-                    if (PvAgentAllowed && PvAgentMayRead() && !pvSizing)
-                        PvTell(
-                            "Page.screencastFrame",
-                            new { sessionId = 0, data = Convert.ToBase64String(await PvShotPng(0, false, new ShotHow { Type = "jpeg" })) }
-                        );
+                    int hold0 = f.pvHoldGen;
+                    if (PvAgentAllowed && PvAgentMayRead() && !pvSizing && !f.PvHeld(Session))
+                    {
+                        var shot = await PvShotPng(0, false, new ShotHow { Type = "jpeg" });
+                        if (f.pvHoldGen == hold0) // else the user had the page meanwhile
+                            PvTell("Page.screencastFrame", new { sessionId = 0, data = Convert.ToBase64String(shot) });
+                    }
                 }
                 catch (Exception) { } // one picture less
                 await Task.Delay(CastMs);
             }
             pvCasting = false;
+        }
+
+        // Red, green and blue of every pixel, in another size. Not with AppKit, because this does not run on the thread of the window.
+        static byte[] PvPixels(byte[] jpeg, int w, int h)
+        {
+            var dots = new byte[w * h * 4];
+            using (var from = new CGDataProvider(jpeg))
+            using (var img = CGImage.FromJPEG(from, null, false, CGColorRenderingIntent.Default))
+            using (var rgb = CGColorSpace.CreateDeviceRGB())
+            using (var to = new CGBitmapContext(dots, w, h, 8, w * 4, rgb, CGImageAlphaInfo.NoneSkipLast))
+            {
+                to.InterpolationQuality = CGInterpolationQuality.High;
+                to.DrawImage(new CGRect(0, 0, w, h), img);
+                to.Flush();
+            }
+            var all = new byte[w * h * 3];
+            for (int i = 0; i < w * h; i++)
+                (all[i * 3], all[i * 3 + 1], all[i * 3 + 2]) = (dots[i * 4], dots[i * 4 + 1], dots[i * 4 + 2]);
+            return all;
         }
 
         static Size PvSizeOf(byte[] picture)

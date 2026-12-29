@@ -63,6 +63,7 @@ partial class MainForm
     {
         pvHolds.Remove(session);
         pvHoldSaid.Remove(session);
+        pvSteps.Remove(session);
     }
 
     // Answers at once; chilli-cli asks again until the user is done, so that nobody else waits.

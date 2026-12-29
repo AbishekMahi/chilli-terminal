@@ -212,7 +212,7 @@ partial class MainForm
                     if (B("show"))
                     {
                         pvRect = new CGRect(D("x"), D("y"), Math.Max(0, D("w")), Math.Max(0, D("h")));
-                        pvZoom = Math.Max(0.25, Math.Min(1, D("zoom") > 0 ? D("zoom") : 1));
+                        pvZoom = Math.Max(MinZoom, Math.Min(MaxZoom, D("zoom") > 0 ? D("zoom") : 1));
                         pvCssW = (int)D("cw");
                         pvCssH = (int)D("ch");
                     }

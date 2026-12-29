@@ -746,7 +746,7 @@ partial class MainForm
                     (int)Math.Round(w * dpr),
                     (int)Math.Round(h * dpr)
                 );
-                pvZoom = Math.Max(0.25, Math.Min(1, zoom));
+                pvZoom = Math.Max(MinZoom, Math.Min(MaxZoom, zoom));
                 pvCssW = cssW;
                 pvCssH = cssH;
             }

@@ -58,6 +58,7 @@
     <Compile Include="..\..\app\PreviewVideo.cs" Link="app\PreviewVideo.cs" />
     <Compile Include="..\..\app\PreviewWords.cs" Link="app\PreviewWords.cs" />
     <Compile Include="..\..\app\PreviewSteps.cs" Link="app\PreviewSteps.cs" />
+    <Compile Include="..\..\app\PreviewGif.cs" Link="app\PreviewGif.cs" />
     <Compile Include="..\..\app\Profile.cs" Link="app\Profile.cs" />
     <Compile Include="..\..\app\ProgPath.cs" Link="app\ProgPath.cs" />
     <Compile Include="..\..\app\PromptStyle.cs" Link="app\PromptStyle.cs" />

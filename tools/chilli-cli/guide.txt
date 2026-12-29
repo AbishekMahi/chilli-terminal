@@ -436,7 +436,9 @@ Claude and other agents can open websites and local pages in the preview of thei
 - Off by default. When an agent needs it, Chilli asks in "Needs you"; click Allow for this session, or Always allow for every session, also after a restart. Or use … > Let agents use the browser. The start page and the first empty preview offer it too.
 - An option in the … menu that can be on or off shows On or Off at the end of its row.
 - Then just ask, for example: open my site in the preview, check it at phone width and fix the errors in the console. Commands for agents: chilli-cli preview help.
-- You see what an agent does: its cursor with its name glides over the page, clicks, types, grabs and scrolls, and a thin frame shows that it works. It works for every agent, in the strong colour of your theme. Turn it off in Settings > Preview > Show the cursor of agents.
+- You see what an agent does: a cursor with the chilli glides over the page, clicks, types, grabs and scrolls, and a thin frame shows that it works. It works for every agent, in the strong colour of your theme. Turn it off in Settings > Preview > Show the cursor of agents.
+- Ask for a recording and the agent makes a moving GIF or a video of what it does, for a pull request or a chat (chilli-cli preview video start --gif). A GIF holds up to a minute.
+- A test can be done again: the agent keeps its steps as commands in a file (chilli-cli preview steps start), and chilli-cli preview run FILE does them again. Passwords are not kept; there it hands the page to you.
 - Below the page you read the step now, for example: Claude: Clicking "Save". Click it for the last steps. Pause gives you the page: agents wait and do not see it until you click Continue.
 - For a sign-in, a captcha or a payment an agent can hand the page to you. A line above the page and a card in Needs you say what to do; click Done and it goes on. Meanwhile it does not see the page.
 - An agent can test like a person: it checks a page at every size for errors, broken pictures, missing names and parts that stick out (chilli-cli preview audit), and gets the files that its own clicks download. They are deleted after 10 minutes.
@@ -1385,6 +1387,7 @@ LOOK
   open URL                                    5173, localhost:3000/cart, example.org; waits until it is loaded
   text [ELEMENT] [--find WORDS|/pattern/i] [--depth N] [--boxes]      the page as text, with the numbers of its elements
   screenshot [ELEMENT] [--width N|phone|tablet|desktop] [--full-page] [--type png|jpeg|webp] [--scale N] [--clear]
+             [--area LEFT,TOP,WIDTH,HEIGHT]   one part, larger with --scale 2 or 3, to read small things
   pdf [--landscape]                           files are deleted after 10 minutes; --out FILE keeps a copy
   console [--level debug|info|warn|error] [--since N] [--limit N] [--clear]
   network [--all] [--parts] [--filter WORDS] [--since N] [--limit N]  failed, blocked, slow ones; --parts: pictures, styles too
@@ -1397,12 +1400,12 @@ LOOK
   state | reload | back | forward
 
 USE THE PAGE
-  click ELEMENT [--double | --right | --middle] [--with shift,ctrl]
+  click ELEMENT [--double | --triple | --right | --middle] [--with shift,ctrl]
   hover ELEMENT | check ELEMENT | uncheck ELEMENT | select ELEMENT ENTRY
   type ELEMENT TEXT [--enter] [--append] [--slowly]     replaces what is in the field, or adds to it
   fill ELEMENT=TEXT [ELEMENT=TEXT ...]        a whole form; on or off for a box
   key enter | ctrl+a | shift+tab | a          keydown KEY, keyup KEY hold it
-  scroll up|down|PIXELS | drag ELEMENT ELEMENT | drag ELEMENT X,Y
+  scroll up|down|PIXELS|ELEMENT | drag ELEMENT ELEMENT | drag ELEMENT X,Y
   upload [ELEMENT] FILE...                    without an element: into the file window that your click opened
   drop ELEMENT FILE... | drop ELEMENT --data text/plain=WORDS
   mouse move X Y | click X Y [--double|--right] | down | up | wheel DX DY | drag X Y X2 Y2
@@ -1422,7 +1425,8 @@ WITH THE USER (they see your cursor and your steps)
   handover --wait | handover --end            wait on, or give up: all tabs of this browser close, then you can open pages again
 
 RECORD
-  video start [--actions] | chapter TITLE | actions [--off] | stop
+  video start [--gif] [--actions] | chapter TITLE | actions [--off] | stop
+  steps start | steps stop --out FILE         keeps what you do as commands: a test that 'run FILE' does again
   trace start | stop                          every step with its picture, as one page
   run FILE                                    one command per line, without 'chilli-cli preview'; stops at the first that fails
 
@@ -1454,13 +1458,17 @@ Version Unreleased
 - Use the open page: the paper clip in the chat attaches the text of the page you have open in the browser of Chilli, also one where you signed in.
 - Local chats on the phone: read and continue your chats with local models from a paired phone: search, new chats, the model, text files, web search, change a question, stop. The model works on your computer. Off until you turn it on in Settings > Phone, and only a phone that may answer can write.
 - Chat: thoughts without instructions: an ordinary question goes to the model as you wrote it. When the model also reads instructions, for example the ones you wrote for the chat, sentences about them are taken out of its thoughts and the rest stays. A short greeting is answered at once.
-- Watch agents use the browser: a cursor with the name of the agent glides over the page, clicks, types, drags and scrolls, with a thin frame in the colour of your theme. It works for every agent. The pictures that the agent takes stay clean.
+- Watch agents use the browser: a cursor with the chilli glides over the page, clicks, types, drags and scrolls, with a thin frame in the colour of your theme. It works for every agent. The pictures that the agent takes stay clean.
 - Steps and Pause: below the page you read what the agent does now and what it did before. Pause gives you the page; until you click Continue no agent sees or uses the browser of that session.
 - An agent can ask you to take over: for a sign-in, a captcha or a payment it hands the page to you and goes on when you click Done.
 - Agents test like a tester: chilli-cli preview audit finds errors, failed requests, broken pictures, missing names and labels, and parts that stick out. Files that an agent downloads with a click now also arrive in ordinary tabs; other downloads stay blocked.
+- Record what an agent does: chilli-cli preview video start --gif makes a moving GIF for a pull request or a chat.
+- Tests that can be done again: chilli-cli preview steps start keeps what the agent does as commands, and preview run FILE does them again. Passwords are never kept; there the page is handed to you.
+- Agents see small things: they can take a picture of one part of the page and enlarge it, scroll to an element, and mark a whole paragraph with a triple click.
 - API keys with fewer questions: the box that asks about a key now also offers Always everything: the project does whatever the key may do, also changes, without asking again. Settings > API keys takes it back.
 - Keys without questions: one switch in Settings > API keys lets Claude and other agents use all your keys without asking, for example at night. Off until you turn it on.
 - Fixed on Windows: a command with a key in the background, or started by a program that has ended, was refused. Works in sessions started after the update.
+- Fixed: with another interface size than 100 %, a page shown at phone or tablet size had another width than chosen.
 - Fixed: statistics of Umami and other services with a start and end time counted as a change, so every request asked and the limit of questions was soon reached. Queries of PostHog are now also known as reading when the saved address ends with /api.
 Version 1.8.0 - 2026-12-29
 

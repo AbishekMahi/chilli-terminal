@@ -539,18 +539,23 @@
       S.shown = show;
       drawPh();
     }
+    // in the steps in which the system places a page, so that it does not round the width once more: a Mac takes whole points only
+    const dots = devicePixelRatio || 1,
+      step = window.CHILLI_OS === "mac" ? 1 : dots,
+      snap = v => Math.round(v * step) / step;
     const msg = {
       op: "rect",
-      x: r.left,
-      y: r.top,
-      w: r.width,
-      h: r.height,
-      dpr: devicePixelRatio || 1,
-      zoom: S.scale || 1,
+      x: snap(r.left),
+      y: snap(r.top),
+      w: snap(r.width),
+      h: snap(r.height),
+      dpr: dots,
+      // from the box as it is drawn: the interface size of Chilli makes it smaller or larger too
+      // a hair less, because a width of 399.99 counts as 399
+      zoom: S.cw ? (snap(r.width) - 0.02) / S.cw : 1,
       show,
       away: !viewOn,
       max: maxed,
-      who: PvSteps.who(byId[S.sid]),
       accent: PvSteps.accent(),
       cursor: PvSteps.cursorOn(),
       cw: S.cw || Math.round(r.width),

@@ -509,7 +509,7 @@ partial class MainForm
                 try
                 {
                     string args;
-                    if (how.Element > 0)
+                    if (how.Element > 0 || how.Area != null)
                         args = JsonSerializer.Serialize(
                             new
                             {
@@ -580,13 +580,16 @@ partial class MainForm
 
         static async Task<object> PvClipOf(CoreWebView2 c, ShotHow how)
         {
-            await PvCall(c, "DOM.scrollIntoViewIfNeeded", new { backendNodeId = how.Element });
-            var b = PreviewInput.Bounds(await PvCall(c, "DOM.getContentQuads", new { backendNodeId = how.Element }));
+            if (how.Area == null)
+                await PvCall(c, "DOM.scrollIntoViewIfNeeded", new { backendNodeId = how.Element });
+            var b = how.Area ?? PreviewInput.Bounds(await PvCall(c, "DOM.getContentQuads", new { backendNodeId = how.Element }));
             if (b == null)
                 throw new ActFailed("this element is not visible");
             using (var d = JsonDocument.Parse(await c.CallDevToolsProtocolMethodAsync("Page.getLayoutMetrics", "{}")))
             {
                 var view = Jo(d.RootElement, "cssLayoutViewport"); // the picture counts from the start of the page
+                if (how.Area != null)
+                    b = PvInside(b, Ji(view, "clientWidth"), Ji(view, "clientHeight"));
                 return new
                 {
                     x = b[0] + Ji(view, "pageX"),

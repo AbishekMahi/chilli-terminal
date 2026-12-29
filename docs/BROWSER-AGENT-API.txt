@@ -139,14 +139,14 @@ preview.size {size:"fit"|"phone"|"tablet"|"desktop"|"custom", w?, h?}      needs
 ref is "e12" from preview.text of the page as it is now, or a name that stays right after a reload: button=Save, text=Save,
 testid=save, #id, .class, [name=q], css=nav a. The name must fit exactly one element.
 
-preview.click {ref, button?:"right"|"middle", double?, mods?:"shift,ctrl"}
+preview.click {ref, button?:"right"|"middle", double?, mods?:"shift,ctrl", triple?}
   -> also chooser:true (it opened a file window: preview.upload), dialog, newTab (the number of a tab that it opened)
 preview.type {ref, text, append?, enter?}
   Replaces what is in the field (append: adds to it); enter presses Enter afterwards. At most 4000 characters.
 preview.key {key}
   enter, tab, escape, space, backspace, delete, arrows, home, end, pageup, pagedown, f1-f12, letters, and combinations like ctrl+a.
   Copy, cut and paste are refused: the clipboard is the user's.
-preview.scroll {by}                    pixels, negative for up
+preview.scroll {by} or {ref}           pixels, negative for up; or until this element is seen
 preview.hover {ref}
 preview.select {ref, text}             an entry of a plain dropdown by its words. Done with the keyboard, so the page can see the entries on the way
 preview.drag {ref, to} or {ref, dx, dy}      to another element, or by pixels. Both places must be visible at once
@@ -156,7 +156,7 @@ preview.drag {ref, to} or {ref, dx, dy}      to another element, or by pixels. B
 
 More for every tab (reading: the first switch; using: the switch for clicking and typing):
   preview.text {ref?, depth?, boxes?, find?, max?}      one part, places as [box=x,y,w,h], only lines around words or /pattern/i
-  preview.screenshot {ref?, type?:"jpeg"|"webp", scale?, clear?}
+  preview.screenshot {ref?, type?:"jpeg"|"webp", scale?, clear?, area?:[left, top, width, height]}
   preview.pdf {landscape?}
   preview.console {level?, clear?}   preview.network {all?, parts?, filter?}      all: the last 500 requests, without contents
   preview.wait {url? | request? | idle? | just?, ms?}
@@ -175,7 +175,8 @@ More for every tab (reading: the first switch; using: the switch for clicking an
   preview.dialog {accept, text?}   preview.highlight {ref | off}
   preview.emulate {colour?, motion?, contrast?, forced?, media?, touch?, reset?}
   preview.full {off?}   preview.pick   preview.close      for the window; only while the user looks at this session (close: always)
-  preview.video {do:"start"|"chapter"|"actions"|"stop"}      an AVI file, 10 pictures a second, at most 5 minutes
+  preview.video {do:"start"|"chapter"|"actions"|"stop"}      an AVI file, 10 pictures a second, at most 5 minutes. With gif:true at the start a GIF of up to 60 seconds
+  preview.steps {do:"start"|"stop"}      the calls since then as commands for "chilli-cli preview run". Passwords and single keys are not kept
   preview.trace {do:"start"|"stop"}      one HTML file: up to 200 steps with pictures, console, requests; typed words only as their length
 
 Only in lab tabs:

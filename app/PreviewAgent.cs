@@ -341,6 +341,7 @@ partial class MainForm
         "preview.video",
         "preview.trace",
         "preview.audit",
+        "preview.steps",
         "preview.downloads",
     };
 
@@ -586,7 +587,9 @@ partial class MainForm
         public async Task<string> AgentCall(string t, JsonElement r, int caller)
         {
             long at = Environment.TickCount64;
+            var names = await PvStepNames(t, r);
             string res = await PvAgentKept(t, r, caller);
+            PvStepKeep(t, r, res, names);
             if (pvTrace != null && PvAgentAllowed)
                 await PvTraceStep(t, r, res, Environment.TickCount64 - at);
             return res;
@@ -802,6 +805,9 @@ partial class MainForm
                     if (!B("wait"))
                         PvAudit(t, "ok");
                     return await f.PvHandover(r, Session, pvLab);
+                case "preview.steps":
+                    res = PvStepsCall(S("do"));
+                    break;
                 case "preview.audit":
                     res = await PvInspect();
                     break;
@@ -1006,6 +1012,7 @@ partial class MainForm
                                 : "png",
                             Scale = Math.Clamp(Tn(r, "scale", 1), 0.1, 4),
                             Clear = B("clear"),
+                            Area = PvAreaOf(r),
                         };
                         if (S("ref").Length > 0)
                             how.Element = await PvTargetOf(pcore ?? throw new ActFailed("no preview is open"), S("ref"));
