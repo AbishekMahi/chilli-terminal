@@ -43,7 +43,8 @@
   setTips();
   const route0 = window.route;
   window.route = function (o) {
-    if (o && /^note/.test(o.t) && window.Notes && Notes.message(o)) return;
+    if (o && o.t === "noteAdded") toast("A note was added from session " + o.session);
+    if (o && /^note/.test(o.t) && (o.t === "noteAdded" || window.Notes)) return void (window.Notes && Notes.message(o));
     return route0.apply(this, arguments);
   };
   // text that was typed just before the window ended

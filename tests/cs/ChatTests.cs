@@ -204,6 +204,31 @@ static class ChatTests
                 return m.SequenceEqual(new[] { "system", "user", "user" }) && !b.GetRawText().Contains("secret");
             }
         );
+        T(
+            "chat: every model is told that it is Chilli, its name and what it cannot see",
+            () =>
+            {
+                string First(string own, string about) =>
+                    JsonDocument
+                        .Parse(ChatCore.Body(Talk(1), new ChatSettings { Instructions = own }, null, about))
+                        .RootElement.GetProperty("messages")[0]
+                        .GetProperty("content")
+                        .GetString();
+                string here = First("Be kind", ChatCore.About("gemma\u202E \n4", true, false)),
+                    away = ChatCore.About("big-model", false, true);
+                return here.StartsWith("You are Chilli")
+                    && here.Contains("gemma")
+                    && !here.Contains('\u202E')
+                    && here.EndsWith("Be kind")
+                    && here.Contains("no internet")
+                    && here.Contains("own computer")
+                    && away.Contains("big-model")
+                    && !away.Contains("own computer")
+                    && !away.Contains("no internet")
+                    && away.Length < 1600
+                    && First("", ChatCore.About("x", true, false)).StartsWith("You are Chilli");
+            }
+        );
         T("chat: what is left out is not sent", () => Body(With(Talk(3), 4), new ChatSettings()).GetProperty("messages").GetArrayLength() == 3);
 
         // the answer

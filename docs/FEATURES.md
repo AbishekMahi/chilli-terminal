@@ -1357,9 +1357,11 @@ How to use:
 
 1. Press the shortcut or click the note in the title bar, and type. Every note saves itself.
 2. Click + for another note. The dot changes its color. Drag the panel at its top; double-click there puts it back.
-3. Archive puts a note away. Archived at the top shows those notes, and each can be put back.
-4. The clock shows earlier versions of a note, also of text that you removed.
-5. The notes are files in a folder of their own, which stays when you remove Chilli. Open folder shows it.
+3. The folder button gives a note a group; the groups stand at the top. The pin keeps a note on top.
+4. Archive puts a note away. Archived at the top shows those notes, and each can be put back.
+5. The clock shows earlier versions of a note, also of text that you removed.
+6. Tell Claude or another agent to add a note: it uses chilli-cli ui note. Agents can add notes this way, not read or change them.
+7. The notes are files in a folder of their own, which stays when you remove Chilli. Open folder shows it.
 
 **Where:** Title bar, note button  
 **Shortcut:** `not set`  

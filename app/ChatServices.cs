@@ -227,12 +227,12 @@ static class ChatServices
 
     // ---------------- the question ----------------
     // Only what every such service knows. The settings of the engine alone (Top K, Min P, repeat penalty, thinking) stay here
-    public static JsonObject Body(Chat chat, ChatSettings s, string web)
+    public static JsonObject Body(Chat chat, ChatSettings s, string web, string about = null)
     {
         var o = new JsonObject
         {
             ["model"] = s.Model,
-            ["messages"] = JsonSerializer.SerializeToNode(ChatCore.Messages(chat, s, web)),
+            ["messages"] = JsonSerializer.SerializeToNode(ChatCore.Messages(chat, s, web, about)),
             ["stream"] = true,
             ["stream_options"] = new JsonObject { ["include_usage"] = true },
         };

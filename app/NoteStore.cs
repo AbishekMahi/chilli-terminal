@@ -13,6 +13,8 @@ sealed class Note
     public long Made { get; set; }
     public long Changed { get; set; }
     public bool Archived { get; set; }
+    public string Group { get; set; } = "";
+    public bool Pinned { get; set; }
 }
 
 sealed class NoteVersion
@@ -26,8 +28,10 @@ sealed class NoteVersion
 sealed class NoteStore
 {
     public const int MaxText = 100000,
+        MaxAdded = 20000, // by an agent
         MaxListed = 2000,
         MaxVersions = 100;
+    public const int MaxGroup = 40;
     const int Typo = 3; // characters
     const long KeepEveryMs = 5 * 60 * 1000,
         MaxOldBytes = 4 * 1024 * 1024;
@@ -53,7 +57,17 @@ sealed class NoteStore
 
     public static bool Ok(string id, string text, string color)
     {
-        return ChatCore.IdOk(id) && text != null && text.Length <= MaxText && Colors.Contains(color);
+        return ChatCore.IdOk(id) && text != null && text.Length <= MaxText && ColorOk(color);
+    }
+
+    public static bool GroupOk(string group)
+    {
+        return group != null && group.Length <= MaxGroup && group.Trim() == group && !group.Any(char.IsControl);
+    }
+
+    public static bool ColorOk(string color)
+    {
+        return Colors.Contains(color);
     }
 
     string FileOf(string id)
@@ -73,7 +87,7 @@ sealed class NoteStore
         try
         {
             var n = json == null ? null : JsonSerializer.Deserialize<Note>(json, ChatCore.Json);
-            return n != null && n.Id == id && Ok(id, n.Text, n.Color) ? n : null;
+            return n != null && n.Id == id && Ok(id, n.Text, n.Color) && GroupOk(n.Group) ? n : null;
         }
         catch (JsonException)
         {
@@ -86,7 +100,7 @@ sealed class NoteStore
         return Parse(SafeFile.ReadValid(FileOf(id), t => Parse(t, id) != null), id);
     }
 
-    // newest first. hidden: notes that are not in the list, because there are too many or the file cannot be read
+    // the pinned ones and then the newest first. hidden: notes that are not in the list, because there are too many or the file cannot be read
     public List<Note> List(out int hidden)
     {
         hidden = 0;
@@ -110,13 +124,13 @@ sealed class NoteStore
                     hidden++;
         }
         hidden += Math.Max(0, found.Count - MaxListed);
-        return found.OrderByDescending(n => n.Made).Take(MaxListed).ToList();
+        return found.OrderByDescending(n => n.Pinned).ThenByDescending(n => n.Made).Take(MaxListed).ToList();
     }
 
     // Throws when the disk refuses; the page keeps the text and tries again then
-    public void Save(string id, string text, string color, bool archived, long now)
+    public void Save(string id, string text, string color, bool archived, long now, string group = "", bool pinned = false)
     {
-        if (!Ok(id, text, color))
+        if (!Ok(id, text, color) || !GroupOk(group))
             throw new ArgumentException("not a note");
         lock (gate)
         {
@@ -124,7 +138,7 @@ sealed class NoteStore
             var old = Load(id);
             if (old == null && text.Length == 0)
                 return;
-            if (old != null && old.Text == text && old.Color == color && old.Archived == archived)
+            if (old != null && old.Text == text && old.Color == color && old.Archived == archived && old.Group == group && old.Pinned == pinned)
                 return;
             Os.PrivateDir(dir);
             if (old != null)
@@ -142,6 +156,8 @@ sealed class NoteStore
                 Made = old?.Made ?? now,
                 Changed = now,
                 Archived = archived,
+                Group = group,
+                Pinned = pinned,
             };
             SafeFile.WriteAtomic(file, JsonSerializer.Serialize(note, ChatCore.Json));
         }

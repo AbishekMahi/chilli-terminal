@@ -26,6 +26,7 @@ static class UiAgentCore
         PageMs = 4000;
     public const int ControlPerMinute = 30,
         CreatePerHour = 20,
+        NotesPerHour = 60,
         ReadPerMinute = 240,
         FencePerSecond = 30,
         RequestsPerSecond = 60,
@@ -68,6 +69,7 @@ static class UiAgentCore
         "screenshot",
         "set",
         "action",
+        "note",
     };
 
     public static bool Known(string op)
@@ -205,6 +207,24 @@ static class UiAgentCore
                     }
                     a["arg"] = g;
                 }
+                break;
+            }
+            case "note":
+            {
+                // the words themselves never get into the log
+                string note = Str("text"),
+                    color = Str("color") ?? "",
+                    into = (Str("group") ?? "").Trim();
+                if (string.IsNullOrWhiteSpace(note) || note.Length > NoteStore.MaxAdded)
+                    why = "\"text\" must be 1 to " + NoteStore.MaxAdded + " characters";
+                else if (!NoteStore.ColorOk(color))
+                    why = "\"color\" must be pink, green, blue or plain; leave it out for yellow";
+                else if (!NoteStore.GroupOk(into) || TextClean.Clean(into, NoteStore.MaxGroup) != into)
+                    why = "\"group\" must be a name of at most " + NoteStore.MaxGroup + " characters";
+                a["group"] = into;
+                a["text"] = note;
+                a["color"] = color;
+                auditExtra = " len=" + (note ?? "").Length;
                 break;
             }
             case "fence":
@@ -701,6 +721,7 @@ sealed class UiAgentHost
     public Func<JsonObject, string> Screenshot = a => UiAgentCore.Fail("internal", "not available");
     public Func<JsonNode, JsonNode> EnrichState = n => n;
 
+    public Func<string, string, string, int, string> AddNote = (text, color, group, caller) => UiAgentCore.Fail("internal", "not available"); // app/NotesHost.cs
     public Func<JsonElement, int, long, string> Keys = (r, pid, start) => UiAgentCore.Fail("internal", "not available"); // project keys (app/VaultAgent.cs)
 
     // The folder the window started a session in, not what its terminal says later. Null when unknown.
@@ -749,6 +770,7 @@ sealed partial class UiAgentServer
     readonly UiAgentHost h;
     readonly string pipeName;
     readonly RateLimiter control = new RateLimiter(UiAgentCore.ControlPerMinute, TimeSpan.FromMinutes(1));
+    readonly RateLimiter notes = new RateLimiter(UiAgentCore.NotesPerHour, TimeSpan.FromHours(1));
     readonly RateLimiter create = new RateLimiter(UiAgentCore.CreatePerHour, TimeSpan.FromHours(1));
     readonly RateLimiter reads = new RateLimiter(UiAgentCore.ReadPerMinute, TimeSpan.FromMinutes(1));
     readonly RateLimiter fences = new RateLimiter(UiAgentCore.FencePerSecond, TimeSpan.FromSeconds(1));
@@ -920,6 +942,8 @@ sealed partial class UiAgentServer
         {
             if (!control.Take(now))
                 return UiAgentCore.Fail("rate_limited", "at most " + UiAgentCore.ControlPerMinute + " control ops per minute");
+            if (op == "note" && !notes.Take(now))
+                return UiAgentCore.Fail("rate_limited", "at most " + UiAgentCore.NotesPerHour + " notes per hour");
             if (op == "split" && !create.Take(now))
                 return UiAgentCore.Fail("rate_limited", "at most " + UiAgentCore.CreatePerHour + " new sessions per hour");
         }
@@ -986,6 +1010,10 @@ sealed partial class UiAgentServer
                 catch { }
                 return pr;
             }
+            if (op == "note")
+                return callerPid > 0 && h.CallerSession(callerPid) is int from && from > 0
+                    ? h.AddNote(a["text"].GetValue<string>(), a["color"].GetValue<string>(), a["group"].GetValue<string>(), from)
+                    : UiAgentCore.Fail("refused", "refused: only a program inside a Chilli session can add a note");
             if (op == "system")
                 return h.SystemOn()
                     ? h.System()

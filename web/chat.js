@@ -73,11 +73,30 @@
     d.textContent = text;
     return d;
   }
+  // small models often write "**text **", which is no bold text by the rules and would show its stars
+  let reader = null;
+  const looseBold = {
+    name: "looseBold",
+    level: "inline",
+    start: s => s.indexOf("**"),
+    tokenizer(s) {
+      if (!s.startsWith("**")) return;
+      const end = s.indexOf("**", 2),
+        text = s.slice(2, end);
+      if (end < 0 || !/^[^\s*]/.test(text) || !/[ \t]$/.test(text) || /[\n`]/.test(text) || s[end + 2] === "*") return;
+      return { type: "looseBold", raw: s.slice(0, end + 2), tokens: this.lexer.inlineTokens(text.trimEnd()) };
+    },
+    renderer(t) {
+      return "<strong>" + this.parser.parseInline(t.tokens) + "</strong>";
+    },
+  };
   function markdown(text) {
     if (!window.DOMPurify || !window.marked) return plain(text);
+    // a reader of its own: the file viewer keeps to the rules
+    reader ||= new marked.Marked({ extensions: [looseBold] });
     const d = el("div", "md-body");
     try {
-      d.innerHTML = DOMPurify.sanitize(marked.parse(text), {
+      d.innerHTML = DOMPurify.sanitize(reader.parse(text), {
         ALLOWED_TAGS: TAGS,
         ALLOWED_ATTR: ATTRIBUTES,
         ALLOW_DATA_ATTR: false,
@@ -915,7 +934,11 @@
         numberInput({ key: "temperature", least: 0, most: 2, step: 0.1 }, s.temperature),
         "0 is exact, 0.7 is balanced, above 1 is playful.",
       ),
-      field("Instructions", own, "The model reads this before every chat."),
+      field(
+        "Instructions",
+        own,
+        "The model reads this before every chat. It also knows its own name and that it runs in Chilli.",
+      ),
       extra,
       servicesPart(),
     );

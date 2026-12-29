@@ -821,8 +821,10 @@ In the command palette: Find in terminal
 Sticky notes above your sessions, for anything you want to remember. A note is never deleted, only archived.
 - Press the shortcut or click the note in the title bar, and type. Every note saves itself.
 - Click + for another note. The dot changes its color. Drag the panel at its top; double-click there puts it back.
+- The folder button gives a note a group; the groups stand at the top. The pin keeps a note on top.
 - Archive puts a note away. Archived at the top shows those notes, and each can be put back.
 - The clock shows earlier versions of a note, also of text that you removed.
+- Tell Claude or another agent to add a note: it uses chilli-cli ui note. Agents can add notes this way, not read or change them.
 - The notes are files in a folder of their own, which stays when you remove Chilli. Open folder shows it.
 Where: Title bar, note button
 In the command palette: Quick notes, Quick notes: archived notes
@@ -1315,6 +1317,7 @@ chilli-cli ui - see and control the Chilli window (docs\CLI-UI.md). Needs Chilli
   chilli-cli ui set KEY VALUE | --default             change one (theme, font.size, list.arrange, tabs.position ...)
   chilli-cli ui actions                               the buttons and menus you can use
   chilli-cli ui action NAME [ARG]                     use one (settings notify, palette, zen, sidebar, zoomIn, close ...)
+  chilli-cli ui note TEXT [--group NAME] [--color pink|green|blue|plain]   adds a sticky note to the user's quick notes; it cannot read them
   chilli-cli ui processes [ID]                        child processes (image names only)
   chilli-cli ui screenshot [--full-page]              a PNG in a temp folder only you can open (deleted after 10 minutes)
 
@@ -1415,13 +1418,14 @@ All take --json and --out FILE. Exit codes: 0 ok, 1 error, 2 timeout, 3 refused.
 === whats-new | What is new (this is version 1.8.0) | Start
 Version Unreleased
 
-- Quick notes: sticky notes above your sessions, with a button in the title bar and ⌘N (Cmd+N on a Mac). Make as many as you like; they save themselves. A note is never deleted: you can archive it and put it back, and earlier versions are kept. The files have a folder of their own, which stays when Chilli is removed.
+- Quick notes: sticky notes above your sessions, with a button in the title bar and ⌘N (Cmd+N on a Mac). Make as many as you like, in groups, and pin the important ones; they save themselves. A note is never deleted: you can archive it and put it back, and earlier versions are kept. Tell Claude "add a note" and it appears there. The files have a folder of their own, which stays when Chilli is removed.
 - Chat with a local model: ask a built-in model something without an agent, quicker and private. Switch the model at the top, stop an answer or ask for another one. Your chats are saved on this computer. The model sees only what you write or attach, and runs no commands. Open it from the + menu or Home.
 - Settings for each chat: thinking on, short or off, longest answer, creativity, your own instructions, seed, stop words, answers in JSON and more. Save them as presets. The context size shows the memory it needs.
 - Chats beside your sessions: open chats have their own cards and come back after a restart.
 - API keys for your projects: save keys for Coolify, PostHog or any service in Settings > API keys, or import a .env file. Claude and other agents use them by name with chilli-cli keys and do not see them. Chilli asks you before a key is used, and every time a request can change something.
 - Claude sets up API keys, you only paste: ask, for example, "set up the API key for Umami". Claude finds the address and everything else, a box opens, you paste the key, Chilli saves and tests it, and Claude goes on by itself. It works for several keys at once, for user name and password, and to replace an old key. Claude does not see the key.
 - A clearer page for API keys: 28 services are ready, such as GitHub, GitLab, Stripe, Sentry, Vercel, Cloudflare, Supabase, OpenAI and Figma. Choose one and paste the key. Keys are grouped by project and show if the service takes them.
+- The chat knows where it is: every model in the chat knows that it is Chilli, its own name, what the app does and what it cannot see, so it no longer guesses.
 - More for the chat: attach text files, change a question and ask again, search in all chats, save a chat to a file and import it.
 - Stay awake, now also the screen and the lid: two new switches in Settings > Keep awake. "Keep the screen on too" stops the screen from turning off and locking while an agent works. "Also with the lid closed" lets agents go on when you close the laptop; Chilli puts the setting back when they are finished.
 - Web search in the chat: a globe for each chat, off by default. Use your own key of Tavily or Brave Search, or your own SearXNG. The pages found stand below the answer.

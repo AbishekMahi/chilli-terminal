@@ -33,6 +33,7 @@ static partial class UiCli
   chilli-cli ui set KEY VALUE | --default             change one (theme, font.size, list.arrange, tabs.position ...)
   chilli-cli ui actions                               the buttons and menus you can use
   chilli-cli ui action NAME [ARG]                     use one (settings notify, palette, zen, sidebar, zoomIn, close ...)
+  chilli-cli ui note TEXT [--group NAME] [--color pink|green|blue|plain]   adds a sticky note to the user's quick notes; it cannot read them
   chilli-cli ui processes [ID]                        child processes (image names only)
   chilli-cli ui screenshot [--full-page]              a PNG in a temp folder only you can open (deleted after 10 minutes)
 
@@ -291,6 +292,19 @@ Your own session id is in $env:CHILLI_SESSION_ID (sessions started by Chilli 1.4
                 r["name"] = a[0];
                 if (a.Count == 2)
                     r["arg"] = a[1];
+                a.Clear();
+                break;
+            case "note":
+                string color = Opt(a, "--color");
+                if (color != null)
+                    r["color"] = color == "yellow" ? "" : color;
+                string into = Opt(a, "--group");
+                if (into != null)
+                    r["group"] = into;
+                if (a.Count != 1)
+                    throw new ArgumentException("note TEXT [--group NAME] [--color yellow|pink|green|blue|plain]");
+                r["op"] = "note";
+                r["text"] = a[0].Replace("\r\n", "\n");
                 a.Clear();
                 break;
             case "processes":

@@ -190,6 +190,38 @@ static class NoteTests
                 }
             );
             T(
+                "notes: an agent can add one, and the log does not hold its words",
+                () =>
+                {
+                    string Why(string json, out string log)
+                    {
+                        using var d = System.Text.Json.JsonDocument.Parse(json);
+                        return UiAgentCore.Validate("note", d.RootElement, out _, out _, out log);
+                    }
+                    string big = new string('a', NoteStore.MaxAdded + 1);
+                    return UiAgentCore.Known("note")
+                        && Why("{\"text\":\"buy milk\",\"color\":\"pink\"}", out string log) == null
+                        && !log.Contains("milk")
+                        && Why("{\"text\":\" \"}", out _) != null
+                        && Why("{}", out _) != null
+                        && Why("{\"text\":\"a\",\"color\":\"red\"}", out _) != null
+                        && Why("{\"text\":\"" + big + "\"}", out _) != null;
+                }
+            );
+            T(
+                "notes: the group and the pin are kept, a strange group is refused",
+                () =>
+                {
+                    var s = Fresh();
+                    s.Save(A, "a", "", false, 1, "Work", true);
+                    var n = Only(new NoteStore(dir));
+                    return n.Group == "Work"
+                        && n.Pinned
+                        && Throws(() => s.Save(A, "a", "", false, 2, "a\nb"))
+                        && Throws(() => s.Save(A, "a", "", false, 2, new string('g', 41)));
+                }
+            );
+            T(
                 "notes: the longest text can be read back, whatever is in it",
                 () =>
                 {

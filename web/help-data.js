@@ -1533,8 +1533,10 @@
       how: [
         "Press the shortcut or click the note in the title bar, and type. Every note saves itself.",
         "Click + for another note. The dot changes its color. Drag the panel at its top; double-click there puts it back.",
+        "The folder button gives a note a group; the groups stand at the top. The pin keeps a note on top.",
         "Archive puts a note away. Archived at the top shows those notes, and each can be put back.",
         "The clock shows earlier versions of a note, also of text that you removed.",
+        "Tell Claude or another agent to add a note: it uses chilli-cli ui note. Agents can add notes this way, not read or change them.",
         "The notes are files in a folder of their own, which stays when you remove Chilli. Open folder shows it.",
       ],
       where: "Title bar, note button",

@@ -131,6 +131,7 @@ static class AgentHint
         + "chilli-cli ui read ID shows the text of a session; chilli-cli ui screenshot makes a picture; chilli-cli ui settings and chilli-cli ui set KEY VALUE read and change settings; "
         + "chilli-cli ui actions lists the buttons and menus you can use with chilli-cli ui action NAME; chilli-cli ui help lists the rest. "
         + "When the user wants a launcher or a watcher, propose it with chilli-cli ui suggest-launcher or suggest-watcher: the user confirms it in the window. "
+        + "When the user asks you to add or remember a note, run chilli-cli ui note TEXT, with --group NAME for a group: it is saved in the quick notes of Chilli. "
         + "For web pages, of this PC or any website, use the browser beside your session, it can do what Playwright can: chilli-cli preview open URL, then text, click, fill, type, key, upload, screenshot, console, network, tab, size, verify, video and more after chilli-cli preview; chilli-cli preview help lists all. "
         + "When a service needs an API key, never ask for it in the chat: chilli-cli keys list shows the keys saved for this project, chilli-cli keys help says how to use them. If the key is missing, find out everything but the key yourself and run chilli-cli keys setup: a box opens where the user only pastes the key. "
         + "To test with a clean start, or to run scripts, set cookies or fake answers: chilli-cli preview tab new URL --incognito. "

@@ -1842,7 +1842,9 @@ async function chatPage(p) {
   await p.wait(400);
 }
 
-const NOTE = (n, text, color, archived) => ({
+const NOTE = (n, text, color, archived, group = "", pinned = false) => ({
+  group,
+  pinned,
   id: "0000000" + n + "-0000-4000-8000-000000000000",
   text,
   color,
@@ -1851,8 +1853,15 @@ const NOTE = (n, text, color, archived) => ({
 });
 const NOTES = [
   NOTE(4, "Ask about the invoice from March", "pink"),
-  NOTE(3, "Before the release:\n- run all tests\n- look at the page at 400 px\n- write the changelog", ""),
-  NOTE(2, "Server room code is on the board, not here", "blue"),
+  NOTE(
+    3,
+    "Before the release:\n- run all tests\n- look at the page at 400 px\n- write the changelog",
+    "",
+    false,
+    "Work",
+    true,
+  ),
+  NOTE(2, "Server room code is on the board, not here", "blue", false, "Home"),
   NOTE(1, "Averylongwordwithoutanyspacesthatmustnotmakethenotewiderthanthepanelwhatever", "green"),
   NOTE(5, "An old one", "plain", true),
 ];

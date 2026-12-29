@@ -39,6 +39,7 @@ const P = {
   lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11.5v4.500M12 8v.01"/>',
   note: '<path d="M4 4h16v10l-6 6H4z"/><path d="M20 14h-6v6"/><path d="M8 9h8M8 13h3"/>',
+  pin: '<path d="M9 4h6l-1 6 3 3v2H7v-2l3-3z"/><path d="M12 15v6"/>',
   archive: '<path d="M4 8h16v12H4z"/><path d="M3 4h18v4H3z"/><path d="M10 12h4"/>',
   dot: '<circle cx="12" cy="12" r="6"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',

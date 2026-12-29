@@ -498,7 +498,7 @@ partial class MainForm
             job,
             chat,
             now.Context,
-            (found, got) => EngineRun.Chat(now, ChatCore.Body(chat, settings, found), got, stop)
+            (found, got) => EngineRun.Chat(now, ChatCore.Body(chat, settings, found, ChatCore.About(entry.Label, true, found != null)), got, stop)
         );
     }
 

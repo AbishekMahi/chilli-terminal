@@ -52,6 +52,26 @@ async function main() {
     );
   });
 
+  await step("an agent adds a note", async () => {
+    const id = await ev("active.id");
+    await t.put(id, `chilli-cli ui note 'from the agent' --color pink --group Ideas; echo "CODE-$?"\r`);
+    ok("the command says it is saved", await t.sees(id, "CODE-0", 15000), await t.screen(id));
+    ok("it is on the disk", await onDisk("from the agent", n => n.color === "pink" && n.group === "Ideas"), disk());
+    ok("and in the open list at once", await until(`${texts}.includes('from the agent')`), await ev(texts));
+    await click(t.button("#notes", "Ideas"));
+    ok(
+      "a group shows only its notes",
+      await until(`${texts}.length===2&&${texts}.includes('from the agent')`),
+      await ev(texts),
+    );
+    await click(`document.querySelectorAll('#notes [aria-label="Pin to the top"]')[1]`);
+    ok("a note can be pinned", await onDisk("from the agent", n => n.pinned), disk());
+    await click(t.button("#notes", "All"));
+    ok("all are back", await until(`${texts}.includes('second note')`), await ev(texts));
+    const r = await t.cli(["ui", "note", "from outside"]);
+    ok("a program outside of the sessions cannot", !disk().some(n => n.text === "from outside"), r);
+  });
+
   await step("nothing is deleted", async () => {
     const at = await ev(`${texts}.indexOf('milk and bread')`);
     await click(label("Archive (never deletes)", at));

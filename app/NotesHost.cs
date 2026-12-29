@@ -20,14 +20,13 @@ partial class MainForm
     {
         if (!uiMsgFromApp)
             return;
-        noteStore ??= new NoteStore(Profile.NotesDir);
         string id = Str(r, "id");
         switch (Str(r, "op"))
         {
             case "list":
                 NoteWork(() =>
                 {
-                    var notes = noteStore.List(out int hidden);
+                    var notes = NoteFiles.List(out int hidden);
                     return new
                     {
                         t = "notesAll",
@@ -38,6 +37,8 @@ partial class MainForm
                             color = n.Color,
                             made = n.Made,
                             archived = n.Archived,
+                            group = n.Group,
+                            pinned = n.Pinned,
                         }),
                         hidden,
                         max = NoteStore.MaxText,
@@ -46,13 +47,15 @@ partial class MainForm
                 break;
             case "save":
                 string text = null,
-                    color = Str(r, "color");
+                    color = Str(r, "color"),
+                    group = Str(r, "group");
                 try
                 {
                     text = Str(r, "text");
                 }
                 catch (InvalidOperationException) { } // half a character: answered as not saved below
-                bool archived = IsTrue(r, "archived");
+                bool archived = IsTrue(r, "archived"),
+                    pinned = IsTrue(r, "pinned");
                 long turn = r.TryGetProperty("turn", out var n) && n.TryGetInt64(out long v) ? v : 0;
                 // every key sends the whole note: a text that still waits for the disk gives way to the newer one
                 long mine = Interlocked.Increment(ref noteSaves);
@@ -66,7 +69,7 @@ partial class MainForm
                     bool ok = false;
                     try
                     {
-                        noteStore.Save(id, text, color, archived, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                        NoteFiles.Save(id, text, color, archived, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), group, pinned);
                         ok = true;
                     }
                     catch (Exception e) when (IsFileTrouble(e) || e is ArgumentException) { }
@@ -91,13 +94,58 @@ partial class MainForm
                         {
                             t = "noteVersions",
                             id,
-                            versions = noteStore.Versions(id).Select(v => new { at = v.At, text = v.Text }),
+                            versions = NoteFiles.Versions(id).Select(v => new { at = v.At, text = v.Text }),
                         }
                     );
                 break;
             case "folder":
                 RevealFile(Profile.NotesDir);
                 break;
+        }
+    }
+
+    // chilli-cli ui note: an agent can add a note, nothing else. It never reads, changes or archives one
+    string NoteFromAgent(string text, string color, string group, int session)
+    {
+        string id = Guid.NewGuid().ToString("D");
+        text = string.Join("\n", text.Split('\n').Select(l => TextClean.Clean(l.TrimEnd(), NoteStore.MaxAdded))).Trim();
+        if (text.Length == 0)
+            return UiAgentCore.Fail("bad_request", "the note has no text");
+        long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        bool saved = false;
+        var work = NoteWork(() =>
+        {
+            NoteFiles.Save(id, text, color, false, now, group);
+            saved = true;
+            return new
+            {
+                t = "noteAdded",
+                session,
+                note = new
+                {
+                    id,
+                    text,
+                    color,
+                    made = now,
+                    archived = false,
+                    group,
+                    pinned = false,
+                },
+            };
+        });
+        if (!work.Wait(UiAgentCore.PageMs - 500))
+            return UiAgentCore.Fail("internal", "the disk is slow and the note is still being saved; do not send it again");
+        if (!saved)
+            return UiAgentCore.Fail("internal", "the note could not be saved on the disk");
+        return UiAgentCore.Ok(new { added = true });
+    }
+
+    NoteStore NoteFiles
+    {
+        get
+        {
+            lock (noteTurn)
+                return noteStore ??= new NoteStore(Profile.NotesDir);
         }
     }
 
@@ -111,10 +159,10 @@ partial class MainForm
     }
 
     // Beside the window's thread, one after the other: an older text never overtakes a newer one
-    void NoteWork(Func<object> work)
+    Task NoteWork(Func<object> work)
     {
         lock (noteTurn)
-            noteWork = noteWork.ContinueWith(
+            return noteWork = noteWork.ContinueWith(
                 _ =>
                 {
                     object answer;

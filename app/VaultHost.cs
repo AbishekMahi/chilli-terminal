@@ -26,6 +26,7 @@ partial class MainForm
     {
         var agent = vaultAgent = new VaultAgent(h, Vault) { IsCli = IsOwnCli };
         h.Keys = agent.Handle;
+        h.AddNote = NoteFromAgent;
     }
 
     // exactly the program file that belongs to this window

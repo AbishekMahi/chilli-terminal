@@ -20,6 +20,7 @@
     archive = false,
     shown = SHOWN,
     words = "",
+    group = null, // the one that is shown, null = all
     loaded = false,
     focusNew = false,
     turn = 0,
@@ -56,7 +57,7 @@
   function changed(n, now) {
     if (n.fresh && !n.text) return;
     n.fresh = false;
-    drafts[n.id] = { text: n.text, color: n.color, archived: n.archived, turn: ++turn };
+    drafts[n.id] = { ...pick(n), turn: ++turn };
     store.set("noteDrafts", drafts);
     say(n.id, "Saving…");
     // at once: the last letters must be on the disk when the window closes right after them
@@ -71,7 +72,7 @@
       if (d.sent) continue;
       d.sent = true;
       d.turn = d.turn || ++turn;
-      J({ t: "notes", op: "save", id, text: whole(d.text), color: d.color, archived: !!d.archived, turn: d.turn });
+      J({ t: "notes", op: "save", id, ...pick(d), text: whole(d.text), group: whole(d.group || ""), turn: d.turn });
     }
   }
   function saved(o) {
@@ -129,13 +130,18 @@
       shown = SHOWN;
       draw();
     };
+    ui.groups = el("div", "ng");
+    ui.groups.setAttribute("role", "group");
+    ui.groups.setAttribute("aria-label", "Groups");
+    ui.names = el("datalist");
+    ui.names.id = "note-groups";
     ui.list = el("div", "ls");
     ui.foot = el("div", "ft");
     ui.info = el("span");
     const folder = el("button", "lk", "Open folder");
     folder.onclick = () => J({ t: "notes", op: "folder" });
     ui.foot.append(ui.info, folder);
-    panel.append(head, ui.find, ui.list, ui.foot);
+    panel.append(head, ui.find, ui.groups, ui.list, ui.foot, ui.names);
     panel.addEventListener("keydown", e => {
       if (e.key !== "Escape" || e.isComposing) return;
       e.preventDefault();
@@ -146,16 +152,44 @@
   // the empty note on top
   function fresh() {
     focusNew = true;
-    if (!notes.some(n => n.fresh))
-      notes.unshift({ id: newId(), text: "", color: "", made: Date.now(), archived: false, fresh: true });
+    const old = notes.find(n => n.fresh);
+    if (old) old.group = group || "";
+    else notes.unshift({ id: newId(), made: Date.now(), ...pick({ text: "", color: "", group }), fresh: true });
   }
+  const groupsOf = list => [...new Set(list.map(n => n.group).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  function drawGroups() {
+    const names = groupsOf(notes.filter(n => n.archived === archive));
+    if (group && !names.includes(group)) group = null;
+    ui.groups.hidden = !names.length;
+    ui.groups.textContent = "";
+    for (const name of [null, ...names]) {
+      const b = el("button", "np", name || "All");
+      b.title = name ? "Show only " + name : "Show all notes";
+      b.setAttribute("aria-pressed", String(name === group));
+      b.onclick = () => {
+        group = name;
+        shown = SHOWN;
+        const blank = notes.find(n => n.fresh);
+        if (blank) blank.group = group || ""; // what is written now belongs to the group on the screen
+        draw();
+      };
+      ui.groups.append(b);
+    }
+    ui.names.textContent = "";
+    for (const name of groupsOf(notes)) {
+      const o = el("option");
+      o.value = name;
+      ui.names.append(o);
+    }
+  }
+  // an empty note has room to write, the others are as high as their text
   function grow(area) {
     area.style.height = "auto";
-    area.style.height = Math.min(320, Math.max(72, area.scrollHeight)) + "px";
+    area.style.height = Math.min(400, Math.max(area.value ? 0 : 96, area.scrollHeight)) + "px";
   }
   function card(n) {
     const box = el("div", "nt"),
-      area = el("textarea"),
+      area = Object.assign(el("textarea"), { rows: 1 }),
       bar = el("div", "nb"),
       state = el("span", "sy", n.fresh ? "" : when(n.made)),
       old = el("div", "ol");
@@ -180,10 +214,53 @@
       changed(n, true);
     });
     old.hidden = true;
+    const field = el("input", "gi");
+    field.hidden = true;
+    field.maxLength = 40;
+    field.placeholder = "Group, for example Work";
+    field.setAttribute("aria-label", "Group of this note");
+    field.setAttribute("list", "note-groups");
+    field.value = n.group;
+    const put = () => {
+      const name = field.value.replace(/[\u0000-\u001f\u007f-\u009f]/g, "").trim();
+      field.hidden = true;
+      if (name !== n.group) {
+        n.group = name;
+        if (group && name !== group) group = name || null; // the note stays on the screen
+        changed(n, true);
+      }
+      draw();
+    };
+    field.onkeydown = e => {
+      if (e.isComposing || (e.key !== "Enter" && e.key !== "Escape")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === "Escape") field.value = n.group;
+      put();
+    };
+    field.onblur = put;
+    const label = el("button", "lk gl", n.group);
+    label.title = "Change the group";
+    label.hidden = !n.group;
+    const edit = () => {
+      field.hidden = false;
+      field.focus();
+      field.select();
+    };
+    label.onclick = edit;
     const c = { box, area, state, old };
-    bar.append(
-      state,
+    const pin = button("pin", n.pinned ? "Unpin" : "Pin to the top", () => {
+      n.pinned = !n.pinned;
+      changed(n, true);
+      draw();
+    });
+    pin.setAttribute("aria-pressed", String(n.pinned));
+    pin.classList.add("pn");
+    const acts = el("div", "ac");
+    bar.append(state, label, acts);
+    acts.append(
       color,
+      button("folder", "Group", edit),
       button("copy", "Copy the text", () =>
         navigator.clipboard.writeText(n.text).then(
           () => say(n.id, "Copied"),
@@ -203,22 +280,31 @@
         changed(n, true);
         draw();
       }),
+      pin,
     );
-    box.append(area, bar, old);
+    box.append(area, field, bar, old);
     cards.set(n.id, c);
     return c;
   }
   function draw() {
     if (!panel) return;
+    drawGroups();
     const all = notes.filter(
-        n => n.archived === archive && (n.fresh || !words || n.text.toLowerCase().includes(words)),
+        n =>
+          n.archived === archive &&
+          (n.fresh ||
+            ((!group || n.group === group) && (!words || (n.text + "\n" + n.group).toLowerCase().includes(words)))),
       ),
       put = notes.filter(n => n.archived).length;
     // someone writes: the same note has the keyboard again afterwards
     const at = [...cards].find(([, c]) => c.area === document.activeElement),
       caret = at && [at[1].area.selectionStart, at[1].area.selectionEnd];
+    // a field that goes away must not take this for the end of writing
+    for (const f of ui.list.querySelectorAll(".gi")) f.onblur = null;
     cards.clear();
     ui.list.textContent = "";
+    // the empty one first, then the pinned ones; the rest keeps its place
+    all.sort((a, b) => !!b.fresh - !!a.fresh || !!b.pinned - !!a.pinned);
     ui.title.textContent = archive ? "Archived notes" : "Notes";
     ui.side.textContent = archive ? "Back to notes" : "Archived (" + put + ")";
     ui.side.hidden = !archive && !put;
@@ -326,7 +412,13 @@
   function message(o) {
     if (o.t === "noteSaved") saved(o);
     else if (o.t === "noteVersions") versions(o);
-    else if (o.t === "notesTrouble") {
+    else if (o.t === "noteAdded") {
+      if (loaded && !notes.some(n => n.id === o.note.id)) {
+        notes.splice(notes.some(n => n.fresh) ? 1 : 0, 0, o.note);
+        // someone writes the name of a group: the list is drawn when that is done
+        if (isOpen() && !document.activeElement.matches("#notes .gi")) draw();
+      }
+    } else if (o.t === "notesTrouble") {
       loaded = true;
       if (panel)
         ui.info.textContent = "The notes could not be read from the disk. They are still there: open the folder.";
@@ -339,7 +431,7 @@
       loaded = true;
       const next = o.notes.map(n => {
         const d = drafts[n.id]; // what is typed here is newer
-        return { id: n.id, text: n.text, color: n.color, made: n.made, archived: n.archived, ...(d && pick(d)) };
+        return { id: n.id, made: n.made, ...pick(d || n) };
       });
       // typed, but not on the disk yet
       for (const id in drafts)
@@ -357,7 +449,13 @@
     } else return false;
     return true;
   }
-  const pick = d => ({ text: d.text, color: d.color, archived: !!d.archived });
+  const pick = d => ({
+    text: d.text,
+    color: d.color,
+    archived: !!d.archived,
+    group: d.group || "",
+    pinned: !!d.pinned,
+  });
 
   addEventListener("resize", place);
   addEventListener("pagehide", sendDrafts);

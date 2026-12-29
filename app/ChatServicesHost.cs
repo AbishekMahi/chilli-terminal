@@ -46,7 +46,7 @@ partial class MainForm
         CancellationToken stop
     )
     {
-        return await ChatRemote.Chat(service, ChatServices.Body(chat, settings, found), got, stop) ? 0 : 2;
+        return await ChatRemote.Chat(service, ChatServices.Body(chat, settings, found, ChatCore.About(settings.Model, false, found != null)), got, stop) ? 0 : 2;
     }
 
     static ChatService ChatServiceGiven(JsonElement r)

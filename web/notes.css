@@ -2,8 +2,8 @@
   position: fixed;
   top: 48px;
   right: 16px;
-  width: min(320px, calc(100vw - 16px));
-  max-height: min(78vh, 720px);
+  width: min(400px, calc(100vw - 16px));
+  max-height: min(84vh, 820px);
   display: flex;
   flex-direction: column;
   z-index: 23;
@@ -27,7 +27,7 @@
 }
 #notes .hd b {
   flex: 1;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
 #notes .lk {
@@ -58,19 +58,20 @@
   font-size: 13px;
 }
 #notes .ls {
-  overflow: auto;
-  padding: 2px 12px 12px;
+  overflow-x: hidden;
+  overflow-y: scroll; /* its bar is the right margin */
+  padding: 2px 0 12px 12px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 #notes .nt {
   --paper: #ffd84d;
   flex: none;
   background: color-mix(in srgb, var(--paper) 17%, var(--panel));
   /* the strip of glue */
-  border-top: 6px solid color-mix(in srgb, var(--paper) 62%, var(--panel));
-  border-radius: 2px 2px 10px 2px;
+  border-top: 4px solid color-mix(in srgb, var(--paper) 62%, var(--panel));
+  border-radius: 4px 4px 12px 4px;
 }
 #notes .nt[data-c="pink"] {
   --paper: #ff7a9a;
@@ -91,15 +92,14 @@
   display: block;
   box-sizing: border-box;
   width: 100%;
-  min-height: 72px;
-  padding: 10px 12px 4px;
+  padding: 12px 14px 6px;
   background: none;
   color: var(--fg);
   border: 0;
   outline: 0;
   resize: none;
   font: inherit;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.5;
 }
 #notes textarea::placeholder {
@@ -108,18 +108,42 @@
 #notes .nb {
   display: flex;
   align-items: center;
-  padding: 0 4px 4px 12px;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 6px 6px 14px;
 }
 #notes .sy {
-  flex: 1;
+  flex: none;
   font-size: 12px;
   color: var(--muted);
 }
 #notes .sy.bad {
+  flex: 1;
   color: var(--bad, #ff5a4d);
 }
-#notes .nb .ib:first-of-type svg {
+#notes .ac {
+  display: flex;
+  flex: none;
+  margin-left: auto;
+}
+#notes .ac .ib {
+  width: 28px;
+  height: 28px;
+}
+/* a note at rest shows only its words; the buttons come with the mouse or the keyboard */
+@media (hover: hover) {
+  #notes .nt:not(:hover, :focus-within) .ac .ib:not(.pn[aria-pressed="true"]) {
+    opacity: 0;
+  }
+}
+#notes .ac .ib:first-child svg {
   color: var(--paper);
+  fill: currentColor;
+}
+#notes .pn[aria-pressed="true"] {
+  color: var(--fg);
+}
+#notes .pn[aria-pressed="true"] svg {
   fill: currentColor;
 }
 #notes .ol {
@@ -163,4 +187,66 @@
   border-top: 1px solid var(--line);
   font-size: 12px;
   color: var(--muted);
+}
+#notes .ng {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  flex-wrap: wrap;
+  max-height: 92px;
+  overflow: auto;
+  padding: 0 12px 10px;
+}
+#notes .np {
+  flex: none;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 4px 10px;
+  background: none;
+  color: var(--muted);
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+#notes .np:hover,
+#notes .np[aria-pressed="true"] {
+  color: var(--fg);
+}
+#notes .np[aria-pressed="true"] {
+  background: var(--sel);
+}
+#notes .gl {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-height: 24px;
+  padding: 2px 8px;
+  color: var(--fg);
+  background: color-mix(in srgb, var(--paper) 22%, transparent);
+}
+#notes .gi {
+  box-sizing: border-box;
+  width: calc(100% - 24px);
+  margin: 0 12px 6px;
+  padding: 6px 8px;
+  background: var(--panel);
+  color: var(--fg);
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 13px;
+}
+@media (max-width: 480px) {
+  #notes {
+    right: 8px;
+    max-height: calc(100vh - 104px);
+  }
+}
+#notes .ls::-webkit-scrollbar {
+  width: 12px;
 }

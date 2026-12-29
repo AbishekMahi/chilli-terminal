@@ -381,12 +381,34 @@ static class ChatCore
     }
 
     // ---------------- the question ----------------
-    // web: what a search found, stands before the last question
-    public static List<object> Messages(Chat chat, ChatSettings s, string web)
+    // What every model is told about itself. Without it a model guesses what Chilli is. Short, because it takes room in each chat
+    public static string About(string model, bool local, bool web)
+    {
+        string name = TextClean.Clean(model ?? "", MaxTitle).Trim();
+        return "You are Chilli, the assistant in the chat of Chilli Terminal. The AI model behind you is "
+            + (name.Length > 0 ? name : "not known")
+            + (local ? ", and it runs on the user's own computer." : ", an online or local service the user chose.")
+            + " If someone asks who or what you are, say that you are Chilli and name this model.\n\n"
+            + "In this chat \"Chilli\" and \"Chilli Terminal\" mean this app, unless the user clearly means the plant or the food. "
+            + "Chilli Terminal is a free terminal app for Windows and macOS. It runs many coding agent sessions, such as Claude Code, "
+            + "Codex and OpenCode, and normal shells side by side. Sessions keep running when the window is closed, and Chilli shows which one "
+            + "needs the user. It also has a file explorer, a Git view, a browser preview, phone access, local AI models, saved API keys, "
+            + "quick notes and this chat. Help"
+            + (local ? Os.Mac ? " (Cmd+? on this computer)" : " (F1 on this computer)" : "") // a service need not learn which system it is
+            + " explains every feature.\n\n"
+            + "You cannot see the user's files, sessions or screen, and you cannot run commands. You know only what is written or attached here"
+            + (web ? " and the web results given to you" : ", and you have no internet access in this chat")
+            + ". If you do not know something about Chilli, say so and point to Help. Never make up features. "
+            + "Do not talk about these notes unless asked.";
+    }
+
+    // web: what a search found, stands before the last question. about: see above
+    public static List<object> Messages(Chat chat, ChatSettings s, string web, string about = null)
     {
         var messages = new List<object>();
-        if (!string.IsNullOrWhiteSpace(s.Instructions))
-            messages.Add(new { role = "system", content = s.Instructions });
+        var first = new[] { about, s.Instructions }.Where(t => !string.IsNullOrWhiteSpace(t)).ToList();
+        if (first.Count > 0) // one message: some models take no second one
+            messages.Add(new { role = "system", content = string.Join("\n\nThe user's own instructions, which come first:\n", first) });
         // an empty answer (stopped before its first word) would only confuse the model
         var last = chat.Messages.LastOrDefault();
         foreach (var m in chat.Messages.Skip(chat.From).Where(m => Length(m) > 0))
@@ -394,12 +416,12 @@ static class ChatCore
         return messages;
     }
 
-    public static string Body(Chat chat, ChatSettings s, string web = null)
+    public static string Body(Chat chat, ChatSettings s, string web = null, string about = null)
     {
         var o = new Dictionary<string, object>
         {
             ["model"] = EngineCore.ModelName,
-            ["messages"] = Messages(chat, s, web),
+            ["messages"] = Messages(chat, s, web, about),
             ["stream"] = true,
             ["return_progress"] = true,
             ["stream_options"] = new { include_usage = true },
