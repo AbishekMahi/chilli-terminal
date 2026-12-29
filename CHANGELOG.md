@@ -2,6 +2,10 @@
 
 What changed for you in each version, newest first. Versions before 1.7.0 were not published.
 
+## Unreleased
+
+- **Chat: thoughts without Chilli's own notes:** an ordinary question goes to the model as you wrote it. Only a question about the chat itself or about Chilli gets notes with it. A short greeting is answered at once.
+
 ## 1.8.0 - 2026-12-29
 
 - **Moods:** change the whole feeling of Chilli in one click: colours, text and a background together. Nine to choose from, such as northern lights, city at night, rainy evening and soft morning. Undo takes it back.

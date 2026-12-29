@@ -2260,6 +2260,13 @@
   // "What's new", from CHANGELOG.md
   const WHATS_NEW = [
     {
+      v: "Unreleased",
+      date: "",
+      items: [
+        "Chat: the thoughts of a model no longer repeat Chilli's own notes, and a short greeting is answered at once.",
+      ],
+    },
+    {
       v: "1.8.0",
       date: "2026-12-29",
       items: [

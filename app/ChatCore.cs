@@ -381,45 +381,28 @@ static class ChatCore
     }
 
     // ---------------- the question ----------------
-    // What every model is told about itself. Short and only about itself: with more, a small model talks about nothing but Chilli.
-    // What it needs to explain Chilli comes with the question, see ChatHelp.cs
-    const string NameStart = "running the model ",
-        NameEnd = ".\n";
-
+    // What a model needs to answer a question about itself. Any other question goes to it as it is:
+    // a model that thinks would repeat such a text in its thoughts, even for a "hello"
     public static string About(string model, bool local, bool web)
     {
         string name = TextClean.Clean(model ?? "", MaxTitle).Trim();
-        name = name.Length > 0 ? name : "an unknown model";
-        return "You are a helpful assistant for any subject: writing, code, ideas, facts, everyday questions. "
-            + "Answer what is asked, directly, in the user's language.\n\n"
-            + "Only if someone asks who or what you are: you are Chilli, the chat of the app Chilli Terminal, "
-            + NameStart
-            + name
+        return "the model "
+            + (name.Length > 0 ? name : "with an unknown name")
             + (local ? " locally on this computer" : "")
-            + NameEnd
-            + "Otherwise do not introduce yourself or bring up Chilli.\n\n"
-            + "You see only what is written or attached here"
-            + (web ? " and the web results given to you" : "; you have no internet access")
-            + ". You cannot see the user's files or screen or run commands.";
-    }
-
-    static string ModelIn(string about)
-    {
-        int from = about.IndexOf(NameStart, StringComparison.Ordinal),
-            end = from < 0 ? -1 : about.IndexOf(NameEnd, from, StringComparison.Ordinal);
-        return end < 0 ? "you were started with" : about.Substring(from + NameStart.Length, end - from - NameStart.Length);
+            + ". You see only what is written or attached in this chat"
+            + (web ? " and the web results given to you" : ", you have no internet access")
+            + ", and you cannot see the user's files or screen or run commands";
     }
 
     // web: what a search found, stands before the last question. about: see above
     public static List<object> Messages(Chat chat, ChatSettings s, string web, string about = null)
     {
         var messages = new List<object>();
-        var first = new[] { about, s.Instructions }.Where(t => !string.IsNullOrWhiteSpace(t)).ToList();
-        if (first.Count > 0) // one message: some models take no second one
-            messages.Add(new { role = "system", content = string.Join("\n\nThe user's own instructions, which come first:\n", first) });
+        if (!string.IsNullOrWhiteSpace(s.Instructions))
+            messages.Add(new { role = "system", content = s.Instructions });
         // an empty answer (stopped before its first word) would only confuse the model
         var last = chat.Messages.LastOrDefault();
-        string before = string.Concat(new[] { about == null ? null : ChatHelp.For(chat), web, about == null ? null : ChatHelp.Who(chat, ModelIn(about)) }.Where(t => t != null).Select(t => t + "\n\n"));
+        string before = string.Concat(new[] { about == null ? null : ChatHelp.For(chat), web, about == null ? null : ChatHelp.Who(chat, about) }.Where(t => t != null).Select(t => t + "\n\n"));
         foreach (var m in chat.Messages.Skip(chat.From).Where(m => Length(m) > 0))
             messages.Add(new { role = m.Role, content = m == last && before.Length > 0 ? before + Content(m) : Content(m) });
         return messages;

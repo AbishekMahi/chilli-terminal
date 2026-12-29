@@ -205,29 +205,33 @@ static class ChatTests
             }
         );
         T(
-            "chat: a model is a general assistant that knows its name and what it cannot see",
+            "chat: an ordinary question goes to the model alone, without a word about Chilli",
             () =>
             {
-                string First(string own, string about) =>
-                    JsonDocument
-                        .Parse(ChatCore.Body(Talk(1), new ChatSettings { Instructions = own }, null, about))
-                        .RootElement.GetProperty("messages")[0]
-                        .GetProperty("content")
-                        .GetString();
-                string here = First("Be kind", ChatCore.About("gemma\u202E \n4", true, false)),
+                JsonElement Sent(string q, string own = "")
+                {
+                    var c = new Chat();
+                    c.Messages.Add(new ChatMessage { Role = "user", Text = q });
+                    return JsonDocument
+                        .Parse(ChatCore.Body(c, new ChatSettings { Instructions = own }, null, ChatCore.About("gemma\u202E \n4", true, false)))
+                        .RootElement.GetProperty("messages");
+                }
+                bool Alone(string q) => Sent(q).GetArrayLength() == 1 && Sent(q)[0].GetProperty("content").GetString() == q;
+                string who = Sent("Who are you?")[0].GetProperty("content").GetString(),
                     away = ChatCore.About("big-model", false, true);
-                return here.StartsWith("You are a helpful assistant for any subject")
-                    && here.Contains("you are Chilli")
-                    && here.Contains("gemma")
-                    && !here.Contains('\u202E')
-                    && here.EndsWith("Be kind")
-                    && here.Contains("no internet")
-                    && here.Contains("locally on this computer")
+                return Alone("hellow")
+                    && Alone("2+2")
+                    && Alone("write a poem about the sea")
+                    && Sent("hellow", "Be kind")[0].GetProperty("content").GetString() == "Be kind"
+                    && who.Contains("You are Chilli")
+                    && who.Contains("gemma")
+                    && !who.Contains('\u202E')
+                    && who.Contains("no internet")
+                    && who.Contains("locally on this computer")
+                    && who.EndsWith("Who are you?")
                     && away.Contains("big-model")
                     && !away.Contains("locally on this computer")
-                    && !away.Contains("no internet")
-                    && away.Length < 900
-                    && First("", ChatCore.About("x", true, false)).StartsWith("You are a helpful");
+                    && !away.Contains("no internet");
             }
         );
         T(
@@ -277,7 +281,7 @@ static class ChatTests
                 me.Messages.Add(new ChatMessage { Role = "user", Text = "Who are you?" });
                 if (!ChatCore.Body(me, new ChatSettings(), null, ChatCore.About("gemma-9.5", true, false)).Contains("[You are Chilli, the chat of Chilli Terminal, running the model gemma-9.5 locally"))
                     return false;
-                return Off("Who are you?") && Off("which model are you") && Off("what is chilli") && !Off("who are your heroes") && !Off("write a system prompt") && !Off("what model should I use") && Off("hi, who are you?") && !Off("2+2") && !Off("who are you", "on");
+                return Off("Who are you?") && Off("which model are you") && Off("what is chilli") && !Off("who are your heroes") && !Off("write a system prompt") && !Off("what model should I use") && Off("hi, who are you?") && Off("hellow") && Off("are you gemma?") && Off("can you see my files?") && !Off("hello world in python") && !Off("2+2") && !Off("who are you", "on");
             }
         );
         T(
@@ -288,7 +292,7 @@ static class ChatTests
                 c.Messages.Add(new ChatMessage { Role = "user", Text = "what is chilli" });
                 string sent = JsonDocument
                     .Parse(ChatCore.Body(c, new ChatSettings(), "WEB", ChatCore.About("x", true, true)))
-                    .RootElement.GetProperty("messages")[1]
+                    .RootElement.GetProperty("messages")[0]
                     .GetProperty("content")
                     .GetString();
                 return sent.StartsWith("[Notes for you") && sent.EndsWith("WEB\n\nwhat is chilli") && c.Messages[0].Text == "what is chilli";

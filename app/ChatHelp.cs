@@ -25,7 +25,13 @@ static class ChatHelp
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
     );
     static readonly Regex Self = new Regex(
-        @"^\W*((hi|hey|hello|so|and|ok)\W+)*(who|what) (are|r) (you|u)\W*$|\b(what is|what's|whats|tell me) your name\b|\b(which|what) (ai |llm |language )?model (are you|is this|do you use|am i)\b|\bintroduce yourself\b",
+        @"^\W*((hi|hey|hello|so|and|ok)\W+)*((who|what) (exactly )?(are|r) (you|u)|who (made|built|created|trained) you|what can you do|(tell me|something) about yourself|are you (an? )?(ai|bot|robot|human|real|local|offline|online|gemma|qwen|llama|mistral|claude|chat ?gpt|gpt|gemini|deepseek|chill?i))\W*$"
+            + @"|\b(what is|what's|whats|tell me) your name\b|\b(which|what) (ai |llm |language )?model (are you|is this|do you use|am i)\b|\bintroduce yourself\b"
+            + @"|\b(can|do) you (see|read|access|open|have access to) (my|the) (files?|folders?|screen|computer|internet|web)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    );
+    static readonly Regex Greeting = new Regex(
+        @"^\W*(hi+|hey+|hell?ow?|hallo|hola|yo|good (morning|afternoon|evening)|thanks?( you)?|ok(ay)?|bye)( (there|again))?\W*$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
     );
     static readonly Lazy<List<Guide.Part>> Parts = new Lazy<List<Guide.Part>>(() => Guide.Parse(Guide.Load()));
@@ -53,15 +59,19 @@ static class ChatHelp
     }
 
     // Beside the question, because a small model forgets what stood at the top. null = it is not asked about itself
-    public static string Who(Chat chat, string model)
+    public static string Who(Chat chat, string about)
     {
-        return Self.IsMatch(Asked(chat)) ? "[You are Chilli, the chat of Chilli Terminal, running the model " + model + ". Say so if that is what the user asks.]" : null;
+        return Self.IsMatch(Asked(chat))
+            ? "[You are Chilli, the chat of Chilli Terminal, running "
+                + about
+                + ". Use this only to answer what the user asks about you. If the user gave you another name or role, keep that.]"
+            : null;
     }
 
-    // The answer is in what the model is given: thinking about it only takes time and shows these notes to the user
+    // A greeting needs no thought. For the others the answer is in what the model is given, and thinking would only show these notes
     public static bool NeedsNoThought(Chat chat)
     {
-        return Self.IsMatch(Asked(chat)) || Named.IsMatch(Asked(chat)) && For(chat) != null;
+        return Greeting.IsMatch(Asked(chat)) || Self.IsMatch(Asked(chat)) || Named.IsMatch(Asked(chat)) && For(chat) != null;
     }
 
     static string Asked(Chat chat)

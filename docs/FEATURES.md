@@ -2156,6 +2156,10 @@ Pane focus, resize and zoom keys only act inside a split; elsewhere they reach y
 
 ## What's new
 
+### Unreleased ()
+
+- Chat: the thoughts of a model no longer repeat Chilli's own notes, and a short greeting is answered at once.
+
 ### 1.8.0 (2026-12-29)
 
 - Moods: change colours, text and background in one click, or ask Claude: "make Chilli feel like a rainy evening". Settings > Appearance.
