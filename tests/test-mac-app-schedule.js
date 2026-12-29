@@ -23,8 +23,9 @@ async function main() {
     {id:1,name:"Nightly",kind:"command",cmd:"echo it-$((40+2))",folder:"",prompt:"",group:""},
     {id:2,name:"Swapped",kind:"command",cmd:"echo mine",folder:"",prompt:"",group:""},
     {id:3,name:"Risky",kind:"claude",cmd:"--dangerously-skip-permissions",ackSkipPermissionsSeal:"x",folder:"",prompt:"go",group:""},
-    {id:4,name:"Silent",kind:"claude",cmd:"",folder:"",prompt:"",group:""}]),openSettings("launch"),true)`);
-  ok("each launcher has the choice", await until(`document.querySelectorAll('#set [data-part=kind]').length===4`));
+    {id:4,name:"Silent",kind:"claude",cmd:"",folder:"",prompt:"",group:""},
+    {id:5,name:"Free",kind:"command",cmd:"codex --yolo",folder:"",prompt:"",group:""}]),openSettings("launch"),true)`);
+  ok("each launcher has the choice", await until(`document.querySelectorAll('#set [data-part=kind]').length===5`));
 
   await step("set by hand", async () => {
     for (const id of [3, 4]) {
@@ -35,6 +36,15 @@ async function main() {
         await ev(`${card(id)}.querySelector('.lsched').innerText`),
       );
     }
+    await set(5, "kind", "daily");
+    ok(
+      "a command without questions cannot, and its row says why",
+      await until(
+        `/your click each time/.test(${card(5)}.querySelector('.lnext').textContent)&&${part(5, "kind")}.value==="off"`,
+      ),
+      await row(5),
+    );
+    await set(5, "kind", "off");
     await set(1, "kind", "days");
     ok(
       "chosen days are saved",
@@ -81,12 +91,40 @@ async function main() {
     ok("the same time starts nothing again", (await ev(ran("Nightly"))) === 1);
   });
 
+  await step("edits", async () => {
+    const type = (id, text) =>
+      ev(
+        `(()=>{const e=${card(id)}.querySelector('.lf input');e.value=${J(text)};e.dispatchEvent(new Event("input",{bubbles:true}));return true})()`,
+      );
+    await type(1, "Nightly two");
+    await new Promise(r => setTimeout(r, 1500));
+    ok("an own edit keeps the time", /^Next: /.test(await row(1)), await row(1));
+    await ev(`(closeOverlays(),openSettings("launch"),true)`);
+    await until(`!!${card(2)}&&!!${card(2)}.querySelector('[data-part=kind]')`);
+    await ev(
+      `(()=>{const l=store.get("launchers",[]);l[1].cmd="echo other";store.set("launchers",l);settingsRefresh();return true})()`,
+    );
+    await until(`!!${card(2)}&&!!${card(2)}.querySelector('[data-part=kind]')`);
+    await type(2, "Swapped two");
+    ok(
+      "an edit does not approve a change from outside",
+      await until(`/turned off/.test(${card(2)}.querySelector('.lnext').textContent)`),
+      await row(2),
+    );
+  });
+
   await step("pause and delete", async () => {
     await ev(`(document.querySelector('#set .lspause button').click(),true)`);
     ok("all are paused", await until(`/^Paused/.test(${card(1)}.querySelector('.lnext').textContent)`), await row(1));
+    await ev(
+      `(()=>{const e=${card(1)}.querySelector('.lf input');e.value="Last";e.dispatchEvent(new Event("input",{bubbles:true}));return true})()`,
+    );
     await set(1, "kind", "off");
+    await new Promise(r => setTimeout(r, 1000));
     ok("Off takes the time away", await until(`${card(1)}.querySelector('.lnext').hidden`));
-    await ev(`(()=>{const b=[...${card(2)}.querySelectorAll('.lh .pill')].pop();b.click();b.click();return true})()`);
+    await set(1, "kind", "daily");
+    await until(`!document.querySelector('#set .lspause').hidden`);
+    await ev(`(()=>{const b=[...${card(1)}.querySelectorAll('.lh .pill')].pop();b.click();b.click();return true})()`);
     ok("a deleted launcher takes its time with it", await until(`document.querySelector('#set .lspause').hidden`));
   });
 }

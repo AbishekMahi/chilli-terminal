@@ -354,7 +354,7 @@ How to use:
 4. It is skipped while its last session is still working or waits for your answer, or when 5 of its sessions are still open.
 5. If it uses the browser while you are away, turn on Settings > Preview > Agents may use the browser in every session. Otherwise it waits for your click.
 6. Pause all stops every schedule until you click Continue. Times that pass meanwhile are not caught up.
-7. Only you set a time, by hand. Agents, config.json and suggestions cannot, and a launcher that something else changed does not start. Launchers that skip permissions or use --add-dir always need your click.
+7. Only you set a time, by hand. Agents, config.json and suggestions cannot, and a launcher that something else changed does not start, nor when the settings for Claude or the shell changed since. Launchers that skip permissions or use --add-dir always need your click.
 8. At most 20 launchers can have a time.
 
 **Where:** Settings > Launchers  

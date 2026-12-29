@@ -13,14 +13,29 @@ sealed class ScheduleCore
 {
     public const int MaxRules = 20,
         MaxLauncher = 40000,
-        MaxOpen = 5;
+        MaxKept = 20; // sessions remembered for each launcher; the page starts none when 5 are open or this list is full
     public const long MinGapMs = 15 * 60000,
         LateMs = 2 * 3600000,
         EarlyMs = 60000,
         // a time taken further ahead than any plan reaches comes from a clock that was wrong
         FarMs = 9L * 24 * 3600000;
     const int MaxText = 160;
-    static readonly string[] Results = { "started", "busy", "missed", "changed", "failed" };
+    static readonly string[] Results = { "started", "busy", "missed", "changed", "settings", "failed" };
+
+    public const string Skips = "It switches off the permission questions, so it needs your click each time.",
+        Changed = "Something else changed this launcher, so its time was turned off. Check it, then choose the time again.",
+        OtherSettings = "The settings for Claude or the shell changed, so its time was turned off. Check them, then choose the time again.";
+
+    // What config.json adds to a start. Any program can write that file, so it is sealed with the launcher.
+    public sealed class Setup
+    {
+        public string Command = "claude",
+            Args = "",
+            Shell = "auto",
+            Folder = "~";
+
+        public string Text => JsonSerializer.Serialize(new[] { Command, Args, Shell, Folder });
+    }
 
     public sealed class Outcome
     {
@@ -38,22 +53,24 @@ sealed class ScheduleCore
         public int hours { get; set; } = 1;
         public long from { get; set; } // counts from here: an earlier time is not caught up
         public string seal { get; set; } = ""; // of the launcher's text
+        public string setup { get; set; } = ""; // the same for the settings it starts with
         public long last { get; set; } // the newest time that was taken
         public Outcome result { get; set; }
-        public List<int> open { get; set; } = new List<int>(); // sessions it started, the newest last
+        public List<int> open { get; set; } = new List<int>(); // sessions it started and that are not closed, the newest last
     }
 
     public sealed class State
     {
         public bool paused { get; set; }
+        public bool restored { get; set; } // an older copy, which the user has not looked at yet
         public List<Rule> list { get; set; } = new List<Rule>();
     }
 
     public State Now { get; private set; } = new State();
 
-    // An unreadable or odd list means that nothing starts. from: an older copy does not know what was started since, so it
-    // counts from now.
-    public static ScheduleCore Read(string json, long from = 0)
+    // An unreadable or odd list means that nothing starts. copy: an older one can hold what the user turned off since, so
+    // everything in it waits for the user.
+    public static ScheduleCore Read(string json, bool copy = false)
     {
         var core = new ScheduleCore();
         try
@@ -61,12 +78,11 @@ sealed class ScheduleCore
             var s = string.IsNullOrEmpty(json) ? null : JsonSerializer.Deserialize<State>(json);
             if (s?.list != null)
             {
-                s.list = s.list.Where(r => r != null && Good(r) && r.seal?.Length > 0).GroupBy(r => r.id).Select(g => g.First()).Take(MaxRules).ToList();
+                s.list = s.list.Where(r => r != null && Good(r) && r.seal?.Length > 0 && r.setup?.Length > 0).GroupBy(r => r.id).Select(g => g.First()).Take(MaxRules).ToList();
                 foreach (var r in s.list)
-                {
-                    r.open = (r.open ?? new List<int>()).TakeLast(MaxOpen).ToList();
-                    r.from = Math.Max(r.from, from);
-                }
+                    r.open = (r.open ?? new List<int>()).TakeLast(MaxKept).ToList();
+                if (copy)
+                    s.paused = s.restored = true;
                 core.Now = s;
             }
         }
@@ -104,12 +120,61 @@ sealed class ScheduleCore
         return Now.list.Find(r => r.id == id);
     }
 
-    // The user set it in the settings. Null = done, else what is wrong.
-    public string Put(Rule want, string launcher, long now)
+    // Reads the text of the page: [kind, name, folder, command or options, ...]. False = not one, then nothing starts.
+    static bool Parts(string launcher, out string kind, out string command)
     {
-        if (want == null || !Good(want) || string.IsNullOrEmpty(launcher) || launcher.Length > MaxLauncher)
+        kind = command = "";
+        try
+        {
+            var a = string.IsNullOrEmpty(launcher) || launcher.Length > MaxLauncher ? null : JsonSerializer.Deserialize<string[]>(launcher);
+            if (a == null || a.Length < 4 || a.Any(x => x == null))
+                return false;
+            kind = a[0];
+            command = a[3];
+            return kind == "claude" || kind == "shell" || kind == "command";
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    static bool SkipsQuestions(string launcher, Setup with)
+    {
+        return !Parts(launcher, out string kind, out string command)
+            || kind != "shell" && UiSuggest.SkipsQuestions(command)
+            || kind == "claude"
+                && (command.Contains("--add-dir", StringComparison.OrdinalIgnoreCase) || UiSuggest.SkipsQuestions(with.Command + " " + with.Args));
+    }
+
+    static string SealOf(string launcher, Setup with)
+    {
+        Parts(launcher, out string kind, out _);
+        return SealOf(kind == "claude" ? with.Text : JsonSerializer.Serialize(new[] { with.Shell, with.Folder }));
+    }
+
+    // The user set it in the settings. Null = done, else what is wrong. was: the launcher before this edit; when that is not
+    // what was sealed, something else changed it, and the edit must not approve that. edit: only the launcher was changed,
+    // so a time that is gone does not come back.
+    public string Put(Rule want, string launcher, string was, bool edit, Setup with, long now)
+    {
+        if (want == null)
             return "This time cannot be used.";
         var r = Of(want.id);
+        if (r == null && edit)
+            return null;
+        if (!Good(want) || !Parts(launcher, out _, out _))
+            return "This time cannot be used.";
+        string off =
+            r != null && r.seal != SealOf(was ?? "") ? Changed
+            : r != null && r.setup != SealOf(was, with) ? OtherSettings
+            : SkipsQuestions(launcher, with) ? Skips
+            : null;
+        if (off != null)
+        {
+            Drop(want.id);
+            return off;
+        }
         if (r == null)
         {
             if (Now.list.Count >= MaxRules)
@@ -124,6 +189,7 @@ sealed class ScheduleCore
         if (!same || r.seal.Length == 0)
             r.from = now;
         r.seal = SealOf(launcher);
+        r.setup = SealOf(launcher, with);
         return null;
     }
 
@@ -139,10 +205,12 @@ sealed class ScheduleCore
             foreach (var r in Now.list)
                 r.from = now;
         Now.paused = on;
+        if (!on)
+            Now.restored = false;
     }
 
     // Takes one time, once. Null = the launcher may start (or is noted as missed), else why not. The caller saves before it starts anything.
-    public string Take(long id, long slot, string launcher, bool missed, long now)
+    public string Take(long id, long slot, string launcher, bool missed, Setup with, long now)
     {
         var r = Of(id);
         if (r == null || Now.paused)
@@ -163,7 +231,29 @@ sealed class ScheduleCore
             r.result = new Outcome { at = slot, kind = "changed" };
             return "changed";
         }
+        else if (SkipsQuestions(launcher, with))
+        {
+            r.result = new Outcome
+            {
+                at = slot,
+                kind = "failed",
+                text = Skips,
+            };
+            return "skips";
+        }
+        else if (r.setup != SealOf(launcher, with))
+        {
+            r.result = new Outcome { at = slot, kind = "settings" };
+            return "settings";
+        }
         return null;
+    }
+
+    // A session was closed, or a new one gets its number.
+    public void Gone(int session)
+    {
+        foreach (var r in Now.list)
+            r.open.Remove(session);
     }
 
     public void Mark(long id, long slot, string kind, string text, int session)
@@ -181,7 +271,7 @@ sealed class ScheduleCore
             return;
         r.open.Remove(session);
         r.open.Add(session);
-        if (r.open.Count > MaxOpen)
+        if (r.open.Count > MaxKept)
             r.open.RemoveAt(0);
     }
 }

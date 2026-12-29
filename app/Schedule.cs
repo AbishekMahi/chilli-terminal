@@ -23,6 +23,7 @@ partial class MainForm
     ScheduleCore sched;
     Timer schedTimer;
     long schedAt;
+    volatile string schedAllowed; // the settings for which the last start was allowed
 
     void OnScheduleMsg(string t, JsonElement r)
     {
@@ -41,8 +42,49 @@ partial class MainForm
             return;
         }
         var copy = r.Clone(); // the message ends before the work does
+        var with = SchedSetup();
         lock (schedLock)
-            schedWork = schedWork.ContinueWith(_ => SchedDo(t, copy), TaskScheduler.Default);
+            schedWork = schedWork.ContinueWith(_ => SchedDo(t, copy, with), TaskScheduler.Default);
+    }
+
+    ScheduleCore.Setup SchedSetup()
+    {
+        return new ScheduleCore.Setup
+        {
+            Command = CfgStr("claude.command", "claude"),
+            Args = CfgStr("claude.args", ""),
+            Shell = CfgStr("shell", "auto"),
+            Folder = CfgStr("startDir", "~"),
+        };
+    }
+
+    // Between the answer to the page and the start the settings could change once more.
+    bool SchedStillAllowed(JsonElement r, int id)
+    {
+        if (!IsTrue(r, "byItself") || SchedSetup().Text == schedAllowed)
+            return true;
+        Enqueue('E', id, JsonSerializer.Serialize(new { code = -1, error = "The settings changed at this moment, so nothing was started." }));
+        return false;
+    }
+
+    // Its number means another session from now on.
+    void SchedSessionGone(int id)
+    {
+        lock (schedLock)
+            schedWork = schedWork.ContinueWith(
+                _ =>
+                {
+                    if (sched == null && !File.Exists(SchedulePath) && !File.Exists(SchedulePath + ".bak"))
+                        return;
+                    sched = sched ?? SchedRead();
+                    string before = sched.Write();
+                    sched.Gone(id);
+                    string after = sched.Write();
+                    if (after != before)
+                        SchedWrite(after); // not saved: a session too many counts as open, which only starts less
+                },
+                TaskScheduler.Default
+            );
     }
 
     static long SchedLong(JsonElement r, string k)
@@ -76,7 +118,7 @@ partial class MainForm
         catch (ObjectDisposedException) { } // another one took its place
     }
 
-    void SchedDo(string t, JsonElement r)
+    void SchedDo(string t, JsonElement r, ScheduleCore.Setup with)
     {
         string S(string k)
         {
@@ -89,7 +131,7 @@ partial class MainForm
         long id = SchedLong(r, "id"),
             slot = SchedLong(r, "slot"),
             now = SchedNow();
-        sched = sched ?? SchedRead(now);
+        sched = sched ?? SchedRead();
         string before = sched.Write(),
             why = null;
         try
@@ -97,7 +139,7 @@ partial class MainForm
             switch (t)
             {
                 case "schedPut":
-                    why = sched.Put(r.GetProperty("rule").Deserialize<ScheduleCore.Rule>(), S("launcher"), now);
+                    why = sched.Put(r.GetProperty("rule").Deserialize<ScheduleCore.Rule>(), S("launcher"), S("was"), B("edit"), with, now);
                     break;
                 case "schedDrop":
                     sched.Drop(id);
@@ -106,7 +148,7 @@ partial class MainForm
                     sched.Pause(B("on"), now);
                     break;
                 case "schedTake":
-                    why = sched.Take(id, slot, S("launcher"), B("missed"), now);
+                    why = sched.Take(id, slot, S("launcher"), B("missed"), with, now);
                     break;
                 case "schedMark":
                     sched.Mark(id, slot, S("kind"), S("text"), (int)Math.Clamp(SchedLong(r, "session"), 0, int.MaxValue));
@@ -126,6 +168,8 @@ partial class MainForm
         }
         if (t == "schedTake")
         {
+            if (why == null && !B("missed"))
+                schedAllowed = with.Text;
             UiAudit("schedule " + (why == null ? B("missed") ? "missed" : "start" : "not started"));
             PostLater(
                 new
@@ -144,12 +188,13 @@ partial class MainForm
             {
                 t = "schedData",
                 data = sched.Now,
+                id = t == "schedPut" ? SchedLong(r.GetProperty("rule"), "id") : 0,
                 why = t == "schedTake" ? "" : why ?? "",
             }
         );
     }
 
-    static ScheduleCore SchedRead(long now)
+    static ScheduleCore SchedRead()
     {
         foreach (var p in new[] { SchedulePath, SchedulePath + ".bak" })
             try
@@ -158,7 +203,7 @@ partial class MainForm
                 if (b != null)
                     return ScheduleCore.Read(
                         Encoding.UTF8.GetString(WorkspaceStore.Unprotect(Convert.FromBase64String(b))),
-                        p == SchedulePath ? 0 : now
+                        p != SchedulePath
                     );
             }
             catch (Exception) { } // the copy, or nothing

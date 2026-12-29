@@ -9,6 +9,7 @@
     FAR_MS = 9 * 24 * HOUR,
     MAX_RULES = 20,
     MAX_OPEN = 5,
+    MAX_KEPT = 20, // the same as in app/ScheduleCore.cs
     DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
     ALL = [0, 1, 2, 3, 4, 5, 6],
     WORK = [1, 2, 3, 4, 5];
@@ -85,13 +86,39 @@
     missed: "missed, because Chilli was closed or the computer slept",
     changed:
       "not started, because the launcher was changed outside of these settings. Check it, then choose Off and your time again",
+    settings: "not started, because the settings for Claude or the shell changed. Turn it off and on again",
     failed: "not started",
   };
   function resultText(rule, now) {
     const r = rule.result;
     return r ? when(r.at, now) + ", " + (RESULTS[r.kind] || "") + (r.text ? ": " + r.text : "") : "";
   }
-  const api = { LATE_MS, MAX_RULES, MAX_OPEN, DAY_NAMES, ALL, WORK, next, newest, due, wake, when, kind, resultText };
+  // why the sessions it started before keep it from starting now, "" = they do not. open: their numbers, of(id): the session
+  function waits(open, of) {
+    const there = open.map(of).filter(t => t && !t.ended);
+    if (there.some(t => t.asking)) return "its last session waits for your answer";
+    if (there.some(t => t.busy)) return "its last session is still working";
+    if (there.length >= MAX_OPEN) return "its last " + MAX_OPEN + " sessions are still open, close some";
+    // a full list may have forgotten one that still runs
+    return open.length >= MAX_KEPT ? "close its old sessions first" : "";
+  }
+  const api = {
+    waits,
+    LATE_MS,
+    MAX_RULES,
+    MAX_OPEN,
+    MAX_KEPT,
+    DAY_NAMES,
+    ALL,
+    WORK,
+    next,
+    newest,
+    due,
+    wake,
+    when,
+    kind,
+    resultText,
+  };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ScheduleModel = api;
 })(typeof window !== "undefined" ? window : this);

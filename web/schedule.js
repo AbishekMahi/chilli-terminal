@@ -8,7 +8,9 @@
     SAVE_MS = 400;
   let state = { paused: false, list: [] },
     known = false;
-  const asked = new Map(), // launcher id -> the time that was asked for
+  const asked = new Map(), // launcher id -> {slot, text}: what was asked for
+    sealed = new Map(), // launcher id -> its text before the edit that is going on
+    problems = new Map(), // launcher id -> why its time was refused or turned off
     draws = new Set(), // what is on the settings page
     saves = new Map(); // launcher id -> timer of an edit
   const el = (tag, cls, txt) => {
@@ -52,8 +54,8 @@
         continue;
       }
       const d = state.paused ? null : M.due(r, now);
-      if (!d || asked.get(r.id) === d.slot) continue;
-      asked.set(r.id, d.slot);
+      if (!d || (asked.get(r.id) || {}).slot === d.slot) continue;
+      asked.set(r.id, { slot: d.slot, text: textOf(l) });
       J({ t: "schedTake", id: r.id, slot: d.slot, missed: d.missed, launcher: textOf(l) });
     }
     const at = M.wake(state, now);
@@ -70,8 +72,12 @@
     if (!l || !r) return;
     const name = l.name || "Untitled launcher";
     if (!o.ok) {
-      if (o.why === "changed")
-        tell(null, name + " did not start: something else changed this launcher. Check it in Settings.");
+      const said = {
+        changed: "something else changed this launcher. Check it in Settings > Launchers.",
+        settings: "the settings for Claude or the shell changed. Turn it off and on again in Settings > Launchers.",
+        skips: "it switches off the permission questions, so it needs your click.",
+      }[o.why];
+      if (said) tell(null, name + " did not start: " + said);
       return;
     }
     if (o.missed)
@@ -84,11 +90,9 @@
     };
     const why = blocked(l);
     if (why) return no("failed", why);
-    // a number can belong to another session after a restart, so the name must fit too
-    const open = r.open.map(id => byId[id]).filter(t => t && !t.ended && t.name === (l.name || "").trim());
-    if (open.some(t => t.asking)) return no("busy", "its last session waits for your answer");
-    if (open.some(t => t.busy)) return no("busy", "its last session is still working");
-    if (open.length >= M.MAX_OPEN) return no("busy", "its last " + M.MAX_OPEN + " sessions are still open, close some");
+    if (textOf(l) !== (asked.get(o.id) || {}).text) return no("changed", "something else changed this launcher");
+    const wait = M.waits(r.open, id => byId[id]);
+    if (wait) return no("busy", wait);
     const t = runLauncher(l, { byItself: true });
     if (!t) return mark("failed", "");
     mark("started", "", t.id);
@@ -111,13 +115,26 @@
     w.append(el("span", "", label), s);
     return [w, s];
   };
-  const put = (l, rule) => J({ t: "schedPut", rule: { id: l.id, ...rule }, launcher: textOf(l) });
+  const stopSave = l => {
+    clearTimeout(saves.get(l.id));
+    saves.delete(l.id);
+  };
+  // edit: only the launcher was changed, its time stays
+  function put(l, rule, edit) {
+    stopSave(l);
+    problems.delete(l.id);
+    const text = textOf(l);
+    J({ t: "schedPut", rule: { id: l.id, ...rule }, launcher: text, was: sealed.get(l.id) || text, edit: !!edit });
+    sealed.set(l.id, text);
+  }
 
   function editor(slot, next, l) {
     let shape = "",
       byDays = false; // chosen days stay buttons, also when they are Monday to Friday
+    if (!saves.has(l.id)) sealed.set(l.id, textOf(l));
     const draw = () => {
       const r = ruleOf(l.id),
+        why = problems.get(l.id) || "",
         now = Date.now();
       next.textContent = r
         ? [
@@ -127,13 +144,14 @@
           ]
             .filter(Boolean)
             .join(" · ")
-        : "";
+        : why;
       next.title = next.textContent;
-      next.hidden = !r;
+      next.hidden = !next.textContent;
       // the fields are made again only when they show something else, so the one in use keeps the keyboard
       const s = JSON.stringify(r ? [r.every, r.days, r.at, r.hours] : 0);
-      if (s !== shape) fields(r);
+      if (s !== shape || (why && !r)) fields(r); // refused: the choice goes back to Off
       shape = s;
+      slot.querySelector(".lerr").textContent = why;
     };
     function fields(r) {
       const focus = slot.contains(document.activeElement) ? document.activeElement.dataset.part : "";
@@ -149,7 +167,11 @@
       kindSel.dataset.part = "kind";
       const save = () => {
         err.textContent = "";
-        if (kind === "off") return void (ruleOf(l.id) && J({ t: "schedDrop", id: l.id }));
+        if (kind === "off") {
+          stopSave(l);
+          problems.delete(l.id);
+          return void J({ t: "schedDrop", id: l.id });
+        }
         const why = blocked(l);
         if (why) {
           err.textContent = why;
@@ -218,7 +240,7 @@
       const hint = el(
         "p",
         "lhint",
-        "Chilli must be open and the computer awake. It opens in the background; up to 2 hours late it still starts. If it uses the browser while you are away, turn on Settings > Preview > Agents may use the browser in every session.",
+        "Chilli must be open and the computer awake. It opens in the background; up to 2 hours late it still starts. If it uses the browser while you are away, turn on Settings > Preview > Agents may use the browser in every session. Files in the folder, for example .claude/settings.json, can change what Claude may do while nobody watches.",
       );
       slot.replaceChildren(line, err, hint);
       const back = focus && slot.querySelector('[data-part="' + focus + '"]');
@@ -232,11 +254,13 @@
       const b = el("button", "pill", state.paused ? "Continue" : "Pause all");
       b.type = "button";
       b.onclick = () => J({ t: "schedPause", on: !state.paused });
-      const words = state.paused
-        ? "Paused: no launcher starts by itself."
-        : state.list.length === 1
-          ? "1 launcher starts by itself."
-          : state.list.length + " launchers start by themselves.";
+      const words = state.restored
+        ? "Paused: the list was damaged and comes from an older copy. Check the times, then click Continue."
+        : state.paused
+          ? "Paused: no launcher starts by itself."
+          : state.list.length === 1
+            ? "1 launcher starts by itself."
+            : state.list.length + " launchers start by themselves.";
       const had = slot.contains(document.activeElement);
       slot.replaceChildren(el("span", "", words), b);
       if (had) b.focus();
@@ -262,16 +286,23 @@
       );
     },
     gone(l) {
-      clearTimeout(saves.get(l.id));
-      saves.delete(l.id);
-      if (ruleOf(l.id)) J({ t: "schedDrop", id: l.id });
+      stopSave(l);
+      J({ t: "schedDrop", id: l.id });
     },
     message(o) {
       if (o.t === "schedTaken") return taken(o);
       if (o.t === "schedData") {
+        if (o.data.restored && !state.restored)
+          tell(
+            null,
+            "Launchers do not start by themselves now: the list was damaged. Check it in Settings > Launchers.",
+          );
         state = o.data;
         known = true;
-        if (o.why) toast(o.why, "err");
+        if (o.why) {
+          problems.set(o.id, o.why);
+          toast(o.why, "err");
+        }
         for (const d of draws)
           if (d.slot.isConnected) d.draw();
           else draws.delete(d);
@@ -282,7 +313,7 @@
   function flush(l) {
     saves.delete(l.id);
     const r = ruleOf(l.id);
-    if (r) put(l, { every: r.every, days: r.days, at: r.at, hours: r.hours });
+    if (r) put(l, { every: r.every, days: r.days, at: r.at, hours: r.hours }, true);
   }
   addEventListener("pagehide", () => {
     for (const l of launchers()) if (saves.has(l.id)) flush(l);
