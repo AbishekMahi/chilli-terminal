@@ -274,7 +274,7 @@
     };
     field.onblur = put;
     const label = el("button", "lk gl", n.group);
-    label.title = "Change the group";
+    label.title = n.group ? "Group: " + n.group + ". Click to change it" : "Change the group";
     label.hidden = !n.group;
     const edit = () => {
       field.hidden = false;

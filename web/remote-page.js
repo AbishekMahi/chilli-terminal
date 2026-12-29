@@ -26,7 +26,7 @@ window.PhonePage = (function () {
     quick: {
       name: "Free Cloudflare address",
       what: "Nothing to sign up for and nothing to install on the phone.",
-      facts: ["No account", "New address after Chilli closes", "Works anywhere", "Usually under half a minute"],
+      facts: ["No account", "New address after Chilli closes", "Works anywhere", "Ready in seconds, at times minutes"],
     },
     own: {
       name: "My own address",
@@ -309,6 +309,7 @@ window.PhonePage = (function () {
       minutes: +saved("phoneMinutes", DEFAULT_MINUTES) || DEFAULT_MINUTES,
       fetch,
       awake: keepsAwake(),
+      locals: chatsWanted(),
     });
   }
   const keepsAwake = () => saved("phoneAwake", "") === "1";
@@ -479,6 +480,24 @@ window.PhonePage = (function () {
       "Type commands in shells",
       osT((on ? "On. " : "Off. ") + SHELLS_WARNING),
       on ? button("Turn off", () => send("shells", { on: false }), "danger") : button("Turn on…", askShells),
+    );
+  }
+
+  /* ---------------- chats with local models ---------------- */
+  const chatsWanted = () => saved("phoneLocals", "") === "1";
+  const CHATS_NOTE =
+    "Every paired phone can then read your chats with local models and your own services. Writing needs Allow answers for that phone.";
+  function setChats(on) {
+    store.set("phoneLocals", on ? "1" : "");
+    send("locals", { on });
+    redraw();
+  }
+  function chatsRow() {
+    const on = state().on ? !!state().locals : chatsWanted();
+    return row(
+      "Chats with models on this computer",
+      osT((on ? "On. " : "Off. ") + CHATS_NOTE),
+      button(on ? "Turn off" : "Turn on", () => trusted() && setChats(!on)),
     );
   }
 
@@ -658,7 +677,7 @@ window.PhonePage = (function () {
     const s = state();
     return JSON.stringify([
       [s.on, s.mode, s.host, s.note, s.helper, s.kept, s.fetch, s.link, s.open, s.token, s.pass, s.tail],
-      [s.devices, s.connected, s.shells, Math.ceil((s.left || 0) / 60)],
+      [s.devices, s.connected, s.shells, s.locals, Math.ceil((s.left || 0) / 60)],
       [changingPassword, changingToken, wantCode, mode(), targetTab() && targetTab().id],
     ]);
   };
@@ -693,6 +712,7 @@ window.PhonePage = (function () {
       parts.push(el("h3", "", "Your phones"));
       if (!(s.devices || []).length) parts.push(el("p", "note lead", "No phones yet."));
       parts.push(...(s.devices || []).map(phoneRow));
+      parts.push(chatsRow());
       if (s.on) parts.push(shellsRow());
       if (s.pass) parts.push(changingPassword ? passwordForm(false) : passwordRow());
       parts.push(awakeRow(), details(), trustNote());

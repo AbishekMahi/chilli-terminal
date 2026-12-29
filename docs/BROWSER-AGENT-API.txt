@@ -139,14 +139,14 @@ preview.size {size:"fit"|"phone"|"tablet"|"desktop"|"custom", w?, h?}      needs
 ref is "e12" from preview.text of the page as it is now, or a name that stays right after a reload: button=Save, text=Save,
 testid=save, #id, .class, [name=q], css=nav a. The name must fit exactly one element.
 
-preview.click {ref, button?:"right"|"middle", double?, mods?:"shift,ctrl"}
+preview.click {ref, button?:"right"|"middle", double?, mods?:"shift,ctrl", triple?}
   -> also chooser:true (it opened a file window: preview.upload), dialog, newTab (the number of a tab that it opened)
 preview.type {ref, text, append?, enter?}
   Replaces what is in the field (append: adds to it); enter presses Enter afterwards. At most 4000 characters.
 preview.key {key}
   enter, tab, escape, space, backspace, delete, arrows, home, end, pageup, pagedown, f1-f12, letters, and combinations like ctrl+a.
   Copy, cut and paste are refused: the clipboard is the user's.
-preview.scroll {by}                    pixels, negative for up
+preview.scroll {by} or {ref}           pixels, negative for up; or until this element is seen
 preview.hover {ref}
 preview.select {ref, text}             an entry of a plain dropdown by its words. Done with the keyboard, so the page can see the entries on the way
 preview.drag {ref, to} or {ref, dx, dy}      to another element, or by pixels. Both places must be visible at once
@@ -156,11 +156,17 @@ preview.drag {ref, to} or {ref, dx, dy}      to another element, or by pixels. B
 
 More for every tab (reading: the first switch; using: the switch for clicking and typing):
   preview.text {ref?, depth?, boxes?, find?, max?}      one part, places as [box=x,y,w,h], only lines around words or /pattern/i
-  preview.screenshot {ref?, type?:"jpeg"|"webp", scale?, clear?}
+  preview.screenshot {ref?, type?:"jpeg"|"webp", scale?, clear?, area?:[left, top, width, height]}
   preview.pdf {landscape?}
   preview.console {level?, clear?}   preview.network {all?, parts?, filter?}      all: the last 500 requests, without contents
   preview.wait {url? | request? | idle? | just?, ms?}
   preview.verify {what:"text"|"visible"|"value"|"list"|"url"|"title", ref?, text?, items?}      ok:false when it does not hold
+  preview.audit      what a tester looks for at this size: {width, height, found:[{what, where}]}. A script of Chilli reads the page in a world of its own
+  preview.downloads      files that clicks of an agent downloaded, in every tab; deleted after 10 minutes, at most 200 MB each
+  preview.say {text}      one line for the user below the page
+  preview.handover {text? | wait? | end?}      the user gets the page; answers {done, waiting} at once, ask again with wait. Not in lab tabs. end closes all
+      tabs of the session, so that nothing typed is left; a pause of the user cannot be ended. Until they are done, and
+      while they paused it themselves, every other call answers code "paused" (exit code 3)
   preview.locate {ref}      names that stay right after a reload
   preview.fill {fields:[{ref,text}]}   preview.check {ref, off?}
   preview.upload {files, ref?}   preview.drop {ref, files? | data?}
@@ -169,7 +175,9 @@ More for every tab (reading: the first switch; using: the switch for clicking an
   preview.dialog {accept, text?}   preview.highlight {ref | off}
   preview.emulate {colour?, motion?, contrast?, forced?, media?, touch?, reset?}
   preview.full {off?}   preview.pick   preview.close      for the window; only while the user looks at this session (close: always)
-  preview.video {do:"start"|"chapter"|"actions"|"stop"}      an AVI file, 10 pictures a second, at most 5 minutes
+  preview.video {do:"start"|"chapter"|"actions"|"stop"}      an AVI file, 10 pictures a second, at most 5 minutes. With gif:true at the start a GIF of up to 60 seconds
+  Before a click or Enter that buys, deletes, sends or gives access on a website the user is asked: the answer has the code "confirm", and the same call again waits for them (chilli-cli does it by itself). "denied" = they said no.
+  preview.steps {do:"start"|"stop"}      the calls since then as commands for "chilli-cli preview run". Passwords and single keys are not kept
   preview.trace {do:"start"|"stop"}      one HTML file: up to 200 steps with pictures, console, requests; typed words only as their length
 
 Only in lab tabs:
@@ -178,7 +186,7 @@ Only in lab tabs:
   preview.route {do:"add"|"list"|"remove", pattern, status?, body?, type?, headers?, without?, stop?}
   preview.request {n, part?}   preview.headers {headers}   preview.auth {user, password}   preview.online {how:"on"|"off"|"slow"}
   preview.permission {name:"geolocation"|"notifications", off?}      never the camera, the microphone or the clipboard
-  preview.emulate also {device?, place?, locale?, timezone?, agent?}   preview.downloads   preview.record {do:"start"|"stop"}
+  preview.emulate also {device?, place?, locale?, timezone?, agent?}   preview.record {do:"start"|"stop"}
 
 Not here from Playwright: the debugger of its test runner. For "annotate" the user has Pick and ask. Anything else answers "unknown call".
 

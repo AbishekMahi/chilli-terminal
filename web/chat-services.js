@@ -181,6 +181,12 @@
     };
     which.onchange = draw;
     draw();
+    const always = el("input"),
+      line = el("label", "chalways");
+    always.type = "checkbox";
+    always.id = "chs-always";
+    always.checked = !!w.always;
+    line.append(always, el("span", "", "Start new chats with web search on"));
     const acts = el("div", "chbuttons");
     acts.append(
       button(
@@ -188,7 +194,12 @@
         () => {
           say("");
           wait(true, "Saving…");
-          ask("webSave", { provider: which.value, key: secret ? secret.value : "", url: url ? url.value : "" });
+          ask("webSave", {
+            provider: which.value,
+            key: secret ? secret.value : "",
+            url: url ? url.value : "",
+            always: always.checked,
+          });
         },
         "pill go chdo",
       ),
@@ -204,10 +215,11 @@
       el(
         "p",
         "chnote",
-        "Used only in chats where you turn on the globe. Your question goes there, not the chat and not its files.",
+        "Used only in chats where the globe is on. Your question and a few words from the chat go there, never its files. Chilli then opens up to 3 of the pages found.",
       ),
       field("Search with", which),
       rest,
+      line,
     );
     return shown("web", "", node, acts, host, {});
   }

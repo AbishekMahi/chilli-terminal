@@ -18,6 +18,7 @@ if (process.platform !== "darwin" || !app) {
 const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "chilli-macpv-"))),
   drive = path.join(root, "drive"),
   work = path.join(root, "work"),
+  bin = path.join(root, "bin"),
   PORT = 9586,
   SITE = "http://localhost:" + PORT,
   CLI = path.join(app, "Contents/Resources/bin/chilli-cli");
@@ -28,7 +29,18 @@ const env = {
   CHILLI_DATA_DIR: path.join(root, "data"),
   CHILLI_TEST_HIDDEN: "1",
   CHILLI_TEST_DRIVE: drive,
+  CHILLI_TEST_RISK: "1", // pages of this Mac count as websites here
+  CHILLI_TEST_PATH: bin + ":/usr/bin:/bin:/usr/sbin:/sbin",
 };
+// a stand-in for the program of 1Password
+fs.mkdirSync(bin);
+fs.writeFileSync(
+  path.join(bin, "op"),
+  `#!/bin/sh
+if [ "$2" = list ]; then echo '[{"id":"one1","title":"Probe","additional_information":"anna","urls":[{"href":"http://localhost"}]},{"id":"two2","title":"Probe 2","additional_information":"bert","urls":[{"href":"http://localhost"}]}]'; else echo '{"fields":[{"purpose":"USERNAME","value":"'$3'"},{"purpose":"PASSWORD","value":"geheim-'$3'"}]}'; fi
+`,
+  { mode: 0o755 },
+);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let bad = 0,
   count = 0,
@@ -97,6 +109,7 @@ const PAGE =
 <select id=s onmousedown="out.textContent='select trusted='+event.isTrusted" aria-label=Colour><option>Red<option>Green</select>
 <div id=plain onclick="out.textContent='plain trusted='+event.isTrusted">A div</div><div id=hidden style="height:30px"></div>
 <script>hidden.attachShadow({mode:'closed'}).innerHTML='<select style="width:100%;height:30px"><option>a</select>'</script>
+<a id=file href="/file.html">Get the file</a><input id=bare><i class=twin hidden>x</i><button class=twin onclick="out.textContent='twin'">Twin</button><form onsubmit="out.textContent='bought';return false"><input name=user id=user><input type=password id=pw><button id=buy>Buy now</button></form><button id=wipe onclick="out.textContent='wiped'">Wipe</button><label><input type=checkbox id=open>Make public</label><div class=frame><div class=inner><p>Inside words</p></div></div><h2>Your order</h2><button id=fin onclick="out.textContent='ordered'">Finish</button><span id=sorts></span><script>const sorts_=v=>{sorts.innerHTML='<select id=sort onchange="sorts_(this.selectedIndex)">'+['A','Z','Low','High'].map((x,i)=>'<option'+(i===v?' selected':'')+'>'+x).join('')+'</select>'};sorts_(0)</script><a id=cart onclick="out.textContent='cart';history.pushState(1,'','/cart')">Cart</a><a id=grant href="#" role=button onclick="out.textContent='granted'">Authorize</a><div><div id=msg contenteditable role=textbox onkeydown="if(event.key==='Enter')out.textContent='sent'">hi</div><button>Send (Ctrl+Enter)</button></div><i class=both>1</i><i class=both>2</i><div style="width:3000px" id=wide>wide</div>
 <p id=out>nothing</p><p id=keys></p>
 <img src="http://10.255.0.1/blocked.png" alt=""><img id=pic src="/pic.png" alt="">` + "<p>line</p>".repeat(120);
 const GIF = Buffer.from("R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==", "base64");
@@ -106,6 +119,10 @@ const site = http.createServer((q, r) => {
   if (q.url.startsWith("/api")) {
     r.writeHead(200, { "Content-Type": "application/json", "X-From": "server" });
     return r.end(JSON.stringify({ real: true, mine: q.headers["x-mine"] || "" }));
+  }
+  if (q.url === "/file.html") {
+    r.writeHead(200, { "Content-Type": "text/html", "Content-Disposition": "attachment; filename=proof.html" });
+    return r.end("proof of the site");
   }
   if (q.url === "/pic.png")
     return (r.writeHead(200, { "Content-Type": "image/gif", "Cache-Control": "no-store" }), r.end(GIF));
@@ -141,6 +158,140 @@ async function main() {
   ok("in the tab of the user a click is made in the page", /clicked trusted=false/.test(t), t.slice(0, 400));
   ok("no script of an agent there", /only in an incognito tab/.test(await agent("eval 1")));
 
+  // ---- what the user sees of it ----
+  ok(
+    "the steps are told below the page",
+    /^Claude|^AI|: /.test(await ev("document.querySelector('.pvnow .t').textContent")),
+  );
+  ok("with a button to pause", await ev("!document.querySelector('.pvpause').hidden"));
+  ok("a cursor is no text of the page", !/AI {2}|Claude {2}/.test(t));
+  t = await agent("audit");
+  ok(
+    "an audit finds what sticks out and what has no label",
+    /sticks out on the right: div#wide/.test(t) &&
+      /a field without a label: input#bare/.test(t) &&
+      !/input#i\b/.test(t),
+    t,
+  );
+  await agent("click '#file'");
+  await sleep(1500);
+  t = await agent("downloads");
+  const saved = /"path":"([^"]+proof[^"]*|[^"]+download-[^"]+)"/.exec(t);
+  ok("a click of the agent downloads a file", saved && fs.readFileSync(saved[1], "utf8") === "proof of the site", t);
+  await sleep(5500);
+  await ev("(Preview.go(" + JSON.stringify(SITE + "/file.html") + "),true)");
+  await sleep(2000);
+  t = await agent("downloads");
+  ok("any other download stays blocked", (t.match(/"path"/g) || []).length === 1, t);
+  await ev("(Preview.go(" + JSON.stringify(SITE + "/") + "),true)");
+  await sleep(1500);
+  await agent("say 'Testing the shop'");
+  ok("a line from the agent", /Testing the shop/.test(await ev("document.querySelector('.pvnow .t').textContent")));
+  await ev("(document.querySelector('.pvpause').click(),true)");
+  await until("/You have the page/.test(document.querySelector('.pvmsg').textContent)");
+  for (const x of ["text", "screenshot", "click '#b'", "tabs"])
+    ok("paused: no " + x, /The user has the page now/.test(await agent(x)), x);
+  ok("an agent cannot end it", /only they/.test(await agent("handover --end")));
+  await ev("([...document.querySelectorAll('.pvmsg button')].find(b=>b.textContent==='Continue').click(),true)");
+  await sleep(500);
+  ok("continued", /Press/.test(await agent("text")));
+  // ---- something that counts is asked about first ----
+  const press = words =>
+    ev(
+      `([...document.querySelectorAll('.pvmsg button')].find(b=>b.textContent===${JSON.stringify(words)}).click(),true)`,
+    );
+  const asks = () =>
+    until("/wants to click .Buy now. on localhost/.test(document.querySelector('.pvmsg').textContent)");
+  let buy = agent("type '#user' anna --enter");
+  ok("Enter in a form is asked about like its button", await asks());
+  ok("nothing was bought yet", !/bought/.test(await ev("document.body.innerText")));
+  await press("Allow once");
+  t = await buy;
+  ok("a yes lets it go on", !/denied|confirm/.test(t) && /bought/.test(await agent("text")), t);
+  buy = agent("click '#buy'");
+  ok("the next time the user is asked again", await asks());
+  await press("Don't allow");
+  ok("a no reaches the agent", /denied: The user said no/.test(await buy), await buy);
+  ok("and the same is not asked again", /denied/.test(await agent("click '#buy'")));
+  // ways around it
+  await agent("scroll '#wipe'");
+  const waysAsked = async words => {
+    const tried = agent(words);
+    const asked = await until("/wants to click/.test(document.querySelector('.pvmsg').textContent)", 8000);
+    if (asked) await press("Don't allow");
+    return asked && /denied/.test(await tried);
+  };
+  ok("a drag on the spot is asked about", await waysAsked("drag '#wipe' 0,0"));
+  ok("a box that gives access is asked about", await waysAsked("check '#open'"));
+  t = await agent("type '#wipe' ' ' --slowly");
+  ok("the no counts for a space typed on the button too", /denied/.test(t), t);
+  ok("a link that runs something is a button", await waysAsked("click '#grant'"));
+  ok("Enter in a message box is asked about", await waysAsked("type '#msg' hello --enter"));
+  ok(
+    "a part that is only a frame gives its text",
+    /Inside words/.test(await agent("text '.frame'")) && !/Your order/.test(await agent("text '.frame'")),
+    await agent("text '.frame'"),
+  );
+  ok("the last step of an order is asked about", await waysAsked("click '#fin'"));
+  t = await agent("select '#sort' Low");
+  ok("a list that is built again at every change gets the right entry", /= "Low"/.test(await agent("text '#sort'")), [
+    t,
+    await agent("text '#sort'"),
+  ]);
+  ok("nothing was sent or granted", !/^(sent|granted)$/m.test(await agent("text '#out'")), await agent("text '#out'"));
+  ok("nothing was wiped", !/wiped/.test(await agent("text")));
+  ok("other buttons are not asked about", !/confirm|denied/.test(await agent("click '#b'")));
+
+  t = await agent("click '#cart'");
+  ok("a link without an address is clicked", (await agent("text '#out'")).includes("cart"), t);
+  const wentBack = Date.now();
+  t = await agent("back");
+  ok("Back inside a page does not wait for a load", !/failed/.test(t) && Date.now() - wentBack < 4000, t);
+  t = await agent("fill '#user' carla");
+  ok("a field and its text as two words", (await agent("text '#user'")).includes("carla"), t);
+
+  const asked = agent("handover 'Please sign in'");
+  ok(
+    "the page is handed over with the words of the agent",
+    await until("/needs you: Please sign in/.test(document.querySelector('.pvmsg').textContent)"),
+  );
+  ok(
+    "and a card says so",
+    await until("/Please sign in/.test(JSON.stringify(NeedsYou.list?NeedsYou.list():document.body.textContent))"),
+  );
+  await press("Fill from 1Password");
+  ok(
+    "two sign-ins: the user chooses",
+    await until("/Which sign-in/.test(document.querySelector('.pvmsg').textContent)"),
+  );
+  await press("bert");
+  ok(
+    "filled in",
+    await until("/Filled in/.test(document.querySelector('.pvmsg').textContent)"),
+    await ev("document.querySelector('.pvmsg').textContent"),
+  );
+  // another tab is in front when the user is done
+  const tabs = "document.querySelectorAll('.vtab.pvt').length";
+  const tabsWere = await ev(tabs);
+  await ev("(Preview.newTab(),true)");
+  ok("another tab is in front", await until(tabs + ">" + tabsWere), await ev(tabs));
+  await press("Done");
+  ok("Done lets the agent go on", /the user is done/.test(await asked), await asked);
+  t = await agent("tab close");
+  await sleep(800);
+  t = await agent("text");
+  ok(
+    "the password was taken out again",
+    !/two2|geheim/.test(await agent("text '#pw'")) && !/•/.test(await agent("text '#pw'")),
+  );
+  ok("and it sees the page again, as new", /Press/.test(t) && !/two2|geheim/.test(t), t);
+  const passing = agent("wait 'typed by the user' --timeout 6");
+  await sleep(1500);
+  await ev("(J({t:'preview',op:'agentHold',sid:active.id,on:true}),true)");
+  await sleep(500);
+  await ev("(J({t:'preview',op:'agentHold',sid:active.id,on:false}),true)");
+  ok("a call that a pause came into shows nothing", /The user has the page now/.test(await passing), await passing);
+
   // ---- an incognito tab of the agent ----
   t = await agent(`tab new ${SITE}/ --incognito`);
   await sleep(2500);
@@ -148,6 +299,44 @@ async function main() {
   t = await agent("click '#b'");
   ok("a click there is a real one", /clicked trusted=true/.test(await out()), [t, await out()]);
   ok("and the answer has no note", !/note:/.test(t), t);
+  ok("no handover where scripts of the agent can run", /ordinary tab/.test(await agent("handover 'Sign in'")));
+  const drawn = await value(
+    "[...document.documentElement.children].filter(e=>e.getAttribute('aria-hidden')).length+' '+(document.documentElement.lastElementChild.shadowRoot===null)",
+  );
+  ok("the cursor is drawn there, and the page cannot look into it", drawn === "1 true", [
+    drawn,
+    await value("[...document.documentElement.children].map(e=>e.outerHTML.slice(0,300)).slice(2).join('\\n')"),
+  ]);
+  // the interface size of Chilli does not change the size of a phone
+  for (const by of [-2, 1, 3, 3, 0]) {
+    await ev("(bumpZoom(" + by + "),dispatchEvent(new Event('resize')),true)");
+    await sleep(800);
+    await agent("size phone");
+    await sleep(800);
+    const wide = await value("innerWidth"),
+      size = await ev("getComputedStyle(document.documentElement).getPropertyValue('--pz')");
+    ok("a phone is 400 wide with the interface at " + size, wide === "400", wide);
+    t = await agent("click '#b'");
+    ok("and a click still lands", /clicked trusted=true/.test(await out()), t);
+  }
+  await agent("size fit");
+  t = await agent("click .twin");
+  ok("the only one that is seen is meant", (await out()) === "twin", t);
+  t = await agent("hover .both");
+  const first = (/from the top: (e\d+), e\d+\. Use one/.exec(t) || [])[1];
+  ok("two that fit are listed, and their numbers work", first && !/failed/.test(await agent("hover " + first)), t);
+  // what was done is kept as commands, without a password
+  await agent("steps start");
+  await agent("video start --gif");
+  await agent("click '#b'");
+  await agent("scroll '#b'");
+  const gif = (await agent("video stop")).trim();
+  ok("a GIF of it", /\.gif$/.test(gif) && fs.readFileSync(gif).subarray(0, 6).toString() === "GIF89a", gif);
+  t = await agent("steps stop");
+  ok("the steps as commands", /open .*\n(.*\n)*click \S+.*\n(.*\n)*scroll /.test(t) && !/click e\d/.test(t), t);
+  const part = (await agent("screenshot --area 0,0,100,50 --scale 2")).trim(),
+    png = fs.readFileSync(part);
+  ok("a part of the page, twice as large", png.readUInt32BE(16) === 200 && png.readUInt32BE(20) === 100, part);
   t = await agent("click '#b' --double");
   ok("a double click", /trusted=true/.test(await out()), t);
   t = await agent("click '#s'");

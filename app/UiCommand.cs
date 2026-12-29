@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -32,10 +33,16 @@ partial class MainForm
             cwd = StartDir(restart && stored != null ? stored : Str(r, "cwd"));
         if (!AccountReady(r, id))
             return;
+        if (!SchedStillAllowed(r, id, cwd))
+            return;
         if (StartAgentMissing(r, id, cwd))
             return;
         if (!restart)
+            SchedSessionGone(id);
+        if (!restart)
             UiSessionStarted(id, cwd);
+        else if (stored != null)
+            UiSessionRestarted(id, cwd);
         string args = Str(r, "args"),
             firstMessage = null;
         if (Str(r, "kind") == "claude" && Str(r, "cmd").Length == 0 && args.Length > 0)
@@ -146,6 +153,8 @@ partial class MainForm
             // a full path: Claude Code would look for a bare "node" in the project folder too
             string node = File.Exists(script) ? ProgPath.Find(Os.Mac ? "node" : "node.exe") : null;
             var allow = hasCli && AgentHint.PathFixed(Environment.GetEnvironmentVariable("PATH"), Os.Mac) ? AgentHint.Allow : new string[0];
+            if (allow.Length > 0 && Vault.Read()?.Free == true)
+                allow = allow.Append(AgentHint.AllowKeys).ToArray();
             bool keep = !ClaudeKeep.UserDecides(ClaudeFolderOf(id));
             if (node == null && allow.Length == 0 && !keep)
                 return null;

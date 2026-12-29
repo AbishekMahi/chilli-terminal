@@ -444,6 +444,67 @@ const SCENES = [
       if (cut) throw new Error("does not fit: " + cut);
     },
   },
+  ...["empty", "looking", "looked"].map(n => ({
+    // the models on this computer, and the search through every folder
+    name: "models-" + n,
+    go: async p => {
+      await p.ev("localModels.models(),true");
+      await p.wait(400);
+      const row = (id, label, from) => ({ id, label, size: 5e9, quant: "Q4_K", fit: "good", from });
+      const look = {
+        empty: { on: false, folders: 0, found: 0, end: "" },
+        looking: { on: true, folders: 18422, found: 1, end: "" },
+        looked: { on: false, folders: 240118, found: 2, end: "done" },
+      }[n];
+      const models =
+        n === "empty" ? [] : [row("a", "gemma-4-E4B-it-Q4_K", "local-llm"), row("b", "qwen-coder-7B", "LM Studio")];
+      await p.host({ t: "modelsList", engine: { state: "ready" }, memory: 17179869184, models, jobs: [], look });
+      await p.wait(300);
+      const text = await p.ev("document.querySelector('.mdlook').innerText"),
+        want = {
+          empty: /Search this computer/,
+          looking: /18,422 folders, 1 model found[^]*Stop/,
+          looked: /finished: 2 models/,
+        }[n];
+      if (!want.test(text)) throw new Error(n + ": " + text);
+    },
+  })),
+  ...["steps", "handover", "paused", "asks"].map(n => ({
+    // what the user reads while an agent uses the page
+    name: "preview-agent-" + n,
+    go: async p => {
+      await p.ev("activate(byId[1]);openPreview()");
+      await p.wait(400);
+      const on = { open: true, url: "http://localhost:5173/checkout", title: "Shop", loadMs: 240 };
+      await p.host({ t: "preview", ev: "state", sid: 1, ...on, agent: true, act: true, agentWeb: true });
+      for (const say of ["Opening localhost", "Reading the page", 'Clicking "Save"'])
+        await p.host({ t: "preview", ev: "agentStep", sid: 1, say });
+      const hold = {
+        byUser: n === "paused",
+        text: n === "paused" ? "" : "Please sign in, then click Done",
+        fill: true,
+      };
+      const risk = {
+        id: 1,
+        site: "shop.example",
+        text: 'wants to click "Place order" on shop.example. It can cost money.',
+      };
+      if (n === "asks") await p.host({ t: "preview", ev: "agentRisk", sid: 1, risk });
+      else if (n !== "steps") await p.host({ t: "preview", ev: "agentHold", sid: 1, hold });
+      await p.wait(150);
+      const at = n === "steps" ? ".pvnow .t" : ".pvmsg",
+        shown = await p.ev(`document.querySelector('${at}').textContent`),
+        want = {
+          steps: /Clicking "Save"/,
+          handover: /needs you: Please sign in/,
+          paused: /You have the page/,
+          asks: /wants to click "Place order"/,
+        }[n];
+      if (!want.test(shown)) throw new Error(n + ": " + shown);
+      if ((await p.ev("document.querySelector('.pvpause').hidden")) !== /handover|paused/.test(n))
+        throw new Error("the pause button");
+    },
+  })),
   {
     // an agent gives the page a size: only this tab, and a hidden session answers too
     name: "preview-agent-size",
@@ -1429,6 +1490,18 @@ const SCENES = [
   },
   { name: "git-settings-empty", go: open("git") },
   {
+    name: "launcher-schedule",
+    before: `(()=>{const day=864e5,now=Date.now();store.set("launchers",[{id:1,name:"Test the shop every morning",kind:"claude",folder:"C:\\\\work\\\\shop-app",cmd:"",prompt:"Test the checkout at every size and write down what is wrong",group:""},{id:2,name:"Update the packages",kind:"command",cmd:"npm outdated",folder:"C:\\\\work\\\\api",prompt:"",group:""}]);
+      __reply.schedLoad=()=>({t:"schedData",why:"",data:{paused:false,list:[{id:1,every:"days",days:[1,2,4],at:"08:00",hours:6,from:0,last:now-day,open:[],result:{at:now-day,kind:"started",text:""}},{id:2,every:"hours",days:[],at:"09:00",hours:6,from:now-1000,last:now-day,open:[],result:{at:now-day,kind:"missed",text:""}}]}})})()`,
+    async go(p) {
+      await p.ev('openSettings("launch")');
+      await p.wait(500);
+      await p.ev(`document.querySelector('#set .lc[data-id="1"] .ltog').click()`);
+      await p.ev(`document.querySelector('#set .lc[data-id="1"] .lsched').scrollIntoView({block:"end"})`);
+      await p.wait(300);
+    },
+  },
+  {
     name: "api-keys-empty",
     before: `__reply.vault=()=>({t:"vault",broken:false,services:[{id:"coolify",label:"Coolify",name:"COOLIFY_TOKEN",url:"",example:"https://coolify.example.com",header:"",login:false,where:"In Coolify: Keys & Tokens > API tokens."},{id:"github",label:"GitHub",name:"GITHUB_TOKEN",url:"https://api.github.com",example:"https://api.github.com",header:"",login:false,where:"In GitHub: Settings > Developer settings > Fine-grained tokens."},{id:"other",label:"Another service",name:"MY_SERVICE_KEY",url:"",example:"https://api.example.com",header:"",login:false,where:"Make a key only for this."}],keys:[]})`,
     go: open("apikeys"),
@@ -1720,6 +1793,15 @@ const SCENES = [
       await chatPage(p);
       await openSaved(p, CHAT);
       await p.click('#chat [title="Chat settings"]');
+      await p.wait(300);
+    },
+  },
+  {
+    name: "chat-alone",
+    go: async p => {
+      await chatPage(p);
+      await openSaved(p, CHAT);
+      if (p.w > 800) await p.click(".chtoggle");
       await p.wait(300);
     },
   },

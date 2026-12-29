@@ -118,6 +118,7 @@ partial class MainForm
                 break;
             case "close":
                 CloseSession(N("id"));
+                SchedSessionGone(N("id"));
                 break;
             case "meta":
                 client?.Send('M', N("id"), r.GetRawText());
@@ -418,6 +419,15 @@ partial class MainForm
             case "queueSend":
             case "queueTimer":
                 OnQueueMsg(t, r);
+                break;
+            case "schedLoad":
+            case "schedPut":
+            case "schedDrop":
+            case "schedPause":
+            case "schedTake":
+            case "schedMark":
+            case "schedTimer":
+                OnScheduleMsg(t, r);
                 break;
             case "codexUsage":
                 OnCodexUsage();

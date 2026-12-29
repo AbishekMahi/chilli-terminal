@@ -220,6 +220,11 @@ partial class MainForm
             PvAudit(t, "refused (session)");
             return Err(why, "refused");
         }
+        if (PvHeld(id) && t != "preview.handover")
+        {
+            PvAudit(t, "refused (the user has the page) session " + id);
+            return Err(HeldText, "paused");
+        }
         // the page knows the tabs of the last time; it tells them when it is asked for the first time
         if (PvPane(id) == null && pvYes.Web(id) && pvTabsAsked.Add(id))
             await PvAskPage(
@@ -242,6 +247,15 @@ partial class MainForm
                 && PreviewUrl.IsWebsite(uv.GetString(), PvAllowHosts());
         if (t == "preview.tabs" || t == "preview.tab")
             return await PvAgentTabs(t, r, id, caller);
+        // An agent that waits for the user only hears whether they are done, whatever tab they have in front by then.
+        if (
+            t == "preview.handover"
+            && r.TryGetProperty("wait", out var hw)
+            && hw.ValueKind == JsonValueKind.True
+            && !(r.TryGetProperty("end", out var he) && he.ValueKind == JsonValueKind.True)
+            && (PvHeld(id) || pvHoldSaid.ContainsKey(id))
+        )
+            return await PvHandover(r, id, false);
         if ((toWeb || website) && !PvWebSafe)
         {
             PvAudit(t, "refused (macOS too old) session " + id);
@@ -335,6 +349,9 @@ partial class MainForm
         "preview.pdf",
         "preview.video",
         "preview.trace",
+        "preview.audit",
+        "preview.steps",
+        "preview.downloads",
     };
 
     // only in an incognito tab of an agent
@@ -350,12 +367,13 @@ partial class MainForm
         "preview.permission",
         "preview.auth",
         "preview.headers",
-        "preview.downloads",
         "preview.record",
     };
 
     static readonly string[] ActCalls =
     {
+        "preview.say",
+        "preview.handover",
         "preview.fill",
         "preview.check",
         "preview.upload",
@@ -431,6 +449,7 @@ partial class MainForm
             PvAudit(t, "refused (signed in) session " + id);
             return Err("This tab is signed in, so only the owner closes it.", "refused");
         }
+        int hold0 = pvHoldGen;
         var answer = await PvAskPage(
             id,
             ask => new
@@ -445,6 +464,8 @@ partial class MainForm
         );
         if (answer == null)
             return Err("the window did not answer", "window_busy");
+        if (pvHoldGen != hold0)
+            return Err(HeldText, "paused");
         var a = answer.Value;
         string why = a.TryGetProperty("why", out var wv) && wv.ValueKind == JsonValueKind.String ? wv.GetString() : "";
         if (why.Length > 0)
@@ -570,12 +591,15 @@ partial class MainForm
         }
 
         // A page that nobody looks at would be paused in the middle of loading, so these calls keep it awake until they end.
+        const int InPageMs = 700; // a page that is loaded has begun by then
         static readonly string[] LoadCalls = { "preview.open", "preview.reload", "preview.back", "preview.forward", "preview.wait" };
 
         public async Task<string> AgentCall(string t, JsonElement r, int caller)
         {
             long at = Environment.TickCount64;
+            var names = await PvStepNames(t, r);
             string res = await PvAgentKept(t, r, caller);
+            PvStepKeep(t, r, res, names);
             if (pvTrace != null && PvAgentAllowed)
                 await PvTraceStep(t, r, res, Environment.TickCount64 - at);
             return res;
@@ -674,7 +698,8 @@ partial class MainForm
 
         async Task<string> PvAgentCall(string t, JsonElement r, int caller)
         {
-            int sign0 = pvSignGen;
+            int sign0 = pvSignGen,
+                hold0 = f.pvHoldGen;
             // where an address may be opened is judged with the address itself
             if (t != "preview.open" && !PvAgentAllowed)
             {
@@ -736,6 +761,8 @@ partial class MainForm
                 && t != "preview.dialog"
             )
                 t = "asks";
+            if (t != "refused" && t != "asks")
+                PvStepStarts(t, r);
             switch (lab && t != "refused" && t != "asks" ? "lab" : t)
             {
                 case "asks":
@@ -773,13 +800,36 @@ partial class MainForm
                     res = await PvLocate(r);
                     break;
                 case "preview.pdf":
-                    res = await PvPdf(B("landscape"));
+                    res = await PvWithoutCursor(() => PvPdf(B("landscape")));
                     break;
                 case "preview.video":
                     res = await PvVideoCall(r);
                     break;
                 case "preview.trace":
                     res = PvTraceCall(S("do"));
+                    break;
+                case "preview.say":
+                    res = S("text").Trim().Length > 0 ? Ok() : Err("text is missing");
+                    break;
+                case "preview.handover":
+                    if (!B("wait"))
+                        PvAudit(t, "ok");
+                    return await f.PvHandover(r, Session, pvLab);
+                case "preview.steps":
+                    res = PvStepsCall(S("do"));
+                    break;
+                case "preview.audit":
+                    res = await PvInspect();
+                    break;
+                case "preview.downloads":
+                    res = Ok(
+                        new
+                        {
+                            ok = true,
+                            downloads = pvDowns,
+                            deleteAfterMinutes = ShotMinutes,
+                        }
+                    );
                     break;
                 case "preview.full":
                     res = await PvAskWindow("max", !B("off"));
@@ -788,16 +838,8 @@ partial class MainForm
                     res = await PvAskWindow("ask");
                     break;
                 case "preview.close":
-                    if (f.pvPanes.Any(x => x.Key.Session == Session && !x.Value.PvAgentAllowed))
-                    {
-                        res = Err(
-                            "One of the tabs is signed in, so only the owner closes it. Close yours: chilli-cli preview tab close N",
-                            "refused"
-                        );
-                        break;
-                    }
-                    res = await PvAskWindow("closeAll");
-                    PvAudit(t, "ok");
+                    res = await PvCloseAll();
+                    PvAudit(t, res.StartsWith("{\"ok\":true") ? "ok" : "refused");
                     return res; // this tab is gone
 
                 case "preview.click":
@@ -831,7 +873,9 @@ partial class MainForm
                         break;
                     }
                     var wait = PvWaitNav(PvNavigateMs);
-                    bool ok;
+                    long nav = pvNavSeq,
+                        began = Environment.TickCount64;
+                    bool ok = false;
                     pvActing = true; // it leads only where an agent may go
                     try
                     {
@@ -839,7 +883,10 @@ partial class MainForm
                             pcore.GoBack();
                         else
                             pcore.GoForward();
-                        ok = await wait;
+                        // many sites only change what they show, and then nothing is loaded
+                        while (!wait.IsCompleted && pvNavSeq == nav && Environment.TickCount64 - began < InPageMs)
+                            await Task.Delay(50);
+                        ok = !wait.IsCompleted && pvNavSeq == nav || await wait;
                     }
                     finally
                     {
@@ -970,6 +1017,7 @@ partial class MainForm
                     string src0 = pcore?.Source;
                     long nav0 = pvNavSeq;
                     string file;
+                    pvShotScale = 0;
                     try
                     {
                         var how = new ShotHow
@@ -980,11 +1028,12 @@ partial class MainForm
                                 : "png",
                             Scale = Math.Clamp(Tn(r, "scale", 1), 0.1, 4),
                             Clear = B("clear"),
+                            Area = PvAreaOf(r),
                         };
                         if (S("ref").Length > 0)
                             how.Element = await PvTargetOf(pcore ?? throw new ActFailed("no preview is open"), S("ref"));
                         int width = (int)Math.Max(0, Math.Min(3840, L("width", 0)));
-                        file = PvSaveShot(await PvShotPng(width, B("fullPage"), how), width, B("fullPage"), how.Type);
+                        file = PvSaveShot(await PvUnheld(hold0, PvWithoutCursor(() => PvShotPng(width, B("fullPage"), how))), width, B("fullPage"), how.Type);
                     }
                     catch (ActFailed e)
                     {
@@ -1008,6 +1057,7 @@ partial class MainForm
                             path = file,
                             bytes = new FileInfo(file).Length,
                             deleteAfterMinutes = 10,
+                            note = PreviewInput.ScaleNote(pvShotScale),
                         }
                     );
                     break;
@@ -1079,6 +1129,12 @@ partial class MainForm
                 default:
                     res = Err("unknown call");
                     break;
+            }
+            // the user took the page while this call ran: they may be typing a password already
+            if (f.PvHeld(Session) || f.pvHoldGen != hold0)
+            {
+                PvAudit(t, "refused (the user took the page meanwhile)");
+                return Err(HeldText, "paused");
             }
             // a sign-in or the switch changed while this call ran
             if (!PvAgentAllowed || pvSignGen != sign0)

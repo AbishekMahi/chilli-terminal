@@ -49,7 +49,7 @@
     settingsTimer = 0,
     unsaved = null, // { id, settings } of a chat, changed but not sent to the window yet
     fresh = null, // settings of a chat that has no message yet, null = the ones for new chats
-    given = [], // text files for the next message, { name, text }
+    given = [], // files for the next message, { name, text }
     atHome = false, // a built-in model was chosen before the window told its settings
     added = "", // id of a service just added: this chat uses it as soon as the window lists it
     form = null, // the open form: { kind: "service" | "web", service }
@@ -90,10 +90,33 @@
       return "<strong>" + this.parser.parseInline(t.tokens) + "</strong>";
     },
   };
+  // they also write an arrow or a sign as a formula: $\rightarrow$, $\text{⚙}$, $\⚙$. Only these; prices and code stay as they are
+  const SIGNS = {
+    rightarrow: "→",
+    to: "→",
+    leftarrow: "←",
+    uparrow: "↑",
+    downarrow: "↓",
+    times: "×",
+    approx: "≈",
+    leq: "≤",
+    geq: "≥",
+  };
+  const sign = {
+    name: "sign",
+    level: "inline",
+    start: s => s.indexOf("$\\"),
+    tokenizer(s) {
+      const m = /^\$\\(?:([a-z]+)|text\{([^{}$\n]{1,60})\}|([^\sa-z0-9{}$\\]{1,8}))\s*\$/i.exec(s),
+        text = m && (m[1] ? Object.hasOwn(SIGNS, m[1]) && SIGNS[m[1]] : m[2] || m[3]);
+      if (text) return { type: "sign", raw: m[0], text };
+    },
+    renderer: t => t.text.replace(/[&<>"]/g, c => "&#" + c.charCodeAt(0) + ";"),
+  };
   function markdown(text) {
     if (!window.DOMPurify || !window.marked) return plain(text);
     // a reader of its own: the file viewer keeps to the rules
-    reader ||= new marked.Marked({ extensions: [looseBold] });
+    reader ||= new marked.Marked({ extensions: [looseBold, sign] });
     const d = el("div", "md-body");
     try {
       d.innerHTML = DOMPurify.sanitize(reader.parse(text), {
@@ -179,7 +202,8 @@
         a.rel = "noreferrer";
         a.title = linkTip(s.url);
       }
-      li.append(a, el("small", "", cleanText(check.host || "", 80)));
+      const host = cleanText(check.host || "", 80);
+      li.append(a, el("small", "", s.via ? host + ", with the help of " + cleanText(s.via, 40) : host));
       ol.append(li);
     }
     box.append(el("small", "", "Sources"), ol);
@@ -201,7 +225,9 @@
     const d = markdown(m.text);
     if (m.text) row.append(d);
     finish(d);
+    if (m.searched) row.append(el("p", "chnote", "Searched for: " + cleanText(m.searched, 400)));
     if (m.sources && m.sources.length) row.append(sourcesPart(m.sources));
+    for (const x of m.missed || []) row.append(el("p", "chnote", cleanText(C.missedText(C.hostOf(x.url), x.why), 300)));
     const note = C.endText(m.end);
     if (note) row.append(el("p", "chnote", note));
     const acts = el("div", "chacts");
@@ -224,8 +250,7 @@
       lastAnswer = live ? -1 : messages.length - 1;
     const want = [];
     messages.forEach((m, i) => {
-      if (i && i === chat.from)
-        want.push(["from", () => el("p", "chcut", "The model no longer sees the messages above.")]);
+      if (i && i === chat.from) want.push(["from|" + (chat.summary || ""), () => cutPart(chat.summary)]);
       const last = i === lastAnswer,
         context = last ? held() : 0;
       want.push([
@@ -248,6 +273,28 @@
     for (const n of old.values()) if (!live || n !== live.node) n.remove();
     if (live && live.id === (chat && chat.id)) list.append(live.node);
     parts.empty.hidden = !!want.length || !!live;
+  }
+  // from here on the model reads; what stood above it may have as a summary
+  function cutPart(summary) {
+    if (!summary) return el("p", "chcut", "The model no longer sees the messages above.");
+    const d = el("details", "chcut chsummary"),
+      text = markdown(summary);
+    finish(text);
+    d.append(el("summary", "", "The model reads a summary instead of the messages above"), text);
+    return d;
+  }
+  // Is there something before the last question that the model still reads?
+  function canCompact() {
+    if (!chat || busy() || !st) return false;
+    const last = chat.messages.map(m => m.role).lastIndexOf("user");
+    return last > (chat.from || 0);
+  }
+  function compact(e) {
+    if (!trusted(e) || !canCompact()) return;
+    const code = unknown();
+    if (code) return problem(code);
+    problem("");
+    send("compact", { id: chat.id, settings: toSend() });
   }
   const atEnd = () => {
     const s = parts.scroll;
@@ -320,7 +367,8 @@
     const defaults = (st && st.settings) || {};
     // a chat without settings of its own is from before there were services
     const own = chat ? chat.settings || { ...defaults, service: "", model: "", web: false } : fresh;
-    return { ...(own || defaults), context: defaults.context || 0 };
+    const start = { ...defaults, web: !!(st && st.web && st.web.always) };
+    return { ...(own || start), context: defaults.context || 0 };
   }
   // the user's own service that answers here. null = the model on this computer, or the service is gone
   function serviceNow() {
@@ -353,7 +401,7 @@
         saveSettings();
         keepDraft();
         asked = "edit";
-        send("edit", { id: chat.id, at, text: t, settings: toSend() });
+        send("edit", { id: chat.id, at, text: t, pages: linksOf(t).map(l => l.url), settings: toSend() });
         drawBar();
       };
     text.value = m.text;
@@ -370,7 +418,16 @@
     };
     acts.append(button("Ask again", go, "pill go"), button("Cancel", stop));
     row.textContent = "";
-    row.append(...fileParts(m), text);
+    const links = el("div", "chfiles"),
+      opens = el("p", "chnote"),
+      drawOpens = () => {
+        linkChips(links, text.value, drawOpens);
+        opens.textContent = C.goesTo(serviceNow(), searching(), linksOf(text.value));
+        opens.hidden = links.hidden;
+      };
+    text.oninput = drawOpens;
+    drawOpens();
+    row.append(...fileParts(m), text, links, opens);
     if (later) row.append(el("p", "chnote", "This goes on in a copy. The messages after it stay in this chat."));
     row.append(acts);
     text.style.height = Math.min(TALLEST, text.scrollHeight + 2) + "px";
@@ -409,6 +466,48 @@
       parts.files.append(chip);
     });
   }
+  /* links in the question: Chilli opens them, unless the user takes one out for this message */
+  let leftOut = new Set();
+  const linksOf = text => C.linksIn(text).filter(l => !leftOut.has(l.url));
+  function linkChips(box, text, changed) {
+    const list = linksOf(text);
+    box.textContent = "";
+    box.hidden = !list.length;
+    for (const l of list) {
+      const chip = el("span", "chchip chlink"),
+        host = cleanText(l.host, 80);
+      chip.append(
+        el("span", "", "Opens " + host),
+        iconButton("close", "Do not open " + host, () => {
+          leftOut.add(l.url);
+          changed();
+        }),
+      );
+      chip.title = cleanText(l.url, 300);
+      box.append(chip);
+    }
+  }
+  function drawLinks() {
+    const text = parts.input.value,
+      key = linksOf(text)
+        .map(l => l.url)
+        .join("\n");
+    if (!text.includes("://")) leftOut.clear();
+    if (key === parts.links.key) return;
+    parts.links.key = key;
+    linkChips(parts.links, text, () => {
+      drawLinks();
+      parts.input.focus();
+    });
+    if (st) drawBar();
+  }
+  function showAttach(on) {
+    const had = parts.attach.contains(document.activeElement);
+    parts.attach.hidden = !on;
+    parts.clip.setAttribute("aria-expanded", String(on));
+    if (on) parts.attach.firstChild.focus();
+    else if (had) parts.clip.focus();
+  }
   function addFiles(files, code) {
     const all = [...given, ...files];
     if (all.length > C.MAX_FILES || all.reduce((n, f) => n + f.text.length, 0) > C.MAX_FILE_TEXT) code = "files";
@@ -417,23 +516,41 @@
     drawFiles();
     parts.input.focus();
   }
-  // dropped on the page: the browser hands over the text, never the place of the file
+  // dropped on the page: text is read here, all else by the window. The place of a file is never known
   async function dropped(files) {
-    const out = [];
-    let code = files.length > C.MAX_FILES ? "files" : "";
+    const out = [],
+      other = [];
+    let code = files.length > C.MAX_FILES ? "files" : "",
+      size = 0;
     for (const f of [...files].slice(0, C.MAX_FILES))
       try {
-        if (f.size > C.MAX_FILE_TEXT * 4) code = "files";
-        else {
-          const text = new TextDecoder("utf-8", { fatal: true }).decode(await f.arrayBuffer());
-          if (text.includes("\0")) code = "nottext";
-          else out.push({ name: f.name, text: text.replace(/\r\n/g, "\n") });
+        if ((size += f.size) > C.MAX_FILE_BYTES) {
+          code = "large";
+          continue;
         }
-      } catch (e) {
-        code = e instanceof TypeError ? "nottext" : "unread";
+        let text = null;
+        if (f.size <= C.MAX_FILE_TEXT * 4)
+          try {
+            text = new TextDecoder("utf-8", { fatal: true }).decode(await f.arrayBuffer());
+          } catch {
+            // no plain text
+          }
+        if (text === null || text.includes("\0") || /^(%PDF-|\{\\rtf)/.test(text))
+          other.push({ name: f.name, data: await base64(f) });
+        else out.push({ name: cleanText(f.name, 80) || "file", text: text.replace(/\r\n/g, "\n") });
+      } catch {
+        code = "unread"; // a folder, or a file that is gone
       }
     addFiles(out, code);
+    if (other.length) send("read", { files: other });
   }
+  const base64 = f =>
+    new Promise((go, stop) => {
+      const r = new FileReader();
+      r.onload = () => go(String(r.result).split(",")[1] || "");
+      r.onerror = stop;
+      r.readAsDataURL(f);
+    });
 
   function ask(e) {
     const text = parts.input.value.trim();
@@ -445,7 +562,13 @@
     problem("");
     asked = "send";
     saveSettings();
-    send("send", { id: chat ? chat.id : "", text, files: given, settings: toSend() });
+    send("send", {
+      id: chat ? chat.id : "",
+      text,
+      files: given,
+      pages: linksOf(text).map(l => l.url),
+      settings: toSend(),
+    });
     drawBar();
   }
   function again(e) {
@@ -471,12 +594,14 @@
   }
   function grow() {
     const i = parts.input;
+    drawLinks();
     i.style.height = "auto";
     i.style.height = Math.min(TALLEST, i.scrollHeight + 2) + "px";
   }
 
   /* ---------- the bar on top and the button to send ---------- */
   function drawBar() {
+    nameToggle();
     const m = st && st.model,
       s = st && settingsNow(),
       own = serviceNow();
@@ -487,9 +612,20 @@
       ? name + (own ? " from " + cleanText(own.name, 40) : "") + ". Click to switch the model."
       : "Choose the model that answers";
     // said before the message is sent: where it goes
-    const away = C.goesTo(own, searching());
+    const away = C.goesTo(own, searching(), linksOf(parts.input.value));
     parts.away.textContent = away;
     parts.away.hidden = !away;
+    const room = C.room(chat, held() || (s && !own && s.context) || 0);
+    parts.room.hidden = !room;
+    parts.compact.hidden = !canCompact();
+    parts.compact.classList.toggle("chfull", !!room && room.full >= 80);
+    if (room) {
+      parts.room.replaceChildren(el("i"), el("span", "", room.text));
+      parts.room.firstChild.hidden = !room.full;
+      parts.room.style.setProperty("--full", room.full + "%");
+      parts.room.classList.toggle("chfull", room.full >= 80);
+      parts.room.title = room.title;
+    }
     parts.web.setAttribute("aria-pressed", !!searching());
     parts.web.title = searching() ? "Web search is on for this chat" : "Search the web with each question";
     parts.empty.querySelector("h2").textContent = own ? "Ask " + name : "Ask the model on this computer";
@@ -535,6 +671,19 @@
   }
 
   /* ---------- the list of chats ---------- */
+  // With little room the list lies over the chat and closes by itself; else it stays as the user left it
+  function showList() {
+    if (narrow()) box.classList.toggle("chlisted");
+    else store.set("chat.alone", box.classList.toggle("chalone"));
+    nameToggle();
+  }
+  function nameToggle() {
+    const open = narrow() ? box.classList.contains("chlisted") : !box.classList.contains("chalone"),
+      name = open ? "Hide the list of chats" : "Show the list of chats";
+    parts.toggle.title = name;
+    parts.toggle.setAttribute("aria-label", name);
+    parts.toggle.setAttribute("aria-expanded", open);
+  }
   function drawList() {
     const list = parts.chats,
       all = (st && st.chats) || [],
@@ -687,40 +836,38 @@
       at = list.findIndex(p => C.sameSettings(p.settings, now)),
       keep = box.contains(document.activeElement) ? document.activeElement.dataset.key : "";
     box.textContent = "";
-    const s = el("select");
-    s.id = "ch-preset";
-    s.dataset.key = "select";
-    for (const [i, name] of [
-      [-1, list.length ? "None of these" : "No presets yet"],
-      ...list.map((p, n) => [n, p.name]),
-    ]) {
-      const o = el("option", "", cleanText(name, 40));
-      o.value = i;
-      s.append(o);
-    }
-    s.value = String(at);
-    s.onchange = e => {
-      const p = list[+s.value];
-      if (!trusted(e) || !p) return;
-      own({ ...p.settings, context: now.context, service: now.service, model: now.model, web: now.web });
-      drawSettings(true);
-    };
-    const save = button("Save as preset…", () => namePreset());
+    const row = el("div", "chchips");
+    list.forEach((p, i) => {
+      const b = button(cleanText(p.name, 40), e => {
+        if (!trusted(e)) return;
+        own({ ...p.settings, context: now.context, service: now.service, model: now.model, web: now.web });
+        drawSettings(true);
+      });
+      b.className = "chchip";
+      b.dataset.key = "p" + i;
+      b.setAttribute("aria-pressed", i === at);
+      row.append(b);
+    });
+    const save = button("+ Save as preset", () => namePreset(), "chchip chadd");
     save.dataset.key = "save";
-    const row = el("div", "chbuttons");
-    row.append(save);
-    if (at >= 0)
-      row.append(button("Delete preset", e => trusted(e) && presets(list.filter((p, i) => i !== at)), "pill"));
+    if (at < 0) row.append(save);
+    const acts = el("div", "chlinks");
     if (!C.sameSettings(st.settings, now))
-      row.append(
-        button("Use for new chats", e => {
-          if (!trusted(e)) return;
-          defaults({ ...now, web: false });
-          drawPresets();
-          toast("New chats start with these settings", "ok");
-        }),
+      acts.append(
+        button(
+          "Use for new chats",
+          e => {
+            if (!trusted(e)) return;
+            defaults({ ...now, web: false });
+            drawPresets();
+            toast("New chats start with these settings", "ok");
+          },
+          "chtextbtn",
+        ),
       );
-    box.append(field("Preset", s), row);
+    if (at >= 0)
+      acts.append(button("Delete preset", e => trusted(e) && presets(list.filter((p, i) => i !== at)), "chtextbtn"));
+    box.append(row, acts);
     const back = keep && box.querySelector('[data-key="' + keep + '"]');
     if (back) back.focus();
   }
@@ -793,32 +940,124 @@
     };
     return i;
   }
+  // A few choices beside each other instead of a menu; the line below says what the chosen one does
+  function segment(key, name, options, value, off) {
+    const row = el("fieldset", "chfield chseg"),
+      line = el("div"),
+      note = el("small", "", off || "");
+    row.disabled = !!off;
+    row.append(el("legend", "", name), line, note);
+    for (const o of options) {
+      const label = el("label"),
+        i = el("input");
+      i.type = "radio";
+      i.name = i.dataset.key = "ch-" + key;
+      i.value = o.value;
+      i.checked = o.value === value;
+      if (i.checked && !off) note.textContent = o.note || "";
+      i.onchange = e => {
+        if (!trusted(e)) return;
+        note.textContent = o.note || "";
+        change(key, o.value);
+      };
+      label.append(i, el("span", "", o.text));
+      line.append(label);
+    }
+    return row;
+  }
+  // How freely the model writes. Not set = what its maker chose
+  function creativity(value) {
+    const row = el("div", "chfield chslide"),
+      head = el("div", "chhead"),
+      label = el("label", "", "Creativity"),
+      says = el("output"),
+      i = el("input"),
+      ends = el("div", "chends"),
+      reset = button("Reset", e => trusted(e) && set(null), "chtextbtn", "Use the model's own value again");
+    i.type = "range";
+    i.id = label.htmlFor = "ch-temperature";
+    [i.min, i.max, i.step] = [0, 2, 0.1];
+    const draw = v => {
+      i.value = v == null ? 0.7 : v;
+      i.style.setProperty("--at", (i.value / 2) * 100 + "%");
+      i.classList.toggle("chunset", v == null);
+      says.textContent = C.moodOf(v) + (v == null ? "" : " " + v);
+      i.setAttribute("aria-valuetext", says.textContent);
+      reset.hidden = v == null;
+    };
+    const set = v => {
+      draw(v);
+      change("temperature", v);
+    };
+    i.oninput = e => trusted(e) && set(+i.value);
+    ends.append(el("span", "", "Exact"), el("span", "", "Playful"));
+    head.append(label, says, reset);
+    row.append(head, i, ends);
+    draw(value);
+    return row;
+  }
+  function toggle(id, name, on, act, note) {
+    const row = el("div", "chonoff"),
+      label = el("label", "", name),
+      i = el("input", "chswitch"),
+      small = el("small", "", note);
+    i.type = "checkbox";
+    i.id = label.htmlFor = id;
+    i.setAttribute("role", "switch");
+    i.checked = on;
+    i.onchange = e => trusted(e) && act(i.checked, i);
+    row.append(label, i, small);
+    return row;
+  }
+  const part = (name, ...inside) => {
+    const box = el("section", "chpart");
+    box.append(el("h3", "", name), ...inside.filter(Boolean));
+    return box;
+  };
+
   // the user's own services and the search, for all chats
   function servicesPart() {
-    const box = el("section", "chown"),
-      rows = el("div", "chbuttons"),
+    const box = el("div", "chown"),
+      rows = el("div", "chsvcs"),
       w = C.SEARCHES.find(x => x.id === (st.web && st.web.provider));
-    for (const s of st.services || []) rows.append(button(cleanText(s.name, 40) + "…", () => showForm("service", s)));
-    rows.append(button("Add your own service…", () => showForm("service", null)));
-    box.append(
-      el("h3", "", "Your own services"),
-      el(
-        "p",
-        "chnote",
-        "Chat with a model on the internet or on another computer, with your key. The whole chat and its files go there.",
+    for (const s of st.services || []) {
+      const b = button("", () => showForm("service", s), "chsvc", "Change this service");
+      b.append(el("span", "", cleanText(s.name, 40)), el("small", "", cleanText(s.host || "", 80)));
+      rows.append(b);
+    }
+    rows.append(button("+ Add your own service", () => showForm("service", null), "chsvc chadd"));
+    const search = part(
+      "Web search",
+      toggle(
+        "ch-web",
+        "Search in this chat",
+        !!searching(),
+        (on, i) => {
+          if (on && !w) {
+            i.checked = false;
+            return showForm("web", null, true);
+          }
+          change("web", on);
+          drawBar();
+        },
+        "Your question and words from the chat go to " +
+          (w ? w.name.split(",")[0] : "a search service") +
+          ", never its files.",
       ),
-      rows,
-      el("h3", "", "Web search"),
-      el(
-        "p",
-        "chnote",
-        (w ? "Set up with " + w.name + ". " : "") +
-          "With the globe on, your question goes to the search service and the results to the model.",
-      ),
-      button(w ? "Change web search…" : "Set up web search…", () => showForm("web")),
     );
-    if (st.lost)
-      box.prepend(el("p", "chnote", "Your saved services could not be opened on this computer. Add them again."));
+    const acts = el("div", "chlinks");
+    acts.append(button(w ? "Change web search" : "Set up web search", () => showForm("web"), "chtextbtn"));
+    if (st.web && st.web.always) acts.append(el("small", "", "On in new chats"));
+    search.append(acts);
+    box.append(
+      search,
+      part(
+        "Your own services",
+        st.lost && el("p", "chnote", "Your saved services could not be opened on this computer. Add them again."),
+        el("p", "chnote", "A model on the internet or on another computer, with your key. The whole chat goes there."),
+        rows,
+      ),
+    );
     return box;
   }
   // turnOn: this chat searches as soon as the form is saved
@@ -852,23 +1091,26 @@
     p.append(head, kind === "web" ? ChatForms.web(st.web || {}, { back }) : ChatForms.service(form.service, { back }));
     form.drawn = true;
   }
-  // only the engine on this computer has these
-  const localFields = (s, m) => [
-    field(
-      "Thinking",
-      select("thinking", C.THINKING, s.thinking || "auto"),
-      m && m.thinks === false
-        ? "This model does not think before it answers."
-        : "The model thinks before it answers: better, but slower.",
-    ),
-    field(
-      "Context size",
-      select("context", C.sizeOptions(m, s.context || 0), s.context || 0),
-      m && m.shared
-        ? "For all chats. Sessions use this model now, so a change waits until they are closed."
-        : "For all chats: how much text the model holds at a time. Smaller needs less memory. A change loads the model again.",
-    ),
-  ];
+  // only the engine on this computer has this
+  function memoryPart(s, m) {
+    const used = C.room(chat, held() || s.context || 0),
+      bar = el("div", "chused");
+    if (used && used.full) {
+      bar.append(el("i"), el("small", "", used.text.replace("Context: ", "") + " used"));
+      bar.style.setProperty("--full", used.full + "%");
+    }
+    return part(
+      "Memory of the model",
+      field(
+        "Context size",
+        select("context", C.sizeOptions(m, s.context || 0), s.context || 0),
+        m && m.shared
+          ? "For all chats. Sessions use this model now, so a change waits until they are closed."
+          : "For all chats. Smaller needs less memory. A change loads the model again.",
+      ),
+      used && used.full && bar,
+    );
+  }
   function drawSettings(anyway) {
     const p = parts.settings;
     p.hidden = !settingsOpen;
@@ -900,58 +1142,60 @@
     stops.rows = 2;
     stops.value = (s.stops || []).join("\n");
     stops.oninput = e => trusted(e) && change("stops", C.stops(stops.value));
-    const json = el("input");
-    json.id = "ch-json";
-    json.type = "checkbox";
-    json.checked = !!s.json;
-    json.onchange = e => trusted(e) && change("json", json.checked);
     parts.presets = el("div");
-    const extra = el("details");
+    const extra = el("details", "chpart"),
+      numbers = el("div", "chnumbers");
     extra.open = !!more;
-    extra.append(
-      el("summary", "", "More"),
+    numbers.append(
       ...C.NUMBERS.filter(f => !away || !["topK", "minP", "repeat"].includes(f.key)).map(f =>
         field(f.name, numberInput(f, s[f.key]), f.tip),
       ),
+    );
+    extra.append(
+      el("summary", "", "Fine tuning"),
+      el("p", "chnote", "For people who know these values. Empty means the model's own."),
+      numbers,
       field("Stop at", stops, "The answer ends before one of these words. One on each line."),
-      field(
+      toggle(
+        "ch-json",
         "Answer in JSON",
-        json,
+        !!s.json,
+        on => change("json", on),
         "For data you want to use in a program. Say in your message which fields you need.",
       ),
     );
     p.append(
       head,
-      parts.presets,
       el("p", "chnote", "For this chat, from the next message on."),
-      ...(away
-        ? [
-            el(
-              "p",
-              "chnote",
-              "How long the model thinks and how much it holds is up to the service. A setting it does not know is left out.",
+      part("Presets", parts.presets),
+      part(
+        "Answers",
+        away
+          ? el("p", "chnote", "How long the model thinks is up to the service. A setting it does not know is left out.")
+          : segment(
+              "thinking",
+              "Thinking",
+              C.THINKING,
+              s.thinking || "auto",
+              m && m.thinks === false && "This model does not think before it answers.",
             ),
-          ]
-        : localFields(s, m)),
-      field("Longest answer", select("longest", withValue(C.LONGEST, s.longest || 0), s.longest || 0)),
-      field(
-        "Creativity",
-        numberInput({ key: "temperature", least: 0, most: 2, step: 0.1 }, s.temperature),
-        "0 is exact, 0.7 is balanced, above 1 is playful.",
+        segment("longest", "Length", withValue(C.LONGEST, s.longest || 0), s.longest || 0),
+        creativity(s.temperature),
       ),
-      field("Instructions", own, "The model reads this before every chat."),
-      extra,
+      part("Instructions", own, el("small", "", "The model reads this before every message.")),
+      ...(away ? [] : [memoryPart(s, m)]),
       servicesPart(),
+      extra,
     );
+    own.setAttribute("aria-label", "Instructions");
     if (chat) {
-      const line = el("div", "chid");
-      line.append(
-        el("small", "", "Id of this chat"),
-        el("code", "", chat.id),
-        iconButton("copy", "Copy the id", () => copy(chat.id)),
-      );
-      const id = chat.id,
+      const line = el("div", "chid"),
+        id = chat.id,
         out = el("div", "chbuttons");
+      line.append(
+        el("code", "", id),
+        iconButton("copy", "Copy the id of this chat", () => copy(id)),
+      );
       out.append(
         button(
           "Save as text…",
@@ -961,11 +1205,14 @@
         ),
         button("Save as file…", () => send("export", { id }), "pill", "A file that Chilli can import again"),
       );
-      p.append(out, line);
+      p.append(part("This chat", out, line));
     }
     drawPresets();
   }
-  const withValue = (list, v) => (list.some(x => x.value === v) ? list : [...list, { value: v, text: v + " tokens" }]);
+  const withValue = (list, v) =>
+    list.some(x => x.value === v)
+      ? list
+      : [...list, { value: v, text: String(v), note: "Stops after " + v + " tokens." }];
   function showSettings(on) {
     settingsOpen = on;
     if (!on) saveSettings();
@@ -973,7 +1220,7 @@
     parts.gear.setAttribute("aria-expanded", on);
     drawSettings();
     if (on) {
-      const first = parts.settings.querySelector("select");
+      const first = parts.settings.querySelector(".chchip, input");
       if (first) first.focus();
     } else parts.gear.focus();
   }
@@ -991,8 +1238,8 @@
     box.id = "chat";
     box.setAttribute("role", "region");
     box.setAttribute("aria-label", "Chat");
-    const attach = iconButton("clip", "Attach text files", () => send("attach"), "chattach"),
-      bring = iconButton("folder", "Import a chat", () => send("import")),
+    const attach = iconButton("clip", "Attach", () => showAttach(parts.attach.hidden), "chattach"),
+      bring = button("Import a chat…", () => send("import"), "chtextbtn chimport", "Open a chat you saved as a file"),
       first = el("div", "chfirst"),
       side = el("aside"),
       main = el("section"),
@@ -1011,26 +1258,38 @@
       input: el("textarea"),
       search: el("input", "chsearch"),
       files: el("div", "chfiles"),
+      links: el("div", "chfiles"),
+      attach: el("div", "chfiles"),
+      clip: null,
       go: iconButton("send", "Send (Enter)", ask, "chgo"),
       web: iconButton("globe", "Search the web", toggleWeb, "chweb"),
       away: el("p", "chaway"),
+      room: button("", e => trusted(e) && showSettings(true), "chroom"),
+      compact: button(
+        "Compact",
+        compact,
+        "chcompact",
+        "The model writes a short summary of the older messages and reads that instead. You still see the whole chat.",
+      ),
+      toggle: iconButton("side", "Hide the list of chats", () => showList(), "chtoggle"),
       stop: iconButton("stop", "Stop the answer", e => trusted(e) && send("stop"), "chstop"),
       settings: el("aside", "chsettings"),
     };
     side.className = "chside";
+    box.classList.toggle("chalone", !!store.get("chat.alone", false));
     parts.search.type = "search";
     parts.search.placeholder = "Search chats";
     parts.search.setAttribute("aria-label", "Search your chats");
     parts.search.oninput = search;
-    parts.files.hidden = true;
-    first.append(button("New chat", newChat, "pill chnew"), bring);
-    side.append(first, parts.search, parts.chats);
+    parts.files.hidden = parts.links.hidden = parts.attach.hidden = true;
+    first.append(button("New chat", newChat, "pill chnew"));
+    side.append(first, parts.search, parts.chats, bring);
     parts.model.id = "chModel";
     parts.model.setAttribute("aria-haspopup", "menu");
     parts.model.append(el("span"), el("i", "", "▾"));
     parts.settings.setAttribute("aria-label", "Chat settings");
     top.append(
-      iconButton("side", "Your chats", () => box.classList.toggle("chlisted"), "chtoggle"),
+      parts.toggle,
       parts.title,
       parts.model,
       parts.gear,
@@ -1038,7 +1297,7 @@
     );
     parts.empty.append(
       el("h2", "", "Ask the model on this computer"),
-      el("p", "", "Nothing leaves your computer. The model sees only what you write or attach, and runs no commands."),
+      el("p", "", "The model sees only what you write or attach, and runs no commands."),
     );
     parts.none.append(
       el("p", "", "You have no model chosen yet."),
@@ -1062,9 +1321,37 @@
     };
     parts.scroll.append(parts.empty, parts.list);
     const line = el("div", "chline");
+    const state = el("div", "chstate");
+    state.append(parts.room, parts.compact);
     parts.away.setAttribute("role", "status");
     line.append(attach, parts.web, parts.input, parts.go, parts.stop);
-    foot.append(parts.problem, parts.files, line, parts.away);
+    const choice = (text, title, act) => {
+      const b = el("button", "chchoice", text);
+      b.type = "button";
+      b.title = title;
+      b.onclick = e => {
+        if (!trusted(e)) return;
+        showAttach(false);
+        act();
+      };
+      return b;
+    };
+    parts.clip = attach;
+    parts.attach.append(
+      choice("Files…", "PDF, Word, Excel, PowerPoint, CSV, code and other text", () => send("attach")),
+      choice(
+        "Use the open page",
+        "The text of the page you have open in the browser of Chilli, also where you signed in",
+        () => send("page", { session: active ? active.id : 0 }),
+      ),
+    );
+    parts.attach.onkeydown = e => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      showAttach(false);
+    };
+    showAttach(false);
+    foot.append(parts.problem, parts.files, parts.attach, line, parts.links, parts.away, state);
     main.append(top, parts.scroll, foot);
     box.append(side, main, parts.settings);
     $("#main").append(box);
@@ -1221,9 +1508,10 @@
         break;
       case "chatOne": {
         // the answer to a question, or a chat that was asked for; anything else came too late
-        if (!asked && o.chat.id !== wanted) return;
+        if ((!asked || o.phone) && o.chat.id !== wanted) return;
         const other = !chat || chat.id !== o.chat.id;
-        if (asked === "send") {
+        // a phone asked in this chat: what is typed here stays
+        if (asked === "send" && !o.phone) {
           parts.input.value = "";
           given = [];
           drafts.delete(chat ? chat.id : "");
@@ -1232,7 +1520,7 @@
         }
         endLive();
         show(o.chat);
-        asked = "";
+        if (!o.phone) asked = "";
         if (o.live) ChatTabs.working(o.chat.id);
         if (o.live && isOpen()) startLive(o.chat.id, o.live);
         drawAll();

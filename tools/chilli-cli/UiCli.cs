@@ -102,6 +102,9 @@ Your own session id is in $env:CHILLI_SESSION_ID (sessions started by Chilli 1.4
             case "timeout":
                 return 2;
             case "disabled":
+            case "paused":
+            case "denied":
+            case "confirm":
             case "refused":
             case "rate_limited":
             case "window_busy":
@@ -743,6 +746,12 @@ Your own session id is in $env:CHILLI_SESSION_ID (sessions started by Chilli 1.4
     {
         using (var d = JsonDocument.Parse("{}"))
             return d.RootElement.Clone();
+    }
+
+    // many messages of the window already begin with their code
+    public static string Problem(string code, string message)
+    {
+        return "chilli-cli: " + ((message ?? "").StartsWith(code + ": ", StringComparison.Ordinal) ? message : code + ": " + message);
     }
 
     // Names and paths come from other programs: as one printable line of limited length they cannot steer the console.

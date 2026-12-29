@@ -16,7 +16,7 @@ const ok = (name, pass, got) => {
 };
 
 /* ---------- problems ---------- */
-const host = (read("app/ChatHost.cs") + read("app/ChatStore.cs")).replace(/(?:Str|IsTrue)\(r, "\w+"\)/g, "");
+const host = (read("app/ChatHost.cs") + read("app/ChatStore.cs")).replace(/(?:Str|IsTrue)\([rf], "\w+"\)/g, "");
 const codes = new Set([...host.matchAll(/(?:problem = |return |, )"([a-z]+)"(?=[;)])/g)].map(m => m[1]));
 for (const code of codes)
   ok(
@@ -93,10 +93,64 @@ ok(
 );
 ok("the service is no difference between presets", C.sameSettings({ service: "a", model: "b", web: true }, {}));
 ok("names, one on each line", C.lines(" a \n\nb\na").join() === "a,b");
+const linked = t =>
+  C.linksIn(t)
+    .map(l => l.url)
+    .join(" ");
+// the same cases as in tests/cs/ChatPageTests.cs
+for (const [text, want] of [
+  ["see https://a.org/x, and (https://b.org/y_(z)).", "https://a.org/x https://b.org/y_(z)"],
+  ["[t](https://a.org/x)", "https://a.org/x"],
+  ["http://a.org ftp://a.org https://localhost/x https://u:p@a.org/ https://a.org:8443/ https://", ""],
+  [
+    "https://a.org https://a.org https://b.org https://c.org https://d.org",
+    "https://a.org https://b.org https://c.org",
+  ],
+  ["https://a.org/" + "x".repeat(3000), ""],
+])
+  ok("links of a question: " + text.slice(0, 40), linked(text) === want, linked(text));
+ok(
+  "the page and the program open as many links",
+  read("app/ChatPage.cs").includes(
+    "MostLinks = " + C.linksIn("https://a.org https://b.org https://c.org https://d.org").length,
+  ),
+);
+const link = C.linksIn("https://a.org/x");
+ok(
+  "a link is said before it is sent, with who else gets the address",
+  /opens this link.*Jina AI \(r\.jina\.ai\).*address.*stays on this computer/.test(C.goesTo(null, "", link)) &&
+    /Jina AI.*OpenRouter/.test(C.goesTo(far, "", link)) &&
+    !/stays/.test(C.goesTo(far, "", link)),
+  C.goesTo(null, "", link),
+);
+const reasons = read("app/ChatPage.cs").match(/\["\w+"\] = "/g) || [];
+ok(
+  "every reason of the program has words",
+  reasons.length === 10 &&
+    reasons.every(c => {
+      const why = c.match(/\w+/)[0];
+      return why === "answer" || C.missedText("a.org", why) !== C.missedText("a.org", "answer");
+    }),
+);
+ok(
+  "an unknown reason is a plain one",
+  C.missedText("a.org", "toString") === "a.org was not read: the site did not answer.",
+);
+ok(
+  "words of the chat that go to the search are said",
+  /words from this chat/.test(C.goesTo(null, "free")) && /words from this chat/.test(C.goesTo(far, "brave")),
+);
+ok(
+  "choosing words and reading the best pages have words too",
+  /search words/.test(C.waitText(-5)) && /best pages/.test(C.waitText(-6)),
+);
 ok("the page waits in words", /Searching/.test(C.waitText(-2)) && /service/.test(C.waitText(-3)));
 ok(
   "the numbers of the program",
-  /ChatStageSearch = -2/.test(read("app/ChatHost.cs")) && /ChatStageService = -3/.test(read("app/ChatHost.cs")),
+  /ChatStageSearch = -2/.test(read("app/ChatHost.cs")) &&
+    /ChatStageService = -3/.test(read("app/ChatHost.cs")) &&
+    /ChatStagePage = -4/.test(read("app/ChatHost.cs")) &&
+    /Reading the page/.test(C.waitText(-4)),
 );
 ok("what a service says is quoted", C.saidText("no") === " It says: “no”" && C.saidText("") === "");
 const forms = read("web/chat-services.js");
@@ -112,6 +166,17 @@ ok(
 /* ---------- other texts ---------- */
 ok("speed and use", C.facts({ speed: 41.26, used: 500 }, 1000) === "41 tokens a second, 50% of the context used");
 ok("nothing known", C.facts({}, 0) === "");
+const used = { from: 1, messages: [{ used: 9 }, { used: 0 }, { used: 8214 }, { role: "user" }] };
+ok(
+  "how full the context is",
+  C.room(used, 131072).text === "Context: 8.2k of 131k (6%)" && /8,214 of 131,072/.test(C.room(used, 131072).title),
+  C.room(used, 131072),
+);
+ok("without a known size only the tokens", C.room(used, 0).text === "Context: 8.2k tokens" && !C.room(used, 0).full);
+ok(
+  "nothing before the first answer or when it was left out",
+  !C.room(null, 100) && !C.room({ messages: [] }, 100) && !C.room({ from: 1, messages: [{ used: 5 }] }, 100),
+);
 ok(
   "a finished answer has no note",
   C.endText("stop") === "" && C.endText("cut") !== "" && C.endText("toString") === "",
@@ -173,7 +238,7 @@ ok(
 );
 ok("links of a search are checked", /linkCheck\(s\.url/.test(ui) && /check\.kind === "web"/.test(ui));
 ok("the globe needs a real click or key", /!trusted\(e\)/.test(body("toggleWeb")));
-ok("a search that was removed is not asked for", (ui.match(/settings: toSend\(\)/g) || []).length === 3);
+ok("a search that was removed is not asked for", (ui.match(/settings: toSend\(\)/g) || []).length === 4);
 ok("nothing polls", !/setInterval/.test(ui));
 console.log(bad ? bad + " failed" : "all passed");
 process.exit(bad ? 1 : 0);

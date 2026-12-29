@@ -1824,6 +1824,18 @@ sealed class AgentSessions
         }
     }
 
+    // The window starts this session again, in the folder recorded for it: the record goes on with the new instance, which
+    // the next list of the host names.
+    public void Restarted(int id, string cwd)
+    {
+        lock (g)
+            if (cwd != null && Get(start, id) == cwd)
+            {
+                startInst.Remove(id);
+                cur.Remove(id);
+            }
+    }
+
     // The caller holds the lock.
     void PutStart(int id, string cwd)
     {

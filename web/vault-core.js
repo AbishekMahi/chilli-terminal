@@ -111,7 +111,7 @@
     return {
       title: change ? "Send this request? It can change something." : "Let this session read with your key?",
       about: change
-        ? "Chilli sends it with your key. It asks every time for a request like this."
+        ? "Chilli sends it with your key and gives the session the answer."
         : "Chilli sends the request. The session gets the answer, not the key.",
       rows: [
         ["Key", list],
@@ -120,9 +120,13 @@
         ["Content", a.body ? plain(a.body) : ""],
       ],
       once: change ? "Send it" : "Allow this time",
-      always: "Always for this project",
-      alwaysNote:
-        "Always: this project can read everything the key can read. Requests that look like a change still ask.",
+      always: "Always read",
+      alwaysNote: change
+        ? ""
+        : "Always read: this project reads with the key without a question. Requests that look like a change still ask.",
+      everything: "Always everything",
+      everythingNote:
+        "Always everything: every agent in this project does whatever the key may do without a question, also change and delete. You can take it back in Settings > API keys.",
     };
   }
 

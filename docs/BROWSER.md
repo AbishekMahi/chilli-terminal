@@ -155,7 +155,9 @@ An agent can read the preview through a local pipe ([BROWSER-AGENT-API.txt](BROW
 - with a second switch: click, type, press a few keys, scroll, go back and forward
 - with the switch for the whole browser: open websites and use the tabs
 
-It **cannot** run script in your page or read your cookies, and it reaches websites only with that last switch. In an incognito tab that it opened itself it can do both.
+While you look at the page, the cursor of the agent glides to each place, clicks, types, drags and scrolls, and the foot of the pane says the step. This is a drawing of Chilli in a script world of its own (`web/preview-cursor.js`): it takes no click, and it is hidden in the pictures for the agent. **Pause** gives you the page, and no agent sees it until you click **Continue**. An agent can also hand it to you, for example for a sign-in.
+
+It **cannot** run a script of its own in your page or read your cookies, and it reaches websites only with that last switch. In an incognito tab that it opened itself it can do both.
 
 Agents use the command `chilli-cli preview` ([BROWSER-AGENT-API.txt](BROWSER-AGENT-API.txt)); Claude Code sessions started in Chilli know about it. An agent gets the preview of its own session, not those of others. When the switch it needs is off, Chilli puts the question into **Needs you**, at most every ten minutes for each session.
 

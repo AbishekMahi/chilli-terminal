@@ -120,6 +120,18 @@ T("a choice question is not a permission question", r.kind === "other", r.why ||
 r = see("bash-lookalike-inside");
 T("a chat message that quotes a question is nothing", r.kind === "none", r.why || r);
 
+// Claude on Windows draws ">" where the terminal is not one it knows: the same question, read the same way
+const plain = x => x.replace(/^ ❯ (?=\d\. )/, " > "),
+  read = ({ region, ...rest }) => JSON.stringify(rest);
+for (const f of fs.readdirSync(DIR).filter(x => x.endsWith(".json"))) {
+  const n = f.slice(0, -5);
+  T('the same with ">": ' + n, read(see(n)) === read(see(n, L => L.map(plain))));
+}
+T(
+  "that sign was there to be replaced",
+  load("bash-fullscreen").rowsNow.some(x => plain(x) !== x),
+);
+
 // lookalikes: must never be complete
 const real = load("bash-fullscreen").rowsNow,
   cols = load("bash-fullscreen").cols,
@@ -137,6 +149,14 @@ bad("Claude's input box below it", real.concat(["─".repeat(cols), "❯ ", "─
 bad(
   "rule narrower than the window",
   real.map(x => x.replace(/^─+$/, "─".repeat(60)).replace(/^╌+$/, "╌".repeat(60))),
+);
+bad(
+  "two pointers, one of each kind",
+  real.map(x => x.replace(/^   (?=2\. )/, " > ")),
+);
+bad(
+  "no pointer",
+  real.map(x => x.replace(/^ ❯ (?=1\. )/, "   ")),
 );
 bad(
   "no top rule",

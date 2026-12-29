@@ -137,7 +137,7 @@ sealed class ChatStore
 
     // Asks a question again in other words. The last one is replaced. An earlier one goes on in a copy, so nothing that was
     // answered after it is lost
-    public Chat Edit(string id, int at, string text, ChatSettings settings, long now, out string problem)
+    public Chat Edit(string id, int at, string text, ChatSettings settings, long now, out string problem, List<string> pages = null)
     {
         lock (gate)
         {
@@ -152,6 +152,7 @@ sealed class ChatStore
                 Role = "user",
                 Text = text,
                 Files = chat.Messages[at].Files,
+                Pages = pages,
             };
             bool copy = chat.Messages.Skip(at + 1).Any(m => m.Role == "user");
             if (copy && Rows().Count >= MaxChats)
@@ -166,7 +167,8 @@ sealed class ChatStore
             }
             chat.Messages.RemoveRange(at, chat.Messages.Count - at);
             chat.Messages.Add(question);
-            chat.From = Math.Min(chat.From, at);
+            // a summary tells of what came after this question too
+            (chat.From, chat.Summary) = at >= chat.From ? (chat.From, chat.Summary) : chat.Summary == null ? (at, null) : (0, null);
             chat.Settings = settings;
             chat.Changed = now;
             problem = Room(chat) >= AnswerBytes && Save(chat) ? null : "full";

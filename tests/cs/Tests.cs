@@ -153,12 +153,15 @@ static class Tests
         G("NoteTests", () => NoteTests.Run(T));
         G("VaultTests", () => VaultTests.Run(T));
         G("ChatServiceTests", () => ChatServiceTests.Run(T));
+        G("ChatPageTests", () => ChatPageTests.Run(T));
+        G("DocTextTests", () => DocTextTests.Run(T));
         G("ModelHubTests", () => ModelHubTests.Run(T));
         G("ModelDownloadTests", () => ModelDownloadTests.Run(T));
         G("ModelLibraryTests", () => ModelLibraryTests.Run(T));
         G("ModelFinderTests", () => ModelFinderTests.Run(T));
         G("PhoneServerTests", () => PhoneServerTests.Run(T));
         G("PhoneShellTests", () => PhoneShellTests.Run(T));
+        G("PhoneLocalTests", () => PhoneServerTests.RunLocal(T));
         G("PreviewTests", () => PreviewTests.Run(dir, T));
         G("CookieTests", () => CookieTests.Run(dir, T));
         G("FirstMessageTests", () => FirstMessageTests.Run(T));
@@ -184,6 +187,7 @@ static class Tests
         G("WatchRecordTests", () => WatchRecordTests.Run(T));
         G("RunFilesTests", () => RunFilesTests.Run(T));
         G("QueueTests", () => QueueTests.Run(T));
+        G("ScheduleTests", () => ScheduleTests.Run(T));
         G("CodexUsageTests", () => CodexUsageTests.Run(T));
         G("UiCliTests", () => UiCliTests.Run(dir, T));
         G("SystemTests", () => SystemTests.Run(T));

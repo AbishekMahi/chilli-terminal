@@ -199,6 +199,8 @@ partial class MainForm
                     act = PvAgentMayAct,
                     agentWeb = f.pvYes.Web(Session),
                     agentAlways = f.pvYes.Always,
+                    agentHold = f.PvHoldNow(Session),
+                    agentRisk = f.PvRiskNow(Session),
                     panel = pvPanel,
                     engine = pvEngine,
                     watch = pvWatcher != null,
@@ -270,6 +272,7 @@ partial class MainForm
                     break;
                 case "rect":
                     pvMax = B("max");
+                    PvCursorFrom(r);
                     PvRect(
                         D("x", 0),
                         D("y", 0),
@@ -744,10 +747,12 @@ partial class MainForm
                     (int)Math.Round(w * dpr),
                     (int)Math.Round(h * dpr)
                 );
-                pvZoom = Math.Max(0.25, Math.Min(1, zoom));
+                pvZoom = Math.Max(MinZoom, Math.Min(MaxZoom, zoom));
                 pvCssW = cssW;
                 pvCssH = cssH;
             }
+            if (away && !pvAway)
+                pvLastSeen = pcore?.Source ?? "";
             pvAway = away;
             if (away)
                 pvMax = false;
@@ -1084,6 +1089,7 @@ partial class MainForm
                 else
                     PvTellWaiters(e.IsSuccess || e.HttpStatusCode >= 400);
                 PvState();
+                PvCursorNewPage();
                 PvKeepSoon();
             };
             // A site that sets a cookie may just have signed the user in. Only that it did is looked at, not the cookie.

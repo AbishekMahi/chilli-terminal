@@ -156,7 +156,7 @@ busy = "";
 ok("not when it comes too late", show({ ...change, deadline: 1 }).error === "window_busy");
 
 ok("it is shown", show(change).ok);
-ok("a change has no always", !button("Always for this project"));
+ok("a change has no always read", !button("Always read") && !button("Always everything"));
 click("Send it");
 ok("a click in the first moment does not count", sent.length === 0);
 now += 5000;
@@ -190,6 +190,18 @@ show({ ...change, id: "t2", use: "read", always: true });
 now += 5000;
 keydown({ key: "Escape", preventDefault() {}, stopPropagation() {} });
 ok("Escape is a no", sent.length === 1 && sent[0].decision === "no", sent);
+
+sent.length = 0;
+show({ ...change, id: "t4", everything: true });
+ok(
+  "a change can be allowed for good, and says what that means",
+  !button("Always read") && /also change and delete/.test(top().textContent),
+);
+now += 5000;
+click("Always everything");
+ok("everything is an answer of its own", sent.length === 1 && sent[0].decision === "everything", sent);
+ctx.VaultAsk.answered({ id: "t4", why: null });
+ok("a command is never offered everything", !C.question({ ...change, use: "run" }).everything);
 
 sent.length = 0;
 show({ ...change, id: "t3", body: "x".repeat(5000) });

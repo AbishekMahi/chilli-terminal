@@ -152,6 +152,16 @@ partial class MainForm
             case "agentTab":
                 PvTabsAnswer(sid, r);
                 return true;
+            case "agentHold":
+                PvHoldSet(sid, on, r.TryGetProperty("done", out var hd) && hd.ValueKind == JsonValueKind.True);
+                return true;
+            case "agentRisk":
+                if (r.TryGetProperty("id", out var ri) && ri.TryGetInt32(out int risk))
+                    PvRiskAnswer(sid, risk, r.TryGetProperty("what", out var rw) && rw.ValueKind == JsonValueKind.String ? rw.GetString() : "");
+                return true;
+            case "agentFill":
+                PvFill(sid, r.TryGetProperty("item", out var fi) && fi.ValueKind == JsonValueKind.String ? fi.GetString() : "");
+                return true;
             case "secret": // a new incognito tab
                 if (sid > 0 && r.TryGetProperty("tab", out var st) && st.TryGetInt32(out int secret) && secret > 0)
                     PvPaneOrNew(sid, secret).PvMakeSecret("", false);
@@ -172,6 +182,7 @@ partial class MainForm
                 return true;
             case "gone":
                 pvYes.Forget(sid);
+                PvHoldForget(sid);
                 pvOwnerDirs.Remove(sid);
                 return false;
             default:
@@ -526,8 +537,12 @@ partial class MainForm
             PvState();
         }
 
-        // What a website or a signed-in preview does before the user allowed agents stays hidden from them for good.
-        bool PvAgentMayTag => !pvLocalAnswer && (!PvSignedIn && !pvWeb || PvAgentAllowed);
+        // a quarter of a device, with the interface of Chilli from 0.7 to 1.7
+        const double MinZoom = 0.17,
+            MaxZoom = 1.7;
+
+        // What a website or a signed-in preview does before the user allowed agents, or while the user has the page, stays hidden from them for good.
+        bool PvAgentMayTag => !f.PvHeld(Session) && !pvLocalAnswer && (!PvSignedIn && !pvWeb || PvAgentAllowed);
 
         static string Now()
         {
@@ -589,11 +604,36 @@ partial class MainForm
             cleanUp.Start();
         }
 
+        // Pixels of the last picture of the visible page for one point of the page, 0 = not known. On a Mac it is always one
+        double pvShotScale;
+
         // What an agent may want of a picture besides its width.
+        static double[] PvAreaOf(JsonElement r)
+        {
+            if (!r.TryGetProperty("area", out var a))
+                return null;
+            var all = new List<double>();
+            if (a.ValueKind == JsonValueKind.Array && a.GetArrayLength() == 4)
+                foreach (var x in a.EnumerateArray())
+                    if (x.ValueKind == JsonValueKind.Number && x.TryGetDouble(out double n) && n >= 0 && n <= MaxShotHeight)
+                        all.Add(n);
+            if (all.Count != 4 || all[2] < 1 || all[3] < 1)
+                throw new ActFailed("area: left, top, width and height in pixels of the page");
+            return all.ToArray();
+        }
+
+        static double[] PvInside(double[] a, double w, double h)
+        {
+            if (a[0] >= w || a[1] >= h)
+                throw new ActFailed("this area is not on the visible part of the page (" + w + " x " + h + ")");
+            return new[] { a[0], a[1], Math.Min(a[2], w - a[0]), Math.Min(a[3], h - a[1]) };
+        }
+
         sealed class ShotHow
         {
             public string Type = "png"; // or jpeg, webp
             public int Element; // only this one
+            public double[] Area; // or this part of what is seen: left, top, width, height
             public double Scale = 1;
             public bool Clear; // without the white behind the page
         }

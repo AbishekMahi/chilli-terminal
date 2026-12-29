@@ -49,13 +49,14 @@ sealed class VaultGrant
 {
     public string Key { get; set; }
     public string Folder { get; set; }
-    public string Use { get; set; } // "read" or "run"
+    public string Use { get; set; } // "read", "all" (reads and changes) or "run"
 }
 
 sealed class VaultData
 {
     public List<VaultKey> Keys { get; set; } = new List<VaultKey>();
     public List<VaultGrant> Grants { get; set; } = new List<VaultGrant>();
+    public bool Free { get; set; } // the owner turned the questions off for every key; an older version drops it and asks again
 }
 
 static class VaultCore
@@ -71,7 +72,10 @@ static class VaultCore
         HeaderRe = new Regex("^[A-Za-z][A-Za-z0-9-]{0,63}\\z"),
         IdRe = new Regex("^[0-9a-f]{16}\\z"),
         Words = new Regex("[A-Z]?[a-z]+|[A-Z]+(?![a-z])"), // "deployApp" are two
-        PostHogQuery = new Regex("^/api/(projects|environments)/[A-Za-z0-9@_-]+/query/?\\z");
+        PostHogQuery = new Regex("^/api/(projects|environments)/[A-Za-z0-9@_-]+/query/?\\z"),
+        // startAt=1767000000000 is a time, not an order to start something
+        TimeName = new Regex("^(start|end|stop|create|created|update|updated)[_-]?(at|date|time|timestamp)\\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant),
+        TimeValue = new Regex("^[0-9]{4}[0-9TZ:.+ -]{0,36}\\z", RegexOptions.CultureInvariant);
 
     public static readonly string[] Services = { "coolify", "posthog", "other" };
 
@@ -320,7 +324,27 @@ static class VaultCore
             return false; // a question to the database, which this address cannot change
         if (method != "GET" && method != "HEAD")
             return true;
-        return Words.Matches(Uri.UnescapeDataString(path ?? "")).Any(w => Doing.Contains(w.Value));
+        string[] parts = (path ?? "").Split('?', 2);
+        return Does(parts[0]) || parts.Length > 1 && parts[1].Split('&').Any(p => !IsTime(p) && Does(p));
+    }
+
+    static bool Does(string text)
+    {
+        return Words.Matches(Uri.UnescapeDataString(text)).Any(w => Doing.Contains(w.Value));
+    }
+
+    static bool IsTime(string pair)
+    {
+        string[] both = pair.Split('=', 2);
+        return both.Length == 2 && TimeName.IsMatch(both[0]) && TimeValue.IsMatch(Uri.UnescapeDataString(both[1]));
+    }
+
+    // The same for a call to its full address: a key of PostHog may be saved with /api in its address, or under another name
+    public static bool Changes(VaultKey k, string method, string path, Uri target)
+    {
+        bool postHog =
+            k.Kind == "posthog" || target.Scheme == Uri.UriSchemeHttps && target.Host.EndsWith(".posthog.com", StringComparison.OrdinalIgnoreCase);
+        return !(postHog && method == "POST" && PostHogQuery.IsMatch(target.AbsolutePath)) && Changes(k.Kind, method, path);
     }
 
     // The keys a session may know of, the nearest folder first; one name only once. folder null = unknown = none
@@ -382,6 +406,8 @@ static class VaultCore
         // an "always" was for the old address
         if (!Same(old, k))
             d.Grants.RemoveAll(g => g.Key == k.Id);
+        else if (old.Value != k.Value)
+            d.Grants.RemoveAll(g => g.Key == k.Id && g.Use == "all"); // the new key may have more rights than the one that was allowed
         d.Keys[d.Keys.IndexOf(old)] = k;
         return null;
     }

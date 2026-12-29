@@ -246,6 +246,16 @@
       "Claude and other agents open websites, read, click and type without asking again. You can still turn it off in one session",
       browserSwitch("always", "Agents may use the browser in every session"),
     );
+    row(
+      "Show the cursor of agents",
+      "While an agent uses a page, you see its cursor, its clicks and a frame in the colour of your theme. The pictures that it takes stay clean",
+      keptSwitch("preview.cursor", "Show the cursor of agents"),
+    );
+    row(
+      "Ask before an agent does something that counts",
+      "On websites you are asked before an agent clicks a button that buys, deletes, sends or gives access. It goes by the words on the button, so look at the page when it matters. Not asked: pages of this computer, and incognito tabs of agents",
+      keptSwitch("preview.ask", "Ask before an agent does something that counts"),
+    );
     w.appendChild(mk("h3", "", "Pages of this computer"));
     row(
       "Files from other sites",

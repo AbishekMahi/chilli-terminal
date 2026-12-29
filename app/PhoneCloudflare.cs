@@ -266,7 +266,7 @@ sealed class QuickLink : CloudflareLink
         SpreadMs = 2000; // the address works at one place of Cloudflare; the phone may ask another one
 
     public const string Slow =
-        "Cloudflare is slow to switch your address on. This can take some minutes. Leave it on: the code appears by itself.";
+        "Cloudflare is slow to switch your address on. This can take 5 minutes. Leave it on: the code appears by itself, and a new start begins the wait again.";
 
     volatile string host;
     volatile bool registered,
@@ -370,7 +370,7 @@ sealed class QuickLink : CloudflareLink
     // long that takes, because a new one would start at zero.
     async Task UntilReachable(string h)
     {
-        Trouble("You have an address. Waiting until Cloudflare passes it on to this computer…");
+        Trouble("Cloudflare is switching your address on. Often seconds, at times some minutes. Leave it on: a new start begins the wait again.");
         var clock = Stopwatch.StartNew();
         bool told = false;
         while (!Ended && !PhoneReach.Mine(await Ask(h, Door)))

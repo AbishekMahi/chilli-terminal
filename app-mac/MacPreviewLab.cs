@@ -280,8 +280,6 @@ partial class MainForm
 
         readonly List<PvFetch> pvFetches = new List<PvFetch>(); // WebKit does not hold them
 
-        bool PvMayFetch => pvLab && PvAgentAllowed && pvDowns.Count < MaxDownloads;
-
         void PvFetchStarts(WKDownload d)
         {
             var x = new PvFetch(this, d);
@@ -320,6 +318,7 @@ partial class MainForm
                     state = "running",
                 };
                 p.pvDowns.Add(file);
+                p.PvFetchTold(name);
                 done(NSUrl.CreateFileUrl(file.path, false, null));
                 Watch();
             }

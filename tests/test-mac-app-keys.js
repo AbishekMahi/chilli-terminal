@@ -116,11 +116,13 @@ async function main() {
       text,
     );
     ok(
-      "and no Always",
-      !(await ev("[...document.querySelectorAll('#cfm button')].some(b=>/^Always/.test(b.textContent))")),
+      "Always only for everything",
+      (await ev(
+        "[...document.querySelectorAll('#cfm button')].map(b=>b.textContent).filter(x=>/^Always/.test(x)).join()",
+      )) === "Always everything",
     );
     const first = await ev(
-      "[...document.querySelectorAll('#cfm button')].filter(b=>b.textContent!==\"Don't allow\")[0].textContent",
+      "[...document.querySelectorAll('#cfm button')].filter(b=>b.textContent!==\"Don't allow\"&&!/^Always/.test(b.textContent))[0].textContent",
     );
     await answer(first);
     ok("a click sends it", await t.waitFor(async () => got.length === 4, 15000), got);
@@ -215,6 +217,30 @@ async function main() {
     );
     await press("Cancel");
     await key("escape");
+  });
+
+  await step("without questions", async () => {
+    const press = text => click(`[...document.querySelectorAll('.vk button')].find(b=>b.textContent===${J(text)})`);
+    await ev("(openSettings('apikeys'),true)");
+    await until("!!document.querySelector('.vfree button')", 10000);
+    await press("Use keys without asking");
+    ok("it says what that means", await until("/change and delete/.test($('#cfm')?.textContent)"));
+    await answer("Use without asking");
+    ok("the switch is on", await until("/Ask me again/.test(document.querySelector('.vfree')?.textContent)", 10000));
+    await key("escape");
+    const before = got.length;
+    await put(second, `clear; chilli-cli keys call OTHER_TOKEN DELETE /api/free; echo "CODE-$?"\r`);
+    ok("a change goes out", await t.waitFor(async () => got.length === before + 1, 15000), await t.screen(second));
+    ok("nobody was asked", got[before]?.method === "DELETE" && !(await ev("!!$('#cfm')")), got[before]);
+    await ev("(openSettings('apikeys'),true)");
+    await until("!!document.querySelector('.vfree button')", 10000);
+    await press("Ask me again");
+    await until("/Use keys without asking/.test(document.querySelector('.vfree')?.textContent)", 10000);
+    await key("escape");
+    await put(second, `clear; chilli-cli keys call OTHER_TOKEN DELETE /api/again\r`);
+    ok("turned on again, it asks", await until("!!" + word("Don't allow"), 15000), await t.screen(second));
+    await answer("Don't allow");
+    ok("and a no sends nothing", got.length === before + 1, got.length);
   });
 
   await step("another project", async () => {

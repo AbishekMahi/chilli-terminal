@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 
 // The real app\RemoteServer.cs on 127.0.0.1 with a fake window: login, replay, removal, rights,
 // slow / silent / many connections. Files go to a temp folder, never to the real profile.
-static class PhoneServerTests
+static partial class PhoneServerTests
 {
     sealed class FakeWindow : RemoteServer.IHost
     {

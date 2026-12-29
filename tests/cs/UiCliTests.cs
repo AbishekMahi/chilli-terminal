@@ -55,6 +55,13 @@ static class UiCliTests
         {
             // parsing
             T("ui: no subcommand / help -> null (usage)", () => P() == null && P("help") == null);
+            T(
+                "an error names its code once",
+                () =>
+                    UiCli.Problem("refused", "refused: not here") == "chilli-cli: refused: not here"
+                    && UiCli.Problem("refused", "not here") == "chilli-cli: refused: not here"
+                    && UiCli.Problem("busy", null) == "chilli-cli: busy: "
+            );
             T("ui enabled -> op hello", () => J(P("enabled")) == "{\"op\":\"hello\"}");
             T("ui state -> op state", () => J(P("state")) == "{\"op\":\"state\"}");
             T(

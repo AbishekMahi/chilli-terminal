@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Text;
@@ -509,7 +510,7 @@ partial class MainForm
                 try
                 {
                     string args;
-                    if (how.Element > 0)
+                    if (how.Element > 0 || how.Area != null)
                         args = JsonSerializer.Serialize(
                             new
                             {
@@ -554,7 +555,17 @@ partial class MainForm
                         throw new InvalidOperationException("no image");
                     if (b64.Length > 20 * 1024 * 1024)
                         throw new InvalidOperationException("image too large (over 15 MB)");
-                    return Convert.FromBase64String(b64);
+                    byte[] made = Convert.FromBase64String(b64);
+                    if (w == 0 && !full && how.Element == 0 && how.Area == null)
+                    {
+                        var ask = c.ExecuteScriptAsync("window.innerWidth");
+                        bool said = await Task.WhenAny(ask, Task.Delay(500)) == ask && ask.IsCompletedSuccessfully;
+                        double inner = 0;
+                        if (said)
+                            double.TryParse(ask.Result, NumberStyles.Float, CultureInfo.InvariantCulture, out inner);
+                        pvShotScale = PreviewInput.PngScale(made, PreviewInput.ShownWidth(vw, inner));
+                    }
+                    return made;
                 }
                 finally
                 {
@@ -580,13 +591,16 @@ partial class MainForm
 
         static async Task<object> PvClipOf(CoreWebView2 c, ShotHow how)
         {
-            await PvCall(c, "DOM.scrollIntoViewIfNeeded", new { backendNodeId = how.Element });
-            var b = PreviewInput.Bounds(await PvCall(c, "DOM.getContentQuads", new { backendNodeId = how.Element }));
+            if (how.Area == null)
+                await PvCall(c, "DOM.scrollIntoViewIfNeeded", new { backendNodeId = how.Element });
+            var b = how.Area ?? PreviewInput.Bounds(await PvCall(c, "DOM.getContentQuads", new { backendNodeId = how.Element }));
             if (b == null)
                 throw new ActFailed("this element is not visible");
             using (var d = JsonDocument.Parse(await c.CallDevToolsProtocolMethodAsync("Page.getLayoutMetrics", "{}")))
             {
                 var view = Jo(d.RootElement, "cssLayoutViewport"); // the picture counts from the start of the page
+                if (how.Area != null)
+                    b = PvInside(b, Ji(view, "clientWidth"), Ji(view, "clientHeight"));
                 return new
                 {
                     x = b[0] + Ji(view, "pageX"),
@@ -627,7 +641,7 @@ partial class MainForm
             bool signed = PvSignedIn;
             try
             {
-                byte[] png = await PvShotPng(0, false);
+                byte[] png = await PvWithoutCursor(() => PvShotPng(0, false));
                 signed |= PvSignedIn;
                 string f = signed ? null : PvSaveShot(png, 0, false); // a signed-in page is never written to the disk
                 using (var ms = new MemoryStream(png))

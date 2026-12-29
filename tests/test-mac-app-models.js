@@ -101,6 +101,11 @@ const other = path.join(t.home, ".lmstudio", "models", "maker", "found.gguf");
 fs.mkdirSync(path.dirname(other), { recursive: true });
 fs.copyFileSync(file("one"), other);
 fs.truncateSync(other, 60 * 1024 * 1024);
+// and one where no model program would look
+const deep = path.join(t.home, "Work", "local-llm", "models", "deep.gguf");
+fs.mkdirSync(path.dirname(deep), { recursive: true });
+fs.copyFileSync(file("two"), deep);
+fs.truncateSync(deep, 60 * 1024 * 1024);
 const record = () => {
   try {
     return JSON.parse(fs.readFileSync(path.join(engineDir, "engine.json"), "utf8"));
@@ -143,6 +148,19 @@ async function main() {
       await ev("$('#models').innerText"),
     );
     ok("no model is loaded by looking", !record().Pid);
+    await click("document.querySelector('.mdlook button')");
+    ok(
+      "Search this computer finds one in any folder",
+      await until("/deep/.test($('#models').innerText)", 30000),
+      await ev("$('#models').innerText"),
+    );
+    if (await until("/^Stop$/.test(document.querySelector('.mdlook button').textContent)", 300))
+      await click("document.querySelector('.mdlook button')");
+    ok(
+      "and says how it ended",
+      await until("/Search (finished|stopped): [1-9]/.test(document.querySelector('.mdlook').textContent)", 20000),
+      await ev("document.querySelector('.mdlook').textContent"),
+    );
     await click(
       `[...document.querySelectorAll('#models .mdrow')].find(r=>/^one/.test(r.innerText)).querySelector('button')`,
     );
@@ -326,11 +344,23 @@ async function main() {
     const cards = "[...document.querySelectorAll('.chatcard')].length";
     ok("the chat has a card", (await ev(cards)) === 1 && (await ev("$('.chatcard').classList.contains('on')")));
     ok("the session behind it is not marked", (await ev("document.querySelectorAll('#cards .card.on').length")) === 1);
-    // a file as the browser hands it over
-    await ev(
-      "(()=>{const d=new DataTransfer();d.items.add(new File(['alpha beta'],'notes.txt'));$('#chat').dispatchEvent(new DragEvent('drop',{dataTransfer:d,bubbles:true,cancelable:true}));return true})()",
+    // files as the browser hands them over
+    const drop = files =>
+      ev(
+        `(()=>{const d=new DataTransfer();for(const [n,b] of ${JSON.stringify(files)})d.items.add(new File([Uint8Array.from(atob(b),c=>c.charCodeAt(0))],n));$('#chat').dispatchEvent(new DragEvent('drop',{dataTransfer:d,bubbles:true,cancelable:true}));return true})()`,
+      );
+    const b64 = s => Buffer.from(s).toString("base64");
+    await drop([["bad.pdf", b64("%PDF-1.4\nnothing")]]);
+    ok("a damaged PDF is refused in words", await until("/damaged/.test($('#chat').innerText)"), await note());
+    await drop([
+      ["notes.txt", b64("alpha beta")],
+      ["bill.pdf", fs.readFileSync(path.join(__dirname, "fixtures/documents/browser.pdf")).toString("base64")],
+    ]);
+    ok(
+      "a dropped text file and a PDF are attached",
+      await until("[...document.querySelectorAll('.chchip')].map(c=>c.innerText.trim()).join()==='notes.txt,bill.pdf'"),
+      await note(),
     );
-    ok("a dropped text file is attached", await until("$('.chchip')?.innerText.trim()==='notes.txt'"), await note());
     const before = saved()[0].messages.length;
     await click("document.querySelector('.chline textarea')");
     await t.type("What is in it");
@@ -341,6 +371,11 @@ async function main() {
     );
     await until(rested);
     ok("the file is saved with the question", saved()[0].messages[before].files?.[0].text === "alpha beta", saved()[0]);
+    ok(
+      "the system reads the PDF",
+      /^Page 1\nInvoice 77[\s\S]*42 dollars for Müller[\s\S]*Page 2/.test(saved()[0].messages[before].files?.[1]?.text),
+      saved()[0].messages[before].files,
+    );
     await click("[...document.querySelectorAll('.chuser [title^=\"Change the question\"]')].pop()");
     await until("!!$('.chedit')");
     await ev("$('.chedit').select(),true");
@@ -445,7 +480,49 @@ async function main() {
         /It is blue[\s\S]*What colour/.test(question?.body) && question.key === "Bearer test-key-1",
         asked,
       );
+      ok(
+        "the words that were searched for are shown",
+        await until("[...document.querySelectorAll('.chnote')].some(x=>x.textContent==='Searched for: What colour')"),
+      );
       ok("the page found stands below", await until("$('.chsources a')?.textContent==='Found page'"));
+      asked.length = 0;
+      await click("document.querySelector('.chline textarea')");
+      await t.type("and how big");
+      await t.key("enter");
+      ok("a second answer", await t.waitFor(() => saved()[0]?.messages[3]?.end === "stop", 30000), await note());
+      await until(rested);
+      ok(
+        "the model writes the search words from the chat, then the search gets them",
+        asked.length === 3 &&
+          /What colour[\s\S]*New question: and how big/.test(asked[0].body) &&
+          /[?&]q=/.test(asked[1].url) &&
+          !/and%20how%20big/.test(asked[1].url),
+        asked,
+      );
+      asked.length = 0;
+      await click("$('.chcompact')");
+      ok(
+        "compact writes a summary",
+        await t.waitFor(() => saved()[0]?.from === 2 && !!saved()[0].summary, 30000),
+        await note(),
+      );
+      await until(rested);
+      ok(
+        "all messages stay, and the page says what the model reads",
+        saved()[0].messages.length === 4 &&
+          (await until("!!$('.chsummary')&&document.querySelectorAll('.chuser').length===2")),
+      );
+      ok("there is nothing more to compact", await until("$('.chcompact').hidden"));
+      asked.length = 0;
+      await click("document.querySelector('.chline textarea')");
+      await t.type("thanks");
+      await t.key("enter");
+      await t.waitFor(() => saved()[0]?.messages[5]?.end === "stop", 30000);
+      ok(
+        "the next question goes with the summary",
+        /Summary of the earlier part/.test(asked[asked.length - 1]?.body),
+        asked,
+      );
       const files = fs.readdirSync(chats).map(f => fs.readFileSync(path.join(chats, f), "utf8"));
       ok("the key is in no file as text", !files.some(x => x.includes("test-key-1")));
     } finally {

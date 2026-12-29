@@ -18,10 +18,12 @@ const TESTS = [
   ["agents", "test-mac-app-agents.js"],
   ["keys", "test-mac-app-keys.js"],
   ["notes", "test-mac-app-notes.js"],
+  ["schedule", "test-mac-app-schedule.js"],
   ["limits", "test-mac-app-limits.js"],
   ["cli", "test-mac-app-cli.js"],
   ["ask", "test-mac-app-ask.js"],
   ["phone", "test-mac-app-phone.js"],
+  ["phone-chats", "test-mac-app-phone-chats.js", true], // needs a browser without a window
   ["accounts", "test-mac-app-accounts.js"],
   ["memory", "test-mac-app-memory.js"],
   ["window", "test-mac-window-basics.js"],
@@ -29,6 +31,8 @@ const TESTS = [
   ["preview", "test-mac-window.js"],
   ["commands", "test-mac-preview-window.js"],
   ["prompt", "test-mac-app-prompt.js"],
+  ["thoughts", "test-mac-app-thoughts.js"],
+  ["pages", "test-mac-app-pages.js"],
   ["models", "test-mac-app-models.js", true], // true: may skip itself, it needs an engine and models
 ];
 const TIME_LIMIT_MS = 15 * 60000,
@@ -94,7 +98,13 @@ function run([name, file, maySkip]) {
 (async () => {
   const results = [];
   for (const test of chosen) results.push(await run(test));
-  fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+  // a shell that is just ending may still write its history there
+  for (let i = 0; i < 5 && fs.existsSync(home); i++)
+    try {
+      fs.rmSync(home, { recursive: true, force: true });
+    } catch {
+      await new Promise(r => setTimeout(r, 1000));
+    }
   console.log("\n" + "area".padEnd(12) + "passed  failed");
   for (const r of results)
     console.log(

@@ -2,6 +2,48 @@
 
 What changed for you in each version, newest first. Versions before 1.7.0 were not published.
 
+## 1.9.0 - 2026-12-30
+
+- **The chat reads pages:** write a link in your question and the model gets the text of the page, also of PDF files and public posts on sites such as X, Reddit, YouTube and Instagram. Chilli opens the page itself; only if it cannot read it, Jina AI gets the address. You see it before you send and can leave a link out.
+- **Use the open page:** the paper clip in the chat attaches the text of the page you have open in the browser of Chilli, also one where you signed in.
+- **Local chats on the phone:** read and continue your chats with local models from a paired phone: search, new chats, the model, files of up to 15 MB each, web search, answer length and creativity, change a question, stop. You also see how full the context is, and can compact a long chat. The model works on your computer. Off until you turn it on in Settings > Phone, and only a phone that may answer can write.
+- **Chat: thoughts without instructions:** an ordinary question goes to the model as you wrote it. When the model also reads instructions, for example the ones you wrote for the chat, sentences about them are taken out of its thoughts and the rest stays. A short greeting is answered at once.
+- **Watch agents use the browser:** a cursor with the chilli glides over the page, clicks, types, drags and scrolls, with a thin frame in the colour of your theme. It works for every agent. The pictures that the agent takes stay clean.
+- **Steps and Pause:** below the page you read what the agent does now and what it did before. Pause gives you the page; until you click Continue no agent sees or uses the browser of that session.
+- **An agent can ask you to take over:** for a sign-in, a captcha or a payment it hands the page to you and goes on when you click Done.
+- **Agents test like a tester:** `chilli-cli preview audit` finds errors, failed requests, broken pictures, missing names and labels, and parts that stick out. Files that an agent downloads with a click now also arrive in ordinary tabs; other downloads stay blocked.
+- **Chat: "How do I change the theme?"** is answered for Chilli first, also when you do not name it. Arrows and signs that a model writes as a formula are shown as such.
+- **Every agent uses Chilli by itself:** Claude Code, Codex and OpenCode know the browser, the keys, the notes and the guide of Chilli from their first message, and look at a page they built before they say it is done. Nothing to set up.
+- **Models: all that are on this computer.** Beside the usual folders, Chilli asks Spotlight on a Mac and takes a short look through your folders and drives on Windows. **Search this computer** looks in every folder and can be stopped, and **Add a folder…** takes all models in one. Files stay where they are.
+- **How full the chat is:** below the message field you see how much of the context is used, such as "Context: 8.2k of 131k (6%)". A click opens the settings, where you change the size.
+- **More files in the chat:** attach or drop PDF, Word, Excel, PowerPoint, OpenDocument, EPUB and RTF files, and CSV tables in the letters of older programs. Chilli reads them on your computer. Links to a PDF are read by Chilli itself too. On Windows a PDF that forbids printing or copying is not read.
+- **Chat settings, redesigned:** choices beside each other instead of menus, a slider for creativity, presets as buttons, a switch for web search, and the values for experts under Fine tuning.
+- **The list of chats can be hidden** with the button left of the chat's name, and stays that way. Importing a chat is now a button with words below the list.
+- **Compact a chat:** the button beside it lets the model write a short summary of the older messages and read that instead, so a long chat can go on. You still see all messages, and the summary.
+- **Better web search in the chat:** for a later question such as "and how much is it?" the model writes the search words itself, from what was said before. Chilli then opens up to 3 of the pages found and gives their best parts to the model, not only the short text of the search. Below the answer you see what was searched for. New chats can start with web search on.
+- **Browser:** `chilli-cli preview text` also reads a part that is only a frame around others, and parts can be named `main`, `nav` or `form`. `preview fill` also takes a field and its text as two words, and a screenshot says when its pixels are not the points for a mouse click.
+- **Chat knows the date:** a local model gets the date, the time and your system when a question needs them, and says when its knowledge may be old.
+- **Browser on a Mac:** a click also works on links that cannot have the keyboard focus, and Back no longer waits on sites that only change what they show.
+- **The cursor of an agent moves like a hand:** it glides in a light bow and shows its clicks; before, it jumped from place to place. It stays in sight while the agent thinks, and is there at once on a new page.
+- **A glowing border** in the colour of your theme shows that an agent works in the page. It stays on while the agent thinks, and goes when you take the page.
+- **Lists in the browser:** the chosen entry is set in one go, so a page that builds its list again gets the right one. The last button of an order, such as "Finish", is asked about too.
+- **You are asked before it counts:** on websites an agent asks you before it clicks a button that buys, deletes, sends or gives access. One switch in Settings > Preview turns it off.
+- **Fill from 1Password:** when an agent hands you a sign-in, one click fills it in from 1Password. The agent is never told the password.
+- **Record what an agent does:** `chilli-cli preview video start --gif` makes a moving GIF for a pull request or a chat.
+- **Tests that can be done again:** `chilli-cli preview steps start` keeps what the agent does as commands, and `preview run FILE` does them again. Passwords are never kept; there the page is handed to you.
+- **Agents see small things:** they can take a picture of one part of the page and enlarge it, scroll to an element, and mark a whole paragraph with a triple click.
+- **Launchers that start by themselves:** choose a time in Settings > Launchers, every day, on some days or every few hours, for example for a Claude session that tests your website each morning. Chilli must be open. Only you can set a time, and a launcher that skips permissions never starts without your click.
+- **API keys with fewer questions:** the box that asks about a key now also offers Always everything: the project does whatever the key may do, also changes, without asking again. Settings > API keys takes it back.
+- **Keys without questions:** one switch in Settings > API keys lets Claude and other agents use all your keys without asking, for example at night. Off until you turn it on.
+- **Fixed on Windows:** a message from the phone to Claude could wait for ever with "Claude's field cannot be seen", and the Yes and No of a question could be missing.
+- **Fixed on the phone:** the message field of a local chat cut a long model name, and the size of the context was missing until the first answer was complete.
+- **Free phone address:** Chilli says from the start that Cloudflare can need some minutes, and that a new start begins the wait again.
+- **Fixed:** the More row in the settings was hard to hit, and long group names of notes were cut.
+- **Fixed:** after an update or a restart of the computer, reopened sessions could no longer use API keys, and agents could not split them. A session that lost its folder before this update needs to be opened new once.
+- **Fixed on Windows:** a command with a key in the background, or started by a program that has ended, was refused. Works in sessions started after the update.
+- **Fixed:** with another interface size than 100 %, a page shown at phone or tablet size had another width than chosen.
+- **Fixed:** statistics of Umami and other services with a start and end time counted as a change, so every request asked and the limit of questions was soon reached. Queries of PostHog are now also known as reading when the saved address ends with /api.
+
 ## 1.8.0 - 2026-12-29
 
 - **Moods:** change the whole feeling of Chilli in one click: colours, text and a background together. Nine to choose from, such as northern lights, city at night, rainy evening and soft morning. Undo takes it back.

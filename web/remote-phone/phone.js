@@ -8,7 +8,8 @@
     dec = new TextDecoder(),
     V = 2;
   const show = s => {
-    for (const id of ["pair", "list", "view"]) $(id).hidden = id !== s;
+    for (const id of ["pair", "list", "chats", "view"]) $(id).hidden = id !== s;
+    $("places").hidden = s !== "list" && s !== "chats";
     $("back").hidden = $("more").hidden = s !== "view";
     $("alerts").hidden = s !== "list";
     $("logo").hidden = s === "view";
@@ -48,12 +49,19 @@
 
   // the one-time code: read once, then removed from the address bar and the history. ".s5": the session to open after it
   let fresh = null,
-    want = null; // want: the session the address asks for
+    want = null, // want: the session the address asks for
+    wantChat = null; // the chat with a model it asks for: its id, "" = a new one, "list" = the list of chats
+  const CHAT_AT = /^#(?:chats|c-(new|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}))$/,
+    chatAt = hash => {
+      const m = CHAT_AT.exec(hash);
+      return !m ? null : !m[1] ? "list" : m[1] === "new" ? "" : m[1];
+    };
   {
     const m = /^#([\w-]{43})\.([\w-]{22})(?:\.s(\d{1,9}))?$/.exec(location.hash);
     if (m) fresh = { pin: m[1], code: m[2] };
     const s = m ? m[3] : (/^#s-(\d{1,9})$/.exec(location.hash) || [])[1];
     if (s) want = +s;
+    wantChat = chatAt(location.hash);
     if (location.hash) history.replaceState(null, "", location.pathname);
   }
   let me = null,
@@ -341,7 +349,7 @@
     }
     if (line || locked || away) return;
     if ($("passForm").hidden) {
-      if ($("pair").hidden === false) show("list");
+      if ($("pair").hidden === false) list();
       if (retry < TRIES && !byeSaid) status("Connecting…");
     }
     const who = me,
@@ -367,9 +375,13 @@
             can = !!m.can;
             if (!$("pair").hidden) show("list");
             chatAsked = false;
-            const go = want !== null ? want : cur;
-            want = null;
-            if (go !== null) open(go, go === cur ? $("title").textContent : "");
+            const go = want !== null ? want : cur,
+              chat = wantChat !== null ? wantChat : go === null && talking ? talking.id : null;
+            want = wantChat = null;
+            if (chat !== null) {
+              if (chat === "list") chatList();
+              else openTalk(chat, "");
+            } else if (go !== null) open(go, go === cur ? $("title").textContent : "");
             else list();
             line.send({ t: "list" });
             again1();
@@ -378,7 +390,7 @@
           } else if (m.t === "list") {
             can = !!m.can;
             if (m.list) drawList(m.list);
-            else if (cur === null) status("Chilli is busy. Trying again…");
+            else if (cur === null && !$("list").hidden) status("Chilli is busy. Trying again…");
           } else if (m.t === "screen") {
             can = !!m.can;
             if (m.screen) m.screen.shell = m.shell;
@@ -393,6 +405,7 @@
           } else if (m.t === "older") gotOlder(m);
           else if (m.t === "full") gotFull(m);
           else if (m.t === "file" || m.t === "part") sentPart(m);
+          else if (m.t === "local") localSaid(m);
           else if (m.t === "shell") shellDone(m);
           else if (m.t === "history") gotHistory(m);
           else if (m.t === "bye") switchedOff();
@@ -421,6 +434,7 @@
             clearInterval(timer);
             await forget();
             cur = null;
+            forgetTalks();
             status("");
             askPair(fresh ? "" : "This phone is no longer paired. Scan a new code in Chilli.");
           }
@@ -466,7 +480,7 @@
   function troubled() {
     if (!byeSaid && retry < TRIES) return;
     status(byeSaid ? "Phone access was switched off on your computer." : C.AWAY);
-    $("list").className = $("view").className = "stale";
+    $("list").className = $("chats").className = $("view").className = "stale";
   }
   function switchedOff() {
     byeSaid = true;
@@ -474,7 +488,7 @@
   }
   function back() {
     byeSaid = false;
-    $("list").className = $("view").className = "";
+    $("list").className = $("chats").className = $("view").className = "";
     shellWait = 0;
   }
   // back from another app or the photo picker: a line that does not answer within 3 s is dead, whatever the browser says
@@ -509,6 +523,7 @@
       seeScreen();
       if (mode === "chat" && !chatAsked && (hasChat || beat % 2)) askChat();
     }
+    talkTick(n);
     if (n % 4 === 0) line.send({ t: "list" });
   }
   // the terminal's lines come only when they differ from the version this page holds
@@ -544,6 +559,7 @@
         away = false;
         here();
       }
+      followTalk();
       if (live()) probe();
       else if (line) {
       } else if (me) {
@@ -671,7 +687,7 @@
   function goList() {
     if (history.state && history.state.in) history.back();
     else {
-      history.replaceState(null, "", location.pathname);
+      history.replaceState(null, "", place === "chats" ? "#chats" : location.pathname);
       list();
     }
   }
@@ -680,17 +696,23 @@
       location.reload();
       return;
     }
-    const m = /^#s-(\d{1,9})$/.exec(location.hash);
+    const m = /^#s-(\d{1,9})$/.exec(location.hash),
+      chat = chatAt(location.hash);
     shut();
     if (!me || !$("pair").hidden) {
       want = m ? +m[1] : null;
+      wantChat = chat;
       return;
     }
-    if (m) open(+m[1], "");
+    if (chat === "list") chatList();
+    else if (chat !== null) openTalk(chat, "");
+    else if (m) open(+m[1], "");
     else list();
   });
   $("back").onclick = goList;
   function list() {
+    if (place === "chats") return chatList();
+    leaveTalk();
     shellReset();
     cur = null;
     asked = "";
@@ -713,7 +735,7 @@
   const TAP_MS = 600,
     moved = () => Date.now() - movedAt < TAP_MS;
   function nextBar() {
-    const n = cur === null ? null : C.nextNeed(all, cur),
+    const n = cur === null && !talking ? null : C.nextNeed(all, cur),
       b = $("next");
     if (n && b.dataset.id !== String(n.id)) movedAt = Date.now();
     b.hidden = !n;
@@ -729,7 +751,7 @@
     watch(l);
     all = l;
     nextBar();
-    if (cur !== null) return;
+    if (cur !== null || $("list").hidden) return;
     if (/busy/.test($("status").textContent)) status("");
     const sig = can + filter + JSON.stringify(l.map(s => ({ ...s, waited: C.waited(s.waited) })));
     if (sig === listSig) return;
@@ -807,6 +829,7 @@
     nodes = new Map(),
     stick = true;
   function open(id, title) {
+    leaveTalk();
     if (cur !== id || shown !== id) {
       $("text").value = "";
       held = null;
@@ -872,6 +895,7 @@
       stick = atEnd() && !detached;
       $("latest").hidden = stick || $("view").hidden;
       if (scrollY < 60 && cur !== null && !$("chat").hidden) loadOlder();
+      if (scrollY < 60 && talking) olderTalk();
     },
     { passive: true },
   );
@@ -1275,6 +1299,7 @@
     picCan = null;
   }
   $("stop").onclick = () => {
+    if (talking) return stopTalk();
     const l = live();
     if (l && cur !== null) {
       status("Stopping…");
@@ -1338,6 +1363,7 @@
     return [...m.values()].reverse().slice(0, 30);
   }
   $("more").onclick = () => {
+    if (talking) return moreTalk();
     if (cur === null) return;
     const B = $("sheetB"),
       url = location.origin + "/#s-" + cur,
@@ -1465,6 +1491,7 @@
       a.pc = 0;
     }
     chatAsked = false;
+    talkLost();
     drawFiles();
   }
   const again1 = () => {
@@ -1565,7 +1592,8 @@
     return { name: file.name.replace(/\.[^.]*$/, "") + (png ? ".png" : ".jpg"), blob, pic: t };
   }
   async function addFiles(list) {
-    const id = cur;
+    const id = cur,
+      chat = talking;
     for (const f of [...list]) {
       if (att.length >= 5) {
         status("Five files at most in one message.");
@@ -1577,7 +1605,8 @@
       } catch (e) {
         a = { name: f.name, blob: f, bad: "This picture cannot be read" };
       }
-      if (cur !== id) return;
+      if (cur !== id || talking !== chat) return;
+      if (chat && !C.CHAT_FILE.test(a.name)) a.bad = "The model cannot read this kind of file";
       if (!a.bad && (a.blob.size > MOST || !a.blob.size)) a.bad = a.blob.size ? FW.size : "Empty file";
       att.push(a);
       drawFiles();
@@ -1586,6 +1615,9 @@
   }
   $("attach").onclick = () => {
     $("pick").value = "";
+    $("pick").accept = talking
+      ? "text/*,.pdf,.docx,.xlsx,.pptx,.md,.csv,.json,.log,.xml,.yml,.yaml,.toml,.sql,.py,.js,.ts,.cs,.java"
+      : "";
     $("pick").click();
   };
   $("pick").onchange = () => addFiles([...$("pick").files]); // emptied before the next pick, not while the files are still read
@@ -1636,7 +1668,7 @@
       if (ear !== r) return;
       let t = "";
       for (const x of e.results) t += (t && !/\s$/.test(t) ? " " : "") + x[0].transcript.trim();
-      $("text").value = ((before ? before + " " : "") + t).slice(0, 500);
+      $("text").value = ((before ? before + " " : "") + t).slice(0, talking ? TALK_MAX : 500);
       $("text").oninput();
     };
     r.onerror = e => {
@@ -1673,6 +1705,7 @@
     const t = $("text");
     t.style.height = "auto";
     if (t.value) t.style.height = Math.min(132, t.scrollHeight) + "px";
+    if (talking) return fitTalk();
     const none = !t.value.trim() && !att.length;
     $("send").disabled = none;
     $("stop").hidden = !(none && state === "working");
@@ -1730,6 +1763,7 @@
   let q = null,
     message = false;
   $("text").oninput = () => {
+    if (talking) keepDraft();
     held = tried = unsure = null;
     fit();
   };
@@ -1867,6 +1901,7 @@
     }
   }
   function submit(h) {
+    if (talking) return sayTalk();
     const text = $("text")
         .value.replace(/\s*\n\s*/g, " ")
         .trim(),
@@ -2127,6 +2162,999 @@
       runCommand(false);
     }
   };
+  /* ---- chats with the models of the computer. The computer checks every wish again (docs: the "local" messages) ---- */
+  const TALK_MAX = 7900, // a message has room for fewer bytes than that: longer ones go as a file
+    FOLLOW_MS = 400,
+    ANSWER_MS = 15000,
+    waits = new Map(), // number of a question to the computer -> who waits for the answer
+    drafts = new Map(), // chat -> what stands in its box
+    whole = new Map(); // "id:at" -> whole text that was asked for
+  let place = keep("place", "sessions"),
+    talking = null, // the open chat: { id, title, items, ver, total, from, live, web, thinking, model, writes, edit, maybe, note }
+    asksN = 0,
+    known = null, // the last list from the computer: { chats, busy, models, services, web }
+    chatsOn = null, // null = not heard yet
+    chatsSig = "",
+    followTimer = null;
+  try {
+    for (const [k, v] of JSON.parse(sessionStorage.getItem("chilli-drafts") || "[]")) drafts.set(k, v);
+  } catch (e) {}
+  const saveDrafts = () => {
+    try {
+      if (drafts.size) sessionStorage.setItem("chilli-drafts", JSON.stringify([...drafts].slice(-20)));
+      else sessionStorage.removeItem("chilli-drafts");
+    } catch (e) {}
+  };
+  function keepDraft() {
+    if (talking.edit) return;
+    const t = $("text").value;
+    drafts.delete(talking.id);
+    if (t.trim()) drafts.set(talking.id, t);
+    saveDrafts();
+  }
+  // then hears the answer once; { ok: false, why: "lost" } when the line is gone
+  function local(op, more, then) {
+    const l = live();
+    if (!l) return then({ ok: false, why: "lost" });
+    const n = ++asksN;
+    const timer = setTimeout(() => {
+      if (waits.delete(n)) then({ ok: false, why: "unsure" });
+    }, ANSWER_MS);
+    waits.set(n, { then, timer });
+    l.send({ t: "local", op, n, ...more });
+  }
+  function localSaid(m) {
+    const w = waits.get(m.n);
+    if (!w) return;
+    waits.delete(m.n);
+    clearTimeout(w.timer);
+    const before = can;
+    can = !!m.can;
+    chatsOn = m.on !== false;
+    w.then(m);
+    if (before !== can && talking) drawTalk();
+  }
+  function talkLost() {
+    const l = [...waits.values()];
+    waits.clear();
+    clearTimeout(followTimer);
+    for (const w of l) {
+      clearTimeout(w.timer);
+      w.then({ ok: false, why: "lost" });
+    }
+  }
+  function forgetTalks() {
+    if (talking) $("text").value = "";
+    leaveTalk();
+    drafts.clear();
+    whole.clear();
+    saveDrafts();
+    known = chatsOn = null;
+    chatsSig = "";
+    $("chList").textContent = "";
+  }
+
+  /* the list */
+  for (const b of $("places").children)
+    b.onclick = () => {
+      place = b.dataset.p;
+      note("place", place === "chats" ? place : "");
+      history.replaceState(history.state, "", place === "chats" ? "#chats" : location.pathname);
+      list();
+      if (place === "sessions" && all.length) drawList(all); // the last ones known, until the computer answers
+    };
+  const drawPlaces = () => {
+    for (const b of $("places").children) b.setAttribute("aria-pressed", String(b.dataset.p === place));
+  };
+  drawPlaces();
+  function chatList() {
+    leaveTalk();
+    shellReset();
+    dropPics();
+    cur = null;
+    asked = "";
+    place = "chats";
+    note("place", place);
+    quiet();
+    status("");
+    show("chats");
+    drawPlaces();
+    listSig = chatsSig = "";
+    $("title").textContent = "Chilli";
+    $("sub").textContent = "";
+    drawChats();
+    askChats();
+  }
+  function askChats(then) {
+    const q = $("chSearch").value.trim().slice(0, 80);
+    if (!live()) return then && then();
+    local("list", q ? { q } : {}, m => {
+      if (m.ok && q === $("chSearch").value.trim().slice(0, 80))
+        known = {
+          chats: Array.isArray(m.chats) ? m.chats : [],
+          busy: m.busy || null,
+          models: Array.isArray(m.models) ? m.models : [],
+          services: Array.isArray(m.services) ? m.services : [],
+          web: !!m.web,
+        };
+      if (!$("chats").hidden) {
+        drawChats();
+        if (!m.ok && m.why !== "off" && m.why !== "lost") status(C.localSays(m.why));
+      }
+      if (talking) drawBar();
+      if (then) then(m);
+    });
+  }
+  let searchTimer = null;
+  $("chSearch").oninput = () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(askChats, 300);
+  };
+  $("chNew").onclick = () => goTalk("", "New chat");
+  function goTalk(id, title) {
+    history.pushState({ in: 1 }, "", "#c-" + (id || "new"));
+    openTalk(id, title);
+  }
+  // the switch on the computer is off: what to do, in place of the chats
+  function offCard() {
+    const d = el("div", "card");
+    d.append(
+      el("h2", "", "Chats are switched off for phones"),
+      el(
+        "p",
+        "note",
+        "Here you can read and go on with your chats with the models of your computer. To allow it, open Chilli on your computer, go to Settings > Phone and turn on “Chats with models on this computer”.",
+      ),
+    );
+    return d;
+  }
+  const timeOf = (t, now) => {
+    const d = new Date(t);
+    return C.groupOf(t, now) === "Today"
+      ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      : d.toLocaleDateString([], { day: "numeric", month: "short" });
+  };
+  function drawChats() {
+    const now = Date.now(),
+      sig = JSON.stringify([can, chatsOn, known && known.chats, known && known.busy, C.groupOf(now - 1, now)]);
+    if (sig === chatsSig) return; // a redraw must not swallow a tap
+    chatsSig = sig;
+    const ul = $("chList"),
+      had = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.c : "";
+    $("chTools").hidden = chatsOn === false;
+    $("chNew").hidden = !can;
+    $("chNote").textContent = chatsOn === false || !known || can ? "" : C.localSays("not_allowed");
+    if (chatsOn === false) return ul.replaceChildren(offCard());
+    if (!known) return ul.replaceChildren(el("p", "empty", "Loading…"));
+    const out = [];
+    let group = "",
+      row = null;
+    for (const c of known.chats) {
+      const g = C.groupOf(+c.changed || 0, now);
+      if (g !== group) {
+        if (row) row.classList.add("last");
+        const h = el("h2", "", g);
+        out.push(h);
+        group = g;
+      }
+      row = el("div", "row1");
+      const title = String(c.title || "Chat"),
+        b = el("button", "go");
+      b.type = "button";
+      b.dataset.c = String(c.id);
+      b.append(el("b", "", title));
+      b.append(
+        c.id === known.busy ? el("small", "working", "answering") : el("small", "", timeOf(+c.changed || 0, now)),
+      );
+      b.onclick = () => goTalk(String(c.id), title);
+      row.append(b);
+      if (can) {
+        const m = el("button", "ic", "⋯");
+        m.type = "button";
+        m.setAttribute("aria-label", "More for " + title);
+        m.onclick = () => {
+          const B = sheet(title);
+          manage(B, String(c.id), title);
+          $("sheetX").focus({ preventScroll: true });
+        };
+        row.append(m);
+      }
+      out.push(row);
+    }
+    if (row) row.classList.add("last");
+    else
+      out.push(
+        el(
+          "p",
+          "empty",
+          $("chSearch").value.trim()
+            ? "No chat has these words."
+            : can
+              ? "No chats yet. Start one with New chat."
+              : "No chats yet.",
+        ),
+      );
+    ul.replaceChildren(...out);
+    if (had)
+      for (const r of out)
+        if (r.firstChild && r.firstChild.dataset && r.firstChild.dataset.c === had)
+          r.firstChild.focus({ preventScroll: true });
+  }
+  const sheetButton = (B, t, d, fn) => {
+    const b = el("button", "", t);
+    b.type = "button";
+    if (d) b.append(el("small", "", d));
+    b.onclick = fn;
+    B.append(b);
+    return b;
+  };
+  function manage(B, id, title) {
+    sheetButton(B, "Rename", "", () => {
+      const S = sheet("Rename this chat"),
+        i = el("input");
+      i.value = title;
+      i.maxLength = 80;
+      i.setAttribute("aria-label", "Name of the chat");
+      const go = () => {
+        const text = i.value.trim();
+        if (!text) return i.focus();
+        shut();
+        local("rename", { id, text }, m => {
+          if (!m.ok) return status(C.localSays(m.why));
+          if (talking && talking.id === id) $("title").textContent = talking.title = text;
+          askChats();
+        });
+      };
+      i.onkeydown = e => {
+        if (e.key === "Enter") go();
+      };
+      S.append(i);
+      sheetButton(S, "Save", "", go).className = "pri topGap";
+      i.focus();
+    });
+    sheetButton(B, "Delete…", "", () => {
+      const S = sheet("Delete this chat?");
+      S.append(el("p", "note", "“" + title + "” is deleted on your computer too. It cannot be brought back."));
+      sheetButton(S, "Delete", "", () => {
+        shut();
+        local("delete", { id }, m => {
+          if (!m.ok && m.why !== "gone") return status(C.localSays(m.why));
+          drafts.delete(id);
+          saveDrafts();
+          if (talking && talking.id === id) goList();
+          else askChats();
+          status("Deleted.");
+          setTimeout(() => {
+            if ($("status").textContent === "Deleted.") status("");
+          }, 2500);
+        });
+      }).className = "topGap";
+      $("sheetX").focus({ preventScroll: true });
+    });
+  }
+
+  /* one chat */
+  function openTalk(id, title) {
+    if (!talking || talking.id !== id) {
+      leaveTalk();
+      shellReset();
+      dropPics();
+      cur = null;
+      asked = "";
+      q = held = unsure = null;
+      att = [];
+      chatReset();
+      drawFiles();
+      const row = known && known.chats.find(c => c.id === id);
+      talking = {
+        id,
+        title: id ? String(title || (row && row.title) || "Chat") : "New chat",
+        items: id ? null : [],
+        nodes: new Map(),
+        web: false,
+        thinking: "auto",
+        model: null,
+        note: "",
+      };
+      $("text").value = drafts.get(id) || "";
+      $("talk").textContent = "";
+      quiet();
+    }
+    stick = true;
+    $("text").maxLength = TALK_MAX;
+    status("");
+    show("view");
+    $("back").setAttribute("aria-label", "All chats");
+    $("modes").hidden = $("chat").hidden = $("screen").hidden = true;
+    $("talk").hidden = $("talkBar").hidden = false;
+    $("ask").hidden = $("shell").hidden = $("chips").hidden = $("held").hidden = true;
+    $("title").textContent = talking.title;
+    nextBar();
+    drawTalk();
+    if (!known) askChats();
+    seeTalk(true);
+  }
+  function leaveTalk() {
+    if (!talking) return;
+    clearTimeout(followTimer);
+    talking = null;
+    q = null;
+    att = [];
+    $("text").value = "";
+    $("text").maxLength = 500;
+    $("text").placeholder = "Message Claude";
+    $("text").setAttribute("aria-label", "Message to Claude");
+    $("stop").setAttribute("aria-label", "Stop Claude");
+    $("back").setAttribute("aria-label", "All sessions");
+    $("talk").hidden = $("talkBar").hidden = $("talkNote").hidden = $("talkRoom").hidden = true;
+    $("reply").hidden = $("ro").hidden = true;
+    $("talk").textContent = "";
+    drawFiles();
+  }
+  // asks for the newest messages. all = also when nothing changed
+  function seeTalk(all) {
+    const t = talking;
+    if (!t || t.seeing || !live()) return;
+    t.seeing = true;
+    local("open", { id: t.id, have: all ? undefined : t.ver }, m => {
+      t.seeing = false;
+      if (talking !== t) return;
+      if (!t.id) return newDefaults(m);
+      if (m.why === "lost" || m.why === "unsure") return;
+      if (!m.ok) {
+        t.gone = m.why;
+        if (m.why !== "off" && t.items) t.items = null;
+        return drawTalk();
+      }
+      t.gone = "";
+      t.error = typeof m.error === "string" ? m.error : ""; // why the last answer failed after the question was taken
+      if (m.same) {
+        if ("live" in m) takeLive(m.live);
+      } else {
+        t.ver = String(m.ver || "");
+        t.title = String(m.title || "Chat");
+        t.web = !!m.web;
+        t.thinking = String(m.thinking || "auto");
+        t.model = m.model || null;
+        takeChoices(m);
+        t.own = !!m.instructions;
+        t.used = +m.used || 0;
+        t.context = +m.context || 0;
+        t.long = !!m.compact; // there is something to compact
+        t.summary = typeof m.summary === "string" ? m.summary : "";
+        t.total = +m.total || 0;
+        t.from = +m.from || 0;
+        t.items = C.joinLocal(t.items || [], Array.isArray(m.items) ? m.items : []);
+        $("title").textContent = t.title;
+        takeLive(m.live);
+        checkMaybe();
+      }
+      drawTalk();
+      followTalk();
+    });
+  }
+  // a computer that knows them says how new chats start; else the usual ones stay
+  function newDefaults(m) {
+    const t = talking;
+    if (!m.ok) {
+      if (m.why === "off") t.gone = "off";
+      drawTalk();
+      return checkMaybe();
+    }
+    t.web = !!m.web;
+    t.thinking = String(m.thinking || "auto");
+    t.model = m.model || null;
+    takeChoices(m);
+    drawTalk();
+    checkMaybe();
+  }
+  // left undefined by a computer that does not know them: then they are not offered
+  function takeChoices(m) {
+    talking.longest = m.longest;
+    talking.temperature = m.temperature;
+  }
+  function takeLive(l) {
+    talking.live = l
+      ? {
+          text: String(l.text || ""),
+          thought: String(l.thought || ""),
+          read: l.read == null ? -1 : +l.read,
+          run: l.run,
+          compact: !!l.compact,
+        }
+      : null;
+  }
+  // the answer while it is written: only what is new, and nothing while nobody looks
+  function followTalk() {
+    clearTimeout(followTimer);
+    const t = talking;
+    if (!t || !t.id || !t.live || document.hidden || !live()) return;
+    followTimer = setTimeout(() => {
+      if (talking !== t || !t.live) return;
+      const now = t.live;
+      local("live", { id: t.id, text: now.text.length, thought: now.thought.length }, m => {
+        if (talking !== t || t.live !== now) return;
+        if (m.why === "lost") return;
+        if (!m.ok && m.why !== "unsure") return seeTalk(true);
+        if (m.ok && !m.live) {
+          // the last words stay until the finished message is here
+          $("say").textContent = now.compact ? "Done." : "The answer is complete.";
+          return seeTalk(true);
+        }
+        // another answer began since the last look: its words do not belong behind these
+        if (m.ok && m.live.run !== now.run) return seeTalk(true);
+        if (m.ok) {
+          now.text += String(m.live.text || "");
+          now.thought += String(m.live.thought || "");
+          now.read = m.live.read == null ? now.read : +m.live.read;
+          if (m.context > 0 && !(t.model && t.model.service)) t.context = +m.context;
+          drawTalk();
+        }
+        followTalk();
+      });
+    }, FOLLOW_MS);
+  }
+  // what the computer's own window changes is seen too
+  function talkTick(n) {
+    if (document.hidden) return;
+    if (!$("chats").hidden && n % 5 === 0) askChats();
+    if (talking && talking.id && !talking.live && n % 3 === 0) seeTalk(false);
+    else if (talking && !talking.id && talking.maybe) checkMaybe();
+  }
+  function olderTalk() {
+    const t = talking,
+      first = t && t.items && t.items.length ? t.items[0].at : 0;
+    if (!first || t.older) return;
+    t.older = true;
+    local("open", { id: t.id, before: first }, m => {
+      if (talking !== t) return;
+      setTimeout(() => (t.older = false), m.ok ? 0 : 3000);
+      if (!m.ok) return m.why === "lost" ? undefined : status("Earlier messages could not be read. Try again.");
+      if (!Array.isArray(m.items) || !t.items) return;
+      keepPlace(() => {
+        t.items = C.olderLocal(t.items, m.items);
+        drawTalk();
+      });
+    });
+  }
+  const wholeKey = i => talking.id + ":" + i.at,
+    wholeText = i => whole.get(wholeKey(i)) || String(i.text || "");
+  function askWhole(i, then) {
+    const t = talking,
+      key = wholeKey(i);
+    local("full", { id: t.id, at: i.at }, m => {
+      if (talking !== t) return;
+      if (!m.ok) return status(C.localSays(m.why));
+      if (whole.size > 20) whole.clear();
+      whole.set(key, String(m.text || ""));
+      if (then) then();
+      else keepPlace(drawTalk);
+    });
+  }
+  const textButton = (t, name, fn) => {
+    const b = el("button", "", t);
+    b.type = "button";
+    b.setAttribute("aria-label", name);
+    b.onclick = () => fn(b);
+    return b;
+  };
+  const labelNow = () => {
+    const t = talking;
+    if (t.model && t.model.service) return String(t.model.name || "");
+    const l = known ? known.models : [],
+      m = (t.model && l.find(x => x.id === t.model.name)) || l.find(x => x.now);
+    return m ? String(m.label || "") : "";
+  };
+  function thoughtNode(x, open) {
+    const d = el("details", "thought"),
+      a = el("div", "ai");
+    d.open = open;
+    PT.draw(a, x, copy);
+    d.append(el("summary", "", "Thoughts"), a);
+    return d;
+  }
+  const searchedNode = words => el("p", "searched", "Searched for: " + String(words).slice(0, 400));
+  // where the messages end that the model still reads
+  function cutNode(summary) {
+    if (!summary) return el("p", "said", "The model no longer sees the messages above.");
+    const d = el("details", "thought"),
+      a = el("div", "ai");
+    PT.draw(a, summary, copy);
+    d.append(el("summary", "", "The model reads a summary instead of the messages above"), a);
+    return d;
+  }
+  function sourcesNode(l) {
+    const d = el("div", "sources"),
+      ol = el("ol");
+    d.append(el("span", "", "Sources"), ol);
+    for (const s of l) {
+      const u = PT.url(String(s.url || "")),
+        title = String(s.title || (u ? u.host : "Source")).slice(0, 200),
+        li = el("li");
+      li.append(u ? PT.link(title, u) : title);
+      if (u) li.append(el("small", "", u.host + (s.via ? ", with the help of " + String(s.via).slice(0, 40) : ""))); // a title never hides where the link goes
+      ol.append(li);
+    }
+    return d;
+  }
+  function questionNode(i, x, cut) {
+    const e = el("div", "q"),
+      a = el("div", "acts");
+    for (const n of i.files || []) e.append(el("div", "fileName", "File: " + String(n)));
+    if (x) e.append(PT.raw(el("div", "me"), x));
+    if (cut) e.append(showAll(i));
+    if (x) a.append(copyButton(i, cut, "Copy the question"));
+    if (can) a.append(textButton("Change", "Change the question and ask again", () => change(i)));
+    if (a.childElementCount) e.append(a);
+    return e;
+  }
+  const showAll = i => {
+    const b = textButton("Show all", "Show the whole text", () => askWhole(i));
+    b.className = "earlier";
+    return b;
+  };
+  const copyButton = (i, cut, name) =>
+    textButton("Copy", name, b =>
+      cut
+        ? askWhole(i, () => {
+            keepPlace(drawTalk);
+            status("The whole text is here now. Tap Copy again.");
+          })
+        : copy(wholeText(i), b),
+    );
+  function answerNode(i, x, cut, last) {
+    const e = el("div", ""),
+      a = el("div", "acts"),
+      body = el("div", "ai");
+    if (i.thought) e.append(thoughtNode(String(i.thought), false));
+    PT.draw(body, x, copy);
+    e.append(body);
+    if (cut) e.append(showAll(i));
+    if (i.searched) e.append(searchedNode(i.searched));
+    if (i.sources && i.sources.length) e.append(sourcesNode(i.sources));
+    const end = C.localEnd(i.end);
+    if (end) e.append(el("p", "note", end));
+    if (x) a.append(copyButton(i, cut, "Copy the answer"));
+    if (last && can) a.append(textButton("Answer again", "Answer again", again2));
+    if (i.model) a.append(el("small", "", String(i.model).slice(0, 80)));
+    e.append(a);
+    return e;
+  }
+  function drawTalk() {
+    const t = talking;
+    if (!t) return;
+    const box = $("talk"),
+      old = t.nodes,
+      f = [];
+    t.nodes = new Map();
+    // a message that did not change keeps its element: open thoughts stay open, selected text stays selected
+    const node = (key, make) => {
+      const n = old.get(key) || make();
+      t.nodes.set(key, n);
+      f.push(n);
+    };
+    if (chatsOn === false || t.gone === "off") node("off", offCard);
+    else if (t.gone) node("gone" + t.gone, () => el("p", "empty", C.localSays(t.gone)));
+    else if (!t.items) node("wait", () => el("p", "empty", "Loading…"));
+    else {
+      const l = t.items;
+      if (l.length && l[0].at > 0)
+        node("earlier", () => {
+          const b = textButton("Show earlier messages", "Show earlier messages", olderTalk);
+          b.className = "earlier";
+          return b;
+        });
+      // a half answer in the chat is older than the live one; while the chat is made shorter the last answer is whole
+      const shown = t.live && !t.live.compact && l.length && l[l.length - 1].role === "assistant" ? l.slice(0, -1) : l;
+      for (const i of shown) {
+        if (t.from && i.at === t.from) node("cut" + t.from + ":" + t.summary, () => cutNode(t.summary));
+        const x = wholeText(i),
+          cut = !!i.cut && !whole.has(wholeKey(i)),
+          last = !t.live && !t.writes && i === shown[shown.length - 1];
+        node(JSON.stringify([can, last, cut, x.length, i]), () =>
+          i.role === "user" ? questionNode(i, x, cut) : answerNode(i, x, cut, last),
+        );
+      }
+      if (t.writes && !t.live && t.writes.text)
+        node("mine" + t.writes.text, () => {
+          const e = PT.raw(el("div", "me"), t.writes.text);
+          e.append(waitSign("Sending…"));
+          return e;
+        });
+      if (t.live) f.push(liveNode(t));
+      if (!f.length)
+        node("new" + can, () => {
+          const p = el(
+            "p",
+            "empty",
+            can
+              ? "Ask anything. The model runs on your computer, or at the service you chose."
+              : C.localSays("not_allowed"),
+          );
+          return p;
+        });
+      const lastOne = shown[shown.length - 1];
+      if (t.error && !t.live && !t.writes)
+        node("error" + t.error, () => {
+          const p = el("p", "failed", C.localSays(t.error));
+          p.setAttribute("role", "alert");
+          return p;
+        });
+      if (!t.live && !t.writes && can && lastOne && lastOne.role === "user")
+        node("unanswered" + lastOne.at, () => {
+          const e = el("div", "acts");
+          e.append(textButton("Answer again", "Answer this question", again2));
+          return e;
+        });
+    }
+    box.replaceChildren(...f);
+    drawBar();
+    toEnd();
+  }
+  function liveNode(t) {
+    const e = el("div", ""),
+      l = t.live,
+      open = !!(t.thoughtNode && t.thoughtNode.open);
+    if (l.thought) {
+      // the thoughts are complete long before the answer is
+      if (t.thoughtDrawn !== l.thought) t.thoughtNode = thoughtNode(l.thought, open);
+      t.thoughtDrawn = l.thought;
+      e.append(t.thoughtNode);
+    }
+    if (l.text) {
+      const a = el("div", "ai");
+      PT.draw(a, l.text, copy);
+      e.append(a);
+    } else {
+      const b = el("div", "busy");
+      b.append(el("i"), el("i"), el("i"), l.compact ? C.localWait(-7) : l.thought ? "Thinking…" : C.localWait(l.read));
+      b.setAttribute("role", "status");
+      e.append(b);
+    }
+    return e;
+  }
+  // the bar above the box, the header and what may be done now
+  function drawBar() {
+    const t = talking;
+    if (!t) return;
+    const name = labelNow(),
+      off = chatsOn === false || !!t.gone;
+    $("sub").className = "";
+    $("sub").textContent = off
+      ? ""
+      : [t.live ? (t.live.compact ? "compacting" : "answering") : "", name].filter(Boolean).join(" · ");
+    if (t.live) $("sub").className = "working";
+    $("talkModel").textContent = name || "Choose a model";
+    $("talkModel").setAttribute("aria-label", name ? "Model: " + name + ". Choose another one" : "Choose a model");
+    $("talkWeb").setAttribute("aria-pressed", String(t.web));
+    $("talkWeb").textContent = t.web ? "Web search on" : "Web search";
+    $("reply").hidden = off || !can;
+    $("ro").hidden = off || can;
+    $("ro").textContent = C.localSays("not_allowed");
+    // the name of a model is long and stands right above
+    $("text").placeholder = "Message";
+    $("text").setAttribute("aria-label", name ? "Message to " + name : "Message to the model");
+    $("stop").setAttribute("aria-label", t.live && t.live.compact ? "Stop compacting" : "Stop the answer");
+    const room = C.localRoom(t.used, t.context);
+    $("talkRoom").hidden = !room && !t.long;
+    $("talkRoom").classList.toggle("full", !!room && room.full >= 80);
+    $("roomBar").hidden = !room || !room.full;
+    $("roomBar").style.setProperty("--full", (room ? room.full : 0) + "%");
+    $("roomText").textContent = room ? room.text : "";
+    $("compact").hidden = !t.long || !!t.live || !!t.writes || !!t.maybe;
+    fit();
+  }
+  function fitTalk() {
+    const t = talking,
+      none = !$("text").value.trim() && !att.length,
+      says = t.maybe
+        ? "The connection broke while this went out. Looking whether it arrived…"
+        : t.note ||
+          (t.edit ? "You change an earlier question. The model answers it again." : C.localLinks($("text").value));
+    $("stop").hidden = !t.live;
+    $("send").hidden = !!t.live;
+    $("send").disabled = none || !!t.writes || !!t.maybe;
+    $("attach").hidden = !!t.edit;
+    $("held").hidden = $("chips").hidden = true;
+    $("talkNote").hidden = !says;
+    $("talkNote").firstElementChild.textContent = says;
+    $("talkDrop").hidden = !t.edit || !!t.maybe;
+  }
+  $("talkDrop").onclick = () => endEdit();
+  function endEdit() {
+    const t = talking;
+    if (!t) return;
+    t.edit = null;
+    t.note = "";
+    $("text").value = drafts.get(t.id) || "";
+    fit();
+  }
+  function change(i) {
+    const t = talking;
+    if (t.live || t.writes || t.maybe) return status(C.localSays("busy"));
+    const go = () => {
+      const x = wholeText(i);
+      if (C.bytes({ t: "local", op: "edit", n: 1e9, id: t.id, at: i.at, text: x }) > C.MOST_BYTES)
+        return status("This question is too long to change on a phone. Change it in Chilli on your computer.");
+      keepDraft();
+      t.edit = { at: i.at };
+      t.note = "";
+      $("text").value = x;
+      fit();
+      $("text").focus();
+    };
+    if (i.cut && !whole.has(wholeKey(i))) askWhole(i, go);
+    else go();
+  }
+  function sayTalk() {
+    const t = talking,
+      text = $("text").value.trim(),
+      files = t.edit ? [] : ready();
+    if (t.writes || t.maybe || !can || (!text && !att.length)) return;
+    if (t.live) return status(C.localSays("busy"));
+    if (!files) return status("Wait until every file has arrived, or remove it.");
+    if (!live()) return status(C.localSays("lost"));
+    if (t.edit && !text) return;
+    const op = t.edit ? "edit" : "send",
+      o = t.edit ? { id: t.id, at: t.edit.at, text } : { id: t.id, text, files, web: t.web };
+    // counted in bytes: an emoji or a letter of another script takes up to four
+    const over = C.bytes({ t: "local", op, n: 1e9, ...o }) - C.MOST_BYTES;
+    if (over > 0) {
+      t.note =
+        "Too long to send from a phone: about " +
+        Math.ceil((over / C.bytes(text)) * text.length) +
+        " characters too many. Shorten it, or attach the text as a file.";
+      return fit();
+    }
+    quiet();
+    t.note = "";
+    write(op, o);
+  }
+  function again2() {
+    const t = talking;
+    if (!t || t.live || t.writes || !can) return;
+    write("again", { id: t.id });
+  }
+  $("compact").onclick = () => {
+    const t = talking;
+    if (!t || t.live || t.writes || t.maybe || !can) return;
+    write("compact", { id: t.id });
+  };
+  const asks = op => op === "send" || op === "edit"; // the others carry no words that could get lost
+  // One write at a time. What a broken line leaves open is looked up, never sent a second time by itself
+  function write(op, o) {
+    const t = talking,
+      mine = {
+        op,
+        text: o.text || "",
+        at: op === "edit" ? o.at : t.total || 0,
+        chats: known ? known.chats.map(c => c.id) : [],
+        listed: !!known && !$("chSearch").value.trim(),
+      };
+    t.writes = mine;
+    t.error = "";
+    stick = true;
+    drawTalk();
+    local(op, o, m => {
+      t.writes = null;
+      if (talking !== t) return;
+      if (m.ok) return arrivedAt(m.id || t.id, mine);
+      if (asks(op) && (m.why === "lost" || m.why === "unsure")) {
+        t.maybe = mine;
+        t.note = "";
+        drawTalk();
+        return checkMaybe();
+      }
+      t.note = C.localSays(m.why);
+      drawTalk();
+      if (m.why === "model") pickModel();
+      seeTalk(true);
+    });
+  }
+  function arrivedAt(id, mine) {
+    const t = talking;
+    t.maybe = null;
+    t.note = "";
+    if (asks(mine.op)) {
+      // what was typed since then stays; a draft from before the change comes back
+      const rest = $("text").value.trim() === mine.text ? "" : $("text").value,
+        next = rest || (mine.op === "edit" ? drafts.get(t.id) || "" : "");
+      drafts.delete(t.id);
+      if (next) drafts.set(id, next);
+      saveDrafts();
+      $("text").value = next;
+      t.edit = null;
+      clearFiles();
+    }
+    if (id !== t.id) {
+      // a new chat, or a copy that goes on from the changed question
+      t.id = id;
+      t.ver = undefined;
+      if (mine.op === "edit") t.items = null;
+      history.replaceState(history.state, "", "#c-" + id);
+      askChats();
+    }
+    t.seeing = false;
+    seeTalk(true);
+    drawTalk();
+  }
+  // Did the question arrive before the line broke? The chat itself says it, or one that is new since then
+  function checkMaybe() {
+    const t = talking,
+      p = t && t.maybe;
+    if (!p || t.looking || !live()) return;
+    t.looking = true;
+    const ended = (id, sure) => {
+      t.looking = false;
+      if (talking !== t || t.maybe !== p) return;
+      if (id) return arrivedAt(id, p);
+      if (!sure) return; // the next round looks again
+      t.maybe = null;
+      t.note =
+        p.listed || t.id
+          ? "It did not arrive. You can send it again."
+          : "It may have gone out: look at your chats before you send it again.";
+      drawTalk();
+    };
+    const look = (id, at, no) =>
+      local("open", { id }, m => {
+        if (m.why === "lost" || m.why === "unsure") return ended("", false);
+        if (m.ok && Array.isArray(m.items) && C.holdsQuestion(m.items, p.text, at)) return ended(id, true);
+        no();
+      });
+    const others = () =>
+      local("list", {}, m => {
+        if (!m.ok) return ended("", m.why !== "lost" && m.why !== "unsure");
+        if (!p.listed) return ended("", true);
+        const fresh = (m.chats || [])
+          .map(c => String(c.id))
+          .filter(id => !p.chats.includes(id))
+          .slice(0, 3);
+        const next = () => (fresh.length ? look(fresh.shift(), 0, next) : ended("", true));
+        next();
+      });
+    if (t.id) look(t.id, p.at, p.op === "edit" ? others : () => ended("", true));
+    else others();
+  }
+  function stopTalk() {
+    const t = talking;
+    if (!t.live) return;
+    status("Stopping…");
+    local("stop", { id: t.id }, m => {
+      status(m.ok ? "" : C.localSays(m.why));
+      if (talking === t) seeTalk(true);
+    });
+  }
+
+  /* settings of the open chat */
+  function setTalk(o, then) {
+    const t = talking;
+    local("set", { id: t.id, ...o }, m => {
+      if (!m.ok) status(C.localSays(m.why));
+      if (talking !== t) return;
+      if (m.ok) Object.assign(t, o);
+      drawBar();
+      if (then) then();
+    });
+  }
+  $("talkWeb").onclick = () => {
+    const t = talking;
+    if (!t.web && known && !known.web) return status(C.localSays("webset"));
+    // a new chat takes it along with its first question; the usual setting for new chats stays
+    if (!t.id) {
+      t.web = !t.web;
+      return drawBar();
+    }
+    setTalk({ web: !t.web });
+  };
+  $("talkModel").onclick = pickModel;
+  function pickModel() {
+    const t = talking,
+      B = sheet("Model");
+    const draw = () => {
+      B.textContent = "";
+      const now = labelNow(),
+        service = (t.model && t.model.service) || "";
+      const row = (label, sv, name) => {
+        const on = service === sv && label === now,
+          b = sheetButton(B, label, on ? "Answers now" : "", () => {
+            shut();
+            if (on) return;
+            status("Switching the model…");
+            local("model", { id: t.id, service: sv, name }, m => {
+              status(m.ok ? "" : C.localSays(m.why));
+              if (talking !== t || !m.ok) return;
+              t.model = { service: sv, name };
+              t.note = "";
+              drawBar();
+              askChats();
+              if (t.id) seeTalk(true);
+            });
+          });
+        b.setAttribute("aria-pressed", String(on));
+      };
+      const k = known || { models: [], services: [] };
+      if (k.models.length) B.append(el("h3", "", "On your computer"));
+      for (const m of k.models) row(String(m.label || "Model"), "", String(m.id));
+      for (const s of k.services) {
+        B.append(el("h3", "", String(s.name || "Service") + ": your text goes to this service"));
+        for (const n of s.models || []) row(String(n), String(s.id), String(n));
+      }
+      if (!k.models.length && !k.services.length)
+        B.append(
+          el(
+            "p",
+            "note",
+            known ? "There is no model yet. Get one in Chilli on your computer: Home > Local models." : "Loading…",
+          ),
+        );
+    };
+    draw();
+    $("sheetX").focus({ preventScroll: true });
+    askChats(() => {
+      if (
+        talking === t &&
+        !$("sheet").hidden &&
+        $("sheetT").textContent === "Model" &&
+        !B.contains(document.activeElement)
+      )
+        draw();
+    });
+  }
+  function moreTalk() {
+    const t = talking,
+      B = sheet(t.title);
+    if (chatsOn !== false && !t.gone) {
+      if (can) {
+        const choose = (what, key, list) => {
+          const title = t.id ? what : what + " in new chats";
+          sheetButton(B, title, C.choiceName(list, t[key]), () => {
+            const S = sheet(title);
+            if (key === "thinking") S.append(el("p", "note", "For models that can think before they answer."));
+            for (const [v, name, note] of list) {
+              const b = sheetButton(S, name, note, () => {
+                shut();
+                setTalk({ [key]: v });
+              });
+              b.setAttribute("aria-pressed", String(v === t[key]));
+            }
+            $("sheetX").focus({ preventScroll: true });
+          });
+        };
+        choose("Thinking", "thinking", C.THINKING);
+        if (t.longest !== undefined) choose("Answer length", "longest", C.LONGEST);
+        if (t.temperature !== undefined) choose("Creativity", "temperature", C.MOODS);
+      }
+      if (t.id) {
+        if (can) manage(B, t.id, t.title);
+        const url = location.origin + "/#c-" + t.id;
+        if (navigator.share)
+          sheetButton(B, "Share link to this chat", "Opens only on a connected phone, with your password", () => {
+            shut();
+            navigator.share({ title: t.title, url }).catch(() => {});
+          });
+        sheetButton(
+          B,
+          "Copy link to this chat",
+          navigator.share ? "" : "Opens only on a connected phone, with your password",
+          () => {
+            shut();
+            copy(url);
+          },
+        );
+        if (t.items && t.items.length)
+          sheetButton(B, "Copy the messages shown here", "", () => {
+            shut();
+            copy(t.items.map(i => (i.role === "user" ? "You: " : "Model: ") + wholeText(i)).join("\n\n"));
+          });
+      }
+      if (t.own)
+        B.append(el("p", "note", "This chat has its own instructions. You see and change them on your computer."));
+    }
+    from = $("more");
+    $("sheetX").focus({ preventScroll: true });
+  }
+
   $("forget").onclick = async () => {
     if (!confirm("Forget this computer? You need a new code from Chilli to connect again.")) return;
     const l = line;
@@ -2139,6 +3167,7 @@
     }
     await forget();
     cur = null;
+    forgetTalks();
     status("");
     askPair("");
   };
@@ -2156,6 +3185,7 @@
       setTimeout(() => l.close(), 500);
     }
     cur = null;
+    forgetTalks();
     history.replaceState(null, "", location.pathname);
     lockedPage();
   };

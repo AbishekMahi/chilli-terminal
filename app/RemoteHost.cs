@@ -20,6 +20,7 @@ partial class MainForm : RemoteServer.IHost
         remoteOpen = "", // a page of Tailscale the user has to visit first
         tailscaleStep = "",
         tailscaleHost;
+    bool remoteLocals; // may change while the start still waits for a download
     bool tailscaleHere,
         tailscaleKnown;
     int remoteFetch = -1;
@@ -55,6 +56,12 @@ partial class MainForm : RemoteServer.IHost
                 RemoteServer.Audit(remote != null && remote.ShellsOn ? "typing in shells allowed" : "typing in shells off");
                 break;
             }
+            case "locals":
+                // like the shells: only Chilli's own page may open the chats
+                remoteLocals = r.TryGetProperty("on", out var lv) && lv.ValueKind == JsonValueKind.True && uiMsgFromApp;
+                remote?.SetLocals(remoteLocals);
+                RemoteServer.Audit(remote != null && remote.LocalsOn ? "chats with local models shown to phones" : "chats with local models hidden from phones");
+                break;
             case "awake":
                 remoteAwake = r.TryGetProperty("on", out var kv) && kv.ValueKind == JsonValueKind.True;
                 RemoteKeepAwake();
@@ -116,7 +123,8 @@ partial class MainForm : RemoteServer.IHost
                     S("host"),
                     S("ssh"),
                     N("minutes", 120),
-                    r.TryGetProperty("fetch", out var fv) && fv.ValueKind == JsonValueKind.True
+                    r.TryGetProperty("fetch", out var fv) && fv.ValueKind == JsonValueKind.True,
+                    uiMsgFromApp && r.TryGetProperty("locals", out var ls) && ls.ValueKind == JsonValueKind.True
                 );
                 break;
             case "stop":
@@ -253,10 +261,11 @@ partial class MainForm : RemoteServer.IHost
 
     // mode: "tail" = Tailscale, own devices only; "funnel" = Tailscale, public address; "quick" = free Cloudflare address;
     // "tunnel" = own Cloudflare tunnel; "server" = own https address (+ ssh); "local" = this computer only (tests)
-    async void RemoteStart(string mode, int port, string hostName, string ssh, int minutes, bool fetch)
+    async void RemoteStart(string mode, int port, string hostName, string ssh, int minutes, bool fetch, bool locals)
     {
         if (remote != null || remoteFetchStop != null)
             return;
+        remoteLocals = locals;
         remoteWhy = remoteOpen = "";
         if (!PhonePass.IsSet)
         {
@@ -353,6 +362,10 @@ partial class MainForm : RemoteServer.IHost
             return;
         }
         remote = srv;
+        phoneNewWeb = null;
+        srv.SetLocals(remoteLocals);
+        if (remoteLocals)
+            RemoteServer.Audit("chats with local models shown to phones");
         RemoteKeepAwake();
         remoteMode = mode;
         remoteNote = "";
@@ -715,6 +728,7 @@ partial class MainForm : RemoteServer.IHost
                 connected = on ? srv.Connected() : new List<object>(),
                 answering = on && srv.AnyAnswering(),
                 shells = on && srv.ShellsOn,
+                locals = on && srv.LocalsOn,
             }
         );
     }

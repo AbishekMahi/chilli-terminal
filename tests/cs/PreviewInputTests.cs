@@ -30,8 +30,60 @@ static class PreviewInputTests
         return code ?? PreviewCli.Human(sub, d);
     }
 
+    static string Step(string t, string json)
+    {
+        using (var d = JsonDocument.Parse(json))
+            return PreviewSteps.Say(t, d.RootElement);
+    }
+
     public static void Run(string dir, Action<string, Func<bool>> T)
     {
+        T(
+            "the steps for the user: plain words, never what is typed",
+            () =>
+                Step("preview.click", "{\"ref\":\"button=Save\"}") == "Clicking \"Save\""
+                && Step("preview.click", "{\"ref\":\"e12\",\"button\":\"right\"}") == "Right-clicking"
+                && Step("preview.click", "{\"ref\":\"css=nav a\"}") == "Clicking"
+                && Step("preview.type", "{\"ref\":\"text=Password\",\"text\":\"geheim\"}") == "Typing into \"Password\""
+                && !Step("preview.fill", "{\"fields\":[{\"ref\":\"#a\",\"text\":\"geheim\"}]}").Contains("geheim")
+                && Step("preview.open", "{\"url\":\"https://example.org/a?token=geheim\"}") == "Opening example.org"
+                && Step("preview.state", "{}") == ""
+        );
+        T(
+            "the steps hold for wrong input too",
+            () => Step("preview.click", "{\"ref\":7}") == "Clicking" && Step("preview.open", "{}").Length > 0 && Step("preview.say", "{}") == ""
+        );
+        T(
+            "only a plain colour gets into the page",
+            () =>
+                PreviewSteps.Colour("#cf3f29") == "#cf3f29"
+                && new[] { null, "", "red", "#fff", "#cf3f29\n", "#cf3f29;x" }.All(x => PreviewSteps.Colour(x) == "")
+        );
+        T(
+            "an audit is read, whatever the page answers",
+            () =>
+            {
+                var a = PreviewSteps.Findings("{\"w\":390,\"h\":844,\"found\":[{\"what\":\"x\",\"where\":\"a\\u001bb\"},{\"where\":1},7]}", 9999, out int w, out int h);
+                return a.Count == 1
+                    && w == 390
+                    && h == 844
+                    && !a[0].where.Contains('\u001b')
+                    && new[] { null, "", "[]", "7", "{", "{\"found\":1}" }.All(x => PreviewSteps.Findings(x, 9999, out _, out _) == null)
+                    && PreviewSteps.Findings("{\"found\":[]}", 5, out _, out _) == null;
+            }
+        );
+        T(
+            "handover, say and audit",
+            () =>
+                (string)Parse("handover", "Please sign in")["text"] == "Please sign in"
+                && Parse("handover", "--wait").ContainsKey("wait")
+                && Parse("handover", "--end").ContainsKey("end")
+                && Wrong("handover")
+                && Wrong("say")
+                && Show("audit", "{\"ok\":true,\"url\":\"http://localhost/\",\"width\":390,\"height\":844,\"found\":[{\"what\":\"sticks out\",\"where\":\"div\"}]}")
+                    .Contains("- sticks out: div")
+                && Show("handover", "{\"ok\":true,\"done\":true}").Contains("done")
+        );
         T(
             "element numbers",
             () =>
@@ -190,6 +242,30 @@ static class PreviewInputTests
                 && PreviewCli.Address("localhost:3000/cart") == "http://localhost:3000/cart"
                 && PreviewCli.Address("https://localhost/") == "https://localhost/"
                 && (string)Parse("open", "5173")["url"] == "http://localhost:5173/"
+        );
+        T(
+            "a picture says when its pixels are not the points of the page",
+            () =>
+            {
+                var png = new byte[24];
+                new byte[] { 0x89, (byte)'P', (byte)'N', (byte)'G' }.CopyTo(png, 0);
+                (png[18], png[19]) = (4, 86); // 1110 wide
+                return PreviewInput.ScaleNote(PreviewInput.PngScale(png, 1000)).Contains(" 1.11 pixels")
+                    && PreviewInput.ScaleNote(PreviewInput.PngScale(png, 1110)) == null
+                    && PreviewInput.PngScale(new byte[3], 10) == 0
+                    && PreviewInput.PngScale(png, 0) == 0
+                    && PreviewInput.ScaleNote(1189 / 1440.0).Contains(" 0.826 pixels")
+                    && PreviewInput.ScaleNote(1.01) != null;
+            }
+        );
+        T(
+            "the bar for scrolling is part of the picture, other numbers of the page do not count",
+            () =>
+                PreviewInput.ShownWidth(1425, 1440) == 1440
+                && PreviewInput.ShownWidth(1440, 1440) == 1440
+                && PreviewInput.ShownWidth(1440, 9000) == 1440
+                && PreviewInput.ShownWidth(1440, 3) == 1440
+                && PreviewInput.ShownWidth(1440, double.NaN) == 1440
         );
         T(
             "cli: screenshot sizes",

@@ -151,6 +151,11 @@ static class UiSuggest
     // what lets an agent run without asking, as far as a command line shows it
     static readonly string[] SkipWords = { "dangerously", "bypasspermissions", "bypass-permissions", "--yolo" };
 
+    public static bool SkipsQuestions(string command)
+    {
+        return SkipWords.Any(x => (command ?? "").Contains(x, StringComparison.OrdinalIgnoreCase));
+    }
+
     static string CheckLauncher(JsonElement r, JsonObject a, ref string extra)
     {
         string name,
@@ -181,7 +186,7 @@ static class UiSuggest
             return "\"command\" is only for kind command";
         if (kind != "claude" && (options.Length > 0 || message.Length > 0))
             return "\"options\" and \"message\" are only for kind claude";
-        if (SkipWords.Any(x => (command + " " + options).Contains(x, StringComparison.OrdinalIgnoreCase)))
+        if (SkipsQuestions(command + " " + options))
             return "a suggestion cannot skip permission questions: only the user adds that, in Settings > Launchers";
         why = options.Length > 0 ? OptionsProblem(options) : null;
         if (why != null)

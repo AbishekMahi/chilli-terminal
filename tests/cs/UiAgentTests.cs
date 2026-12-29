@@ -963,6 +963,27 @@ static class UiAgentTests
                 "start folder of an older instance is dropped when the id comes back as a new instance (splits refused)",
                 () => sx.StartOf(4) == null
             );
+            T(
+                "a session that the window starts again after a restart of the host keeps its folder, for that instance only",
+                () =>
+                {
+                    var one = new HashSet<int> { 4 };
+                    var none = new HashSet<int>();
+                    var a = new AgentSessions();
+                    a.SetInst(4, "i4a");
+                    a.SetStart(4, "C:\\proj");
+                    var b = new AgentSessions();
+                    b.Load(a.Save());
+                    b.Restarted(4, b.StartOf(4));
+                    b.Prune(one, one, none, new Dictionary<int, string> { [4] = "i4b" }, out _);
+                    b.Prune(one, one, none, new Dictionary<int, string> { [4] = "i4b" }, out _);
+                    bool kept = b.StartOf(4) == "C:\\proj";
+                    b.Prune(one, one, none, new Dictionary<int, string> { [4] = "i4c" }, out _);
+                    a.Restarted(4, "C:\\other"); // not the recorded folder: the record stays with the old instance
+                    a.Prune(one, one, none, new Dictionary<int, string> { [4] = "i4b" }, out _);
+                    return kept && b.StartOf(4) == null && a.StartOf(4) == null;
+                }
+            );
             var sn = new AgentSessions();
             sn.FirstStart(6, "C:\\old");
             sn.Touch(6);

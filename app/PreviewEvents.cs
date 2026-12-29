@@ -242,10 +242,8 @@ partial class MainForm
         {
             var o = e.DownloadOperation;
             if (
-                !pvLab
-                || !PvAgentAllowed
+                !PvMayFetch
                 || o == null
-                || pvDowns.Count >= MaxDownloads
                 || (o.TotalBytesToReceive ?? 0) > (ulong)MaxDownloadBytes
             )
                 return false;
@@ -261,6 +259,7 @@ partial class MainForm
             e.ResultFilePath = x.path;
             e.Handled = true; // no window of the browser for it
             pvDowns.Add(x);
+            PvFetchTold(name);
             o.BytesReceivedChanged += (s, a) =>
             {
                 x.bytes = o.BytesReceived;
@@ -323,6 +322,38 @@ partial class MainForm
             how.Orientation = landscape ? CoreWebView2PrintOrientation.Landscape : CoreWebView2PrintOrientation.Portrait;
             how.ShouldPrintBackgrounds = true;
             return await c.PrintToPdfAsync(file, how);
+        }
+
+        // Red, green and blue of every pixel, in another size.
+        static byte[] PvPixels(byte[] jpeg, int w, int h)
+        {
+            using (var ms = new MemoryStream(jpeg))
+            using (var img = Image.FromStream(ms))
+            using (var b = new Bitmap(w, h, PixelFormat.Format24bppRgb))
+            {
+                using (var g = Graphics.FromImage(b))
+                {
+                    g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBilinear;
+                    g.DrawImage(img, 0, 0, w, h);
+                }
+                var all = new byte[w * h * 3];
+                var line = new byte[w * 3];
+                var d = b.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+                try
+                {
+                    for (int y = 0; y < h; y++)
+                    {
+                        System.Runtime.InteropServices.Marshal.Copy(d.Scan0 + y * d.Stride, line, 0, line.Length);
+                        for (int x = 0; x < line.Length; x += 3) // Windows has blue first
+                            (all[y * w * 3 + x], all[y * w * 3 + x + 1], all[y * w * 3 + x + 2]) = (line[x + 2], line[x + 1], line[x]);
+                    }
+                }
+                finally
+                {
+                    b.UnlockBits(d);
+                }
+                return all;
+            }
         }
 
         static Size PvSizeOf(byte[] picture)

@@ -1,14 +1,14 @@
 # Chilli Terminal features
 
-Every feature of Chilli 1.8.0 (Chilli Terminal): what it is, how to use it, its shortcut and its setting.
+Every feature of Chilli 1.9.0 (Chilli Terminal): what it is, how to use it, its shortcut and its setting.
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
-141 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
+143 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
 
 ## Contents
 
-- [Sessions](#sessions) (31)
+- [Sessions](#sessions) (33)
 - [Claude](#claude) (14)
 - [Files & editor](#files--editor) (25)
 - [Splits](#splits) (8)
@@ -62,7 +62,7 @@ Start an agent with a model that runs on this computer: a built-in one that Chil
 
 How to use:
 
-1. + > Local model… > Models…: search Hugging Face, paste a link, or add a .gguf file you have. Chilli says before the download whether a model fits this computer.
+1. + > Local model… > Models…: search Hugging Face, paste a link, or add a .gguf file or a folder you have. Chilli finds the models that are on this computer already; Search this computer looks in every folder. Chilli says before the download whether a model fits this computer.
 2. Find a model searches while you type and shows the size of the best file for this computer and if it runs well here, is a tight fit, or is too big.
 3. Models you already have are listed by themselves: from the folder models in your home folder, LM Studio, Hugging Face, llama.cpp, Jan and GPT4All. They stay where they are. Models of Ollama are listed while Ollama runs.
 4. The engine for built-in models (llama.cpp) is downloaded once, on first use. It stops when nothing used it for 15 to 30 minutes and starts again by itself.
@@ -79,23 +79,26 @@ How to use:
 
 ### Chat with a local model
 
-Ask a built-in model something without an agent. It is quicker than an agent, and nothing leaves this computer unless you turn on web search or choose your own service.
+Ask a built-in model something without an agent. It is quicker than an agent, and nothing leaves this computer unless you write a link, turn on web search or choose your own service.
 
 How to use:
 
 1. + > Chat with a local model. Enter sends, Shift+Enter makes a new line, and the stop button ends an answer.
 2. Click the model's name at the top to switch it. The chat stays. One built-in model is loaded at a time, so sessions with a local model change too.
 3. Open chats have their own cards below your sessions, also after a restart. The x or Ctrl+W closes a card; the chat stays in your chats.
-4. The gear has the settings of this chat: thinking on, short or off, longest answer, creativity and your own instructions. More has Top P, Top K, Min P, the penalties, seed, stop words and answers in JSON. The context size is the same for all chats.
+4. The gear has the settings of this chat: thinking on, short or off, longest answer, creativity and your own instructions. More has Top P, Top K, Min P, the penalties, seed, stop words and answers in JSON. The context size is the same for all chats. Sentences about instructions are taken out of the thoughts you see.
 5. Save settings as a preset to use them again, or click Use for new chats.
 6. The pencil below a question changes it and asks again. An earlier question goes on in a copy of the chat.
-7. The paper clip attaches text files, or drop them on the page. Up to 8 files with 200,000 characters together.
-8. Search looks in titles and messages. At the end of the settings you can save a chat as text or as a file; the folder beside New chat imports such a file.
-9. A smaller context size needs less memory. While sessions use the model, a change waits until they are closed.
-10. The model sees only what you write or attach, and runs no commands. For work in a folder, start a session with an agent.
-11. Chats are saved on this computer, up to 500. Point at one in the list to rename or delete it.
-12. When a chat gets longer than the model can hold, the oldest messages are left out. A line shows from where on the model still reads.
-13. Ollama, LM Studio and services on the internet work as your own service. The chat is not on the phone yet.
+7. Use the open page, under the paper clip, attaches the text of the page you have open in the browser of Chilli, also where you signed in, such as X or LinkedIn. It happens only when you click it, and what you typed into the page stays out.
+8. The paper clip attaches files, or drop them on the page: PDF, Word, Excel, PowerPoint, OpenDocument, EPUB, RTF, CSV, code and other text. Chilli reads them on this computer. Up to 8 files with 200,000 characters together; of a longer one the model gets the start. A PDF that is only pictures of pages has no text to read.
+9. Write a link, and the model reads the page: articles, documentation, PDF files, and public posts on X, Reddit, YouTube, Instagram, Facebook, Bluesky and Mastodon. Up to 3 links in a question; the x beside "Opens …" leaves one out. Chilli opens the page itself. If it cannot read it, Jina AI (r.jina.ai) gets the address, never your question; addresses that look secret are not given to it. For a page that needs a login, open it in the browser of Chilli and choose Use the open page under the paper clip.
+10. Search looks in titles and messages. At the end of the settings you can save a chat as text or as a file; Import a chat… below the list opens such a file. The button left of the chat's name hides and shows the list.
+11. Below the message field you see how much of the context is used, as of the last answer. Click it to change the size. Compact beside it lets the model write a summary of the older messages and read that instead; you still see the whole chat.
+12. A smaller context size needs less memory. While sessions use the model, a change waits until they are closed.
+13. The model sees only what you write or attach, and runs no commands. For work in a folder, start a session with an agent.
+14. Chats are saved on this computer, up to 500. Point at one in the list to rename or delete it.
+15. When a chat gets longer than the model can hold, the oldest messages are left out. A line shows from where on the model still reads.
+16. Ollama, LM Studio and services on the internet work as your own service. For the phone, see Local chats on the phone.
 
 **Where:** + > Chat with a local model; Home; palette "Chat with a local model"  
 **Palette:** *Chat with a local model*  
@@ -107,14 +110,15 @@ Let the chat search the web, or chat with a model of a service you have a key fo
 
 How to use:
 
-1. The globe beside the message turns web search on for this chat; it is off in every new chat. Your question goes to the search service, never the chat or its files. The pages found stand below the answer.
-2. The first click on the globe offers the free search, without a key: your question goes to You.com first, and if there is no answer also to Exa, then to Wikipedia. You can also use a key of Tavily or Brave Search, or your own SearXNG, which needs json in its search formats.
-3. Your own service: click the model's name > Add your own service, then enter its address, your key and the model names. Any OpenAI-compatible address works, such as OpenRouter, or Ollama at http://localhost:11434.
-4. With a service on the internet the whole chat with its files goes there, also what you wrote before to a local model. No local model has to be installed or loaded.
-5. The model you choose counts for this chat and for new ones. Other chats keep theirs.
-6. Keys are kept sealed for your user account and go only to the address they were saved for. An address without https works only on this computer and in your own network.
-7. Thinking, context size, Top K, Min P and the repeat penalty are for local models. A setting that the service does not know is left out.
-8. Web pages can hold wrong or hostile text. The model can only write text in the chat: it opens no page and runs no command. Check the sources.
+1. The globe beside the message turns web search on for this chat; it is off in new chats until you choose Start new chats with web search on in the form of the search. Your question and a few words from the chat go to the search service, never its files.
+2. For a later question such as “and how much is it?” the model writes the search words itself, from what was said before. Chilli then opens up to 3 of the pages found and gives their best parts to the model. The words that were searched for and the pages stand below the answer.
+3. The first click on the globe offers the free search, without a key: your question goes to You.com first, and if there is no answer also to Exa, then to Wikipedia. You can also use a key of Tavily or Brave Search, or your own SearXNG, which needs json in its search formats.
+4. Your own service: click the model's name > Add your own service, then enter its address, your key and the model names. Any OpenAI-compatible address works, such as OpenRouter, or Ollama at http://localhost:11434.
+5. With a service on the internet the whole chat with its files goes there, also what you wrote before to a local model. No local model has to be installed or loaded.
+6. The model you choose counts for this chat and for new ones. Other chats keep theirs.
+7. Keys are kept sealed for your user account and go only to the address they were saved for. An address without https works only on this computer and in your own network.
+8. Thinking, context size, Top K, Min P and the repeat penalty are for local models. A setting that the service does not know is left out.
+9. Web pages can hold wrong or hostile text. The model can only write text in the chat: it cannot open links itself, and runs no command. Check the sources.
 
 **Where:** Chat: the globe, the model's name, or the gear > Your own services  
 **Help link:** `help:chat-services`
@@ -340,6 +344,24 @@ How to use:
 **Palette:** *Claude in **, *Shell in **  
 **Help link:** `help:launchers`
 
+### Launchers that start by themselves
+
+A launcher can start at a time you choose, for example a Claude session that tests your website every morning.
+
+How to use:
+
+1. Settings > Launchers: open a launcher and choose under Start by itself: every day, Monday to Friday, on chosen days or every few hours. A Claude launcher needs a first message.
+2. It opens in the background and a message says so. The row of the launcher shows the next time and what happened last.
+3. Chilli must be open and the computer awake. If it was not, a launcher still starts up to 2 hours late; after that it is marked as missed.
+4. It is skipped while its last session is still working or waits for your answer, or when 5 of its sessions are still open.
+5. If it uses the browser while you are away, turn on Settings > Preview > Agents may use the browser in every session. Otherwise it waits for your click.
+6. Pause all stops every schedule until you click Continue. Times that pass meanwhile are not caught up.
+7. Only you set a time, by hand. Agents, config.json and suggestions cannot, and a launcher that something else changed does not start, nor when the settings for Claude or the shell changed since. Launchers that skip permissions or use --add-dir always need your click.
+8. At most 20 launchers can have a time.
+
+**Where:** Settings > Launchers  
+**Help link:** `help:launcher-schedule`
+
 ### A second account for Claude Code or Codex
 
 A launcher can keep an agent's sign-in, settings and conversations in a folder of its own, so two accounts run side by side.
@@ -461,6 +483,19 @@ How to use:
 
 **Where:** Settings > Phone  
 **Help link:** `help:phone-shell`
+
+### Local chats on the phone
+
+Read and continue your chats with local models from a paired phone. The model works on the computer. Off by default.
+
+How to use:
+
+1. Settings > Phone > Chats with models on this computer: Turn on. Every paired phone can then read these chats.
+2. On the phone, press Chats: open a chat, start a new one, search, choose the model, attach files (up to 15 MB each), change a question or stop an answer. You also see how full the context is, can compact a long chat, and choose answer length and creativity.
+3. Writing needs Allow answers for that phone, as for a Claude session.
+
+**Where:** Settings > Phone  
+**Help link:** `help:phone-chats`
 
 ### Stay awake for the phone
 
@@ -688,17 +723,25 @@ How to use:
 1. Off by default. When an agent needs it, Chilli asks in "Needs you"; click Allow for this session, or Always allow for every session, also after a restart. Or use … > Let agents use the browser. The start page and the first empty preview offer it too.
 2. An option in the … menu that can be on or off shows On or Off at the end of its row.
 3. Then just ask, for example: open my site in the preview, check it at phone width and fix the errors in the console. Commands for agents: chilli-cli preview help.
-4. Claude Code, Codex and OpenCode know about it by themselves when they start in a Chilli session. Tell another agent once: "You run in Chilli, read chilli-cli guide and chilli-cli preview help".
-5. Your own sign-ins stay yours: scripts, cookies, saved storage, made-up answers and the content of requests work only in incognito tabs that an agent opened itself. The clipboard, the camera and the microphone are never for agents.
-6. A program can use only the preview of the session it was started in. Each new session has a secret key for that (CHILLI_SESSION_KEY); programs outside Chilli are refused. Sessions started while the background part is still an older version have no key and work as before (Finish update in the status bar).
-7. Take back Always allow in Settings > Preview > Agents may use the browser in every session.
-8. To let agents look from the start: put "preview": {"allowAgent": true} in config.json. Websites, clicking and typing need your click first.
-9. While it is on the pane shows "Agents can see this preview", "Agents can use this preview" or "Agents can use this browser"; click it to turn access off.
-10. While the preview is signed in, agents are blocked until you click "Agents blocked: signed in" and allow it; that ends when the preview closes. No call returns cookies.
-11. What a button on your page does, it really does, also when an agent clicks it.
-12. When you allowed it, agents act as you on websites where you signed in yourself in this preview, and text on a website can try to trick them. Turn it off when the work is done.
-13. Agents may open and read only localhost pages, and local files from a folder you opened in the preview yourself in this run; LAN and allowHosts pages stay yours. Websites only when you allowed the browser.
-14. Every call is logged without content in %LOCALAPPDATA%\Chilli\logs\preview-agent.log. Details: docs/BROWSER-AGENT-API.txt.
+4. You see what an agent does: a cursor with the chilli glides over the page, clicks, types, grabs and scrolls, and a thin frame shows that it works. It works for every agent, in the strong colour of your theme. Turn it off in Settings > Preview > Show the cursor of agents.
+5. Ask for a recording and the agent makes a moving GIF or a video of what it does, for a pull request or a chat (chilli-cli preview video start --gif). A GIF holds up to a minute.
+6. A test can be done again: the agent keeps its steps as commands in a file (chilli-cli preview steps start), and chilli-cli preview run FILE does them again. Passwords are not kept; there it hands the page to you.
+7. Below the page you read the step now, for example: Claude: Clicking "Save". Click it for the last steps. Pause gives you the page: agents wait and do not see it until you click Continue.
+8. For a sign-in, a captcha or a payment an agent can hand the page to you. A line above the page and a card in Needs you say what to do; click Done and it goes on. Meanwhile it does not see the page.
+9. With 1Password and its command line program (op) on your computer, Fill from 1Password is beside Done. 1Password asks you, and the sign-in goes into the page; the agent is never told the password. Turn on Integrate with 1Password CLI in 1Password, Settings > Developer.
+10. Before an agent clicks a button that buys, deletes, sends or gives access on a website, you are asked: allow once, do not allow, or allow all on this site in this session. It goes by the words on the button, so it is no lock against a page that hides what a button does. Turn it off in Settings > Preview, for example for a night without questions.
+11. An agent can test like a person: it checks a page at every size for errors, broken pictures, missing names and parts that stick out (chilli-cli preview audit), and gets the files that its own clicks download. They are deleted after 10 minutes.
+12. Claude Code, Codex and OpenCode know about it by themselves when they start in a Chilli session. Tell another agent once: "You run in Chilli, read chilli-cli guide and chilli-cli preview help".
+13. Your own sign-ins stay yours: scripts, cookies, saved storage, made-up answers and the content of requests work only in incognito tabs that an agent opened itself. The clipboard, the camera and the microphone are never for agents.
+14. A program can use only the preview of the session it was started in. Each new session has a secret key for that (CHILLI_SESSION_KEY); programs outside Chilli are refused. Sessions started while the background part is still an older version have no key and work as before (Finish update in the status bar).
+15. Take back Always allow in Settings > Preview > Agents may use the browser in every session.
+16. To let agents look from the start: put "preview": {"allowAgent": true} in config.json. Websites, clicking and typing need your click first.
+17. While it is on the pane shows "Agents can see this preview", "Agents can use this preview" or "Agents can use this browser"; click it to turn access off.
+18. While the preview is signed in, agents are blocked until you click "Agents blocked: signed in" and allow it; that ends when the preview closes. No call returns cookies.
+19. What a button on your page does, it really does, also when an agent clicks it.
+20. When you allowed it, agents act as you on websites where you signed in yourself in this preview, and text on a website can try to trick them. Turn it off when the work is done.
+21. Agents may open and read only localhost pages, and local files from a folder you opened in the preview yourself in this run; LAN and allowHosts pages stay yours. Websites only when you allowed the browser.
+22. Every call is logged without content in %LOCALAPPDATA%\Chilli\logs\preview-agent.log. Details: docs/BROWSER-AGENT-API.txt.
 
 **Where:** Preview pane, … menu and footer  
 **Setting:** `preview.allowAgent`  
@@ -717,10 +760,12 @@ How to use:
 5. A key that is old or refused: ask Claude to replace it, or use Edit. The settings show for each key if the service takes it.
 6. With an address, Chilli sends the request itself, only to that address, and gives the agent the answer.
 7. For tests and scripts turn on "Commands may use it": one command gets the key as a variable. Chilli hides it in what the command prints, but the command itself can read it.
-8. Chilli asks you before a key is used: this time, always for this project, or not. A request that looks like a change, such as a deploy, is asked every time.
-9. Always counts for the whole project: also for another agent that you let type into a session of that project.
-10. This stops a key from getting into a chat by accident. It does not stop a program on this computer that really tries. Use keys with few rights, and replace keys you already pasted in a chat.
-11. Sessions with a local model, watchers, sessions they steer and sessions that an agent started and you have not opened get no keys.
+8. Chilli asks you before a key is used. Allow this time, Always read, or Always everything: then the project does whatever the key may do without more questions, also change and delete. Take it back with Ask again in the settings.
+9. For work at night: Settings > API keys > Use keys without asking turns the questions off for all keys. Commands (keys run) use only keys with "Commands may use it", and Claude Code may ask by itself before it runs one.
+10. For Always everything, create the key at the service with only the rights Claude needs: they are the limit. A new value for the key ends it.
+11. Always counts for the whole project: also for another agent that you let type into a session of that project.
+12. This stops a key from getting into a chat by accident. It does not stop a program on this computer that really tries. Use keys with few rights, and replace keys you already pasted in a chat.
+13. Sessions with a local model, watchers, sessions they steer and sessions that an agent started and you have not opened get no keys.
 
 **Where:** Settings > API keys  
 **Help link:** `help:api-keys`
@@ -2155,6 +2200,20 @@ Fixed keys (cannot be changed):
 Pane focus, resize and zoom keys only act inside a split; elsewhere they reach your program. `F1` goes to full-screen programs (htop, mc, vim) while they run.
 
 ## What's new
+
+### 1.9.0 (2026-12-30)
+
+- Chat: instructions are taken out of the thoughts of a model, and a short greeting is answered at once.
+- Chat: write a link and the model reads the page, also PDF files and public posts of social sites.
+- Chat: attach or drop PDF, Word, Excel, PowerPoint and more. Chilli reads them on your computer.
+- Chat: see how full the context is, and Compact a long chat to go on. The settings have a new look, and the list of chats can be hidden.
+- Chat: web search understands later questions such as "and how much is it?" and reads the best pages found.
+- Phone: read and continue your chats with local models, also with files, Compact and settings. Turn it on in Settings > Phone.
+- Browser: watch your agent work, with a chilli cursor, its steps below the page and Pause. It can hand the page to you for a sign-in, and asks before it buys, deletes or sends something.
+- Models: Chilli finds the models that are on this computer, wherever they are, and you can add a whole folder.
+- Chat: a local model knows the date and the time.
+- Launchers can start by themselves: every day, on chosen days or every few hours. Settings > Launchers.
+- Fixed: messages and answers from the phone always reach Claude, and reopened sessions can use API keys again.
 
 ### 1.8.0 (2026-12-29)
 

@@ -207,6 +207,32 @@ static class PreviewInput
         return -1;
     }
 
+    // How many pixels of a PNG stand for one point of a page that is "points" wide. 0 = not known
+    public static double PngScale(byte[] png, int points)
+    {
+        if (png == null || png.Length < 24 || points <= 0 || png[0] != 0x89 || png[1] != 'P')
+            return 0;
+        return (double)System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16)) / points;
+    }
+
+    // The width that the picture shows: the page's own, and beside it the bar for scrolling (inner = innerWidth of the page).
+    // The page can say anything there, so only a number that a bar explains counts
+    public static int ShownWidth(int client, double inner)
+    {
+        const int WidestBar = 40;
+        return inner > client && inner <= client + WidestBar ? (int)Math.Round(inner) : client;
+    }
+
+    // A place that an agent reads from the picture is not the place for a click, with a scaled display or a zoomed page
+    public static string ScaleNote(double scale)
+    {
+        return scale <= 0 || Math.Abs(scale - 1) < 0.005
+            ? null
+            : "1 point of the page is "
+                + scale.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)
+                + " pixels of this picture. Divide by that for mouse click X Y";
+    }
+
     // The middle of the first part of the element that has a size (the answer of DOM.getContentQuads). Null when it has none.
     public static double[] Middle(string quads)
     {

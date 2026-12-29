@@ -255,7 +255,7 @@ static class ChatRemote
         }
     }
 
-    // Only the question goes out, not the chat and not its files
+    // Only the question goes out, or the words the model wrote for it (ChatWeb.WordsChat)
     public static async Task<List<ChatFound>> Search(ChatWebChoice web, string question, CancellationToken stop)
     {
         string problem = ChatServices.WebProblem(web);

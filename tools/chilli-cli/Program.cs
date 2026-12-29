@@ -506,6 +506,31 @@ The profile comes from CHILLI_PROFILE (same as the app). The CLI never starts Ch
         if (answer == null)
             return Fail(code, message);
         PreviewCli.Read(answer, out var data, out code, out message);
+        var until = DateTime.UtcNow.AddSeconds(PreviewCli.HandoverSeconds);
+        while (sub == "handover" && code == null && data.TryGetProperty("waiting", out var waits) && waits.ValueKind == JsonValueKind.True)
+        {
+            if (DateTime.UtcNow >= until)
+                return Fail(
+                    "timeout",
+                    "the user is not done yet. Wait on: chilli-cli preview handover --wait. Or give up, which closes the pages: chilli-cli preview handover --end"
+                );
+            request.Remove("text");
+            request["wait"] = true;
+            Thread.Sleep(1500);
+            answer = PipeAsk(pipe, request, out code, out message, PreviewCli.ReplyMs, PreviewCli.MaxReply);
+            if (answer == null)
+                return Fail(code, message);
+            PreviewCli.Read(answer, out data, out code, out message);
+        }
+        // the user is asked about something that counts: the same call again until they have decided
+        for (until = DateTime.UtcNow.AddSeconds(PreviewCli.HandoverSeconds); code == "confirm" && DateTime.UtcNow < until; )
+        {
+            Thread.Sleep(1500);
+            answer = PipeAsk(pipe, request, out code, out message, PreviewCli.ReplyMs, PreviewCli.MaxReply);
+            if (answer == null)
+                return Fail(code, message);
+            PreviewCli.Read(answer, out data, out code, out message);
+        }
         if (code != null)
         {
             if (code == "dialog" && data.TryGetProperty("dialog", out var asks) && asks.ValueKind == JsonValueKind.Object)
@@ -519,6 +544,9 @@ The profile comes from CHILLI_PROFILE (same as the app). The CLI never starts Ch
                 if (!json)
                 {
                     Console.WriteLine(Path.GetFullPath(save));
+                    // beside the path, so that a script still reads the path alone
+                    if (data.TryGetProperty("note", out var note) && note.ValueKind == JsonValueKind.String)
+                        Console.Error.WriteLine("note: " + UiCli.Clean(note.GetString(), 500));
                     return 0;
                 }
             }
@@ -620,7 +648,7 @@ The profile comes from CHILLI_PROFILE (same as the app). The CLI never starts Ch
                 )
             );
         else
-            Console.Error.WriteLine("chilli-cli: " + code + ": " + message);
+            Console.Error.WriteLine(UiCli.Problem(code, message));
         return UiCli.ExitFor(code);
     }
 
@@ -635,14 +663,12 @@ The profile comes from CHILLI_PROFILE (same as the app). The CLI never starts Ch
                 Console.WriteLine(resp);
             else if (!ok)
                 Console.Error.WriteLine(
-                    "chilli-cli: "
-                        + UiCli.Clean(code, 40)
-                        + ": "
-                        + (
-                            r.GetProperty("data").TryGetProperty("message", out var m) && m.ValueKind == JsonValueKind.String
-                                ? UiCli.Clean(m.GetString(), 1000)
-                                : ""
-                        )
+                    UiCli.Problem(
+                        UiCli.Clean(code, 40),
+                        r.GetProperty("data").TryGetProperty("message", out var m) && m.ValueKind == JsonValueKind.String
+                            ? UiCli.Clean(m.GetString(), 1000)
+                            : ""
+                    )
                 );
             else
                 Human(cmd, r.GetProperty("data"));

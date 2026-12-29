@@ -56,6 +56,7 @@
     if (a.use !== "run" && VaultCore.openAddress(a.address))
       box.append(el("p", "", "This address starts with http://, so others in the network can read the key."));
     if (a.always) box.append(el("p", "", q.alwaysNote));
+    if (a.everything && q.everything) box.append(el("p", "", q.everythingNote));
 
     let from = performance.now(),
       tabAt = from,
@@ -102,6 +103,7 @@
     no.onclick = () => send("no");
     const buttons = [no];
     if (a.always) buttons.push(button(q.always, "pill", "always"));
+    if (a.everything && q.everything) buttons.push(button(q.everything, "pill", "everything"));
     buttons.push(button(q.once, "pill go", "once"));
     // no button has the keyboard: Enter or Space typed for a session cannot accept
     const onKey = e => {

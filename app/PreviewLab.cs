@@ -108,8 +108,6 @@ partial class MainForm
                         return Ok();
                     case "preview.headers":
                         return await PvHeaders(c, r);
-                    case "preview.downloads":
-                        return Ok(new { ok = true, downloads = pvDowns });
                     case "preview.record":
                         return await PvRecord(c, Ts(r, "do"));
                     default:
@@ -529,6 +527,21 @@ partial class MainForm
         }
 
         readonly List<LabFile> pvDowns = new List<LabFile>();
+        long pvActedAt = -AfterActMs; // the last time an agent used the page
+        const int AfterActMs = 5000;
+        static readonly string[] CanDownload = { "preview.click", "preview.key", "preview.type", "preview.mouse", "preview.check" };
+
+        // In a tab of the user only what an agent that may use it has just asked for; everything else stays blocked.
+        bool PvMayFetch =>
+            PvAgentAllowed
+            && pvDowns.Count < MaxDownloads
+            && (pvLab || PvAgentMayAct && !f.PvHeld(Session) && (pvActing || Environment.TickCount64 - pvActedAt < AfterActMs));
+
+        void PvFetchTold(string name)
+        {
+            if (!pvLab)
+                PvNotice("Downloaded for the agent: " + PreviewRedact.Cap(name, 80));
+        }
 
         // ---- Another place, language or device ----
 
@@ -739,7 +752,7 @@ addEventListener('keydown',e=>{if(e.isTrusted&&/^(Enter|Escape)$/.test(e.key))se
             {
                 using (var d = JsonDocument.Parse(json))
                 {
-                    if (pvRecorded == null || pvRecorded.Count >= MaxRecorded || Js(d.RootElement, "name") != RecordName)
+                    if (f.PvHeld(Session) || pvRecorded == null || pvRecorded.Count >= MaxRecorded || Js(d.RootElement, "name") != RecordName)
                         return;
                     using (var x = JsonDocument.Parse(Js(d.RootElement, "payload")))
                     {

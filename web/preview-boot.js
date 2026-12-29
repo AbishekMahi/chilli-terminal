@@ -44,7 +44,9 @@
       css.href = "preview.css";
       document.head.appendChild(css);
       ready = withUrl()
-        .then(() => Promise.all([loadScript("preview-bar.js"), loadScript("preview.js")]))
+        .then(() =>
+          Promise.all([loadScript("preview-bar.js"), loadScript("preview-steps.js"), loadScript("preview.js")]),
+        )
         .then(() => window.Preview)
         .catch(e => {
           ready = null;
@@ -86,6 +88,26 @@
       b.classList.toggle("on", on);
       b.setAttribute("aria-checked", String(on));
     }
+  };
+  // A switch that the page keeps and sends along with the place of the preview (web/preview.js), on until it is turned off.
+  window.keptSwitch = function (key, label) {
+    const b = document.createElement("button"),
+      draw = () => {
+        const on = store.get(key, true) !== false;
+        b.className = "tg" + (on ? " on" : "");
+        b.setAttribute("aria-checked", String(on));
+      };
+    b.type = "button";
+    b.appendChild(document.createElement("i"));
+    b.setAttribute("role", "switch");
+    b.setAttribute("aria-label", label);
+    b.onclick = () => {
+      store.set(key, store.get(key, true) === false);
+      draw();
+      if (window.Preview) Preview.measure();
+    };
+    draw();
+    return b;
   };
   window.browserSwitch = function (kind, label) {
     const b = document.createElement("button");
@@ -353,6 +375,7 @@
         delete kept[t.id];
         store.set("preview.tabs", kept);
       }
+      if (window.PvSteps) PvSteps.gone(t.id);
       J({ t: "preview", op: "gone", sid: t.id }); // an agent may have opened one that this page never showed
     }
     return r;

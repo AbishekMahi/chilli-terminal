@@ -11,6 +11,8 @@
     <Compile Include="*.cs" />
     <Compile Include="..\..\app-mac\MacWebFilter.cs" Link="app\MacWebFilter.cs" />
     <Compile Include="..\..\app\Activity.cs" Link="app\Activity.cs" />
+    <Compile Include="..\..\app\DocText.cs" Link="app\DocText.cs" />
+    <Compile Include="..\..\app\PdfText.cs" Link="app\PdfText.cs" />
     <Compile Include="..\..\app\AgentAccess.cs" Link="app\AgentAccess.cs" />
     <Compile Include="..\..\app\AgentConversations.cs" Link="app\AgentConversations.cs" />
     <Compile Include="..\..\app\ClaudeKeep.cs" Link="app\ClaudeKeep.cs" />
@@ -51,16 +53,22 @@
     <Compile Include="..\..\app\PreviewHistory.cs" Link="app\PreviewHistory.cs" />
     <Compile Include="..\..\app\PreviewInput.cs" Link="app\PreviewInput.cs" />
     <Compile Include="..\..\app\PreviewLog.cs" Link="app\PreviewLog.cs" />
+    <Compile Include="..\..\app\PreviewRead.cs" Link="app\PreviewRead.cs" />
     <Compile Include="..\..\app\PreviewPick.cs" Link="app\PreviewPick.cs" />
     <Compile Include="..\..\app\PreviewRules.cs" Link="app\PreviewRules.cs" />
     <Compile Include="..\..\app\PreviewUrl.cs" Link="app\PreviewUrl.cs" />
     <Compile Include="..\..\app\PreviewVideo.cs" Link="app\PreviewVideo.cs" />
     <Compile Include="..\..\app\PreviewWords.cs" Link="app\PreviewWords.cs" />
+    <Compile Include="..\..\app\PreviewSteps.cs" Link="app\PreviewSteps.cs" />
+    <Compile Include="..\..\app\PreviewGif.cs" Link="app\PreviewGif.cs" />
+    <Compile Include="..\..\app\PreviewRiskWords.cs" Link="app\PreviewRiskWords.cs" />
+    <Compile Include="..\..\app\OnePassword.cs" Link="app\OnePassword.cs" />
     <Compile Include="..\..\app\Profile.cs" Link="app\Profile.cs" />
     <Compile Include="..\..\app\ProgPath.cs" Link="app\ProgPath.cs" />
     <Compile Include="..\..\app\PromptStyle.cs" Link="app\PromptStyle.cs" />
     <Compile Include="..\..\app\Pty.cs" Link="app\Pty.cs" />
     <Compile Include="..\..\app\QueueCore.cs" Link="app\QueueCore.cs" />
+    <Compile Include="..\..\app\ScheduleCore.cs" Link="app\ScheduleCore.cs" />
     <Compile Include="..\..\app\RemoteCore.cs" Link="app\RemoteCore.cs" />
     <Compile Include="..\..\app\RemoteCrypto.cs" Link="app\RemoteCrypto.cs" />
     <Compile Include="..\..\app\RemoteLink.cs" Link="app\RemoteLink.cs" />
@@ -102,6 +110,7 @@
     <Compile Include="..\..\app\LocalModels.cs" Link="app\LocalModels.cs" />
     <Compile Include="..\..\app\LocalProbe.cs" Link="app\LocalProbe.cs" />
     <Compile Include="..\..\app\PhoneShell.cs" Link="app\PhoneShell.cs" />
+    <Compile Include="..\..\app\PhoneLocal.cs" Link="app\PhoneLocal.cs" />
     <Compile Include="..\..\app\ChatCore.cs" Link="app\ChatCore.cs" />
     <Compile Include="..\..\app\ChatHelp.cs" Link="app\ChatHelp.cs" />
     <Compile Include="..\..\app\NoteStore.cs" Link="app\NoteStore.cs" />
@@ -117,6 +126,9 @@
     <Compile Include="..\..\app\ChatServices.cs" Link="app\ChatServices.cs" />
     <Compile Include="..\..\app\ChatWeb.cs" Link="app\ChatWeb.cs" />
     <Compile Include="..\..\app\ChatRemote.cs" Link="app\ChatRemote.cs" />
+    <Compile Include="..\..\app\ChatPage.cs" Link="app\ChatPage.cs" />
+    <Compile Include="..\..\app\ChatPageLoad.cs" Link="app\ChatPageLoad.cs" />
+    <Compile Include="..\..\app\ChatPageRoutes.cs" Link="app\ChatPageRoutes.cs" />
     <Compile Include="..\..\app\EngineCore.cs" Link="app\EngineCore.cs" />
     <Compile Include="..\..\app\EngineFiles.cs" Link="app\EngineFiles.cs" />
     <Compile Include="..\..\app\EngineRun.cs" Link="app\EngineRun.cs" />
@@ -126,6 +138,8 @@
     <Compile Include="..\..\app\ModelDownload.cs" Link="app\ModelDownload.cs" />
     <Compile Include="..\..\app\ModelLibrary.cs" Link="app\ModelLibrary.cs" />
     <Compile Include="..\..\app\ModelFinder.cs" Link="app\ModelFinder.cs" />
+    <Compile Include="..\..\app\ModelSearch.cs" Link="app\ModelSearch.cs" />
+    <Compile Include="..\..\app\ProgRead.cs" Link="app\ProgRead.cs" />
     <EmbeddedResource Include="..\..\tools\chilli-cli\guide.txt" LogicalName="guide.txt" />
     <EmbeddedResource Include="..\..\web\remote-phone\*.*" LogicalName="phone/%(Filename)%(Extension)" />
   </ItemGroup>

@@ -205,29 +205,33 @@ static class ChatTests
             }
         );
         T(
-            "chat: a model is a general assistant that knows its name and what it cannot see",
+            "chat: an ordinary question goes to the model alone, without a word about Chilli",
             () =>
             {
-                string First(string own, string about) =>
-                    JsonDocument
-                        .Parse(ChatCore.Body(Talk(1), new ChatSettings { Instructions = own }, null, about))
-                        .RootElement.GetProperty("messages")[0]
-                        .GetProperty("content")
-                        .GetString();
-                string here = First("Be kind", ChatCore.About("gemma\u202E \n4", true, false)),
+                JsonElement Sent(string q, string own = "")
+                {
+                    var c = new Chat();
+                    c.Messages.Add(new ChatMessage { Role = "user", Text = q });
+                    return JsonDocument
+                        .Parse(ChatCore.Body(c, new ChatSettings { Instructions = own }, null, ChatCore.About("gemma\u202E \n4", true, false)))
+                        .RootElement.GetProperty("messages");
+                }
+                bool Alone(string q) => Sent(q).GetArrayLength() == 1 && Sent(q)[0].GetProperty("content").GetString() == q;
+                string who = Sent("Who are you?")[0].GetProperty("content").GetString(),
                     away = ChatCore.About("big-model", false, true);
-                return here.StartsWith("You are a helpful assistant for any subject")
-                    && here.Contains("you are Chilli")
-                    && here.Contains("gemma")
-                    && !here.Contains('\u202E')
-                    && here.EndsWith("Be kind")
-                    && here.Contains("no internet")
-                    && here.Contains("locally on this computer")
+                return Alone("hellow")
+                    && Alone("2+2")
+                    && Alone("write a poem about the sea")
+                    && Sent("hellow", "Be kind")[0].GetProperty("content").GetString() == "Be kind"
+                    && who.Contains("You are Chilli")
+                    && who.Contains("gemma")
+                    && !who.Contains('\u202E')
+                    && who.Contains("no internet")
+                    && who.Contains("locally on this computer")
+                    && who.EndsWith("Who are you?")
                     && away.Contains("big-model")
                     && !away.Contains("locally on this computer")
-                    && !away.Contains("no internet")
-                    && away.Length < 900
-                    && First("", ChatCore.About("x", true, false)).StartsWith("You are a helpful");
+                    && !away.Contains("no internet");
             }
         );
         T(
@@ -259,6 +263,17 @@ static class ChatTests
                     && Help("what is chilli", "thanks", "2+2") == null
                     && Help("what is chilli", "write a quicksort") == null
                     && Help("fix this program") == null
+                    && Help("how to change the theme").Contains("most likely mean Chilli")
+                    && Help("How do I connect my phone?").Contains("\n## ")
+                    && new[]
+                    {
+                        "how to change the theme in vs code",
+                        "how do I change the background color in css",
+                        "how do I change the font in Word",
+                        "write a note to my teacher",
+                        "how do I tune the strings of a guitar",
+                        "change the colour of my wall",
+                    }.All(q => Help(q) == null)
                     && theme.Length < 3800
                     && Help(new string('x', 100000) + " chilli") == null;
             }
@@ -277,7 +292,151 @@ static class ChatTests
                 me.Messages.Add(new ChatMessage { Role = "user", Text = "Who are you?" });
                 if (!ChatCore.Body(me, new ChatSettings(), null, ChatCore.About("gemma-9.5", true, false)).Contains("[You are Chilli, the chat of Chilli Terminal, running the model gemma-9.5 locally"))
                     return false;
-                return Off("Who are you?") && Off("which model are you") && Off("what is chilli") && !Off("who are your heroes") && !Off("write a system prompt") && !Off("what model should I use") && Off("hi, who are you?") && !Off("2+2") && !Off("who are you", "on");
+                return Off("Who are you?") && Off("which model are you") && Off("what is chilli") && !Off("who are your heroes") && !Off("write a system prompt") && !Off("what model should I use") && Off("hi, who are you?") && Off("hellow") && Off("are you gemma?") && Off("can you see my files?") && !Off("hello world in python") && !Off("2+2") && !Off("who are you", "on");
+            }
+        );
+        T(
+            "chat: compact puts a summary in the place of the older messages",
+            () =>
+            {
+                ChatMessage M(string role, string text, int used = 0) => new ChatMessage { Role = role, Text = text, Used = used };
+                var c = new Chat { Messages = { M("user", "OLD QUESTION"), M("assistant", "OLD ANSWER", 5000), M("user", "NEW QUESTION"), M("assistant", "NEW ANSWER", 6000) } };
+                int to = ChatCore.CompactTo(c);
+                string ask = ChatCore.Body(ChatCore.CompactChat(c, to), ChatCore.CompactSettings(new ChatSettings { Web = true, Json = true }));
+                bool empty = ChatCore.Compact(c, to, "  ");
+                bool done = ChatCore.Compact(c, to, "THE SUMMARY ```");
+                string next = ChatCore.Body(c, new ChatSettings());
+                var again = JsonSerializer.Deserialize<Chat>(JsonSerializer.Serialize(c, ChatCore.Json), ChatCore.Json);
+                return to == 2
+                    && ask.Contains("OLD QUESTION")
+                    && ask.Contains("OLD ANSWER")
+                    && !ask.Contains("NEW QUESTION")
+                    && !empty
+                    && done
+                    && c.Messages.Count == 4
+                    && c.From == 2
+                    && c.Messages[3].Used < 100
+                    && !ChatCore.IsCrowded(c, 6500)
+                    && next.Contains("THE SUMMARY")
+                    && next.Contains("NEW QUESTION")
+                    && !next.Contains("OLD ANSWER")
+                    && ChatCore.CompactTo(c) == -1
+                    && again.Summary == c.Summary
+                    && ChatCore.CompactTo(new Chat { Messages = { M("user", "one"), M("assistant", "two") } }) == -1;
+            }
+        );
+        T(
+            "chat: the model knows the date and the time when a question needs them",
+            () =>
+            {
+                var was = ChatHelp.Clock;
+                ChatHelp.Clock = () => new DateTimeOffset(2026, 12, 29, 18, 5, 0, TimeSpan.FromMinutes(330));
+                try
+                {
+                    string Sent(string q)
+                    {
+                        var c = new Chat { Messages = { new ChatMessage { Role = "user", Text = q } } };
+                        return ChatCore.Body(c, new ChatSettings(), null, "x");
+                    }
+                    const string Now = "It is Tuesday, 29 December 2026, 18:05 where the user is";
+                    return new[] { "what time is it", "How many days until New Year?", "I was born in 1990, how old am I", "what is the latest iPhone", "what day is tomorrow?" }.All(q => Sent(q).Contains(Now))
+                        && Sent("what is the date today?").Contains("\"enable_thinking\":false")
+                        && Sent("what is today's date").Contains("\"enable_thinking\":false")
+                        && !Sent("how many days until friday").Contains("\"enable_thinking\":false")
+                        && Sent("now").Contains("\"enable_thinking\":false")
+                        && Sent("what is the latest iPhone").Contains(Now + " (UTC")
+                        && Sent("what time is it").Contains(Now + ". Answer with that")
+                        && !Sent("what time is it").Contains("Your knowledge ends")
+                        && Sent("what is the latest iPhone").Contains("web search")
+                        && !ChatCore.Body(new Chat { Messages = { new ChatMessage { Role = "user", Text = "what is the latest iPhone" } } }, new ChatSettings(), "found", "x").Contains("Your knowledge ends")
+                        && Sent("how do I install node on my computer").Contains("computer runs ")
+                        && new[] { "hi", "2+2", "write a poem about the sea", "fix this program" }.All(q => !Sent(q).Contains("It is Tuesday") && !Sent(q).Contains("computer runs"));
+                }
+                finally
+                {
+                    ChatHelp.Clock = was;
+                }
+            }
+        );
+        T(
+            "chat: all that the model reads beside the user's messages is known to the filter of its thoughts",
+            () =>
+            {
+                bool Told(string q, string own = "", bool web = false, bool pages = false)
+                {
+                    var c = new Chat();
+                    c.Messages.Add(new ChatMessage { Role = "user", Text = q });
+                    var s = new ChatSettings { Instructions = own };
+                    string about = ChatCore.About("x", true, web || pages),
+                        rest = JsonSerializer.Serialize(ChatCore.Messages(c, s, web || pages ? "\u0001" + (pages ? ChatPage.Rules : "") + (web ? ChatWeb.Rules : "") : null, about), ChatCore.Json);
+                    var untold = ChatHelp.Untold(c, s, about, web, pages);
+                    foreach (string u in untold)
+                    {
+                        string part = JsonSerializer.Serialize(u, ChatCore.Json)[1..^1];
+                        if (!rest.Contains(part))
+                            throw new Exception("not sent: " + u);
+                        rest = rest.Replace(part, "");
+                    }
+                    string left = System.Text.RegularExpressions.Regex.Replace(JsonDocument.Parse(rest).RootElement.EnumerateArray().Last().GetProperty("content").GetString(), "[\u0001\\s]", "");
+                    if (left != q.Replace(" ", ""))
+                        throw new Exception("the filter does not know: " + left);
+                    return untold.Count > 0;
+                }
+                return Told("who are you?") && Told("what is chilli") && Told("2+2", "Be kind") && Told("2+2", "", true) && Told("2+2", "", false, true) && Told("2+2", "", true, true) && !Told("hellow") && !Told("2+2", "  ");
+            }
+        );
+        T(
+            "chat: thoughts are shown without the sentences about instructions",
+            () =>
+            {
+                string Thoughts(string all, string question, bool single, params string[] untold)
+                {
+                    var f = new ThoughtFilter(untold, question, untold.FirstOrDefault() ?? "");
+                    var b = new System.Text.StringBuilder();
+                    foreach (string p in single ? all.Select(c => c.ToString()) : new[] { all })
+                        f.Next("", p, b);
+                    f.Last(b);
+                    return b.ToString();
+                }
+                string own = "Speak like a sailor. Never mention the harbour master.",
+                    who = ChatHelp.Who(new Chat { Messages = { new ChatMessage { Role = "user", Text = "who are you?" } } }, ChatCore.About("gemma", true, false));
+                string all =
+                    "Thinking Process:\n1. **Analyze the request:** The question is about the sky.\n2. **Analyze the system instructions:**\n   * Tone is nautical.\n   * Speak like a sailor.\n3. The sky is blue because of scattering. I should never mention the harbour master. Short waves scatter more.\n4. The user wants sailor speech.\nDone";
+                string want = "Thinking Process:\n1. **Analyze the request:** The question is about the sky.\n3. The sky is blue because of scattering. Short waves scatter more.\nDone";
+                foreach (bool single in new[] { false, true })
+                {
+                    if (Thoughts(all, "why is the sky blue", single, own) != want)
+                        throw new Exception(Thoughts(all, "why is the sky blue", single, own));
+                    if (Thoughts(all, "why is the sky blue", single) != all)
+                        return false;
+                }
+                if (Thoughts("Draft the answer in a sailor tone first.\nThen polish the answer.", "2+2", true, own) != "Then polish the answer.")
+                    return false;
+                return Thoughts(who, "who are you?", true, who).Trim() == ""
+                    && Thoughts("I am Chilli, the chat of Chilli Terminal.\nA short reply is best.", "who are you?", true, who) == "A short reply is best."
+                    && Thoughts("The question is: speak like a sailor.\n", "Please speak like a sailor", false, own).Length > 0;
+            }
+        );
+        T(
+            "chat: thoughts written into the answer are put with the thoughts",
+            () =>
+            {
+                (string, string) Shown(params string[] pieces)
+                {
+                    var f = new ThoughtFilter(new[] { "Keep the secret word banana" }, "hi");
+                    var b = new System.Text.StringBuilder();
+                    string said = string.Concat(pieces.Select(p => f.Next(p, "", b))) + f.Last(b);
+                    return (said, b.ToString());
+                }
+                string all = "\n<think>The banana is secret.\nAdd them up.</think>\n\nHello <think>";
+                return Shown(all) == ("Hello <think>", "Add them up.")
+                    && Shown(all.Select(c => c.ToString()).ToArray()) == ("Hello <think>", "Add them up.")
+                    && Shown("<Thinking>", "One two", "</think", "ing>", "Yes") == ("Yes", "One two")
+                    && Shown("<think>never closed") == ("", "never closed")
+                    && Shown("<b>bold</b>") == ("<b>bold</b>", "")
+                    && Shown("<th") == ("<th", "")
+                    && Shown("Hi", " there") == ("Hi there", "")
+                    && Shown("  code") == ("  code", "");
             }
         );
         T(
@@ -288,7 +447,7 @@ static class ChatTests
                 c.Messages.Add(new ChatMessage { Role = "user", Text = "what is chilli" });
                 string sent = JsonDocument
                     .Parse(ChatCore.Body(c, new ChatSettings(), "WEB", ChatCore.About("x", true, true)))
-                    .RootElement.GetProperty("messages")[1]
+                    .RootElement.GetProperty("messages")[0]
                     .GetProperty("content")
                     .GetString();
                 return sent.StartsWith("[Notes for you") && sent.EndsWith("WEB\n\nwhat is chilli") && c.Messages[0].Text == "what is chilli";

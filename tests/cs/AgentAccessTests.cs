@@ -119,6 +119,10 @@ static class AgentAccessTests
                         )
                     )
             );
+            T(
+                "allowed for keys only by the switch of the owner, and never a command that starts programs",
+                () => !AgentHint.Allow.Contains(AgentHint.AllowKeys) && AgentHint.AllowKeys == "Bash(chilli-cli keys call:*)"
+            );
             var gp = Guide.Parse(Guide.Load());
             string First(string q)
             {

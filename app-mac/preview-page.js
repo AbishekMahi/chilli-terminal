@@ -284,8 +284,9 @@ if (!Object.hasOwn(globalThis, "chilliPage"))
       };
     };
 
-    const tree = () => {
+    const tree = a => {
       forget();
+      const part = a && a.part ? byNumber.get(a.part) : null;
       const nodes = [];
       let left = MAX_NODES;
       const add = (parent, o) => {
@@ -316,7 +317,7 @@ if (!Object.hasOwn(globalThis, "chilliPage"))
         if (role !== "generic" && role !== "none" && style.visibility === "visible") {
           me = add(parent, describe(n));
           told = NAMED_BY_TEXT.test(role) && me.name.value === words(n);
-        }
+        } else if (n === part) me = add(parent, { backendDOMNodeId: numberOf(n), role: { value: "generic" }, name: { value: "" } });
         if (/^(INPUT|TEXTAREA|SVG)$/i.test(n.tagName) || (role === "textbox" && n.isContentEditable)) return;
         const doc = inner(n);
         if (doc && doc.body) return void walk(doc.body, me, false, doc.body);
@@ -359,7 +360,8 @@ if (!Object.hasOwn(globalThis, "chilliPage"))
       !e.matches(":disabled") &&
       (e.tabIndex >= 0 || e.hasAttribute("tabindex") || (e.isContentEditable && roleOf(e) === "textbox"));
     // WebKit tells the page about the focus only while its window is the active one, so the page is told here when it was not.
-    const focus = e => {
+    // press: a mouse button goes down there, which also works on what cannot have the focus, such as a link without an address
+    const focus = (e, press) => {
       const old = active();
       if (old === e) return;
       const heard = new Set(),
@@ -380,7 +382,10 @@ if (!Object.hasOwn(globalThis, "chilliPage"))
       }
       if (!e) return;
       e.removeEventListener("focus", hear, true);
-      if (active() !== e) throw new Error("this element cannot have the focus");
+      if (active() !== e) {
+        if (press) return;
+        throw new Error("this element cannot have the focus");
+      }
       if (!heard.has("focus")) {
         fire(e, "FocusEvent", "focus", { bubbles: false, cancelable: false });
         fire(e, "FocusEvent", "focusin", { cancelable: false });
@@ -493,7 +498,7 @@ if (!Object.hasOwn(globalThis, "chilliPage"))
             off,
             drags: a.button === "left" && goes ? parents(e).find(x => x.getAttribute("draggable") === "true") : null,
           };
-          if (goes && !off) focus(parents(e).find(canFocus) || null);
+          if (goes && !off) focus(parents(e).find(canFocus) || null, true);
           if (a.button === "right" && e.isConnected) fire(e, "MouseEvent", "contextmenu", { ...init, detail: 0 });
           return;
         }
