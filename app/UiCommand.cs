@@ -41,6 +41,8 @@ partial class MainForm
             SchedSessionGone(id);
         if (!restart)
             UiSessionStarted(id, cwd);
+        else if (stored != null)
+            UiSessionRestarted(id, cwd);
         string args = Str(r, "args"),
             firstMessage = null;
         if (Str(r, "kind") == "claude" && Str(r, "cmd").Length == 0 && args.Length > 0)

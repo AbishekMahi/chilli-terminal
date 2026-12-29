@@ -239,6 +239,12 @@ partial class MainForm
             UiMadeSave();
     }
 
+    internal void UiSessionRestarted(int id, string cwd)
+    {
+        uiSess.Restarted(id, cwd);
+        UiMadeSave();
+    }
+
     internal void UiPrune(HashSet<int> live, HashSet<int> saved, HashSet<int> fromCli, Dictionary<int, string> inst)
     {
         var fenced = uiSess.Prune(live, saved, fromCli, inst, out bool changed);

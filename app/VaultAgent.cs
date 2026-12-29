@@ -131,7 +131,7 @@ sealed partial class VaultAgent
             return SetupResult(Text(r, "ticket"), pid, start) ?? Result(Text(r, "ticket"), pid, start);
         string folder = h.StartCwd(session);
         if (string.IsNullOrEmpty(folder) || !SafePath.IsLocalDrivePath(folder))
-            return No("the window does not know the folder this session started in");
+            return No("the window does not know the folder this session started in. Ask the user to open a new session in the project folder");
         var data = store.Read();
         if (data == null)
             return UiAgentCore.Fail("internal", "the saved keys cannot be opened; the owner sees why in Settings > API keys");
