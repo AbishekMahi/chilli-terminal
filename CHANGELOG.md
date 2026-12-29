@@ -4,7 +4,7 @@ What changed for you in each version, newest first. Versions before 1.7.0 were n
 
 ## Unreleased
 
-- **Quick notes:** sticky notes above your sessions, with a button in the title bar and Ctrl+Shift+N (Cmd+Shift+N on a Mac). Make as many as you like; they save themselves. A note is never deleted: you can archive it and put it back, and earlier versions are kept. The files have a folder of their own, which stays when Chilli is removed.
+- **Quick notes:** sticky notes above your sessions, with a button in the title bar and Ctrl+N (Cmd+N on a Mac). Make as many as you like; they save themselves. A note is never deleted: you can archive it and put it back, and earlier versions are kept. The files have a folder of their own, which stays when Chilli is removed.
 - **Chat with a local model:** ask a built-in model something without an agent, quicker and private. Switch the model at the top, stop an answer or ask for another one. Your chats are saved on this computer. The model sees only what you write or attach, and runs no commands. Open it from the + menu or Home.
 - **Settings for each chat:** thinking on, short or off, longest answer, creativity, your own instructions, seed, stop words, answers in JSON and more. Save them as presets. The context size shows the memory it needs.
 - **Chats beside your sessions:** open chats have their own cards and come back after a restart.

@@ -25,7 +25,7 @@ async function main() {
   await t.prompt(await ev("active.id"));
 
   await step("the shortcut", async () => {
-    await key("cmd+shift+n");
+    await key("cmd+n");
     ok(
       "opens a new note that has the keyboard",
       await until(typing),
@@ -95,7 +95,7 @@ async function main() {
     await t.close();
     await t.start();
     ok("its text is on the disk after the next start", await onDisk("last words"), disk());
-    await key("cmd+shift+n");
+    await key("cmd+n");
     ok(
       "all notes are there",
       await until(`["last words","x","milk and bread"].every(w=>${texts}.includes(w))`),

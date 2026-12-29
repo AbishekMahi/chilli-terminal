@@ -2,7 +2,7 @@
    (notes.js, notes.css) load when they are opened for the first time. */
 (function () {
   "use strict";
-  const NK = { notes: "ctrl+shift+n" }; // the tests read this map
+  const NK = { notes: "ctrl+n" }; // the tests read this map
   if (!("notes" in DEFAULTS.keys)) DEFAULTS.keys.notes = NK.notes;
   if (CFG.keys && !("notes" in CFG.keys)) CFG.keys.notes = NK.notes;
   Os.fixKeys(DEFAULTS.keys, CFG.keys);
