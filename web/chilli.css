@@ -1886,7 +1886,8 @@ body.tabs-top #sPlus {
 }
 /* settings: the list on the side */
 #set .nadv {
-  margin: 14px 12px 4px;
+  min-height: 28px;
+  margin: 8px 12px 0;
   font:
     600 10.5px "JetBrains Mono",
     monospace;

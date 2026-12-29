@@ -244,6 +244,19 @@ static class PreviewInputTests
                 && (string)Parse("open", "5173")["url"] == "http://localhost:5173/"
         );
         T(
+            "a picture says when its pixels are not the points of the page",
+            () =>
+            {
+                var png = new byte[24];
+                new byte[] { 0x89, (byte)'P', (byte)'N', (byte)'G' }.CopyTo(png, 0);
+                (png[18], png[19]) = (4, 86); // 1110 wide
+                return PreviewInput.ScaleNote(PreviewInput.PngScale(png, 1000)).Contains(" 1.11 pixels")
+                    && PreviewInput.ScaleNote(PreviewInput.PngScale(png, 1110)) == null
+                    && PreviewInput.PngScale(new byte[3], 10) == 0
+                    && PreviewInput.PngScale(png, 0) == 0;
+            }
+        );
+        T(
             "cli: screenshot sizes",
             () =>
                 (int)Parse("screenshot", "--width", "phone")["width"] == 400

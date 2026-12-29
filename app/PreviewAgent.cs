@@ -1017,6 +1017,7 @@ partial class MainForm
                     string src0 = pcore?.Source;
                     long nav0 = pvNavSeq;
                     string file;
+                    pvShotScale = 0;
                     try
                     {
                         var how = new ShotHow
@@ -1056,6 +1057,7 @@ partial class MainForm
                             path = file,
                             bytes = new FileInfo(file).Length,
                             deleteAfterMinutes = 10,
+                            note = PreviewInput.ScaleNote(pvShotScale),
                         }
                     );
                     break;

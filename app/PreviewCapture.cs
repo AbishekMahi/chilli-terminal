@@ -554,7 +554,10 @@ partial class MainForm
                         throw new InvalidOperationException("no image");
                     if (b64.Length > 20 * 1024 * 1024)
                         throw new InvalidOperationException("image too large (over 15 MB)");
-                    return Convert.FromBase64String(b64);
+                    byte[] made = Convert.FromBase64String(b64);
+                    if (w == 0 && !full && how.Element == 0 && how.Area == null)
+                        pvShotScale = PreviewInput.PngScale(made, vw);
+                    return made;
                 }
                 finally
                 {

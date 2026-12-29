@@ -604,6 +604,9 @@ partial class MainForm
             cleanUp.Start();
         }
 
+        // Pixels of the last picture of the visible page for one point of the page, 0 = not known. On a Mac it is always one
+        double pvShotScale;
+
         // What an agent may want of a picture besides its width.
         static double[] PvAreaOf(JsonElement r)
         {
