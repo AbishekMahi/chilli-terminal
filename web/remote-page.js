@@ -26,7 +26,7 @@ window.PhonePage = (function () {
     quick: {
       name: "Free Cloudflare address",
       what: "Nothing to sign up for and nothing to install on the phone.",
-      facts: ["No account", "New address after Chilli closes", "Works anywhere", "Usually under half a minute"],
+      facts: ["No account", "New address after Chilli closes", "Works anywhere", "Ready in seconds, at times minutes"],
     },
     own: {
       name: "My own address",

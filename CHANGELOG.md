@@ -37,6 +37,7 @@ What changed for you in each version, newest first. Versions before 1.7.0 were n
 - **Keys without questions:** one switch in Settings > API keys lets Claude and other agents use all your keys without asking, for example at night. Off until you turn it on.
 - **Fixed on Windows:** a message from the phone to Claude could wait for ever with "Claude's field cannot be seen", and the Yes and No of a question could be missing.
 - **Fixed on the phone:** the message field of a local chat cut a long model name, and the size of the context was missing until the first answer was complete.
+- **Free phone address:** Chilli says from the start that Cloudflare can need some minutes, and that a new start begins the wait again.
 - **Fixed:** the More row in the settings was hard to hit, and long group names of notes were cut.
 - **Fixed:** after an update or a restart of the computer, reopened sessions could no longer use API keys, and agents could not split them. A session that lost its folder before this update needs to be opened new once.
 - **Fixed on Windows:** a command with a key in the background, or started by a program that has ended, was refused. Works in sessions started after the update.

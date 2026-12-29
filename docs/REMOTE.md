@@ -71,7 +71,7 @@ on this computer. It is off again when phone access stops.
 |---|---|---|---|---|---|
 | Tailscale, only my devices | Tailscale, free for personal use | stays | the Tailscale app | only devices of your Tailscale network | seconds |
 | Tailscale, public address | Tailscale, free for personal use | stays | nothing | anyone who knows it | up to 10 minutes the first time, then seconds |
-| Free Cloudflare address | none | new after Chilli closes | nothing | anyone who knows it | usually under half a minute |
+| Free Cloudflare address | none | new after Chilli closes | nothing | anyone who knows it | usually under half a minute, at times some minutes |
 | My own address: Cloudflare tunnel | Cloudflare, with a domain there | stays | nothing | anyone who knows it | seconds |
 | My own address: own server | a server and a name | stays | nothing | anyone who knows it | seconds |
 
