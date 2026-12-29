@@ -640,7 +640,8 @@ partial class MainForm
                 Show();
             filter = new ThoughtFilter(
                 ChatHelp.Untold(chat, settings, ChatCore.About(label, stage != ChatStageService, found != null), found != null),
-                chat.Messages[^1].Text
+                chat.Messages[^1].Text,
+                settings.Instructions
             );
             for (int turn = 0; ; turn++)
             {

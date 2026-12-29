@@ -124,8 +124,16 @@ sealed class ThoughtFilter
         Longest = 4000, // a sentence without an end is judged at this length
         Telling = 4; // letters of a word that says something
 
+    // in many instructions, and in many thoughts that have nothing to do with them
+    static readonly HashSet<string> Common = Words(
+            "about after always answer answers asked asks before clear detail each every example first friendly from give good have helpful into keep language like long make maximum mention more never only other please question questions reply response rules sentence sentences short should simple some speak style tell text than that their them then there these they this under user users very want wants what when where which with word words work write your"
+        )
+        .ToHashSet();
+    const int MostOwn = 40; // of longer instructions, one word alone says nothing
+
     readonly HashSet<string> threes = new HashSet<string>(),
         words = new HashSet<string>(),
+        own = new HashSet<string>(), // what stands in the user's instructions and hardly anywhere else
         asked;
     readonly bool guards;
     readonly StringBuilder held = new StringBuilder(),
@@ -137,12 +145,15 @@ sealed class ThoughtFilter
     bool starts = true,
         gone; // the line that is read now
 
-    public ThoughtFilter(IReadOnlyCollection<string> untold, string question)
+    public ThoughtFilter(IReadOnlyCollection<string> untold, string question, string instructions = "")
     {
         guards = untold.Count > 0;
-        var own = Words(question);
-        asked = own.ToHashSet();
-        var ownThrees = Threes(own).ToHashSet();
+        var wrote = Words(question);
+        asked = wrote.ToHashSet();
+        var ownThrees = Threes(wrote).ToHashSet();
+        own.UnionWith(Words(instructions).Where(w => w.Length >= Telling && !asked.Contains(w) && !Common.Contains(w)));
+        if (own.Count > MostOwn)
+            own.Clear();
         foreach (var told in untold.Select(Words))
         {
             // what the user wrote in the question is no secret
@@ -266,7 +277,7 @@ sealed class ThoughtFilter
         if (Threes(list).Any(threes.Contains))
             return true;
         var telling = list.Where(w => w.Length >= Telling && !asked.Contains(w)).ToList();
-        return telling.Count > 0 && telling.Count(words.Contains) * 4 >= telling.Count;
+        return telling.Any(own.Contains) || telling.Count > 0 && telling.Count(words.Contains) * 4 >= telling.Count;
     }
 
     static List<string> Words(string text)

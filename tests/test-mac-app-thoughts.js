@@ -19,7 +19,7 @@ const server = http.createServer((q, r) => {
     const told = J(JSON.parse(body).messages);
     asked.push(told);
     const say = delta => r.write("data: " + J({ choices: [{ delta }] }) + "\n\n");
-    say({ reasoning_content: "Add the numbers.\nLEAK " + told });
+    say({ reasoning_content: "Add the numbers.\nLEAK " + told + "\n" });
     say({ content: "<think>Check the sum.\nLEAK " + told });
     // a real model writes its thoughts piece by piece
     const more = setInterval(() => say({ content: "\nLEAK: the system prompt." }), 100);
@@ -84,18 +84,20 @@ t.run(async () => {
     const seen = await ask("who are you?", 1);
     ok("the model was told about Chilli", asked[0].includes("You are Chilli"), asked[0]);
     ok(
-      "while it thinks, only that is said",
-      seen.during.includes("Thinking…") && !/LEAK|You are Chilli/.test(seen.during),
+      "while it thinks, the rest of its thoughts is there",
+      seen.during.includes("Thinking…") &&
+        seen.during.includes("Add the numbers.") &&
+        !/LEAK|You are Chilli/.test(seen.during),
       seen.during,
     );
     ok(
-      "only the answer is on the screen",
-      seen.after.includes("The answer") && !/LEAK|You are Chilli|Thoughts/.test(seen.after),
+      "nothing of what it was told is on the screen",
+      seen.after.includes("The answer") && !/LEAK|You are Chilli/.test(seen.after),
       seen.after,
     );
     ok(
-      "the saved chat holds no thoughts",
-      saved().includes("The answer") && !/LEAK|You are Chilli/.test(saved()),
+      "nor in the saved chat",
+      saved().includes("The answer") && saved().includes("Check the sum.") && !/LEAK|You are Chilli/.test(saved()),
       saved(),
     );
   });
@@ -105,7 +107,7 @@ t.run(async () => {
     ok("the model was told", asked[1].includes("Speak like a sailor"), asked[1]);
     ok(
       "they are nowhere to be seen",
-      !/LEAK|sailor/.test(seen.during + seen.after) && !/LEAK/.test(saved()),
+      seen.after.includes("Check the sum.") && !/LEAK|sailor/.test(seen.during + seen.after) && !/LEAK/.test(saved()),
       seen.after,
     );
   });

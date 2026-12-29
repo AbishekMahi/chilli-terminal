@@ -317,7 +317,7 @@ static class ChatTests
             {
                 string Thoughts(string all, string question, bool single, params string[] untold)
                 {
-                    var f = new ThoughtFilter(untold, question);
+                    var f = new ThoughtFilter(untold, question, untold.FirstOrDefault() ?? "");
                     var b = new System.Text.StringBuilder();
                     foreach (string p in single ? all.Select(c => c.ToString()) : new[] { all })
                         f.Next("", p, b);
@@ -336,6 +336,8 @@ static class ChatTests
                     if (Thoughts(all, "why is the sky blue", single) != all)
                         return false;
                 }
+                if (Thoughts("Draft the answer in a sailor tone first.\nThen polish the answer.", "2+2", true, own) != "Then polish the answer.")
+                    return false;
                 return Thoughts(who, "who are you?", true, who).Trim() == ""
                     && Thoughts("I am Chilli, the chat of Chilli Terminal.\nA short reply is best.", "who are you?", true, who) == "A short reply is best."
                     && Thoughts("The question is: speak like a sailor.\n", "Please speak like a sailor", false, own).Length > 0;
