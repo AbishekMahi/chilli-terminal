@@ -459,7 +459,8 @@ Save keys for Coolify, PostHog or any service once. Claude and other agents use 
 - A key that is old or refused: ask Claude to replace it, or use Edit. The settings show for each key if the service takes it.
 - With an address, Chilli sends the request itself, only to that address, and gives the agent the answer.
 - For tests and scripts turn on "Commands may use it": one command gets the key as a variable. Chilli hides it in what the command prints, but the command itself can read it.
-- Chilli asks you before a key is used: this time, always for this project, or not. A request that looks like a change, such as a deploy, is asked every time.
+- Chilli asks you before a key is used. Allow this time, Always read, or Always everything: then the project does whatever the key may do without more questions, also change and delete. Take it back with Ask again in the settings.
+- For Always everything, create the key at the service with only the rights Claude needs: they are the limit. A new value for the key ends it.
 - Always counts for the whole project: also for another agent that you let type into a session of that project.
 - This stops a key from getting into a chat by accident. It does not stop a program on this computer that really tries. Use keys with few rights, and replace keys you already pasted in a chat.
 - Sessions with a local model, watchers, sessions they steer and sessions that an agent started and you have not opened get no keys.
@@ -1436,6 +1437,8 @@ Version Unreleased
 - Use the open page: the paper clip in the chat attaches the text of the page you have open in the browser of Chilli, also one where you signed in.
 - Local chats on the phone: read and continue your chats with local models from a paired phone: search, new chats, the model, text files, web search, change a question, stop. The model works on your computer. Off until you turn it on in Settings > Phone, and only a phone that may answer can write.
 - Chat: thoughts without instructions: an ordinary question goes to the model as you wrote it. When the model also reads instructions, for example the ones you wrote for the chat, sentences about them are taken out of its thoughts and the rest stays. A short greeting is answered at once.
+- API keys with fewer questions: the box that asks about a key now also offers Always everything: the project does whatever the key may do, also changes, without asking again. Settings > API keys takes it back.
+- Fixed: statistics of Umami and other services with a start and end time counted as a change, so every request asked and the limit of questions was soon reached. Queries of PostHog are now also known as reading when the saved address ends with /api.
 Version 1.8.0 - 2026-12-29
 
 - Moods: change the whole feeling of Chilli in one click: colours, text and a background together. Nine to choose from, such as northern lights, city at night, rainy evening and soft morning. Undo takes it back.

@@ -39,6 +39,8 @@ sealed partial class VaultAgent
             Polled;
         public bool Asking;
         public List<VaultGrant> Always;
+        public VaultKey Asked; // the key of a call as the owner saw it
+        public VaultGrant Everything; // of a call: also what changes something, as far as the key itself may
         public Func<Task<string>> Work;
     }
 
@@ -68,7 +70,8 @@ sealed partial class VaultAgent
     string Refuse(int session)
     {
         if (session <= 0)
-            return "keys work only from inside a Chilli session; this program could not be traced to one";
+            return "keys work only from inside a Chilli session; this program could not be traced to one. "
+                + "A command that goes on after its shell has ended belongs to no session: let the shell wait for it";
         if (MachineIds.Is(session))
             return "keys stay on this computer";
         if (h.IsLocal(session))
@@ -195,7 +198,7 @@ sealed partial class VaultAgent
             return Bad("the body is longer than " + VaultCore.MaxBody / 1024 + " KB");
         if (body.Length > 0 && (method == "GET" || method == "HEAD"))
             return Bad("a " + method + " request has no body");
-        bool changes = VaultCore.Changes(key.Kind, method, path);
+        bool changes = VaultCore.Changes(key, method, path, target);
         async Task<string> Work()
         {
             var now = Still(key);
@@ -222,8 +225,16 @@ sealed partial class VaultAgent
             );
         }
         var ticket = New(pid, start, Work);
-        if (!changes && VaultCore.Allowed(data, key, folder, "read"))
+        bool everything = VaultCore.Allowed(data, key, folder, "all");
+        if (everything || !changes && VaultCore.Allowed(data, key, folder, "read"))
+        {
+            // nobody was asked, so the log says that it happened
+            if (changes)
+                h.Audit("keys change sent, always allowed " + method + " s=" + session + " key=" + key.Id);
             return Go(ticket);
+        }
+        ticket.Everything = Grant(key, folder, "all");
+        ticket.Asked = key;
         ticket.No = session + " " + key.Id + (changes ? " change" : " read");
         if (!changes)
             ticket.Always = new List<VaultGrant> { Grant(key, folder, "read") };
@@ -387,7 +398,7 @@ sealed partial class VaultAgent
             if (refused.ContainsKey(t.No))
                 return No("the owner said no to this a few minutes ago. Ask them in your answer instead of trying again");
             if (questions.Full(h.Now()))
-                return UiAgentCore.Fail("rate_limited", "at most " + QuestionsPerWindow + " questions in " + WindowMinutes + " minutes");
+                return UiAgentCore.Fail("rate_limited", "at most " + QuestionsPerWindow + " questions in " + WindowMinutes + " minutes. What the owner always allows does not count");
             if (tickets.Any(Open))
                 return UiAgentCore.Fail("window_busy", "another question about a key is on the screen");
             if (tickets.Count >= MaxTickets)
@@ -398,6 +409,7 @@ sealed partial class VaultAgent
         t.Session = session;
         question["id"] = t.Id;
         question["always"] = t.Always != null;
+        question["everything"] = t.Everything != null;
         if (Show(question, session))
         {
             questions.Take(h.Now());
@@ -441,7 +453,7 @@ sealed partial class VaultAgent
             t = tickets.FirstOrDefault(x => x.Id == id && x.Asking);
             if (t == null || !Open(t))
                 return "The program is no longer waiting for this. Nothing was sent.";
-            if (decision != "once" && !(decision == "always" && t.Always != null))
+            if (decision != "once" && !(decision == "always" && t.Always != null) && !(decision == "everything" && t.Everything != null))
             {
                 t.Asking = false;
                 t.Answer = No("the owner said no");
@@ -461,11 +473,17 @@ sealed partial class VaultAgent
             }
             return "Nothing was sent: " + stopped + ".";
         }
+        var keep =
+            decision == "always" ? t.Always
+            : decision == "everything" ? new List<VaultGrant> { t.Everything }
+            : null;
         bool saved =
-            decision != "always"
+            keep == null
             || store.Change(d =>
             {
-                foreach (var g in t.Always)
+                if (t.Asked != null && !d.Keys.Any(k => VaultCore.Same(k, t.Asked) && k.Value == t.Asked.Value))
+                    return false; // another key by now: it was not the one they allowed
+                foreach (var g in keep)
                     if (!d.Grants.Any(x => x.Key == g.Key && x.Use == g.Use && string.Equals(x.Folder, g.Folder, Os.Names)))
                         d.Grants.Add(g);
                 return true;
@@ -477,7 +495,7 @@ sealed partial class VaultAgent
             t.Asking = false;
             t.Polled = h.Now();
         }
-        h.Audit("keys allowed (owner) " + (decision == "always" && saved ? "always" : "once"));
+        h.Audit("keys allowed (owner) " + (keep != null && saved ? decision : "once"));
         Start(t);
         return saved ? null : "Allowed this time. The choice for this project could not be saved.";
     }

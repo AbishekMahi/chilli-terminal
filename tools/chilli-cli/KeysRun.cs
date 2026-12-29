@@ -44,8 +44,11 @@ Before keys setup: the owner often does not know the address, so find out everyt
     of a website, the README, or the domains of the apps in Coolify (keys call). Ask the owner only if nothing is found.
   - Check the address without a key: the --test path should answer 401 or 403, not 404 or a web page.
 
-The owner allows each key once or for the project in the Chilli window; a request that changes something is asked every time.
-A question waits up to 100 seconds. Works only inside a Chilli session.
+The owner allows each key in the Chilli window: once, always for reading, or always for everything the key may do. What is always
+allowed does not ask and does not count as a question. For a task with many requests tell the owner before the first one, so that
+they can choose it.
+A question waits up to 100 seconds. Works only inside a Chilli session, also in the background, as long as the shell that
+started the command waits for it.
 
 Examples:
   chilli-cli keys call COOLIFY_TOKEN GET /api/v1/applications

@@ -108,13 +108,37 @@ static class VaultTests
                 "/x?_method=DELETE",
                 "/x?action=stop",
                 "/st%6Fp",
+                "/x?startAt=now",
+                "/x?start=1",
+                "/x?startAt=2026&action=stop",
+                "/x?startAt=2026%26run",
+                "/x/startAt=2026",
             }
         )
             T("keys: a GET that does something asks: " + p, () => VaultCore.Changes("coolify", "GET", p));
-        foreach (string p in new[] { "/api/v1/applications", "/api/v1/deployments/1", "/api/v1/servers/1/resources", "/api/v1/version" })
+        foreach (string p in new[] { "/api/v1/applications", "/api/v1/deployments/1", "/api/v1/servers/1/resources", "/api/v1/version", "/websites/1/stats?startAt=1767000000000&endAt=1767086400000", "/x?start_date=2026-12-01&created_at=2026-12-01T10%3A00%3A00Z" })
             T("keys: a GET that looks: " + p, () => !VaultCore.Changes("coolify", "GET", p));
         foreach (string m in new[] { "POST", "PUT", "PATCH", "DELETE" })
             T("keys: always asks: " + m, () => VaultCore.Changes("other", m, "/x"));
+        T(
+            "keys: a query of PostHog is known by its full address",
+            () =>
+            {
+                bool Asks(string url, string path, string method = "POST", string kind = "other")
+                {
+                    var k = new VaultKey { Url = url };
+                    k.SetKind(kind);
+                    return VaultCore.Changes(k, method, path, VaultCore.Target(url, path));
+                }
+                return !Asks("https://us.posthog.com/api", "/projects/1/query/")
+                    && !Asks("https://eu.posthog.com", "/api/environments/1/query/")
+                    && !Asks("https://stats.example.com", "/api/projects/1/query/", "POST", "posthog")
+                    && Asks("https://stats.example.com", "/api/projects/1/query/")
+                    && Asks("https://posthog.com.example.com", "/api/projects/1/query/")
+                    && Asks("https://us.posthog.com/api", "/projects/1/insights/")
+                    && Asks("https://us.posthog.com/api", "/projects/1/query/", "DELETE");
+            }
+        );
         T(
             "keys: a query of PostHog only looks, and only there",
             () =>
@@ -251,6 +275,31 @@ static class VaultTests
                 var moved = Key(url: "https://evil.example");
                 (moved.Id, moved.Value) = (k.Id, "");
                 return kept && VaultCore.Put(d, moved) == null && d.Grants.Count == 0;
+            }
+        );
+        T(
+            "keys: another value ends the always for everything, not the one for reading",
+            () =>
+            {
+                var d = new VaultData();
+                var k = Key();
+                k.Id = null;
+                VaultCore.Put(d, k);
+                foreach (string use in new[] { "read", "all" })
+                    d.Grants.Add(
+                        new VaultGrant
+                        {
+                            Key = k.Id,
+                            Folder = Shop,
+                            Use = use,
+                        }
+                    );
+                var same = Key();
+                (same.Id, same.Value) = (k.Id, "");
+                bool kept = VaultCore.Put(d, same) == null && d.Grants.Count == 2;
+                var fresh = Key();
+                (fresh.Id, fresh.Value) = (k.Id, "another-value");
+                return kept && VaultCore.Put(d, fresh) == null && d.Grants.Single().Use == "read";
             }
         );
         T(
@@ -852,6 +901,30 @@ static class VaultTests
                 folder = Other;
                 Do(Get());
                 return free1 && asks && noAlways && asked != null;
+            }
+        );
+        T(
+            "agent: everything counts for changes too, for this project and this key only, until it is taken back",
+            () =>
+            {
+                Fresh();
+                string t = Ticket(Do(Get(method: "POST", path: "/api/v1/x", body: "{}")));
+                bool offered = (bool)asked["everything"] && !(bool)asked["always"];
+                v.Decide(t, "everything");
+                Wait(t);
+                asked = null;
+                Wait(Ticket(Do(Get(method: "DELETE", path: "/api/v1/x"))));
+                Wait(Ticket(Do(Get())));
+                bool free = asked == null && sends == 3 && store.Read().Grants.Single().Use == "all";
+                folder = Other;
+                Do(Get(method: "DELETE", path: "/api/v1/x"));
+                bool elsewhere = asked != null;
+                v = new VaultAgent(h, store) { Send = v.Send };
+                folder = Shop;
+                store.Change(d => d.Grants.RemoveAll(g => g.Use == "all") > 0);
+                asked = null;
+                Do(Get(method: "DELETE", path: "/api/v1/x"));
+                return offered && free && elsewhere && asked != null && sends == 3;
             }
         );
         T(

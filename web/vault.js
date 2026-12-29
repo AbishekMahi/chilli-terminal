@@ -4,7 +4,7 @@
   "use strict";
   const C = VaultCore,
     { el } = C,
-    USES = { read: "Read through Chilli", run: "Commands" };
+    USES = { read: "Read through Chilli", all: "Everything the key may do, through Chilli", run: "Commands" };
   const css = el("style");
   css.textContent = `.vk small{color:var(--muted);overflow-wrap:anywhere}.vk .vgroup{margin:16px 0 6px;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
 #set .vk details.lc{padding:0;margin-bottom:6px}.vk details.lc>summary{display:flex;gap:10px;align-items:center;padding:10px 14px;cursor:pointer;list-style:none}
