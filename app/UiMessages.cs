@@ -187,6 +187,9 @@ partial class MainForm
             case "wallLoad":
                 SendWallpaper();
                 break;
+            case "wallBack":
+                WallpaperBack();
+                break;
             case "wallDrop":
                 DropWallpaper();
                 break;

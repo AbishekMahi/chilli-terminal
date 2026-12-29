@@ -17,9 +17,10 @@
     "pz",
     "prompt",
     "effects",
+    "scene", // a background that Chilli draws, web/scenes.js
   ];
   // "Back to normal" keeps the user's own themes, the looks of folders and the size of the panels
-  const RESET_KEYS = ["theme", "accent", "font", "cursor", "daynight", "prompt", "effects"];
+  const RESET_KEYS = ["theme", "accent", "font", "cursor", "daynight", "prompt", "effects", "scene"];
   const UNDO_STEPS = 50,
     MAX_RULES = 40,
     MAX_FOLDER = 1024;

@@ -52,6 +52,7 @@
       "This address cannot be used. It starts with https://, or with http:// for this computer and your own network.",
     webkey: "The search service refused your key. Nothing was sent to the model.",
     weblimit: "The search service says your limit is reached. Turn off the search, or try again later.",
+    webfree: "The free search has no answer now. Try again later, turn off the search, or use a key of your own.",
     webconnect: "No connection to the search service. Check your network, or turn off the search.",
     webanswer: "The search service did not give results. Try again, or turn off the search.",
     webformat: "SearXNG gives no JSON. Add json to search: formats: in its settings.yml, and restart it.",
@@ -72,6 +73,13 @@
   const endText = end => (has(ENDS, end) ? ENDS[end] : "");
 
   const SEARCHES = [
+    {
+      id: "free",
+      name: "Free search",
+      free: true,
+      goes: "You.com, then to Exa and Wikipedia if there is no answer",
+      note: "No key and no account, about 100 searches a day. It asks You.com first. If there is no answer, your question also goes to Exa, then to Wikipedia.",
+    },
     { id: "tavily", name: "Tavily", key: true, note: "From app.tavily.com. Kept sealed on this computer." },
     {
       id: "brave",
@@ -90,7 +98,7 @@
   // What leaves this computer with the next message, "" = nothing. service: of this chat or null. search: id or ""
   function goesTo(service, search) {
     const found = SEARCHES.find(s => s.id === search),
-      name = found ? found.name.split(",")[0] : "",
+      name = found ? found.goes || found.name.split(",")[0] : "",
       where = service && !service.here ? service.name + " (" + service.host + ")" : "";
     if (where && name)
       return "This chat with its files goes to " + where + ". Your question also goes to " + name + ".";

@@ -84,6 +84,7 @@ ok(
   C.goesTo(far, ""),
 );
 ok("so is the search", /question.*Tavily/.test(C.goesTo(null, "tavily")) && /stays/.test(C.goesTo(near, "searxng")));
+ok("the free search says who gets the question", /You\.com.*Exa.*Wikipedia/.test(C.goesTo(null, "free")));
 ok("and both", /OpenRouter.*Brave/.test(C.goesTo(far, "brave")));
 ok(
   "a preset does not choose who answers",

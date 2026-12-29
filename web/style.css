@@ -231,3 +231,43 @@
     position: static;
   }
 }
+/* moods and backgrounds */
+#set .smoods {
+  grid-template-columns: repeat(auto-fill, minmax(min(180px, 45%), 1fr));
+}
+#set .smood .sscreen {
+  min-height: 96px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+body.light #set .smood .sscreen {
+  text-shadow: none;
+}
+#set .sbacks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 10px;
+  margin-bottom: 6px;
+}
+#set .sback {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--muted);
+  text-align: left;
+}
+#set .sback span {
+  height: 62px;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  background: var(--bg);
+}
+#set .sback.on span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+#set .sback.on {
+  color: var(--fg);
+}

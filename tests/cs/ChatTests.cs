@@ -294,13 +294,6 @@ static class ChatTests
                 return sent.StartsWith("[Notes for you") && sent.EndsWith("WEB\n\nwhat is chilli") && c.Messages[0].Text == "what is chilli";
             }
         );
-        if (Environment.GetEnvironmentVariable("CHILLI_DUMP") is string dump)
-            foreach (string q in System.IO.File.ReadAllLines(dump + ".in"))
-            {
-                var c = new Chat();
-                c.Messages.Add(new ChatMessage { Role = "user", Text = q });
-                System.IO.File.AppendAllText(dump, ChatCore.Body(c, new ChatSettings(), null, ChatCore.About("Huihui-gemma-4-E4B-abliterated-Q4_K", true, false)) + "\n");
-            }
         T("chat: what is left out is not sent", () => Body(With(Talk(3), 4), new ChatSettings()).GetProperty("messages").GetArrayLength() == 3);
 
         // the answer

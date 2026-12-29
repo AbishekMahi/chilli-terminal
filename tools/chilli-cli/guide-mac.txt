@@ -83,7 +83,7 @@ In the command palette: Chat with a local model
 === chat-services | Web search and your own service in the chat | Sessions
 Let the chat search the web, or chat with a model of a service you have a key for. A line below the message says where your text goes.
 - The globe beside the message turns web search on for this chat; it is off in every new chat. Your question goes to the search service, never the chat or its files. The pages found stand below the answer.
-- The first click on the globe asks for a key of Tavily or Brave Search, or the address of your own SearXNG. SearXNG needs json in its search formats.
+- The first click on the globe offers the free search, without a key: your question goes to You.com first, and if there is no answer also to Exa, then to Wikipedia. You can also use a key of Tavily or Brave Search, or your own SearXNG, which needs json in its search formats.
 - Your own service: click the model's name > Add your own service, then enter its address, your key and the model names. Any OpenAI-compatible address works, such as OpenRouter, or Ollama at http://localhost:11434.
 - With a service on the internet the whole chat with its files goes there, also what you wrote before to a local model. No local model has to be installed or loaded.
 - The model you choose counts for this chat and for new ones. Other chats keep theirs.
@@ -943,12 +943,17 @@ Dim the panes you are not in, a soft colour fade, or a retro screen. Each is off
 Where: Settings > Appearance
 Setting: effects.panes, effects.fade, effects.retro
 
-=== background | Background picture | Terminal
-A picture of yours behind the text, dimmed and blurred as you like. Chilli fades it until text stays readable. Off until you choose one.
-- Settings > Appearance > Effects: "Choose picture…" (PNG, JPEG or WebP, at most 10 MB and 24 million pixels).
+=== background | Moods and backgrounds | Terminal
+Change the whole feeling of Chilli in one click: colours, text and a background, such as northern lights, a city at night or rain. Or use a picture of yours. Chilli fades it until text stays readable.
+- Settings > Appearance > Moods: click one. Undo at the top takes it back.
+- Background changes only the picture: nine that Chilli draws itself, without a download, or your own.
+- Ask Claude: "make Chilli feel like a rainy evening" or "make a picture of a forest and use it as my background".
+- Your own: "Choose picture…" (PNG, JPEG or WebP, at most 10 MB and 24 million pixels).
 - Chilli keeps one copy in its own folder. Removing the picture deletes that copy, not your file.
-- Undo does not cover the picture. Agents cannot choose or remove it.
+- When an agent changed your picture, Bring back shows yours again. Agents cannot delete it.
+- Agents: "chilli-cli ui set mood rain", "chilli-cli ui set background city", "chilli-cli ui background FILE".
 Where: Settings > Appearance
+Setting: scene
 
 === daynight | Day and night | Terminal
 A light and a dark theme that follow the system's setting while Chilli runs. Off until you switch it on.
@@ -1418,6 +1423,9 @@ All take --json and --out FILE. Exit codes: 0 ok, 1 error, 2 timeout, 3 refused.
 === whats-new | What is new (this is version 1.8.0) | Start
 Version 1.8.0 - 2026-12-29
 
+- Moods: change the whole feeling of Chilli in one click: colours, text and a background together. Nine to choose from, such as northern lights, city at night, rainy evening and soft morning. Undo takes it back.
+- Backgrounds: nine pictures that Chilli draws itself, without a download, or a picture of your own. When an agent changes your picture, you can bring yours back.
+- Claude can change the mood: say "make Chilli feel like a rainy evening", or let it make or find a picture and use it as the background.
 - Quick notes: sticky notes above your sessions, with a button in the title bar and ⌘N (Cmd+N on a Mac). Make as many as you like, in groups, and pin the important ones; they save themselves. A deleted note can be brought back until you delete it forever, and earlier versions are kept. Tell Claude "add a note" and it appears there. The files have a folder of their own, which stays when Chilli is removed.
 - Chat with a local model: ask a built-in model something without an agent, quicker and private. Switch the model at the top, stop an answer or ask for another one. Your chats are saved on this computer. The model sees only what you write or attach, and runs no commands. Open it from the + menu or Home.
 - Settings for each chat: thinking on, short or off, longest answer, creativity, your own instructions, seed, stop words, answers in JSON and more. Save them as presets. The context size shows the memory it needs.
@@ -1428,7 +1436,7 @@ Version 1.8.0 - 2026-12-29
 - The chat answers anything, and knows Chilli: a model helps with every subject. Ask about Chilli and it gets the matching pages of the built-in help, so it does not guess. Ask who it is and it says so, with the name of its model.
 - More for the chat: attach text files, change a question and ask again, search in all chats, save a chat to a file and import it.
 - Stay awake, now also the screen and the lid: two new switches in Settings > Keep awake. "Keep the screen on too" stops the screen from turning off and locking while an agent works. "Also with the lid closed" lets agents go on when you close the laptop; Chilli puts the setting back when they are finished.
-- Web search in the chat: a globe for each chat, off by default. Use your own key of Tavily or Brave Search, or your own SearXNG. The pages found stand below the answer.
+- Web search in the chat, also without a key: a globe for each chat, off by default. The free search needs no account, about 100 searches a day: your question goes to You.com first, and if there is no answer also to Exa, then to Wikipedia. Or use your own key of Tavily or Brave Search, or your own SearXNG. The pages found stand below the answer.
 - Your own service in the chat: any OpenAI-compatible address with your key, such as OpenRouter, or Ollama on your computer. It works without a local model. A line below the message says where your text goes, and keys are kept sealed.
 - Less memory: Chilli keeps the graphics of fewer hidden sessions ready, frees them all when its window is out of sight for a minute, and stops the engine for local models when nothing used it for a while.
 - Long chats need much less memory: with the Activity panel open, Chilli no longer grows with a chat of 100 MB and more. For old steps the panel keeps only the start of the output.

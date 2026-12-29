@@ -733,8 +733,12 @@
       set: v => setPrefExt(["updates", k].join("."), v),
     }),
     picture: () => (window.Wallpaper ? Wallpaper.settings() : {}),
-    setPicture: (k, v) => Wallpaper.set({ [k]: v == null ? { strength: 0.3, blur: 0 }[k] : v }),
-    dropPicture: () => Wallpaper.remove(),
+    setPicture: (k, v) =>
+      Wallpaper.set({ [k]: v == null ? { strength: Wallpaper.settings().scene ? 0.6 : 0.3, blur: 0 }[k] : v }),
+    // Chilli's copy of the user's picture stays: only the user deletes it
+    dropPicture: () => Wallpaper.choose(""),
+    pictureBack: () =>
+      window.Wallpaper && Wallpaper.hasBefore() ? Wallpaper.back() : { error: "there is no picture before this one" },
     settings: (p, row) => {
       if (p === "remote") return { error: "the phone link is the owner's" };
       if (p && !settingsSections.some(s => s[0] === p)) return { error: 'no Settings page "' + p + '"' };

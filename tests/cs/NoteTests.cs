@@ -209,6 +209,25 @@ static class NoteTests
                 }
             );
             T(
+                "background: an agent can name a picture on this computer, the log holds no path",
+                () =>
+                {
+                    string Why(string path, out string log)
+                    {
+                        using var d = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(new { path }));
+                        return UiAgentCore.Validate("background", d.RootElement, out _, out _, out log);
+                    }
+                    string good = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "forest.png");
+                    return UiAgentCore.Known("background")
+                        && Why(good, out string log) == null
+                        && !log.Contains("forest")
+                        && Why("forest.png", out _) != null
+                        && Why("https://example.com/a.png", out _) != null
+                        && Why("\\\\server\\share\\a.png", out _) != null
+                        && Why(null, out _) != null;
+                }
+            );
+            T(
                 "notes: the group and the pin are kept, a strange group is refused",
                 () =>
                 {

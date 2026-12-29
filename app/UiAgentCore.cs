@@ -27,6 +27,7 @@ static class UiAgentCore
     public const int ControlPerMinute = 30,
         CreatePerHour = 20,
         NotesPerHour = 60,
+        PicturesPerHour = 30,
         ReadPerMinute = 240,
         FencePerSecond = 30,
         RequestsPerSecond = 60,
@@ -70,6 +71,7 @@ static class UiAgentCore
         "set",
         "action",
         "note",
+        "background",
     };
 
     public static bool Known(string op)
@@ -207,6 +209,18 @@ static class UiAgentCore
                     }
                     a["arg"] = g;
                 }
+                break;
+            }
+            case "background":
+            {
+                string p = Str("path");
+                if (p == null || p.Length > 2048 || !SafePath.IsPlainFilePath(p))
+                {
+                    why = "\"path\" must be the full path of a picture on a local drive";
+                    break;
+                }
+                a["path"] = p;
+                auditExtra = " path=" + Drive(p);
                 break;
             }
             case "note":
@@ -501,6 +515,14 @@ static class UiAgentCore
         }
     }
 
+    // Opening a path on a server can send the user's sign-in there, so the drive and every link on the way are looked at first.
+    // On a Mac FixedDrive follows the links of a folder, so only the file itself is left to look at.
+    public static bool OnThisDisk(string file)
+    {
+        string folder = Path.GetDirectoryName(file);
+        return !string.IsNullOrEmpty(folder) && FixedDrive(folder) && NoLinkBelow(file, Os.Mac ? folder : Path.GetPathRoot(file));
+    }
+
     // Network drives, USB sticks, RAM disks and unknown drives are refused.
     public static bool FixedDrive(string p)
     {
@@ -721,6 +743,7 @@ sealed class UiAgentHost
     public Func<JsonObject, string> Screenshot = a => UiAgentCore.Fail("internal", "not available");
     public Func<JsonNode, JsonNode> EnrichState = n => n;
 
+    public Func<string, string> SetBackground = path => UiAgentCore.Fail("internal", "not available"); // app/UiStyle.cs
     public Func<string, string, string, int, string> AddNote = (text, color, group, caller) => UiAgentCore.Fail("internal", "not available"); // app/NotesHost.cs
     public Func<JsonElement, int, long, string> Keys = (r, pid, start) => UiAgentCore.Fail("internal", "not available"); // project keys (app/VaultAgent.cs)
 
@@ -770,6 +793,7 @@ sealed partial class UiAgentServer
     readonly UiAgentHost h;
     readonly string pipeName;
     readonly RateLimiter control = new RateLimiter(UiAgentCore.ControlPerMinute, TimeSpan.FromMinutes(1));
+    readonly RateLimiter pictures = new RateLimiter(UiAgentCore.PicturesPerHour, TimeSpan.FromHours(1));
     readonly RateLimiter notes = new RateLimiter(UiAgentCore.NotesPerHour, TimeSpan.FromHours(1));
     readonly RateLimiter create = new RateLimiter(UiAgentCore.CreatePerHour, TimeSpan.FromHours(1));
     readonly RateLimiter reads = new RateLimiter(UiAgentCore.ReadPerMinute, TimeSpan.FromMinutes(1));
@@ -942,6 +966,8 @@ sealed partial class UiAgentServer
         {
             if (!control.Take(now))
                 return UiAgentCore.Fail("rate_limited", "at most " + UiAgentCore.ControlPerMinute + " control ops per minute");
+            if (op == "background" && !pictures.Take(now))
+                return UiAgentCore.Fail("rate_limited", "at most " + UiAgentCore.PicturesPerHour + " background pictures per hour");
             if (op == "note" && !notes.Take(now))
                 return UiAgentCore.Fail("rate_limited", "at most " + UiAgentCore.NotesPerHour + " notes per hour");
             if (op == "split" && !create.Take(now))
@@ -1014,6 +1040,10 @@ sealed partial class UiAgentServer
                 return callerPid > 0 && h.CallerSession(callerPid) is int from && from > 0
                     ? h.AddNote(a["text"].GetValue<string>(), a["color"].GetValue<string>(), a["group"].GetValue<string>(), from)
                     : UiAgentCore.Fail("refused", "refused: only a program inside a Chilli session can add a note");
+            if (op == "background")
+                return callerPid > 0 && h.CallerSession(callerPid) is int owner && owner > 0
+                    ? h.SetBackground(a["path"].GetValue<string>())
+                    : UiAgentCore.Fail("refused", "refused: only a program inside a Chilli session can set the background");
             if (op == "system")
                 return h.SystemOn()
                     ? h.System()

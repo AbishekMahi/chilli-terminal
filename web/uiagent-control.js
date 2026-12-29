@@ -46,6 +46,8 @@
     "effects.panes": ["appearance", "Dim the other panes"],
     "effects.fade": ["appearance", "Colour fade"],
     "effects.retro": ["appearance", "Retro screen"],
+    mood: ["appearance", "Moods"],
+    background: ["appearance", "Background picture"],
     "picture.on": ["appearance", "Background picture"],
     "picture.strength": ["appearance", "Picture strength"],
     "picture.blur": ["appearance", "Picture blur"],
@@ -152,6 +154,20 @@
         pick(() => ["webgl", "dom"]),
         "webgl",
       ),
+      {
+        key: "mood",
+        name: "Mood: colours, text and a drawn background together (null = back to normal; action styleUndo takes it back)",
+        kind: pick(c.style.moods),
+        get: c.style.mood,
+        set: c.style.setMood,
+      },
+      {
+        key: "background",
+        name: "Background: none, a scene Chilli draws, or own = the user's picture. For any picture file: chilli-cli ui background FILE",
+        kind: pick(c.style.backgrounds),
+        get: c.style.background,
+        set: c.style.setBackground,
+      },
       {
         key: "look",
         name: "Ready-made look (null = back to normal)",
@@ -294,7 +310,7 @@
         ? [
             {
               key: "picture.on",
-              name: "Background picture (false = remove Chilli's copy; the user chooses a new one)",
+              name: "Background picture (false = no picture)",
               kind: { type: "boolean", ok: v => v === false },
               get: () => true,
               set: v => (v === false ? c.dropPicture() : undefined),
@@ -349,6 +365,7 @@
       act("zoomOut", "Smaller", () => c.run("zoomOut")),
       act("zoomReset", "Normal size", () => c.run("zoomReset")),
       act("surpriseLook", "A new mix of colours, font and cursor", () => c.style.surprise()),
+      act("pictureBack", "Bring back the background picture before this one", () => c.pictureBack()),
       act("styleUndo", "Take back the last change of the look", () => c.style.undo()),
       act("paneZoom", "Zoom the current pane, or show all panes", () => c.pane("zoom")),
       act("equalize", "Make the panes the same size", () => c.pane("equalize")),

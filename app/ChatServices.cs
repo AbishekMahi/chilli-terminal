@@ -22,7 +22,7 @@ sealed class ChatService
 
 sealed class ChatWebChoice
 {
-    public string Provider { get; set; } = ""; // "tavily", "brave", "searxng", "" = not set up
+    public string Provider { get; set; } = ""; // "free", "tavily", "brave", "searxng", "" = not set up
     public string Tavily { get; set; } = "";
     public string Brave { get; set; } = "";
     public string Url { get; set; } = ""; // of SearXNG
@@ -56,7 +56,7 @@ static class ChatServices
         MaxName = 40,
         MaxKey = 4096,
         MaxUrl = 500;
-    public static readonly string[] Providers = { "tavily", "brave", "searxng" };
+    public static readonly string[] Providers = { "free", "tavily", "brave", "searxng" };
     static readonly Regex IdRe = new Regex("^[0-9a-f]{16}\\z");
     static readonly string[] HomeNames = { ".localhost", ".local", ".lan", ".internal", ".home.arpa" };
 
@@ -190,6 +190,7 @@ static class ChatServices
     {
         return w.Provider switch
         {
+            "free" => null,
             "tavily" => w.Tavily.Length > 0 && KeyOk(w.Tavily) ? null : "webkeytext",
             "brave" => w.Brave.Length > 0 && KeyOk(w.Brave) ? null : "webkeytext",
             "searxng" => Plain(w.Url) != null ? null : "webaddress",
