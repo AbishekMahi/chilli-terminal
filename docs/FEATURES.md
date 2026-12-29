@@ -1,6 +1,6 @@
 # Chilli Terminal features
 
-Every feature of Chilli 1.9.0 (Chilli Terminal): what it is, how to use it, its shortcut and its setting.
+Every feature of Chilli 1.8.0 (Chilli Terminal): what it is, how to use it, its shortcut and its setting.
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
@@ -2151,7 +2151,7 @@ Pane focus, resize and zoom keys only act inside a split; elsewhere they reach y
 
 ## What's new
 
-### 1.9.0 (2026-12-29)
+### 1.8.0 (2026-12-29)
 
 - Chat with a local model: ask a built-in model something without an agent. + menu or Home.
 - Every chat has its own settings, and you can save them as presets: thinking, longest answer, creativity, instructions and more.

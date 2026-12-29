@@ -22,7 +22,7 @@
 (function (root) {
   "use strict";
   const Os = typeof module !== "undefined" && module.exports ? require("./os.js") : root.Os;
-  const VERSION = "1.9.0";
+  const VERSION = "1.8.0";
   const CATEGORIES = [
     ["sessions", "Sessions"],
     ["claude", "Claude"],
@@ -2254,7 +2254,7 @@
   // "What's new", from CHANGELOG.md
   const WHATS_NEW = [
     {
-      v: "1.9.0",
+      v: "1.8.0",
       date: "2026-12-29",
       items: [
         "Chat with a local model: ask a built-in model something without an agent. + menu or Home.",

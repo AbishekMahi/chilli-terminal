@@ -13,8 +13,8 @@
     <RootNamespace>ChilliMac</RootNamespace>
     <ApplicationId>io.github.abishekmahi.chilli</ApplicationId>
     <ApplicationTitle>Chilli Terminal</ApplicationTitle>
-    <Version>1.9.0</Version>
-    <ApplicationDisplayVersion>1.9.0</ApplicationDisplayVersion>
+    <Version>1.8.0</Version>
+    <ApplicationDisplayVersion>1.8.0</ApplicationDisplayVersion>
     <ApplicationVersion>1</ApplicationVersion>
     <Product>Chilli</Product>
     <Authors>Abishek Mahi</Authors>
