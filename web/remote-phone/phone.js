@@ -2505,6 +2505,7 @@
         return drawTalk();
       }
       t.gone = "";
+      t.error = typeof m.error === "string" ? m.error : ""; // why the last answer failed after the question was taken
       if (m.same) {
         if ("live" in m) takeLive(m.live);
       } else {
@@ -2740,6 +2741,12 @@
           return p;
         });
       const lastOne = shown[shown.length - 1];
+      if (t.error && !t.live && !t.writes)
+        node("error" + t.error, () => {
+          const p = el("p", "failed", C.localSays(t.error));
+          p.setAttribute("role", "alert");
+          return p;
+        });
       if (!t.live && !t.writes && can && lastOne && lastOne.role === "user")
         node("unanswered" + lastOne.at, () => {
           const e = el("div", "acts");
@@ -2820,7 +2827,7 @@
   }
   function change(i) {
     const t = talking;
-    if (t.live) return status(C.localSays("busy"));
+    if (t.live || t.writes || t.maybe) return status(C.localSays("busy"));
     const go = () => {
       const x = wholeText(i);
       if (C.bytes({ t: "local", op: "edit", n: 1e9, id: t.id, at: i.at, text: x }) > C.MOST_BYTES)
@@ -2875,6 +2882,7 @@
         listed: !!known && !$("chSearch").value.trim(),
       };
     t.writes = mine;
+    t.error = "";
     stick = true;
     drawTalk();
     local(op, o, m => {
@@ -2898,9 +2906,13 @@
     t.maybe = null;
     t.note = "";
     if (mine.op !== "again") {
+      // what was typed since then stays; a draft from before the change comes back
+      const rest = $("text").value.trim() === mine.text ? "" : $("text").value,
+        next = rest || (mine.op === "edit" ? drafts.get(t.id) || "" : "");
       drafts.delete(t.id);
+      if (next) drafts.set(id, next);
       saveDrafts();
-      $("text").value = "";
+      $("text").value = next;
       t.edit = null;
       clearFiles();
     }

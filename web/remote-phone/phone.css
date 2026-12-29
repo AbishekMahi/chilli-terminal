@@ -997,6 +997,11 @@ details.steps[open] > summary {
   margin-bottom: 6px;
   max-width: 86%;
 }
+.failed {
+  color: var(--bad);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
 .thought summary {
   color: var(--mu);
   font-size: 13px;

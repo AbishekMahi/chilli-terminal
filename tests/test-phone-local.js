@@ -135,7 +135,7 @@ function computer() {
     const live = PC.busy === c.id ? PC.live : null;
     if (m.op === "open") {
       const ver = c.ver + (live ? "l" : "");
-      if (m.have === ver) return { ok: true, same: true };
+      if (m.have === ver) return { ok: true, same: true, error: c.error || null };
       const end = m.before === undefined ? c.items.length : m.before,
         items = c.items.slice(Math.max(0, end - 30), end);
       return {
@@ -151,6 +151,7 @@ function computer() {
         items: items.map(({ whole, ...i }) => i),
         live,
         instructions: false,
+        error: c.error || null,
       };
     }
     if (m.op === "full") return { ok: true, text: c.items[m.at].whole };
@@ -184,6 +185,7 @@ function computer() {
     }
     if (m.op === "again" && c.items.length % 2 === 0) c.items.pop();
     c.ver++;
+    c.error = null;
     PC.busy = c.id;
     PC.live = { text: "", thought: "", read: 40 };
     return { ok: true, id: c.id };
@@ -411,7 +413,9 @@ async function tour({ ev, send, size }) {
     ops = op => ev(`PC.log.filter(m=>m.t==="local"&&m.op===${J(op)}).length`),
     talk = x => until(`document.getElementById("talk").innerText.includes(${J(x)})`);
   const rested = () =>
-    until(`!PC.busy&&document.getElementById("send").getClientRects().length&&!document.querySelector("#talk .busy")`);
+    until(
+      `!PC.busy&&!document.querySelector("#talk .busy")&&/Answer again/.test(document.getElementById("talk").innerText)`,
+    );
   const picture = async name => {
     for (const w of [400, 1024]) {
       await size(w);
@@ -521,6 +525,27 @@ async function tour({ ev, send, size }) {
   await click("#stop");
   ok("stop", (await until("!PC.busy")) && (await talk("Not finished.")));
 
+  // the answer failed after the question was taken
+  const failed = `document.querySelector("#talk .failed")`;
+  await type("Will this work?");
+  await click("#send");
+  await until("PC.busy");
+  await ev(`(PC.busy=PC.live=null,PC.chats[0].error="engine",PC.chats[0].ver++,true)`);
+  ok(
+    "a failed answer says why, beside Answer again",
+    (await until(`${failed}&&/could not be started/.test(${failed}.innerText)`)) &&
+      (await until(`[...document.querySelectorAll("#talk button")].pop().textContent==="Answer again"`)),
+  );
+  await press("#talk", "Answer again");
+  ok("a new answer clears it", (await until("PC.busy")) && (await until(`!${failed}`)));
+  await ev("(PC.live.text='It did',PC.end(),true)");
+  await talk("It did");
+  await rested();
+  await ev(`(PC.chats[0].error="webfree",true)`);
+  ok("also heard when nothing else changed", await until(`${failed}&&/free search/.test(${failed}.innerText)`, 6000));
+  await ev(`(PC.chats[0].error=null,true)`);
+  ok("and gone again", await until(`!${failed}`, 6000));
+
   // hidden page
   await ev(`(PC.busy=PC.chats[0].id,PC.live={text:"x",thought:"",read:100},PC.chats[0].ver++,true)`);
   ok(
@@ -606,6 +631,7 @@ async function tour({ ev, send, size }) {
       (await talk("read that")) &&
       !(await text("#talk")).includes("read this"),
   );
+  ok("the draft from before is in the box again", (await ev(`document.getElementById("text").value`)) === "my draft");
   await ev("(PC.live.text='fine',PC.end(),true)");
   await rested();
 
