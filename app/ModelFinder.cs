@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 
 // Finds the GGUF models that are on this computer already: in "models" of the home folder and where the usual model programs
-// keep theirs. It only looks, and only there: a search of the whole disk would be slow, and macOS would ask for every folder.
+// keep theirs. It only looks, and only there. The rest of the computer: app/ModelSearch.cs.
 static class ModelFinder
 {
     public sealed record Place(string Name, string Folder);
@@ -63,10 +63,7 @@ static class ModelFinder
                         }
                         else if (
                             item.Name.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase)
-                            && ModelLibrary.Usable(item.FullName) is FileInfo file
-                            && EngineCore.PathOk(item.FullName)
-                            && file.Length >= minSize
-                            && IsModel(item.Name, file)
+                            && Fits(item.FullName, minSize) is FileInfo file
                             && files.Add(file.FullName)
                         )
                             found.Add(item.FullName);
@@ -79,6 +76,21 @@ static class ModelFinder
             }
         }
         return found;
+    }
+
+    // The file with the data when this is a model that Chilli can run, else null. The path can come from anywhere.
+    public static FileInfo Fits(string path, long minSize)
+    {
+        return EngineCore.PathOk(path) && ModelLibrary.Usable(path) is FileInfo file && file.Length >= minSize && !OnlyInCloud(file) && IsModel(Path.GetFileName(path), file)
+            ? file
+            : null;
+    }
+
+    // reading a file that OneDrive keeps in the cloud would download all of it
+    static bool OnlyInCloud(FileInfo file)
+    {
+        const FileAttributes RecallOnRead = (FileAttributes)0x400000;
+        return (file.Attributes & (RecallOnRead | FileAttributes.Offline)) != 0;
     }
 
     // The part for pictures lies beside many models and cannot run alone, and a model in several files is not supported

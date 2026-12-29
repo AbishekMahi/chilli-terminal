@@ -136,6 +136,8 @@
     <Compile Include="..\..\app\ModelDownload.cs" Link="app\ModelDownload.cs" />
     <Compile Include="..\..\app\ModelLibrary.cs" Link="app\ModelLibrary.cs" />
     <Compile Include="..\..\app\ModelFinder.cs" Link="app\ModelFinder.cs" />
+    <Compile Include="..\..\app\ModelSearch.cs" Link="app\ModelSearch.cs" />
+    <Compile Include="..\..\app\ProgRead.cs" Link="app\ProgRead.cs" />
     <EmbeddedResource Include="..\..\tools\chilli-cli\guide.txt" LogicalName="guide.txt" />
     <EmbeddedResource Include="..\..\web\remote-phone\*.*" LogicalName="phone/%(Filename)%(Extension)" />
   </ItemGroup>

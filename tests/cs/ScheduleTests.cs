@@ -25,6 +25,12 @@ static class ScheduleTests
         };
     }
 
+    static bool Files()
+    {
+        return ScheduleCore.FileSkips("{\"permissions\":{\"defaultMode\":\"bypassPermissions\"}}")
+            && new[] { "", "7", "[]", "{", "{\"permissions\":{\"disableBypassPermissionsMode\":\"disable\"}}", "{\"permissions\":{\"defaultMode\":\"plan\"}}" }.All(x => !ScheduleCore.FileSkips(x));
+    }
+
     static ScheduleCore With(string launcher = null)
     {
         var s = new ScheduleCore();
@@ -33,6 +39,7 @@ static class ScheduleTests
 
     public static void Run(Action<string, Func<bool>> T)
     {
+        T("schedule: settings of Claude that switch off its questions are found", Files);
         T(
             "schedule: a time is taken once, also after a restart",
             () =>

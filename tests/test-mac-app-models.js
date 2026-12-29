@@ -101,6 +101,11 @@ const other = path.join(t.home, ".lmstudio", "models", "maker", "found.gguf");
 fs.mkdirSync(path.dirname(other), { recursive: true });
 fs.copyFileSync(file("one"), other);
 fs.truncateSync(other, 60 * 1024 * 1024);
+// and one where no model program would look
+const deep = path.join(t.home, "Work", "local-llm", "models", "deep.gguf");
+fs.mkdirSync(path.dirname(deep), { recursive: true });
+fs.copyFileSync(file("two"), deep);
+fs.truncateSync(deep, 60 * 1024 * 1024);
 const record = () => {
   try {
     return JSON.parse(fs.readFileSync(path.join(engineDir, "engine.json"), "utf8"));
@@ -143,6 +148,19 @@ async function main() {
       await ev("$('#models').innerText"),
     );
     ok("no model is loaded by looking", !record().Pid);
+    await click("document.querySelector('.mdlook button')");
+    ok(
+      "Search this computer finds one in any folder",
+      await until("/deep/.test($('#models').innerText)", 30000),
+      await ev("$('#models').innerText"),
+    );
+    if (await until("/^Stop$/.test(document.querySelector('.mdlook button').textContent)", 300))
+      await click("document.querySelector('.mdlook button')");
+    ok(
+      "and says how it ended",
+      await until("/Search (finished|stopped): [1-9]/.test(document.querySelector('.mdlook').textContent)", 20000),
+      await ev("document.querySelector('.mdlook').textContent"),
+    );
     await click(
       `[...document.querySelectorAll('#models .mdrow')].find(r=>/^one/.test(r.innerText)).querySelector('button')`,
     );

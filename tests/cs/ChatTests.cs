@@ -311,6 +311,7 @@ static class ChatTests
                     const string Now = "It is Tuesday, 29 December 2026, 18:05 where the user is (UTC";
                     return new[] { "what time is it", "How many days until New Year?", "I was born in 1990, how old am I", "what is the latest iPhone", "what day is tomorrow?" }.All(q => Sent(q).Contains(Now))
                         && Sent("what is the date today?").Contains("\"enable_thinking\":false")
+                        && Sent("what is today's date").Contains("\"enable_thinking\":false")
                         && !Sent("how many days until friday").Contains("\"enable_thinking\":false")
                         && Sent("how do I install node on my computer").Contains("computer runs ")
                         && new[] { "hi", "2+2", "write a poem about the sea", "fix this program" }.All(q => !Sent(q).Contains("It is Tuesday") && !Sent(q).Contains("computer runs"));

@@ -123,8 +123,17 @@ partial class MainForm
             case "add":
                 ModelAdd();
                 break;
+            case "addFolder":
+                ModelAddFolder();
+                break;
+            case "look":
+                ModelsLook(ModelSearch.Roots(UserHome));
+                break;
+            case "lookStop":
+                modelsLooking?.Cancel();
+                break;
             case "search":
-                ModelSearch(Int(r, "rid"), Str(r, "words"));
+                ModelSearchHub(Int(r, "rid"), Str(r, "words"));
                 break;
             case "files":
                 ModelFiles(Int(r, "rid"), Str(r, "repo"));
@@ -212,7 +221,10 @@ partial class MainForm
         Task.Run(() =>
         {
             if (find)
+            {
                 ModelsFind(library);
+                LocalOnWindow(ModelsLookQuick);
+            }
             var entries = library.Entries;
             var facts = entries.ToDictionary(e => e.Id, e => ModelRead(e.Path));
             LocalOnWindow(() =>
@@ -255,6 +267,13 @@ partial class MainForm
                     problem = engineProblem,
                 },
                 memory,
+                look = new
+                {
+                    on = modelsLooking != null,
+                    folders = modelsLooked,
+                    found = modelsLookFound,
+                    end = modelsLookEnd,
+                },
                 models = Library.Entries.Select(e =>
                 {
                     modelFacts.TryGetValue(e.Id, out var f);
@@ -286,8 +305,114 @@ partial class MainForm
         );
     }
 
+    // ---------------- the rest of this computer ----------------
+    const int LookAgainMs = 5 * 60 * 1000;
+    static string UserHome => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    long modelsQuickAt = -LookAgainMs;
+    CancellationTokenSource modelsLooking; // the user lets every folder be looked at
+    int modelsLooked,
+        modelsLookFound;
+    string modelsLookEnd = ""; // done or stopped
+
+    // After the usual folders are shown: what the Mac knows by name, or a short look on Windows
+    void ModelsLookQuick()
+    {
+#if TESTDRIVE
+        if (Environment.GetEnvironmentVariable("CHILLI_TEST_LOOK") != "1")
+            return; // a test must not see the models of the person who runs it
+#endif
+        if (modelsLooking != null || Environment.TickCount64 - modelsQuickAt < LookAgainMs)
+            return;
+        modelsQuickAt = Environment.TickCount64;
+        var library = Library;
+        Task.Run(() =>
+        {
+            var found = new List<string>();
+            if (Os.Mac)
+                found = ModelSearch.Spotlight();
+            else
+                ModelSearch.Walk(ModelSearch.Roots(UserHome), true, found.Add, _ => { }, CancellationToken.None);
+            if (ModelsKeep(library, found))
+                LocalOnWindow(() => ModelsRefresh());
+        });
+    }
+
+    static bool ModelsKeep(ModelLibrary library, List<string> found)
+    {
+        lock (modelsLook)
+            try
+            {
+                if (!library.AddFound(found))
+                    return false;
+                library.Save();
+                return true;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                return true; // the list could not be saved: they are found again next time
+            }
+    }
+
+    // Every folder below these, until it is done or the user stops it. chosen: the user picked the folder, so a model in it
+    // that was taken off the list comes back.
+    void ModelsLook(List<string> roots, bool chosen = false)
+    {
+        if (modelsLooking != null)
+            return;
+        var stop = modelsLooking = new CancellationTokenSource();
+        var library = Library;
+        modelsLooked = modelsLookFound = 0;
+        modelsLookEnd = "";
+        ModelsPost();
+        Task.Run(() =>
+        {
+            bool whole = false;
+            long told = 0;
+            try
+            {
+                whole = ModelSearch.Walk(
+                    roots,
+                    false,
+                    path =>
+                    {
+                        Interlocked.Increment(ref modelsLookFound);
+                        if (chosen && library.Add(path, out _) != null)
+                            library.Save();
+                        if (chosen || ModelsKeep(library, new List<string> { path }))
+                            LocalOnWindow(() => ModelsRefresh());
+                    },
+                    n =>
+                    {
+                        modelsLooked = n;
+                        if (Environment.TickCount64 - told < ModelsPostMs)
+                            return;
+                        told = Environment.TickCount64;
+                        LocalOnWindow(ModelsChanged);
+                    },
+                    stop.Token
+                );
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { } // the list could not be saved
+            LocalOnWindow(() =>
+            {
+                modelsLooking = null;
+                modelsLookEnd = whole ? "done" : "stopped";
+                ModelsRefresh();
+            });
+        });
+    }
+
+    void ModelAddFolder()
+    {
+        string path;
+        using (var dlg = new FolderBrowserDialog { Description = "Choose a folder with models", UseDescriptionForTitle = true })
+            path = AskDialog(dlg) == DialogResult.OK ? dlg.SelectedPath : null;
+        if (path != null && SafePath.IsLocalDrivePath(path))
+            ModelsLook(new List<string> { path }, true);
+    }
+
     // ---------------- finding and downloading ----------------
-    void ModelSearch(int rid, string words)
+    void ModelSearchHub(int rid, string words)
     {
         modelsSearch?.Cancel();
         modelsSizes?.Cancel();

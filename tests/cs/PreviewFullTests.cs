@@ -276,6 +276,11 @@ static class PreviewFullTests
                     x => PreviewRisk.Kind(x) == null
                 )
                 && PreviewRisk.Kind("Donate", true) == null
+                && PreviewRisk.Kind("Sign up", true) == null
+                && PreviewRisk.Kind("Authorize app", true) == "access"
+                && new[] { "Send (Ctrl-Enter)", "Send \u2192", "\u2708 Send", "Comment" }.All(x => PreviewRisk.Kind(x) == "send")
+                && PreviewRisk.Kind("Comments (12)") == null
+                && PreviewRisk.Read("{\"good\":true,\"sends\":true,\"id\":7}") is { Sends: true, Id: 7 }
                 && PreviewRisk.Kind("Delete", true) == "delete"
                 && PreviewRisk.Kind("Subscribe to our newsletter", false, true) == null
                 && PreviewRisk.Kind("Make public", false, true) == "access"

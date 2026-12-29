@@ -116,12 +116,15 @@ partial class MainForm
             public string Answer;
         }
 
-        // One call of an agent. Passed: the user said yes to it. Looked: the button of its only click was judged already.
+        // One call of an agent. Passed: what the user said yes to. Target, Name: the element of a click, looked up once, so
+        // that the one that was judged is the one that is clicked.
         sealed class RiskCall
         {
-            public string Text;
-            public bool Passed,
-                Looked;
+            public string Text,
+                Passed,
+                Name = "";
+            public int Target;
+            public bool Names; // the call says which element; keys and places go wherever the page is now
         }
 
         readonly AsyncLocal<RiskCall> pvRiskCall = new AsyncLocal<RiskCall>();
@@ -150,21 +153,22 @@ partial class MainForm
             if (t == "preview.click" && Ts(r, "button") != "right")
             {
                 int id = await PvTargetOf(c, Ts(r, "ref"));
-                string name = (await PvAxOf(c, id)).Name;
-                await PvRiskAt(c, nav, await PvPlaceOf(c, id), null, name);
-                pvRiskCall.Value.Looked = true;
+                pvRiskCall.Value.Target = id;
+                pvRiskCall.Value.Name = (await PvAxOf(c, id)).Name ?? "";
+                await PvRiskAt(c, nav, await PvPlaceOf(c, id), null);
             }
             else if (t == "preview.type" && Tb(r, "enter"))
                 await PvRiskAt(c, nav, await PvPlaceOf(c, await PvTargetOf(c, Ts(r, "ref"))), "enter");
         }
 
         // Every left press and every Enter and Space of an agent comes through here. at = null: where the keyboard is
-        async Task PvRiskAt(CoreWebView2 c, long nav, double[] at, string key, string name = "")
+        async Task PvRiskAt(CoreWebView2 c, long nav, double[] at, string key)
         {
             var call = pvRiskCall.Value;
-            if (call == null || call.Passed || call.Looked || !PvAsksFirst)
+            if (call == null || !PvAsksFirst)
                 return;
-            string json = null;
+            string name = call.Name,
+                json = null;
             try
             {
                 pvRiskScript = pvRiskScript ?? await File.ReadAllTextAsync(Path.Combine(f.webDir, "preview-risk.js"));
@@ -183,19 +187,20 @@ partial class MainForm
                 PreviewRisk.Kind(x.Label, x.Link, x.Tick)
                 ?? PreviewRisk.Kind(name, x.Link, x.Tick)
                 ?? (
-                    x.Card ? "pay"
+                    x.Sends ? "send"
+                    : x.Card ? "pay"
                     : name.Length > 0 ? null
                     : x.Frame ? "frame"
                     : !x.Good ? "unknown"
                     : null
                 );
-            if (kind == null)
+            if (kind == null || kind == call.Passed)
                 return;
             string label = x.Label.Length > 0 ? x.Label : PreviewRisk.Label(name),
-                answer = f.PvRiskGate(Session, call.Text + "|" + c.Source, kind, label, PvRiskSite());
+                answer = f.PvRiskGate(Session, call.Text + "|" + c.Source + (call.Names ? "" : "|" + nav + "|" + x.Id), kind, label, PvRiskSite());
             if (answer != null)
                 throw new RiskStop { Answer = answer };
-            call.Passed = true;
+            call.Passed = kind;
         }
     }
 }

@@ -36,19 +36,24 @@ static class PreviewRisk
         (
             "send",
             new Regex(
-                @"^(send|post|publish|tweet|submit|share|reply|invite|apply)( (now|it|all|email|message|mail|comment|reply|review|post|application|request|form|invites?|invitations?|publicly|to \w+))?$|\b(publish|send) (to|release)\b|^(senden|absenden|veröffentlichen|enviar|publicar|envoyer|publier)$",
+                @"^(send|post|publish|tweet|submit|share|reply|comment|invite|apply)( (now|it|all|email|message|mail|comment|reply|review|post|application|request|form|invites?|invitations?|publicly|to \w+))?$|\b(publish|send) (to|release)\b|^(senden|absenden|veröffentlichen|enviar|publicar|envoyer|publier)$",
                 How
             )
         ),
     };
 
+    // "Send (Ctrl+Enter)", "Send →"
+    static readonly Regex Shortcut = new Regex(@"\s*[(\[][^()\[\]]{0,40}[)\]]\W*$", How),
+        Extra = new Regex(@"^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$", How),
+        Leads = new Regex(@"\b(sign up|account|password)\b", How); // as a link these only open a form
+
     // What the button does, or null when nothing speaks for it. link = it only leads to another page, tick = a box to tick
     public static string Kind(string label, bool link = false, bool tick = false)
     {
-        label = Label(label);
+        label = Extra.Replace(Shortcut.Replace(Label(label), ""), "");
         foreach (var (kind, words) in Kinds)
             if (words.IsMatch(label))
-                return link && kind != "delete" || tick && kind != "delete" && kind != "access" ? null : kind;
+                return link && kind != "delete" && (kind != "access" || Leads.IsMatch(label)) || tick && kind != "delete" && kind != "access" ? null : kind;
         return null;
     }
 
@@ -76,7 +81,9 @@ static class PreviewRisk
             Link,
             Card,
             Frame,
+            Sends, // Enter in a box for messages
             Tick;
+        public int Id; // of the element, as long as the page stays
     }
 
     // The answer of web/preview-risk.js, which comes out of a page.
@@ -97,6 +104,8 @@ static class PreviewRisk
                     Card = B("card"),
                     Frame = B("frame"),
                     Tick = B("tick"),
+                    Sends = B("sends"),
+                    Id = r.TryGetProperty("id", out var n) && n.ValueKind == JsonValueKind.Number && n.TryGetInt32(out int i) ? i : 0,
                 };
             }
         }

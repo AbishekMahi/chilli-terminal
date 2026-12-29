@@ -59,13 +59,37 @@ partial class MainForm
     }
 
     // Between the answer to the page and the start the settings could change once more.
-    bool SchedStillAllowed(JsonElement r, int id)
+    bool SchedStillAllowed(JsonElement r, int id, string folder)
     {
-        if (!IsTrue(r, "byItself") || SchedSetup().Text == schedAllowed)
+        if (!IsTrue(r, "byItself"))
             return true;
-        Enqueue('E', id, JsonSerializer.Serialize(new { code = -1, error = "The settings changed at this moment, so nothing was started." }));
+        string why =
+            SchedSetup().Text != schedAllowed ? "The settings changed at this moment, so nothing was started."
+            : Str(r, "kind") != "shell" && SchedFolderSkips(folder)
+                ? "The settings of Claude for this folder switch off the permission questions, so it needs your click."
+            : null;
+        if (why == null)
+            return true;
+        Enqueue('E', id, JsonSerializer.Serialize(new { code = -1, error = why }));
         return false;
     }
+
+    // An agent can write these files, and Claude reads them at its start.
+    static bool SchedFolderSkips(string folder)
+    {
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        foreach (string file in new[] { Path.Combine(folder, ".claude", "settings.json"), Path.Combine(folder, ".claude", "settings.local.json"), Path.Combine(home, ".claude", "settings.json") })
+            try
+            {
+                var info = new FileInfo(file);
+                if (info.Exists && (info.Length > MaxClaudeSettings || ScheduleCore.FileSkips(File.ReadAllText(file))))
+                    return true;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { } // Claude cannot read it either
+        return false;
+    }
+
+    const int MaxClaudeSettings = 1 << 20;
 
     // Its number means another session from now on.
     void SchedSessionGone(int id)

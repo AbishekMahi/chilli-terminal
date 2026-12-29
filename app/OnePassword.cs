@@ -1,18 +1,13 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
-using System.Text;
 using System.Text.Json;
-using System.Threading.Tasks;
 
 // Sign-ins from 1Password, through its own program "op", which asks the user with Touch ID, Windows Hello or a password.
 // Only a click of the user starts it (app/PreviewFill.cs). A password goes from here into the page and nowhere else.
 static class OnePassword
 {
     public const int MaxEntries = 8;
-    const int AskMs = 90000, // the user may have to unlock it
-        MaxOut = 8 * 1024 * 1024;
-
+    const int AskMs = 90000; // the user may have to unlock it
     public sealed class Entry
     {
         public string Id,
@@ -106,45 +101,6 @@ static class OnePassword
     static string Run(params string[] args)
     {
         string op = ProgPath.Find("op");
-        if (op == null)
-            return null;
-        var info = new ProcessStartInfo(op)
-        {
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            StandardOutputEncoding = Encoding.UTF8,
-            WorkingDirectory = Os.Neutral,
-        };
-        foreach (string a in args)
-            info.ArgumentList.Add(a);
-        try
-        {
-            using (var p = Process.Start(info))
-            {
-                p.StandardInput.Close(); // it must not wait for words that nobody can type
-                var errors = p.StandardError.BaseStream.CopyToAsync(System.IO.Stream.Null);
-                var text = Task.Run(() =>
-                {
-                    var b = new StringBuilder();
-                    var part = new char[16384];
-                    for (int n; (n = p.StandardOutput.Read(part, 0, part.Length)) > 0 && b.Length <= MaxOut; )
-                        b.Append(part, 0, n);
-                    return b.ToString();
-                });
-                if (!text.Wait(AskMs) || text.Result.Length > MaxOut || !p.WaitForExit(2000))
-                {
-                    p.Kill(true);
-                    return null;
-                }
-                return p.ExitCode == 0 ? text.Result : null;
-            }
-        }
-        catch (Exception)
-        {
-            return null;
-        }
+        return op == null ? null : ProgRead.Text(op, AskMs, args);
     }
 }

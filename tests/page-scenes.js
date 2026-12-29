@@ -444,6 +444,31 @@ const SCENES = [
       if (cut) throw new Error("does not fit: " + cut);
     },
   },
+  ...["empty", "looking", "looked"].map(n => ({
+    // the models on this computer, and the search through every folder
+    name: "models-" + n,
+    go: async p => {
+      await p.ev("localModels.models(),true");
+      await p.wait(400);
+      const row = (id, label, from) => ({ id, label, size: 5e9, quant: "Q4_K", fit: "good", from });
+      const look = {
+        empty: { on: false, folders: 0, found: 0, end: "" },
+        looking: { on: true, folders: 18422, found: 1, end: "" },
+        looked: { on: false, folders: 240118, found: 2, end: "done" },
+      }[n];
+      const models =
+        n === "empty" ? [] : [row("a", "gemma-4-E4B-it-Q4_K", "local-llm"), row("b", "qwen-coder-7B", "LM Studio")];
+      await p.host({ t: "modelsList", engine: { state: "ready" }, memory: 17179869184, models, jobs: [], look });
+      await p.wait(300);
+      const text = await p.ev("document.querySelector('.mdlook').innerText"),
+        want = {
+          empty: /Search this computer/,
+          looking: /18,422 folders, 1 model found[^]*Stop/,
+          looked: /finished: 2 models/,
+        }[n];
+      if (!want.test(text)) throw new Error(n + ": " + text);
+    },
+  })),
   ...["steps", "handover", "paused", "asks"].map(n => ({
     // what the user reads while an agent uses the page
     name: "preview-agent-" + n,

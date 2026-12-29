@@ -235,7 +235,7 @@ partial class MainForm
             PvUseBegin();
             try
             {
-                pvRiskCall.Value = new RiskCall { Text = r.GetRawText() };
+                pvRiskCall.Value = new RiskCall { Text = r.GetRawText(), Names = S("ref") != null };
                 await PvRiskBefore(c, nav, t, r);
                 // A click on a file field must not open a window of the system.
                 await c.CallDevToolsProtocolMethodAsync("Page.setInterceptFileChooserDialog", "{\"enabled\":true}");
@@ -246,7 +246,7 @@ partial class MainForm
                         int mods = PreviewWords.Mods(S("mods"));
                         if (mods < 0)
                             throw new ActFailed("mods: shift, ctrl, alt or meta");
-                        int id = await PvTargetOf(c, S("ref"));
+                        int id = pvRiskCall.Value.Target > 0 ? pvRiskCall.Value.Target : await PvTargetOf(c, S("ref"));
                         await PvShowAction(c, id);
                         var at = await PvReach(c, nav, id, "arrow", PreviewSteps.Short(t, r));
                         PvStillMay(c, nav);
@@ -633,7 +633,7 @@ partial class MainForm
         {
             // a button takes Enter when it goes down and Space when it comes up
             if (k.Name == "Enter" || k.Name == " ")
-                await PvRiskAt(c, pvNavSeq, null, k.Name == "Enter" ? "enter" : "space");
+                await PvRiskAt(c, pvNavSeq, null, k.Name != "Enter" ? "space" : (mods & 8) != 0 ? "shift-enter" : (mods & 6) != 0 ? "ctrl-enter" : "enter");
             return await PvInput(
                 c,
                 "Input.dispatchKeyEvent",

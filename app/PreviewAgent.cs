@@ -247,6 +247,15 @@ partial class MainForm
                 && PreviewUrl.IsWebsite(uv.GetString(), PvAllowHosts());
         if (t == "preview.tabs" || t == "preview.tab")
             return await PvAgentTabs(t, r, id, caller);
+        // An agent that waits for the user only hears whether they are done, whatever tab they have in front by then.
+        if (
+            t == "preview.handover"
+            && r.TryGetProperty("wait", out var hw)
+            && hw.ValueKind == JsonValueKind.True
+            && !(r.TryGetProperty("end", out var he) && he.ValueKind == JsonValueKind.True)
+            && (PvHeld(id) || pvHoldSaid.ContainsKey(id))
+        )
+            return await PvHandover(r, id, false);
         if ((toWeb || website) && !PvWebSafe)
         {
             PvAudit(t, "refused (macOS too old) session " + id);

@@ -95,7 +95,7 @@
       name: "Local models",
       what: "Start an agent with a model that runs on this computer: a built-in one that Chilli runs for you, or one from Ollama, LM Studio or llama.cpp.",
       how: [
-        "+ > Local model… > Models…: search Hugging Face, paste a link, or add a .gguf file you have. Chilli says before the download whether a model fits this computer.",
+        "+ > Local model… > Models…: search Hugging Face, paste a link, or add a .gguf file or a folder you have. Chilli finds the models that are on this computer already; Search this computer looks in every folder. Chilli says before the download whether a model fits this computer.",
         "Find a model searches while you type and shows the size of the best file for this computer and if it runs well here, is a tight fit, or is too big.",
         "Models you already have are listed by themselves: from the folder models in your home folder, LM Studio, Hugging Face, llama.cpp, Jan and GPT4All. They stay where they are. Models of Ollama are listed while Ollama runs.",
         "The engine for built-in models (llama.cpp) is downloaded once, on first use. It stops when nothing used it for 15 to 30 minutes and starts again by itself.",
@@ -2316,6 +2316,8 @@
         "Chat: write a link and the model reads the page, also PDF files and public posts of social sites.",
         "Phone: read and continue your chats with local models. Turn it on in Settings > Phone.",
         "Browser: watch your agent work, with a chilli cursor, its steps below the page and Pause. It can hand the page to you for a sign-in, and asks before it buys, deletes or sends something.",
+        "Models: Chilli finds the models that are on this computer, wherever they are, and you can add a whole folder.",
+        "Chat: a local model knows the date and the time.",
         "Launchers can start by themselves: every day, on chosen days or every few hours. Settings > Launchers.",
       ],
     },

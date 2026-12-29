@@ -50,6 +50,27 @@ static class ModelFinderTests
                         .Any(p => p.Folder == Path.Combine(root, "hf", "hub"))
                     && ModelFinder.Places(home, home, home, n => "../here").All(p => p.Folder != "../here")
             );
+            string desk = Put(good, "Desktop", "local-llm", "models", "desk.gguf"),
+                hidden = Put(good, ".tools", "deep", "hidden.gguf");
+            Put(good, "Desktop", "node_modules", "x", "no.gguf");
+            Put(good, ".Trash", "old.gguf");
+            HashSet<string> Look(bool quick, System.Threading.CancellationToken stop = default, int ms = 60000)
+            {
+                var got = new HashSet<string>();
+                ModelSearch.Walk(new[] { home }, quick, p => got.Add(p), _ => { }, stop, 0, ms);
+                return got;
+            }
+            T("search: a short look finds a model on the desktop, and leaves hidden folders out", () => Look(true) is var q && q.Contains(desk) && q.Contains(own) && !q.Contains(hidden));
+            T(
+                "search: every folder, but not the trash and the parts of programs",
+                () => Look(false) is var all && all.IsSupersetOf(new[] { desk, hidden, own, studio }) && !all.Any(p => p.Contains("node_modules") || p.Contains(".Trash") || p.Contains("mmproj") || p.Contains("broken"))
+            );
+            T("search: it ends when it is stopped or out of time", () => Look(false, new System.Threading.CancellationToken(true)).Count == 0 && Look(true, default, -1).Count == 0);
+            if (Os.Mac)
+                T(
+                    "search: names from the index are checked like any other",
+                    () => ModelSearch.Listed(desk + "\0" + Path.Combine(home, ".Trash", "old.gguf") + "\0/no/such.gguf\0../x.gguf\0" + Path.Combine(home, "models", "notes.txt") + "\0", 0).SequenceEqual(new[] { desk }) && ModelSearch.Listed(null, 0).Count == 0
+                );
             if (Os.Mac)
                 T(
                     "finder: a cache with links counts each file once and follows no folder link",

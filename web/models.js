@@ -307,7 +307,7 @@
         );
         card.append(
           el("b", "", "No models yet"),
-          el("p", "", "Find one to download, or add a model file (.gguf) you already have."),
+          el("p", "", "Find one to download, or add the models (.gguf files) that you already have."),
           acts,
         );
         part.append(card);
@@ -325,6 +325,27 @@
       part.querySelector(".mdmemory"),
       data.memory > 0 ? "This computer has " + C.memoryText(data.memory) + " of memory." : "",
     );
+  }
+
+  // The usual folders are looked at by themselves; the whole computer only when the user wants it
+  function drawLook() {
+    const row = box.querySelector(".mdlook"),
+      l = (data && data.look) || {},
+      n = +l.found || 0,
+      models = n === 1 ? "1 model" : n + " models",
+      b = row.querySelector("button");
+    row.hidden = tab !== "mine" || !data;
+    set(
+      row.querySelector("p"),
+      l.on
+        ? "Searching… " + (+l.folders || 0).toLocaleString("en-US") + " folders, " + models + " found."
+        : l.end === "done"
+          ? "Search finished: " + models + " found."
+          : l.end === "stopped"
+            ? "Search stopped: " + models + " found."
+            : "A model is missing? Chilli can look in every folder. This can take a minute.",
+    );
+    set(b, l.on ? "Stop" : "Search this computer");
   }
 
   /* ---------- find a model ---------- */
@@ -545,6 +566,7 @@
       box.querySelector("#" + b.getAttribute("aria-controls")).hidden = !on;
     }
     box.querySelector(".mdbody").scrollTop = 0;
+    drawLook();
   }
   function drawSaid() {
     const p = box.querySelector(".mdsaid"),
@@ -559,6 +581,7 @@
     drawEngine();
     drawJobs();
     drawLibrary();
+    drawLook();
     drawFind();
     drawSaid();
     if (had && !box.contains(document.activeElement)) refocus();
@@ -641,7 +664,14 @@
     );
 
     const middle = el("div", "mdbody");
-    middle.append(el("div", "mdengine"), downloads, ...panels);
+    const look = el("div", "mdlook");
+    look.append(
+      el("p", "mdnote"),
+      button("Search this computer", e => {
+        if (trusted(e)) send(data && data.look && data.look.on ? "lookStop" : "look");
+      }),
+    );
+    middle.append(el("div", "mdengine"), downloads, ...panels, look);
 
     const foot = el("footer"),
       status = el("p", "mdsaid"),
@@ -650,9 +680,12 @@
         said = null;
         drawSaid();
         send("add");
+      }),
+      addFolder = button("Add a folder…", e => {
+        if (trusted(e)) send("addFolder");
       });
     status.setAttribute("role", "status");
-    foot.append(status, add);
+    foot.append(status, addFolder, add);
     card.append(head, tabsRow, middle, foot);
     return card;
   }
@@ -954,6 +987,7 @@
           memory: +o.memory || 0,
           models: Array.isArray(o.models) ? o.models : [],
           jobs: Array.isArray(o.jobs) ? o.jobs : [],
+          look: o.look || null,
         };
         starting.clear();
         break;

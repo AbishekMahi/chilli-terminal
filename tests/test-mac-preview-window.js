@@ -109,7 +109,7 @@ const PAGE =
 <select id=s onmousedown="out.textContent='select trusted='+event.isTrusted" aria-label=Colour><option>Red<option>Green</select>
 <div id=plain onclick="out.textContent='plain trusted='+event.isTrusted">A div</div><div id=hidden style="height:30px"></div>
 <script>hidden.attachShadow({mode:'closed'}).innerHTML='<select style="width:100%;height:30px"><option>a</select>'</script>
-<a id=file href="/file.html">Get the file</a><input id=bare><i class=twin hidden>x</i><button class=twin onclick="out.textContent='twin'">Twin</button><form onsubmit="out.textContent='bought';return false"><input name=user id=user><input type=password id=pw><button id=buy>Buy now</button></form><button id=wipe onclick="out.textContent='wiped'">Wipe</button><label><input type=checkbox id=open>Make public</label><i class=both>1</i><i class=both>2</i><div style="width:3000px" id=wide>wide</div>
+<a id=file href="/file.html">Get the file</a><input id=bare><i class=twin hidden>x</i><button class=twin onclick="out.textContent='twin'">Twin</button><form onsubmit="out.textContent='bought';return false"><input name=user id=user><input type=password id=pw><button id=buy>Buy now</button></form><button id=wipe onclick="out.textContent='wiped'">Wipe</button><label><input type=checkbox id=open>Make public</label><a id=grant href="#" role=button onclick="out.textContent='granted'">Authorize</a><div><div id=msg contenteditable role=textbox onkeydown="if(event.key==='Enter')out.textContent='sent'">hi</div><button>Send (Ctrl+Enter)</button></div><i class=both>1</i><i class=both>2</i><div style="width:3000px" id=wide>wide</div>
 <p id=out>nothing</p><p id=keys></p>
 <img src="http://10.255.0.1/blocked.png" alt=""><img id=pic src="/pic.png" alt="">` + "<p>line</p>".repeat(120);
 const GIF = Buffer.from("R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==", "base64");
@@ -225,6 +225,9 @@ async function main() {
   ok("a box that gives access is asked about", await waysAsked("check '#open'"));
   t = await agent("type '#wipe' ' ' --slowly");
   ok("the no counts for a space typed on the button too", /denied/.test(t), t);
+  ok("a link that runs something is a button", await waysAsked("click '#grant'"));
+  ok("Enter in a message box is asked about", await waysAsked("type '#msg' hello --enter"));
+  ok("nothing was sent or granted", !/^(sent|granted)$/m.test(await agent("text '#out'")), await agent("text '#out'"));
   ok("nothing was wiped", !/wiped/.test(await agent("text")));
   ok("other buttons are not asked about", !/confirm|denied/.test(await agent("click '#b'")));
 
@@ -248,8 +251,15 @@ async function main() {
     await until("/Filled in/.test(document.querySelector('.pvmsg').textContent)"),
     await ev("document.querySelector('.pvmsg').textContent"),
   );
+  // another tab is in front when the user is done
+  const tabs = "document.querySelectorAll('.vtab.pvt').length";
+  const tabsWere = await ev(tabs);
+  await ev("(Preview.newTab(),true)");
+  ok("another tab is in front", await until(tabs + ">" + tabsWere), await ev(tabs));
   await press("Done");
   ok("Done lets the agent go on", /the user is done/.test(await asked), await asked);
+  t = await agent("tab close");
+  await sleep(800);
   t = await agent("text");
   ok(
     "the password was taken out again",

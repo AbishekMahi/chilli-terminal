@@ -4,12 +4,14 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Web.WebView2.Core;
 
 // "Fill from 1Password", while an agent has handed the page to the user. The user clicks it, 1Password asks them, and the
 // sign-in goes into the page. No agent sees the page until the user clicks Done, and none is ever told a password.
 partial class MainForm
 {
     bool pvFillBusy;
+    readonly HashSet<int> pvHoldEnding = new HashSet<int>(); // the user clicked Done, and a password is being taken out
 
     void PvFillTell(int session, string say, List<OnePassword.Entry> pick = null)
     {
@@ -29,7 +31,7 @@ partial class MainForm
     {
         int gen = pvHoldGen;
         var pane = PvPane(session);
-        if (pvFillBusy || pane == null || !pvHolds.TryGetValue(session, out var h) || h.ByUser)
+        if (pvFillBusy || pane == null || !pvHolds.TryGetValue(session, out var h) || h.ByUser || pvHoldEnding.Contains(session))
             return;
         pvFillBusy = true;
         try
@@ -60,7 +62,7 @@ partial class MainForm
             }
             var got = await Task.Run(() => OnePassword.Get(one.Id));
             // the user can have clicked Done or opened another page while 1Password asked them
-            if (pvHoldGen != gen || !PvHeld(session) || PvPane(session) != pane)
+            if (pvHoldGen != gen || !PvHeld(session) || pvHoldEnding.Contains(session) || PvPane(session) != pane)
                 return;
             PvFillTell(
                 session,
@@ -111,6 +113,7 @@ partial class MainForm
                 return "The page changed, so nothing was filled in. Click again.";
             pvByUser.Value = f.pvHoldGen;
             int filled = 0;
+            pvFilling = true;
             PvUseBegin(); // the keyboard stays where the user has it
             try
             {
@@ -132,6 +135,7 @@ partial class MainForm
             }
             finally
             {
+                pvFilling = false;
                 PvUseEnd();
             }
             return filled > 0
@@ -140,29 +144,56 @@ partial class MainForm
         }
 
         (int Id, long Nav) pvFilled; // the field that got a password
+        bool pvFilling;
 
-        public bool PvHasFilled => pvFilled.Id > 0 && pvFilled.Nav == pvNavSeq && pcore != null;
+        public bool PvHasFilled => (pvFilled.Id > 0 || pvFilling) && pcore != null;
 
         // Before the agent sees the page again: a password that was not sent is taken out, or "Show password" would tell it.
+        // When that is not sure, the page is loaded again.
         public async Task PvUnfill()
         {
+            for (int i = 0; i < 100 && pvFilling; i++)
+                await Task.Delay(50);
             var (id, nav) = pvFilled;
-            pvFilled = default;
+            var c = pcore;
+            if (id == 0 || c == null)
+                return;
             pvByUser.Value = f.pvHoldGen;
+            bool gone = false;
             PvUseBegin();
             try
             {
-                await PvTypeInto(pcore, nav, id, "", false, false).WaitAsync(TimeSpan.FromSeconds(4));
+                if (pvNavSeq == nav)
+                    gone = await PvTypeInto(c, nav, id, "", false, false).WaitAsync(TimeSpan.FromSeconds(4));
+                else
+                    try
+                    {
+                        await PvCall(c, "DOM.describeNode", new { backendNodeId = id }).WaitAsync(TimeSpan.FromSeconds(4));
+                    }
+                    catch (Exception e) when (e is not TimeoutException)
+                    {
+                        gone = true; // another page, and the field went with the old one
+                    }
             }
-            catch (TimeoutException)
-            {
-                pcore?.Reload();
-            }
-            catch (Exception) { } // the field is gone, and the password with it
+            catch (Exception) { }
             finally
             {
                 PvUseEnd();
             }
+            if (!gone && pcore == c)
+                await PvStartAgain(c);
+            pvFilled = default;
+        }
+
+        // Until the new page is there: it counts once when it starts and once when it has come.
+        async Task PvStartAgain(CoreWebView2 c)
+        {
+            long nav = pvNavSeq;
+            c.Reload();
+            for (int i = 0; i < 200 && pcore == c && pvNavSeq < nav + 2; i++)
+                await Task.Delay(50);
+            if (pcore == c && pvNavSeq < nav + 2)
+                throw new TimeoutException();
         }
     }
 }

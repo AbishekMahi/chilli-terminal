@@ -103,7 +103,7 @@ static class ChatHelp
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
     );
     static readonly Regex OnlyTime = new Regex(
-        @"^\W*((hi|hey|hello|so|and|ok|please)\W+)*((what|which)('?s| is)?( the)?( current)? (time|date|day|month|year|weekday)( and (time|date|day))?( is it| is today| is it today| today| now| right now)*|what is today|what's today)\W*$",
+        @"^\W*((hi|hey|hello|so|and|ok|please)\W+)*((what|which)('?s| is)?( the| today'?s)?( current)? (time|date|day|month|year|weekday)( and (time|date|day))?( is it| is today| is it today| today| now| right now)*|what is today|what's today)\W*$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
     );
 

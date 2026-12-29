@@ -139,6 +139,25 @@ sealed class ScheduleCore
         }
     }
 
+    // A settings file of Claude that lets it work without asking
+    public static bool FileSkips(string json)
+    {
+        try
+        {
+            using (var d = JsonDocument.Parse(json))
+                return d.RootElement.ValueKind == JsonValueKind.Object
+                    && d.RootElement.TryGetProperty("permissions", out var p)
+                    && p.ValueKind == JsonValueKind.Object
+                    && p.TryGetProperty("defaultMode", out var m)
+                    && m.ValueKind == JsonValueKind.String
+                    && m.GetString() == "bypassPermissions";
+        }
+        catch (JsonException)
+        {
+            return false; // Claude does not use such a file
+        }
+    }
+
     static bool SkipsQuestions(string launcher, Setup with)
     {
         return !Parts(launcher, out string kind, out string command)

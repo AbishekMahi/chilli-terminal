@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 
@@ -59,9 +61,24 @@ partial class MainForm
 
     async void PvHoldEnd(int session, bool done)
     {
-        var pane = PvPane(session);
-        if (pane != null && pane.PvHasFilled)
-            await pane.PvUnfill();
+        if (!pvHoldEnding.Add(session))
+            return;
+        try
+        {
+            // the sign-in can have opened another tab
+            foreach (var pane in pvPanes.Where(p => p.Key.Session == session).Select(p => p.Value).ToList())
+                if (pane.PvHasFilled)
+                    await pane.PvUnfill();
+        }
+        catch (Exception)
+        {
+            PvFillTell(session, "The password could not be taken out of the page. Close the tab, then click Done.");
+            return;
+        }
+        finally
+        {
+            pvHoldEnding.Remove(session);
+        }
         if (!pvHolds.Remove(session))
             return;
         pvHoldSaid[session] = done;

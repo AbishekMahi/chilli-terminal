@@ -49,7 +49,7 @@ Setting: startPage
 
 === local-model | Local models | Sessions
 Start an agent with a model that runs on this computer: a built-in one that Chilli runs for you, or one from Ollama, LM Studio or llama.cpp.
-- + > Local model… > Models…: search Hugging Face, paste a link, or add a .gguf file you have. Chilli says before the download whether a model fits this computer.
+- + > Local model… > Models…: search Hugging Face, paste a link, or add a .gguf file or a folder you have. Chilli finds the models that are on this computer already; Search this computer looks in every folder. Chilli says before the download whether a model fits this computer.
 - Find a model searches while you type and shows the size of the best file for this computer and if it runs well here, is a tight fit, or is too big.
 - Models you already have are listed by themselves: from the folder models in your home folder, LM Studio, Hugging Face, llama.cpp, Jan and GPT4All. They stay where they are. Models of Ollama are listed while Ollama runs.
 - The engine for built-in models (llama.cpp) is downloaded once, on first use. It stops when nothing used it for 15 to 30 minutes and starts again by itself.
@@ -1477,6 +1477,7 @@ Version Unreleased
 - An agent can ask you to take over: for a sign-in, a captcha or a payment it hands the page to you and goes on when you click Done.
 - Agents test like a tester: chilli-cli preview audit finds errors, failed requests, broken pictures, missing names and labels, and parts that stick out. Files that an agent downloads with a click now also arrive in ordinary tabs; other downloads stay blocked.
 - Chat: "How do I change the theme?" is answered for Chilli first, also when you do not name it. Arrows and signs that a model writes as a formula are shown as such.
+- Models: all that are on this computer. Beside the usual folders, Chilli asks Spotlight on a Mac and takes a short look through your folders and drives on Windows. Search this computer looks in every folder and can be stopped, and Add a folder… takes all models in one. Files stay where they are.
 - Chat knows the date: a local model gets the date, the time and your system when a question needs them, and says when its knowledge may be old.
 - You are asked before it counts: on websites an agent asks you before it clicks a button that buys, deletes, sends or gives access. One switch in Settings > Preview turns it off.
 - Fill from 1Password: when an agent hands you a sign-in, one click fills it in from 1Password. The agent is never told the password.

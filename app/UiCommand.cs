@@ -33,7 +33,7 @@ partial class MainForm
             cwd = StartDir(restart && stored != null ? stored : Str(r, "cwd"));
         if (!AccountReady(r, id))
             return;
-        if (!SchedStillAllowed(r, id))
+        if (!SchedStillAllowed(r, id, cwd))
             return;
         if (StartAgentMissing(r, id, cwd))
             return;
