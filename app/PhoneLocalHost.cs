@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
+using System.Threading;
 using System.Threading.Tasks;
 
 // The chats with local models on a paired phone, window side: the same chats, the same engine and the same way to an answer as on
@@ -10,9 +11,12 @@ using System.Threading.Tasks;
 partial class MainForm
 {
     const int LocalWindowMs = 4000, // the window has to answer in this time
-        LocalModelMs = 3000; // a model that loads longer than this is reported as loading
+        LocalModelMs = 3000, // a model that loads longer than this is reported as loading
+        LocalFilesMs = 3000; // the server takes a question for 5 seconds: after that the files are read for nothing
 
-    bool phoneNewWeb; // the globe for new chats, chosen on a phone; ends with phone access. Window's thread only
+    int phoneReading; // 1 = files of a phone are being read; another question with files is refused until then
+
+    bool? phoneNewWeb; // null = as on the computer. the globe for new chats, chosen on a phone; ends with phone access. Window's thread only
 
     sealed class PhoneLocalSeen
     {
@@ -22,10 +26,11 @@ partial class MainForm
         public string Busy,
             Model;
         public bool Loading;
-        public int Ends;
+        public int Ends,
+            Context;
         public PhoneLocal.Live Live;
         public string Error;
-        public bool NewWeb;
+        public bool? NewWeb;
     }
 
     // null = the window did not answer in time
@@ -56,13 +61,15 @@ partial class MainForm
         return OnWindowSoon(() =>
         {
             var job = chatJob;
+            string model = ChatModel()?.Id;
             return new PhoneLocalSeen
             {
                 Store = Chats,
                 Own = ChatOwn,
                 Library = Library,
                 Busy = job?.Id,
-                Model = ChatModel()?.Id,
+                Model = model,
+                Context = engine != null && engine.Model == model && EngineRun.Alive(engine) ? engine.Context : 0,
                 Loading = engineState == "loading" || engineState == "downloading",
                 Ends = chatEnds,
                 Live =
@@ -74,6 +81,7 @@ partial class MainForm
                             Thought = job.Thought.ToString(),
                             Read = job.Read,
                             Run = job.Run,
+                            Compact = job.Compact,
                         },
                 Error = chatTrouble.id == id && id.Length > 0 ? chatTrouble.problem : null,
                 NewWeb = phoneNewWeb,
@@ -118,7 +126,7 @@ partial class MainForm
         if (ask.Id.Length == 0)
         {
             // what a new chat would begin with
-            var defaults = PhoneLocal.For(null, seen.Store.Settings(), seen.NewWeb);
+            var defaults = PhoneLocal.For(null, seen.Store.Settings(), seen.NewWeb ?? ChatServices.WebAtStart(seen.Own.Read().Web));
             return PhoneLocal.Open(new Chat { Title = "New chat" }, new PhoneLocal.Look { Settings = defaults, LocalModel = seen.Model }, null, ask.Have, -1);
         }
         var chat = seen.Store.Find(ask.Id);
@@ -144,6 +152,7 @@ partial class MainForm
         {
             Settings = chat.Settings ?? seen.Store.Settings(),
             LocalModel = seen.Model,
+            Context = seen.Context,
             Error = seen.Live == null ? seen.Error : null,
         };
         return PhoneLocal.Open(chat, look, seen.Live, ask.Have, ask.Before);
@@ -172,7 +181,8 @@ partial class MainForm
             case "send":
             case "edit":
             case "again":
-                return PhoneLocalStart(ask, files, commit, store);
+            case "compact":
+                return PhoneLocalStart(ask, files, commit, store, seen.Own);
             case "stop":
                 return PhoneLocalOnWindow(
                     ask.Id,
@@ -257,11 +267,6 @@ partial class MainForm
     {
         if (ask.Web == true && ChatServices.WebProblem(seen.Own.Read().Web) is string missing)
             return PhoneLocal.No(missing);
-        void Set(ChatSettings s)
-        {
-            s.Thinking = ask.Thinking ?? s.Thinking;
-            s.Web = ask.Web ?? s.Web;
-        }
         if (ask.Id.Length > 0)
             return await PhoneLocalSaved(
                 ask.Id,
@@ -272,7 +277,8 @@ partial class MainForm
                         c =>
                         {
                             c.Settings = ChatCore.WithoutContext(PhoneLocal.For(c, seen.Store.Settings(), null));
-                            Set(c.Settings);
+                            ask.Choose(c.Settings);
+                            c.Settings.Web = ask.Web ?? c.Settings.Web;
                         }
                     )
                 )
@@ -287,9 +293,9 @@ partial class MainForm
                 return null;
             }
         );
-        if (kept == null || kept["why"] != null || ask.Thinking == null)
+        if (kept == null || kept["why"] != null || !ask.Chooses)
             return kept;
-        return await PhoneLocalSaved("", commit(() => PhoneLocalDefaults(seen.Store, s => s.Thinking = ask.Thinking)));
+        return await PhoneLocalSaved("", commit(() => PhoneLocalDefaults(seen.Store, ask.Choose)));
     }
 
     static string PhoneLocalDefaults(ChatStore store, Action<ChatSettings> change)
@@ -367,15 +373,38 @@ partial class MainForm
         return await loading is string failed ? PhoneLocal.No(failed) : saved;
     }
 
-    async Task<JsonObject> PhoneLocalStart(PhoneLocal.Ask ask, string[] paths, Func<Func<string>, string> commit, ChatStore store)
+    // A PDF may take longer to read than a phone waits; then nothing is sent and the phone hears why
+    async Task<(List<ChatFile> files, string why)> PhoneLocalFiles(string[] paths)
     {
-        var files = PhoneLocal.Files(paths);
+        if (paths.Length == 0)
+            return (new List<ChatFile>(), null);
+        if (Interlocked.Exchange(ref phoneReading, 1) == 1)
+            return (null, "slow");
+        var reading = Task.Run(() =>
+        {
+            try
+            {
+                var files = PhoneLocal.Files(paths, out string why);
+                return (files, why);
+            }
+            finally
+            {
+                Volatile.Write(ref phoneReading, 0);
+            }
+        });
+        return await Task.WhenAny(reading, Task.Delay(LocalFilesMs)) == reading ? await reading : (null, "slow");
+    }
+
+    async Task<JsonObject> PhoneLocalStart(PhoneLocal.Ask ask, string[] paths, Func<Func<string>, string> commit, ChatStore store, ChatServiceStore services)
+    {
+        var (files, bad) = await PhoneLocalFiles(paths);
         if (files == null)
-            return PhoneLocal.No("files");
+            return PhoneLocal.No(bad);
         var chat = ask.Id.Length > 0 ? store.Find(ask.Id) : null;
         if (chat == null && ask.Id.Length > 0)
             return PhoneLocal.No("gone");
         var defaults = store.Settings();
+        bool atStart = chat == null && ChatServices.WebAtStart(services.Read().Web);
         var links = ChatPage.Links(ask.Text);
         var question = new ChatMessage
         {
@@ -394,6 +423,7 @@ partial class MainForm
             {
                 made =
                     ask.Op == "send" ? s.Ask(ask.Id, question, own, ChatNow, out problem)
+                    : ask.Op == "compact" ? PhoneLocalLong(s.Find(ask.Id), out problem)
                     : ask.Op == "edit" ? s.Edit(ask.Id, ask.At, ask.Text, own, ChatNow, out problem, question.Pages)
                     : ChatWithoutAnswer(s.Find(ask.Id));
                 return made == null ? problem ?? "gone" : null;
@@ -403,11 +433,19 @@ partial class MainForm
         RemoteUi(() =>
             ChatStart(
                 ask.Id,
-                PhoneLocal.For(chat, defaults, ask.Web ?? (chat == null ? phoneNewWeb : null)),
+                PhoneLocal.For(chat, defaults, ask.Web ?? (chat == null ? phoneNewWeb ?? atStart : null)),
                 Prepare,
-                (id, problem) => done.TrySetResult(problem == null ? PhoneLocal.Yes(id) : PhoneLocal.No(problem))
+                (id, problem) => done.TrySetResult(problem == null ? PhoneLocal.Yes(id) : PhoneLocal.No(problem)),
+                compact: ask.Op == "compact"
             )
         );
         return await Task.WhenAny(done.Task, Task.Delay(LocalWindowMs)) == done.Task ? await done.Task : null;
+    }
+
+    // null = there is nothing to make shorter
+    static Chat PhoneLocalLong(Chat chat, out string problem)
+    {
+        problem = chat == null ? "gone" : "short";
+        return chat != null && ChatCore.CompactTo(chat) >= 0 ? chat : null;
     }
 }

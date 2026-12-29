@@ -284,8 +284,9 @@ if (!Object.hasOwn(globalThis, "chilliPage"))
       };
     };
 
-    const tree = () => {
+    const tree = a => {
       forget();
+      const part = a && a.part ? byNumber.get(a.part) : null;
       const nodes = [];
       let left = MAX_NODES;
       const add = (parent, o) => {
@@ -316,7 +317,7 @@ if (!Object.hasOwn(globalThis, "chilliPage"))
         if (role !== "generic" && role !== "none" && style.visibility === "visible") {
           me = add(parent, describe(n));
           told = NAMED_BY_TEXT.test(role) && me.name.value === words(n);
-        }
+        } else if (n === part) me = add(parent, { backendDOMNodeId: numberOf(n), role: { value: "generic" }, name: { value: "" } });
         if (/^(INPUT|TEXTAREA|SVG)$/i.test(n.tagName) || (role === "textbox" && n.isContentEditable)) return;
         const doc = inner(n);
         if (doc && doc.body) return void walk(doc.body, me, false, doc.body);

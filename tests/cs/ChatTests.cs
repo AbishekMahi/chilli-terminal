@@ -296,6 +296,36 @@ static class ChatTests
             }
         );
         T(
+            "chat: compact puts a summary in the place of the older messages",
+            () =>
+            {
+                ChatMessage M(string role, string text, int used = 0) => new ChatMessage { Role = role, Text = text, Used = used };
+                var c = new Chat { Messages = { M("user", "OLD QUESTION"), M("assistant", "OLD ANSWER", 5000), M("user", "NEW QUESTION"), M("assistant", "NEW ANSWER", 6000) } };
+                int to = ChatCore.CompactTo(c);
+                string ask = ChatCore.Body(ChatCore.CompactChat(c, to), ChatCore.CompactSettings(new ChatSettings { Web = true, Json = true }));
+                bool empty = ChatCore.Compact(c, to, "  ");
+                bool done = ChatCore.Compact(c, to, "THE SUMMARY ```");
+                string next = ChatCore.Body(c, new ChatSettings());
+                var again = JsonSerializer.Deserialize<Chat>(JsonSerializer.Serialize(c, ChatCore.Json), ChatCore.Json);
+                return to == 2
+                    && ask.Contains("OLD QUESTION")
+                    && ask.Contains("OLD ANSWER")
+                    && !ask.Contains("NEW QUESTION")
+                    && !empty
+                    && done
+                    && c.Messages.Count == 4
+                    && c.From == 2
+                    && c.Messages[3].Used < 100
+                    && !ChatCore.IsCrowded(c, 6500)
+                    && next.Contains("THE SUMMARY")
+                    && next.Contains("NEW QUESTION")
+                    && !next.Contains("OLD ANSWER")
+                    && ChatCore.CompactTo(c) == -1
+                    && again.Summary == c.Summary
+                    && ChatCore.CompactTo(new Chat { Messages = { M("user", "one"), M("assistant", "two") } }) == -1;
+            }
+        );
+        T(
             "chat: the model knows the date and the time when a question needs them",
             () =>
             {
@@ -308,11 +338,17 @@ static class ChatTests
                         var c = new Chat { Messages = { new ChatMessage { Role = "user", Text = q } } };
                         return ChatCore.Body(c, new ChatSettings(), null, "x");
                     }
-                    const string Now = "It is Tuesday, 29 December 2026, 18:05 where the user is (UTC";
+                    const string Now = "It is Tuesday, 29 December 2026, 18:05 where the user is";
                     return new[] { "what time is it", "How many days until New Year?", "I was born in 1990, how old am I", "what is the latest iPhone", "what day is tomorrow?" }.All(q => Sent(q).Contains(Now))
                         && Sent("what is the date today?").Contains("\"enable_thinking\":false")
                         && Sent("what is today's date").Contains("\"enable_thinking\":false")
                         && !Sent("how many days until friday").Contains("\"enable_thinking\":false")
+                        && Sent("now").Contains("\"enable_thinking\":false")
+                        && Sent("what is the latest iPhone").Contains(Now + " (UTC")
+                        && Sent("what time is it").Contains(Now + ". Answer with that")
+                        && !Sent("what time is it").Contains("Your knowledge ends")
+                        && Sent("what is the latest iPhone").Contains("web search")
+                        && !ChatCore.Body(new Chat { Messages = { new ChatMessage { Role = "user", Text = "what is the latest iPhone" } } }, new ChatSettings(), "found", "x").Contains("Your knowledge ends")
                         && Sent("how do I install node on my computer").Contains("computer runs ")
                         && new[] { "hi", "2+2", "write a poem about the sea", "fix this program" }.All(q => !Sent(q).Contains("It is Tuesday") && !Sent(q).Contains("computer runs"));
                 }

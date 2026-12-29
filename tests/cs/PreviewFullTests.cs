@@ -143,6 +143,11 @@ static class PreviewFullTests
                 && PreviewWords.Find("button=Sign in").Name == "Sign in"
                 && PreviewWords.Find("text=Hello").Name == "Hello"
                 && PreviewWords.Find("text=Hello").Role == ""
+                && PreviewWords.Find("main").Css == "main,[role=main]"
+                && PreviewWords.Find("navigation").Css == "nav,[role=navigation]"
+                && PreviewWords.Find("main > p").Css == "main > p"
+                && PreviewWords.Find("form.pay").Css == "form.pay"
+                && PreviewWords.Find("main menu") == null
                 && PreviewWords.Find("just words") == null
         );
         T(

@@ -1797,6 +1797,15 @@ const SCENES = [
     },
   },
   {
+    name: "chat-alone",
+    go: async p => {
+      await chatPage(p);
+      await openSaved(p, CHAT);
+      if (p.w > 800) await p.click(".chtoggle");
+      await p.wait(300);
+    },
+  },
+  {
     name: "chat-list",
     go: async p => {
       await chatPage(p);

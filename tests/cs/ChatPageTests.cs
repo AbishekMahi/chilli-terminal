@@ -26,12 +26,13 @@ static class ChatPageTests
     }
 
     // One link against pretended sites. asked: what went out
-    static ChatPageText Load(string url, Dictionary<string, ChatPageLoad.Answer> sites, List<string> asked, bool open = true, int most = 5000)
+    static ChatPageText Load(string url, Dictionary<string, ChatPageLoad.Answer> sites, List<string> asked, bool open = true, int most = 5000, bool alone = false)
     {
         var net = new ChatPageLoad.Net
         {
             LongestMs = most,
             JinaMs = most,
+            Alone = alone,
             IsOpen = (h, s) => Task.FromResult(open),
             Get = async (u, stop) =>
             {
@@ -61,6 +62,15 @@ static class ChatPageTests
     public static void Run(Action<string, Func<bool>> T)
     {
         // links
+        T(
+            "a result of a search is never passed on to another service",
+            () =>
+            {
+                var asked = new List<string>();
+                var page = Load("https://site.example/a", new Dictionary<string, ChatPageLoad.Answer> { ["site.example"] = Status(403), [ChatPage.JinaHost] = Ok("x") }, asked, alone: true);
+                return page.Why == "refused" && !asked.Any(u => u.Contains(ChatPage.JinaHost));
+            }
+        );
         T(
             "page: links of a question",
             () =>

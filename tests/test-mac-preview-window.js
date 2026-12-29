@@ -109,7 +109,7 @@ const PAGE =
 <select id=s onmousedown="out.textContent='select trusted='+event.isTrusted" aria-label=Colour><option>Red<option>Green</select>
 <div id=plain onclick="out.textContent='plain trusted='+event.isTrusted">A div</div><div id=hidden style="height:30px"></div>
 <script>hidden.attachShadow({mode:'closed'}).innerHTML='<select style="width:100%;height:30px"><option>a</select>'</script>
-<a id=file href="/file.html">Get the file</a><input id=bare><i class=twin hidden>x</i><button class=twin onclick="out.textContent='twin'">Twin</button><form onsubmit="out.textContent='bought';return false"><input name=user id=user><input type=password id=pw><button id=buy>Buy now</button></form><button id=wipe onclick="out.textContent='wiped'">Wipe</button><label><input type=checkbox id=open>Make public</label><h2>Your order</h2><button id=fin onclick="out.textContent='ordered'">Finish</button><span id=sorts></span><script>const sorts_=v=>{sorts.innerHTML='<select id=sort onchange="sorts_(this.selectedIndex)">'+['A','Z','Low','High'].map((x,i)=>'<option'+(i===v?' selected':'')+'>'+x).join('')+'</select>'};sorts_(0)</script><a id=cart onclick="out.textContent='cart';history.pushState(1,'','/cart')">Cart</a><a id=grant href="#" role=button onclick="out.textContent='granted'">Authorize</a><div><div id=msg contenteditable role=textbox onkeydown="if(event.key==='Enter')out.textContent='sent'">hi</div><button>Send (Ctrl+Enter)</button></div><i class=both>1</i><i class=both>2</i><div style="width:3000px" id=wide>wide</div>
+<a id=file href="/file.html">Get the file</a><input id=bare><i class=twin hidden>x</i><button class=twin onclick="out.textContent='twin'">Twin</button><form onsubmit="out.textContent='bought';return false"><input name=user id=user><input type=password id=pw><button id=buy>Buy now</button></form><button id=wipe onclick="out.textContent='wiped'">Wipe</button><label><input type=checkbox id=open>Make public</label><div class=frame><div class=inner><p>Inside words</p></div></div><h2>Your order</h2><button id=fin onclick="out.textContent='ordered'">Finish</button><span id=sorts></span><script>const sorts_=v=>{sorts.innerHTML='<select id=sort onchange="sorts_(this.selectedIndex)">'+['A','Z','Low','High'].map((x,i)=>'<option'+(i===v?' selected':'')+'>'+x).join('')+'</select>'};sorts_(0)</script><a id=cart onclick="out.textContent='cart';history.pushState(1,'','/cart')">Cart</a><a id=grant href="#" role=button onclick="out.textContent='granted'">Authorize</a><div><div id=msg contenteditable role=textbox onkeydown="if(event.key==='Enter')out.textContent='sent'">hi</div><button>Send (Ctrl+Enter)</button></div><i class=both>1</i><i class=both>2</i><div style="width:3000px" id=wide>wide</div>
 <p id=out>nothing</p><p id=keys></p>
 <img src="http://10.255.0.1/blocked.png" alt=""><img id=pic src="/pic.png" alt="">` + "<p>line</p>".repeat(120);
 const GIF = Buffer.from("R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==", "base64");
@@ -227,6 +227,11 @@ async function main() {
   ok("the no counts for a space typed on the button too", /denied/.test(t), t);
   ok("a link that runs something is a button", await waysAsked("click '#grant'"));
   ok("Enter in a message box is asked about", await waysAsked("type '#msg' hello --enter"));
+  ok(
+    "a part that is only a frame gives its text",
+    /Inside words/.test(await agent("text '.frame'")) && !/Your order/.test(await agent("text '.frame'")),
+    await agent("text '.frame'"),
+  );
   ok("the last step of an order is asked about", await waysAsked("click '#fin'"));
   t = await agent("select '#sort' Low");
   ok("a list that is built again at every change gets the right entry", /= "Low"/.test(await agent("text '#sort'")), [

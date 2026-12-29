@@ -205,7 +205,7 @@ No account, no analytics, no tracking. Chilli itself uses the network only for t
 | You install an update | Downloads it from this project's GitHub releases if it is not here yet, and compares its checksum with the one on GitHub. |
 | You start phone access | Connects through Cloudflare, Tailscale or your own server, as you chose. For the free address it first asks, then downloads Cloudflare's helper program from GitHub. |
 | You search for or download a local model | Asks Hugging Face, and downloads the model from there. The program that runs it comes from GitHub, once, after you agree. |
-| You switch on web search in a chat | Your question goes to the search you chose. The free search asks You.com first, and if there is no answer also Exa, then Wikipedia. The rest of the chat stays here. |
+| You switch on web search in a chat | Your question and a few words from the chat go to the search you chose, never its files. Chilli then opens up to 3 of the pages found. The free search asks You.com first, and if there is no answer also Exa, then Wikipedia. The rest of the chat stays here. |
 | You connect the chat to an online service | Your messages in that chat go to that service. A line below the message says where. |
 | You or an agent use a saved API key | Connects to the service of that key. Chilli asks you first, unless you allowed that key for the project. |
 | You add a machine | Connects to that computer with SSH. |

@@ -34,9 +34,22 @@ The gear opens the settings:
 | Instructions | Text the model reads before every chat. |
 | More | Top P, Top K, Min P, repeat penalty. Empty means the model's own value. |
 
+### Files
+
+The paper clip, or dropping files on the page, takes PDF, Word, Excel, PowerPoint, OpenDocument, EPUB, RTF, CSV, code and other text. Chilli reads them on your computer; nothing is uploaded and nothing in a file is run.
+
+- A sheet is read as rows like in a CSV file. Pictures, charts and formulas are left out; the value of a formula is read.
+- Of a long file the model gets the start, and is told that the rest is missing. All files of a message share 200,000 characters.
+- A PDF that is only pictures of pages has no text. Use a copy with text recognition (OCR).
+- Files with a password, and Word, Excel and PowerPoint files from before 2007, are not read. On Windows this is also true for a PDF that only forbids printing or copying.
+
+### Context and Compact
+
+The line below the message field shows how much of the context the chat uses. **Compact** lets the model write a short summary of the older messages and read that instead. You still see every message.
+
 ### Web search
 
-The globe beside the message switches it on for one chat. It is off by default.
+The globe beside the message switches it on for one chat. It is off in new chats, unless you choose **Start new chats with web search on** where you set up the search.
 
 | Search | Key | Where your question goes |
 | --- | --- | --- |
@@ -44,7 +57,7 @@ The globe beside the message switches it on for one chat. It is off by default.
 | Tavily, Brave Search | Your own | That service |
 | SearXNG | None | The server whose address you enter |
 
-Only the question is sent, not the rest of the chat. The pages found stand below the answer. A model can still get things wrong, so open the page when it matters.
+Your question is sent, or the words the model writes for the search from your question and the last messages. Files are never part of it. Chilli then opens up to 3 of the pages found and gives their best parts to the model; the search service does not learn which. The words and the pages stand below the answer. A model can still get things wrong, so open the page when it matters.
 
 Chats are files in Chilli's data folder on this computer, in `chats`. Other programs you run could read them.
 

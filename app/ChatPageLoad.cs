@@ -14,7 +14,8 @@ using System.Threading.Tasks;
 static class ChatPageLoad
 {
     const int LongestMs = 15000, // for one way with all its redirects
-        MostSteps = 5;
+        MostSteps = 5,
+        BestMs = 7000;
 
     // What one request brought. Body is null when it was not worth reading
     public sealed class Answer
@@ -88,9 +89,32 @@ static class ChatPageLoad
         public Func<string, CancellationToken, Task<bool>> IsOpen;
         public int LongestMs = ChatPageLoad.LongestMs,
             JinaMs = 25000;
+        public bool Alone; // no other service is asked when a page cannot be read
     }
 
-    static readonly Net open = new Net { Get = Get, IsOpen = IsOpen };
+    static readonly Net open = new Net { Get = Get, IsOpen = IsOpen },
+        quick = new Net
+        {
+            Get = Get,
+            IsOpen = IsOpen,
+            LongestMs = 5000,
+            Alone = true,
+        };
+
+    // The best results of a search: only their sites are asked, and a slow one is left out
+    public static async Task<List<ChatPageText>> Best(IEnumerable<string> urls, CancellationToken stop)
+    {
+        async Task<ChatPageText> InTime(string url)
+        {
+            var page = One(url, quick, stop);
+            return await Task.WhenAny(page, Task.Delay(BestMs, stop)).ConfigureAwait(false) == page
+                ? await page.ConfigureAwait(false)
+                : ChatPage.Missing(new ChatPageText { Url = url }, "answer");
+        }
+        var all = await Task.WhenAll(urls.Take(ChatWeb.MostOpened).Select(InTime)).ConfigureAwait(false);
+        stop.ThrowIfCancellationRequested();
+        return all.ToList();
+    }
 
     public static async Task<List<ChatPageText>> All(IEnumerable<string> urls, CancellationToken stop)
     {
@@ -127,7 +151,7 @@ static class ChatPageLoad
         }
         if (ChatPageRoutes.IsClosed(link))
             return best.Why is "answer" or null ? best : ChatPage.Missing(best, "login");
-        if (!ChatPage.MayPassOn(link) || !await net.IsOpen(link.DnsSafeHost, stop).ConfigureAwait(false))
+        if (net.Alone || !ChatPage.MayPassOn(link) || !await net.IsOpen(link.DnsSafeHost, stop).ConfigureAwait(false))
             return best;
         using (var limit = CancellationTokenSource.CreateLinkedTokenSource(stop))
         {
@@ -223,9 +247,10 @@ static class ChatPageLoad
         using var stream = await got.Content.ReadAsStreamAsync(stop).ConfigureAwait(false);
         using var all = new MemoryStream();
         var bytes = new byte[16384];
-        // the start of a long page is enough
-        for (int n; all.Length < ChatPage.MostBytes && (n = await stream.ReadAsync(bytes, stop).ConfigureAwait(false)) > 0; )
-            all.Write(bytes, 0, (int)Math.Min(n, ChatPage.MostBytes - all.Length));
+        // the start of a long page is enough; a PDF cannot be read without its end
+        int most = answer.Type == "application/pdf" ? ChatPage.RefusedBytes : ChatPage.MostBytes;
+        for (int n; all.Length < most && (n = await stream.ReadAsync(bytes, stop).ConfigureAwait(false)) > 0; )
+            all.Write(bytes, 0, (int)Math.Min(n, most - all.Length));
         answer.Body = all.ToArray();
         return answer;
     }

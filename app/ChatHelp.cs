@@ -103,12 +103,12 @@ static class ChatHelp
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
     );
     static readonly Regex OnlyTime = new Regex(
-        @"^\W*((hi|hey|hello|so|and|ok|please)\W+)*((what|which)('?s| is)?( the| today'?s)?( current)? (time|date|day|month|year|weekday)( and (time|date|day))?( is it| is today| is it today| today| now| right now)*|what is today|what's today)\W*$",
+        @"^\W*((hi|hey|hello|so|and|ok|please)\W+)*((what|which)('?s| is)?( the| today'?s)?( current)? (time|date|day|month|year|weekday)( and (time|date|day))?( is it| is today| is it today| today| now| right now)*|what is today|what's today|now)\W*$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
     );
 
     // null = the day and the computer say nothing to this question
-    public static string Now(Chat chat)
+    public static string Now(Chat chat, bool searched = false)
     {
         string asked = Asked(chat);
         bool time = InTime.IsMatch(asked),
@@ -121,9 +121,14 @@ static class ChatHelp
             text +=
                 "It is "
                 + now.ToString("dddd, d MMMM yyyy, HH:mm", CultureInfo.InvariantCulture)
-                + " where the user is (UTC"
-                + now.ToString("zzz", CultureInfo.InvariantCulture)
-                + "). What you learned is older than that. For news, prices, newest products and people in office never guess: say what you knew last, that it may have changed, and that the user can turn on web search (the globe) for this chat.";
+                + " where the user is"
+                // a small model answers in UTC when it sees the word
+                + (OnlyTime.IsMatch(asked) ? "." : " (UTC" + now.ToString("zzz", CultureInfo.InvariantCulture) + ").")
+                + (
+                    OnlyTime.IsMatch(asked) ? " Answer with that, without a word about this note."
+                    : searched ? " Do not mention this note."
+                    : " Your knowledge ends before that. If the question is about something that changes, such as news, prices, newest products or people in office, do not guess: give what you knew last in one or two sentences, and end with: the globe below turns on web search. Do not mention this note and make no promises."
+                );
         if (here)
             text += (time ? " " : "") + "The user's computer runs " + Computer + ".";
         return text + "]";

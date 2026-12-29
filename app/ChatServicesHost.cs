@@ -33,6 +33,7 @@ partial class MainForm
             url = w.Url,
             tavily = w.Tavily.Length > 0,
             brave = w.Brave.Length > 0,
+            always = w.Always,
         };
     }
 
@@ -75,6 +76,7 @@ partial class MainForm
         var store = ChatOwn;
         var given = ChatServiceGiven(r);
         string provider = Str(r, "provider");
+        bool always = IsTrue(r, "always");
         Task.Run(async () =>
         {
             string problem = null,
@@ -113,6 +115,7 @@ partial class MainForm
                                 return null;
                             }
                             d.Web.Provider = provider;
+                            d.Web.Always = always;
                             if (provider == "tavily" && given.Key.Length > 0)
                                 d.Web.Tavily = given.Key;
                             if (provider == "brave" && given.Key.Length > 0)

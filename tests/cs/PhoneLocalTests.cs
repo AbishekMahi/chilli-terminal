@@ -65,9 +65,9 @@ static partial class PhoneServerTests
         public Task<JsonObject> LocalWrite(PhoneLocal.Ask ask, string[] paths, Func<Func<string>, string> commit)
         {
             Writes++;
-            var files = PhoneLocal.Files(paths);
+            var files = PhoneLocal.Files(paths, out string bad);
             if (files == null)
-                return Task.FromResult(PhoneLocal.No("files"));
+                return Task.FromResult(PhoneLocal.No(bad));
             BeforeCommit();
             Chat made = null;
             string why = commit(() =>
@@ -142,7 +142,7 @@ static partial class PhoneServerTests
         T(
             "a phone that may only look changes nothing",
             () =>
-                new[] { "send", "edit", "again", "stop", "rename", "delete", "set", "model" }.All(op =>
+                new[] { "send", "edit", "again", "compact", "stop", "rename", "delete", "set", "model" }.All(op =>
                     Refused(new { op, n = 1, id = SomeChat, text = "x", web = true, name = "m" }, can: false) == "not_allowed"
                 )
                 && Refused(new { op = "list", n = 1 }, can: false) == null
@@ -153,7 +153,7 @@ static partial class PhoneServerTests
                 Refused(new { op = "export", n = 1, id = SomeChat }) == "unknown"
                 && Refused(new { n = 1 }) == "unknown"
                 && Refused(new[] { 1 }) == "unknown"
-                && new[] { "full", "live", "edit", "again", "stop", "rename", "delete" }.All(op => Refused(new { op, n = 1, id = "", text = "x" }) == "gone")
+                && new[] { "full", "live", "edit", "again", "compact", "stop", "rename", "delete" }.All(op => Refused(new { op, n = 1, id = "", text = "x" }) == "gone")
                 && Refused(new { op = "open", n = 1, id = "../settings" }) == "gone"
                 && Refused(new { op = "send", n = 1, text = "no id at all" }) == "gone"
                 && Refused(new { op = "send", n = 1, id = 7, text = "x" }) == "gone"
@@ -167,6 +167,77 @@ static partial class PhoneServerTests
                 && Refused(new { op = "set", n = 1, id = "", thinking = "short" }) == null
                 && Refused(new { op = "model", n = 1, id = "", service = "", name = "" }) == "model"
                 && Refused(new { op = "model", n = 1, id = "", service = "x y", name = "m" }) == "model"
+        );
+        T(
+            "answer length and creativity: only what a chat can have",
+            () =>
+            {
+                string Set(string more) => PhoneLocal.Read(JsonDocument.Parse("{\"op\":\"set\",\"n\":1,\"id\":\"\"," + more + "}").RootElement).Bad;
+                var s = new ChatSettings { Thinking = "on", Longest = 512, Temperature = 0.7 };
+                Asked(new { op = "set", id = "", longest = 2048 }).Choose(s);
+                bool one = s.Longest == 2048 && s.Temperature == 0.7 && s.Thinking == "on";
+                Asked(new { op = "set", id = "", temperature = (double?)null }).Choose(s);
+                return one
+                    && s.Temperature == null
+                    && s.Longest == 2048
+                    && new[] { "\"longest\":0", "\"longest\":8192", "\"temperature\":null", "\"temperature\":0.2", "\"temperature\":2" }.All(x => Set(x) == null)
+                    && new[]
+                    {
+                        "\"longest\":-1",
+                        "\"longest\":1.5",
+                        "\"longest\":\"8\"",
+                        "\"longest\":null",
+                        "\"longest\":99999999",
+                        "\"temperature\":2.1",
+                        "\"temperature\":-0.1",
+                        "\"temperature\":1e999",
+                        "\"temperature\":\"hot\"",
+                    }.All(x => Set(x) == "unknown")
+                    && Asked(new { op = "send", id = "", text = "x", longest = -5 }) is { Bad: null, Chooses: false };
+            }
+        );
+        T(
+            "how full the context is, and what is chosen",
+            () =>
+            {
+                var c = Long(6);
+                c.Messages[1].Used = 900;
+                c.Messages[3].Used = 1200;
+                var look = new PhoneLocal.Look { Context = 8192, Settings = new ChatSettings { Longest = 512, Temperature = 0.2 } };
+                JsonObject Open() => PhoneLocal.Open(c, look, null, "", -1);
+                var o = Open();
+                c.From = 4;
+                var later = Open();
+                look.Settings.Service = "s1";
+                return (int)o["used"] == 1200
+                    && (int)o["context"] == 8192
+                    && (int)o["longest"] == 512
+                    && (double)o["temperature"] == 0.2
+                    && (int)later["used"] == 0
+                    && (int)Open()["context"] == 0;
+            }
+        );
+        T(
+            "compact: offered only when it helps, and the summary goes along, not too long",
+            () =>
+            {
+                var c = Long(4);
+                JsonObject Open() => PhoneLocal.Open(c, new PhoneLocal.Look(), null, "", -1);
+                bool can = (bool)Open()["compact"] && Open()["summary"] == null;
+                string before = (string)Open()["ver"];
+                c.From = 2;
+                c.Summary = new string('s', ChatCore.MaxSummary + 50);
+                var o = Open();
+                return can && !(bool)o["compact"] && ((string)o["summary"]).Length == ChatCore.MaxSummary && (string)o["ver"] != before && !(bool)PhoneLocal.Open(Long(2), new PhoneLocal.Look(), null, "", -1)["compact"];
+            }
+        );
+        T(
+            "while a chat is made shorter, its last answer stays",
+            () =>
+            {
+                var o = PhoneLocal.Open(Long(4), new PhoneLocal.Look(), new PhoneLocal.Live { Compact = true, Read = -7 }, "", -1);
+                return o["items"].AsArray().Count == 4 && (int)o["total"] == 4 && (bool)o["live"]["compact"];
+            }
         );
         T(
             "too long, or empty",
@@ -335,7 +406,7 @@ static partial class PhoneServerTests
             }
         );
         T(
-            "only text files",
+            "files become text, or a reason",
             () =>
             {
                 string dir = Path.Combine(Path.GetTempPath(), "chilli-pl-" + Guid.NewGuid().ToString("N").Substring(0, 8));
@@ -348,15 +419,22 @@ static partial class PhoneServerTests
                         return Path.Combine(dir, name);
                     }
                     string good = Put("0123abcd-notes.txt", Encoding.UTF8.GetBytes("one\r\ntwo"));
-                    var got = PhoneLocal.Files(new[] { good });
+                    string Why(params string[] paths) => PhoneLocal.Files(paths, out string why) == null ? why : "read";
+                    var got = PhoneLocal.Files(new[] { good }, out string fine);
+                    string big = Put("c.txt", Encoding.ASCII.GetBytes(new string('x', ChatCore.MaxFileText + 1)));
                     return got.Count == 1
+                        && fine == null
                         && got[0].Name == "notes.txt"
                         && got[0].Text == "one\ntwo"
-                        && PhoneLocal.Files(new[] { good, Put("a.png", new byte[] { 1, 0, 2 }) }) == null
-                        && PhoneLocal.Files(new[] { Put("b.txt", new byte[] { 0xff, 0xfe, 0xfd }) }) == null
-                        && PhoneLocal.Files(new[] { Put("c.txt", Encoding.ASCII.GetBytes(new string('x', ChatCore.MaxFileText + 1))) }) == null
-                        && PhoneLocal.Files(new[] { Path.Combine(dir, "missing.txt") }) == null
-                        && PhoneLocal.Files(new string[0]).Count == 0;
+                        && Why(good, Put("a.png", new byte[] { 1, 0, 2 })) == "nottext"
+                        && Why(Put("old.doc", new byte[] { 0xd0, 0xcf, 0x11, 0xe0, 0, 0 })) == "olddoc"
+                        && Why(Put("d.docx", Encoding.ASCII.GetBytes("PK\u0003\u0004 not really"))) == "broken"
+                        && Why(Put("e.txt", Encoding.ASCII.GetBytes(" \n "))) == "notext"
+                        && Why(Put("f.txt", new byte[PhoneFiles.MaxBytes + 1])) == "large"
+                        && PhoneLocal.Files(new[] { big }, out _)[0].Text.Length <= ChatCore.MaxFileText
+                        && Why(big, good) == "files"
+                        && Why(Path.Combine(dir, "missing.txt")) == "files"
+                        && PhoneLocal.Files(new string[0], out _).Count == 0;
                 }
                 finally
                 {
@@ -467,7 +545,7 @@ static partial class PhoneServerTests
                 p.Get();
                 p.Send(new { t = "part", d = Convert.ToBase64String(new byte[] { 1, 0, 2 }) });
                 string key = p.Get().GetProperty("key").GetString();
-                return foreign && Why(Send(p, "x", key)) == "files" && win.Store.List().Count == before;
+                return foreign && Why(Send(p, "x", key)) == "nottext" && win.Store.List().Count == before;
             }
         );
         T(

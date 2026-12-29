@@ -19,10 +19,10 @@ static class PhoneLocal
         MaxFull = 400000,
         MaxLive = 100000, // of one answer; the phone asks again for the rest
         MaxWords = 80;
-    const long MaxFileBytes = 1024 * 1024;
+    const int LeastText = 1000; // characters left for one more file; with less it would be cut to nothing
 
     static readonly string[] Reads = { "list", "open", "full", "live" },
-        WritesOf = { "send", "edit", "again", "stop", "rename", "delete", "set", "model" },
+        WritesOf = { "send", "edit", "again", "compact", "stop", "rename", "delete", "set", "model" },
         MayBeNew = { "open", "send", "set", "model" }, // id "" = a new chat, or the settings for new ones
         Thinkings = { "auto", "on", "short", "off" };
 
@@ -42,11 +42,28 @@ static class PhoneLocal
             HasText,
             HasThought;
         public bool? Web;
+        public int? Longest; // tokens of one answer, 0 = no limit
+        public double? Temperature; // null = the model's own, if HasTemperature
+        public bool HasTemperature;
         public string Bad; // why it cannot be done, null = fine
 
         public bool Writes
         {
             get { return WritesOf.Contains(Op); }
+        }
+
+        // what is not given stays as it is
+        public void Choose(ChatSettings s)
+        {
+            s.Thinking = Thinking ?? s.Thinking;
+            s.Longest = Longest ?? s.Longest;
+            if (HasTemperature)
+                s.Temperature = Temperature;
+        }
+
+        public bool Chooses
+        {
+            get { return Thinking != null || Longest != null || HasTemperature; }
         }
     }
 
@@ -57,12 +74,14 @@ static class PhoneLocal
             Thought = "";
         public int Read;
         public long Run; // another number = another answer
+        public bool Compact; // no answer: the older messages become a summary
     }
 
     // What is chosen for a chat and may be known on the phone
     public sealed class Look
     {
         public ChatSettings Settings = new ChatSettings();
+        public int Context; // tokens the loaded local model can hold, 0 = none is loaded
         public string LocalModel; // id of the model on this computer that answers, null = none
         public string Error; // why the last answer of this chat failed, null = nothing to say
     }
@@ -115,6 +134,21 @@ static class PhoneLocal
             a.Web = web.ValueKind == JsonValueKind.True;
         }
         a.Thinking = Text("thinking", null);
+        if (op == "set" && r.TryGetProperty("longest", out _))
+        {
+            int longest = Number("longest", -1);
+            a.Longest = longest;
+            if (longest < 0 || longest > EngineCore.MaxContext)
+                a.Bad = "unknown";
+        }
+        if (op == "set" && r.TryGetProperty("temperature", out var warm))
+        {
+            a.HasTemperature = true;
+            if (warm.ValueKind == JsonValueKind.Number && warm.TryGetDouble(out double t) && t >= 0 && t <= 2)
+                a.Temperature = t;
+            else if (warm.ValueKind != JsonValueKind.Null)
+                a.Bad = "unknown";
+        }
         if (op == "send" || op == "edit" || op == "rename")
         {
             a.Text = Text("text").Replace("\r\n", "\n").Replace("\0", "").Trim();
@@ -122,7 +156,7 @@ static class PhoneLocal
             if (a.Text.Length > ChatCore.MaxMessage || a.Text.Length == 0 && !files)
                 a.Bad = "message";
         }
-        else if (op == "set" && (a.Thinking == null && a.Web == null || a.Thinking != null && !Thinkings.Contains(a.Thinking)))
+        else if (op == "set" && (!a.Chooses && a.Web == null || a.Thinking != null && !Thinkings.Contains(a.Thinking)))
             a.Bad = "unknown";
         else if (op == "model" && (a.Name.Length == 0 || a.Service.Length > 0 && !(ChatServices.IdOk(a.Service) && ChatServices.ModelOk(a.Name))))
             a.Bad = "model";
@@ -212,7 +246,7 @@ static class PhoneLocal
     {
         // the half answer in the file is older than what comes with live
         int total = chat.Messages.Count;
-        if (live != null && total > 0 && chat.Messages[^1].Role == "assistant")
+        if (live is { Compact: false } && total > 0 && chat.Messages[^1].Role == "assistant")
             total--;
         int end = before >= 0 ? Math.Min(before, total) : total,
             first = Math.Max(0, end - MaxItems);
@@ -221,6 +255,8 @@ static class PhoneLocal
         o["title"] = chat.Title;
         o["web"] = s.Web;
         o["thinking"] = s.Thinking;
+        o["longest"] = s.Longest;
+        o["temperature"] = s.Temperature;
         o["instructions"] = !string.IsNullOrWhiteSpace(s.Instructions);
         o["model"] =
             s.Service.Length > 0 ? new JsonObject { ["service"] = s.Service, ["name"] = s.Model }
@@ -229,6 +265,11 @@ static class PhoneLocal
         o["total"] = total;
         o["from"] = Math.Min(chat.From, total);
         o["first"] = first;
+        // how full the context is: what the model counted at the newest answer it still sees
+        o["used"] = chat.Messages.Skip(chat.From).LastOrDefault(m => m.Used > 0)?.Used ?? 0;
+        o["context"] = s.Service.Length > 0 ? 0 : look.Context;
+        o["compact"] = ChatCore.CompactTo(chat) >= 0;
+        o["summary"] = chat.From > 0 && chat.Summary != null ? ChatCore.Cut(chat.Summary, ChatCore.MaxSummary) : null;
         o["error"] = look.Error;
         o["items"] = Array(Enumerable.Range(first, end - first).Select(i => Item(chat.Messages[i], i)));
         string ver = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(o.ToJsonString() + (live == null ? "" : live.Run.ToString()))), 0, 12);
@@ -258,6 +299,7 @@ static class PhoneLocal
             ["cut"] = text.Length < m.Text.Length,
             ["files"] = new JsonArray((m.Files ?? new List<ChatFile>()).Select(f => (JsonNode)JsonValue.Create(f.Name)).ToArray()),
             ["sources"] = Array((m.Sources ?? new List<ChatSource>()).Select(s => new JsonObject { ["title"] = s.Title, ["url"] = s.Url, ["via"] = s.Via })),
+            ["searched"] = m.Searched,
             ["thought"] = thought,
             ["thoughtCut"] = thought != null && thought.Length < m.Thought.Length,
             ["model"] = m.Model,
@@ -288,6 +330,7 @@ static class PhoneLocal
             ["thought"] = ChatCore.Cut(live.Thought.Substring(thought), MaxLive),
             ["read"] = live.Read,
             ["run"] = live.Run,
+            ["compact"] = live.Compact,
         };
     }
 
@@ -307,35 +350,44 @@ static class PhoneLocal
         return s;
     }
 
-    // Files the phone sent, as a question holds them. null = one is not a text file, or they are too large.
-    // paths: only what the server itself saved for this phone
-    public static List<ChatFile> Files(string[] paths)
+    // Files the phone sent, as a question holds them. null = why says what is wrong: a code of DocText, or "files" when they
+    // are gone, too many or too long together. paths: only what the server itself saved for this phone
+    public static List<ChatFile> Files(string[] paths, out string why)
     {
         var list = new List<ChatFile>();
+        why = "files";
+        if (paths.Length > ChatCore.MaxFiles)
+            return null;
+        int left = ChatCore.MaxFileText;
         foreach (string path in paths)
         {
-            string text;
+            string text,
+                name = ChatCore.FileName(Regex.Replace(Path.GetFileName(path), @"\A[0-9a-f]{8}-", "")); // the mark PhoneFiles puts before it
             try
             {
                 var f = new FileInfo(path);
-                if (!f.Exists || f.LinkTarget != null || f.Length > MaxFileBytes)
+                if (!f.Exists || f.LinkTarget != null || left < LeastText)
                     return null;
-                text = ChatCore.FileText(File.ReadAllBytes(path));
+                if (f.Length > PhoneFiles.MaxBytes)
+                {
+                    why = "large";
+                    return null;
+                }
+                text = DocText.Read(name, File.ReadAllBytes(path), left, out string bad);
+                if (text == null)
+                {
+                    why = bad;
+                    return null;
+                }
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
                 return null;
             }
-            if (text == null)
-                return null;
-            list.Add(
-                new ChatFile
-                {
-                    Name = ChatCore.FileName(Regex.Replace(Path.GetFileName(path), @"\A[0-9a-f]{8}-", "")), // the mark PhoneFiles puts before it
-                    Text = text.Replace("\r\n", "\n"),
-                }
-            );
+            left -= text.Length;
+            list.Add(new ChatFile { Name = name, Text = text });
         }
-        return list.Count > ChatCore.MaxFiles || list.Sum(f => (long)f.Text.Length) > ChatCore.MaxFileText ? null : list;
+        why = null;
+        return list;
     }
 }

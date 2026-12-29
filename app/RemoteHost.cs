@@ -362,7 +362,7 @@ partial class MainForm : RemoteServer.IHost
             return;
         }
         remote = srv;
-        phoneNewWeb = false;
+        phoneNewWeb = null;
         srv.SetLocals(remoteLocals);
         if (remoteLocals)
             RemoteServer.Audit("chats with local models shown to phones");

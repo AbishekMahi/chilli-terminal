@@ -86,12 +86,13 @@ partial class MainForm
         long pvConsPage, // what came before belongs to the page that was left
             pvNetPage;
 
-        static async Task<string> PvAxTree(CoreWebView2 c)
+        // part: an element that must be in the tree, also when it is only a frame around others
+        static async Task<string> PvAxTree(CoreWebView2 c, int part = 0)
         {
             await c.CallDevToolsProtocolMethodAsync("Accessibility.enable", "{}");
             try
             {
-                return await c.CallDevToolsProtocolMethodAsync("Accessibility.getFullAXTree", "{}");
+                return await c.CallDevToolsProtocolMethodAsync("Accessibility.getFullAXTree", Os.Mac && part > 0 ? "{\"part\":" + part + "}" : "{}");
             }
             finally
             {
@@ -542,7 +543,7 @@ partial class MainForm
 
         async Task<(string Text, List<int> Refs)> PvPageText(CoreWebView2 c, int from, int depth, bool boxes)
         {
-            string json = await PvAxTree(c);
+            string json = await PvAxTree(c, from);
             var refs = new List<int>();
             string text = PreviewAx.Outline(json, MaxTextBytes, refs, from, depth);
             if (!boxes)
@@ -575,6 +576,8 @@ partial class MainForm
                 if (!PvAgentMayRead() || PvAgentLeaving || pcore?.Source != src || pvNavSeq != nav)
                     return Err("the page changed, read it again", "refused");
                 PvRefsFrom(from == null ? refs : refs.Concat(pvRefsNav == pvNavSeq ? pvRefs.ToArray() : new int[0]));
+                if (id > 0 && text.Length == 0)
+                    text = "(no text was found in this part; read the page without naming a part)";
                 int found = 0;
                 string find = Ts(r, "find");
                 if (find != null)

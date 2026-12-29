@@ -1606,7 +1606,7 @@
         a = { name: f.name, blob: f, bad: "This picture cannot be read" };
       }
       if (cur !== id || talking !== chat) return;
-      if (chat && !C.TEXT_FILE.test(a.name)) a.bad = "Only text files can be attached";
+      if (chat && !C.CHAT_FILE.test(a.name)) a.bad = "The model cannot read this kind of file";
       if (!a.bad && (a.blob.size > MOST || !a.blob.size)) a.bad = a.blob.size ? FW.size : "Empty file";
       att.push(a);
       drawFiles();
@@ -1615,7 +1615,9 @@
   }
   $("attach").onclick = () => {
     $("pick").value = "";
-    $("pick").accept = talking ? "text/*,.md,.csv,.json,.log,.xml,.yml,.yaml,.toml,.sql,.py,.js,.ts,.cs,.java" : "";
+    $("pick").accept = talking
+      ? "text/*,.pdf,.docx,.xlsx,.pptx,.md,.csv,.json,.log,.xml,.yml,.yaml,.toml,.sql,.py,.js,.ts,.cs,.java"
+      : "";
     $("pick").click();
   };
   $("pick").onchange = () => addFiles([...$("pick").files]); // emptied before the next pick, not while the files are still read
@@ -2484,7 +2486,7 @@
     $("text").setAttribute("aria-label", "Message to Claude");
     $("stop").setAttribute("aria-label", "Stop Claude");
     $("back").setAttribute("aria-label", "All sessions");
-    $("talk").hidden = $("talkBar").hidden = $("talkNote").hidden = true;
+    $("talk").hidden = $("talkBar").hidden = $("talkNote").hidden = $("talkRoom").hidden = true;
     $("reply").hidden = $("ro").hidden = true;
     $("talk").textContent = "";
     drawFiles();
@@ -2514,7 +2516,12 @@
         t.web = !!m.web;
         t.thinking = String(m.thinking || "auto");
         t.model = m.model || null;
+        takeChoices(m);
         t.own = !!m.instructions;
+        t.used = +m.used || 0;
+        t.context = +m.context || 0;
+        t.long = !!m.compact; // there is something to compact
+        t.summary = typeof m.summary === "string" ? m.summary : "";
         t.total = +m.total || 0;
         t.from = +m.from || 0;
         t.items = C.joinLocal(t.items || [], Array.isArray(m.items) ? m.items : []);
@@ -2537,8 +2544,14 @@
     t.web = !!m.web;
     t.thinking = String(m.thinking || "auto");
     t.model = m.model || null;
+    takeChoices(m);
     drawTalk();
     checkMaybe();
+  }
+  // left undefined by a computer that does not know them: then they are not offered
+  function takeChoices(m) {
+    talking.longest = m.longest;
+    talking.temperature = m.temperature;
   }
   function takeLive(l) {
     talking.live = l
@@ -2547,6 +2560,7 @@
           thought: String(l.thought || ""),
           read: l.read == null ? -1 : +l.read,
           run: l.run,
+          compact: !!l.compact,
         }
       : null;
   }
@@ -2564,7 +2578,7 @@
         if (!m.ok && m.why !== "unsure") return seeTalk(true);
         if (m.ok && !m.live) {
           // the last words stay until the finished message is here
-          $("say").textContent = "The answer is complete.";
+          $("say").textContent = now.compact ? "Done." : "The answer is complete.";
           return seeTalk(true);
         }
         // another answer began since the last look: its words do not belong behind these
@@ -2638,6 +2652,16 @@
     d.append(el("summary", "", "Thoughts"), a);
     return d;
   }
+  const searchedNode = words => el("p", "searched", "Searched for: " + String(words).slice(0, 400));
+  // where the messages end that the model still reads
+  function cutNode(summary) {
+    if (!summary) return el("p", "said", "The model no longer sees the messages above.");
+    const d = el("details", "thought"),
+      a = el("div", "ai");
+    PT.draw(a, summary, copy);
+    d.append(el("summary", "", "The model reads a summary instead of the messages above"), a);
+    return d;
+  }
   function sourcesNode(l) {
     const d = el("div", "sources"),
       ol = el("ol");
@@ -2685,6 +2709,7 @@
     PT.draw(body, x, copy);
     e.append(body);
     if (cut) e.append(showAll(i));
+    if (i.searched) e.append(searchedNode(i.searched));
     if (i.sources && i.sources.length) e.append(sourcesNode(i.sources));
     const end = C.localEnd(i.end);
     if (end) e.append(el("p", "note", end));
@@ -2718,10 +2743,10 @@
           b.className = "earlier";
           return b;
         });
-      const shown = t.live && l.length && l[l.length - 1].role === "assistant" ? l.slice(0, -1) : l;
+      // a half answer in the chat is older than the live one; while the chat is made shorter the last answer is whole
+      const shown = t.live && !t.live.compact && l.length && l[l.length - 1].role === "assistant" ? l.slice(0, -1) : l;
       for (const i of shown) {
-        if (t.from && i.at === t.from)
-          node("cut", () => el("p", "said", "The model no longer sees the messages above."));
+        if (t.from && i.at === t.from) node("cut" + t.from + ":" + t.summary, () => cutNode(t.summary));
         const x = wholeText(i),
           cut = !!i.cut && !whole.has(wholeKey(i)),
           last = !t.live && !t.writes && i === shown[shown.length - 1];
@@ -2781,7 +2806,7 @@
       e.append(a);
     } else {
       const b = el("div", "busy");
-      b.append(el("i"), el("i"), el("i"), l.thought ? "Thinking…" : C.localWait(l.read));
+      b.append(el("i"), el("i"), el("i"), l.compact ? C.localWait(-7) : l.thought ? "Thinking…" : C.localWait(l.read));
       b.setAttribute("role", "status");
       e.append(b);
     }
@@ -2794,7 +2819,9 @@
     const name = labelNow(),
       off = chatsOn === false || !!t.gone;
     $("sub").className = "";
-    $("sub").textContent = off ? "" : [t.live ? "answering" : "", name].filter(Boolean).join(" · ");
+    $("sub").textContent = off
+      ? ""
+      : [t.live ? (t.live.compact ? "compacting" : "answering") : "", name].filter(Boolean).join(" · ");
     if (t.live) $("sub").className = "working";
     $("talkModel").textContent = name || "Choose a model";
     $("talkModel").setAttribute("aria-label", name ? "Model: " + name + ". Choose another one" : "Choose a model");
@@ -2805,7 +2832,14 @@
     $("ro").textContent = C.localSays("not_allowed");
     $("text").placeholder = name ? "Message " + name : "Message";
     $("text").setAttribute("aria-label", name ? "Message to " + name : "Message to the model");
-    $("stop").setAttribute("aria-label", "Stop the answer");
+    $("stop").setAttribute("aria-label", t.live && t.live.compact ? "Stop compacting" : "Stop the answer");
+    const room = C.localRoom(t.used, t.context);
+    $("talkRoom").hidden = !room && !t.long;
+    $("talkRoom").classList.toggle("full", !!room && room.full >= 80);
+    $("roomBar").hidden = !room || !room.full;
+    $("roomBar").style.setProperty("--full", (room ? room.full : 0) + "%");
+    $("roomText").textContent = room ? room.text : "";
+    $("compact").hidden = !t.long || !!t.live || !!t.writes || !!t.maybe;
     fit();
   }
   function fitTalk() {
@@ -2879,6 +2913,12 @@
     if (!t || t.live || t.writes || !can) return;
     write("again", { id: t.id });
   }
+  $("compact").onclick = () => {
+    const t = talking;
+    if (!t || t.live || t.writes || t.maybe || !can) return;
+    write("compact", { id: t.id });
+  };
+  const asks = op => op === "send" || op === "edit"; // the others carry no words that could get lost
   // One write at a time. What a broken line leaves open is looked up, never sent a second time by itself
   function write(op, o) {
     const t = talking,
@@ -2897,7 +2937,7 @@
       t.writes = null;
       if (talking !== t) return;
       if (m.ok) return arrivedAt(m.id || t.id, mine);
-      if (op !== "again" && (m.why === "lost" || m.why === "unsure")) {
+      if (asks(op) && (m.why === "lost" || m.why === "unsure")) {
         t.maybe = mine;
         t.note = "";
         drawTalk();
@@ -2913,7 +2953,7 @@
     const t = talking;
     t.maybe = null;
     t.note = "";
-    if (mine.op !== "again") {
+    if (asks(mine.op)) {
       // what was typed since then stays; a draft from before the change comes back
       const rest = $("text").value.trim() === mine.text ? "" : $("text").value,
         next = rest || (mine.op === "edit" ? drafts.get(t.id) || "" : "");
@@ -3064,19 +3104,24 @@
       B = sheet(t.title);
     if (chatsOn !== false && !t.gone) {
       if (can) {
-        const h = C.THINKING.find(x => x[0] === t.thinking) || C.THINKING[0];
-        sheetButton(B, t.id ? "Thinking" : "Thinking in new chats", h[1], () => {
-          const S = sheet(t.id ? "Thinking" : "Thinking in new chats");
-          S.append(el("p", "note", "For models that can think before they answer."));
-          for (const [v, name] of C.THINKING) {
-            const b = sheetButton(S, name, "", () => {
-              shut();
-              setTalk({ thinking: v });
-            });
-            b.setAttribute("aria-pressed", String(v === t.thinking));
-          }
-          $("sheetX").focus({ preventScroll: true });
-        });
+        const choose = (what, key, list) => {
+          const title = t.id ? what : what + " in new chats";
+          sheetButton(B, title, C.choiceName(list, t[key]), () => {
+            const S = sheet(title);
+            if (key === "thinking") S.append(el("p", "note", "For models that can think before they answer."));
+            for (const [v, name, note] of list) {
+              const b = sheetButton(S, name, note, () => {
+                shut();
+                setTalk({ [key]: v });
+              });
+              b.setAttribute("aria-pressed", String(v === t[key]));
+            }
+            $("sheetX").focus({ preventScroll: true });
+          });
+        };
+        choose("Thinking", "thinking", C.THINKING);
+        if (t.longest !== undefined) choose("Answer length", "longest", C.LONGEST);
+        if (t.temperature !== undefined) choose("Creativity", "temperature", C.MOODS);
       }
       if (t.id) {
         if (can) manage(B, t.id, t.title);

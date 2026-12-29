@@ -24,6 +24,7 @@ sealed class ChatMessage
     public List<ChatFile> Files { get; set; } // of a question, null = none
     public List<string> Pages { get; set; } // links in a question that Chilli opens for it, null = none
     public List<ChatSource> Sources { get; set; } // of an answer after a web search or with pages, null = none
+    public string Searched { get; set; } // the words that went to the search for this answer, null = none
     public List<ChatMissed> Missed { get; set; } // pages this answer had to do without, null = none
     public string Thought { get; set; }
     public string Model { get; set; }
@@ -39,6 +40,7 @@ sealed class Chat
     public long Created { get; set; }
     public long Changed { get; set; }
     public int From { get; set; } // the first message the model still sees: older ones did not fit any more
+    public string Summary { get; set; } // what the model reads instead of the messages before From, null = nothing
     public ChatSettings Settings { get; set; } // null = the ones for new chats. The context size is never in here: the engine has one
     public List<ChatMessage> Messages { get; set; } = new List<ChatMessage>();
 }
@@ -90,6 +92,8 @@ static class ChatCore
         MaxTitle = 80,
         MaxInstructions = 8000,
         MaxMessages = 2000,
+        MaxSummary = 12000,
+        LongestSummary = 1500, // tokens
         ShortThought = 1024, // tokens
         MaxFiles = 8, // of one question
         MaxFileText = 200000, // characters, all files of one question
@@ -322,10 +326,12 @@ static class ChatCore
             if (c.Messages.Any(m => m.Files != null && (m.Files.Count > MaxFiles || m.Files.Sum(f => (long)f.Text.Length) > MaxFileText)))
                 return null;
             c.From = Math.Clamp(c.From, 0, c.Messages.Count);
+            c.Summary = c.From > 0 && !string.IsNullOrWhiteSpace(c.Summary) ? Cut(c.Summary, MaxSummary) : null;
             foreach (var m in c.Messages.Where(m => m.Sources != null))
                 m.Sources = m.Sources.Where(s => s?.Title != null && ChatWeb.UrlOk(s.Url)).Take(ChatWeb.MostResults + ChatPage.MostLinks).ToList();
             foreach (var m in c.Messages)
             {
+                m.Searched = m.Role == "assistant" && m.Searched != null && ChatWeb.Question(m.Searched) is { Length: > 0 } words ? words : null;
                 // only what stands in the question, whoever wrote the file
                 m.Pages = m.Role == "user" ? ChatPage.Chosen(m.Text, m.Pages) : null;
                 m.Missed = m.Missed?.Where(x => x != null && ChatPage.WhyOk(x.Why) && ChatPage.LinkOk(x.Url) != null).Take(ChatPage.MostLinks).ToList();
@@ -404,6 +410,70 @@ static class ChatCore
             + ", and you cannot see the user's files or screen or run commands";
     }
 
+    static string Earlier(string summary)
+    {
+        string fence = Fence(summary);
+        return "[Summary of the earlier part of this chat, which is no longer here]\n" + fence + "\n" + summary + "\n" + fence + "\n\n";
+    }
+
+    // ---------------- a shorter chat ----------------
+    // Everything before the last question becomes a summary. -1 = there is nothing to make shorter
+    public static int CompactTo(Chat chat)
+    {
+        int last = chat.Messages.FindLastIndex(m => m.Role == "user");
+        return last > chat.From && chat.Messages.Skip(chat.From).Take(last - chat.From).Any(m => Length(m) > 0) ? last : -1;
+    }
+
+    // The same messages as before with one more, so that a local model has read most of it already
+    public static Chat CompactChat(Chat chat, int to)
+    {
+        return new Chat
+        {
+            From = chat.From,
+            Summary = chat.Summary,
+            Messages = chat
+                .Messages.Take(to)
+                .Append(
+                    new ChatMessage
+                    {
+                        Role = "user",
+                        Text =
+                            "Write a summary of our conversation up to here. You will read it instead of the messages, so keep all that is needed to go on: "
+                            + "what I want, facts, names, numbers, decisions, short pieces of code or text that still matter, and what is still open. "
+                            + "Write in the language of the conversation, in at most 400 words, and write only the summary.",
+                    }
+                )
+                .ToList(),
+        };
+    }
+
+    public static ChatSettings CompactSettings(ChatSettings s)
+    {
+        return new ChatSettings
+        {
+            Service = s.Service,
+            Model = s.Model,
+            Instructions = s.Instructions,
+            Thinking = "off",
+            Longest = s.Service.Length > 0 ? 0 : LongestSummary, // a service may count its thoughts too
+        };
+    }
+
+    // false = the chat changed meanwhile, or nothing was written
+    public static bool Compact(Chat chat, int to, string summary)
+    {
+        summary = Cut((summary ?? "").Trim(), MaxSummary);
+        if (summary.Length == 0 || to <= chat.From || to >= chat.Messages.Count || chat.Messages[to].Role != "user")
+            return false;
+        const int CharsOfToken = 4;
+        // how full it is now is not known before the next answer: a good guess until then
+        var answer = chat.Messages.FindLast(m => m.Role == "assistant" && m.Used > 0);
+        if (answer != null && chat.Messages.IndexOf(answer) > to)
+            answer.Used = (int)Math.Min(answer.Used, (summary.Length + chat.Messages.Skip(to).Sum(Length)) / CharsOfToken + 1);
+        (chat.From, chat.Summary) = (to, summary);
+        return true;
+    }
+
     // web: what a search found, stands before the last question. about: see above
     public static List<object> Messages(Chat chat, ChatSettings s, string web, string about = null)
     {
@@ -412,9 +482,11 @@ static class ChatCore
             messages.Add(new { role = "system", content = s.Instructions });
         // an empty answer (stopped before its first word) would only confuse the model
         var last = chat.Messages.LastOrDefault();
-        string before = string.Concat(new[] { about == null ? null : ChatHelp.Now(chat), about == null ? null : ChatHelp.For(chat), web, about == null ? null : ChatHelp.Who(chat, about) }.Where(t => t != null).Select(t => t + "\n\n"));
+        string before = string.Concat(new[] { about == null ? null : ChatHelp.Now(chat, web != null), about == null ? null : ChatHelp.For(chat), web, about == null ? null : ChatHelp.Who(chat, about) }.Where(t => t != null).Select(t => t + "\n\n"));
+        // the roles must take turns for many models, so the summary stands in the first question they still see
+        var first = chat.Summary == null ? null : chat.Messages.Skip(chat.From).FirstOrDefault(m => m.Role == "user" && Length(m) > 0);
         foreach (var m in chat.Messages.Skip(chat.From).Where(m => Length(m) > 0))
-            messages.Add(new { role = m.Role, content = m == last && before.Length > 0 ? before + Content(m) : Content(m) });
+            messages.Add(new { role = m.Role, content = (m == first ? Earlier(chat.Summary) : "") + (m == last ? before : "") + Content(m) });
         return messages;
     }
 

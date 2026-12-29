@@ -54,6 +54,12 @@ static class PhoneFiles
         ".docx",
         ".xlsx",
         ".pptx",
+        ".odt",
+        ".ods",
+        ".odp",
+        ".epub",
+        ".rtf",
+        ".tsv",
     };
     internal static string TestDir;
 

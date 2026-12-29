@@ -16,7 +16,7 @@ const ok = (name, pass, got) => {
 };
 
 /* ---------- problems ---------- */
-const host = (read("app/ChatHost.cs") + read("app/ChatStore.cs")).replace(/(?:Str|IsTrue)\(r, "\w+"\)/g, "");
+const host = (read("app/ChatHost.cs") + read("app/ChatStore.cs")).replace(/(?:Str|IsTrue)\([rf], "\w+"\)/g, "");
 const codes = new Set([...host.matchAll(/(?:problem = |return |, )"([a-z]+)"(?=[;)])/g)].map(m => m[1]));
 for (const code of codes)
   ok(
@@ -136,6 +136,14 @@ ok(
   "an unknown reason is a plain one",
   C.missedText("a.org", "toString") === "a.org was not read: the site did not answer.",
 );
+ok(
+  "words of the chat that go to the search are said",
+  /words from this chat/.test(C.goesTo(null, "free")) && /words from this chat/.test(C.goesTo(far, "brave")),
+);
+ok(
+  "choosing words and reading the best pages have words too",
+  /search words/.test(C.waitText(-5)) && /best pages/.test(C.waitText(-6)),
+);
 ok("the page waits in words", /Searching/.test(C.waitText(-2)) && /service/.test(C.waitText(-3)));
 ok(
   "the numbers of the program",
@@ -158,6 +166,17 @@ ok(
 /* ---------- other texts ---------- */
 ok("speed and use", C.facts({ speed: 41.26, used: 500 }, 1000) === "41 tokens a second, 50% of the context used");
 ok("nothing known", C.facts({}, 0) === "");
+const used = { from: 1, messages: [{ used: 9 }, { used: 0 }, { used: 8214 }, { role: "user" }] };
+ok(
+  "how full the context is",
+  C.room(used, 131072).text === "Context: 8.2k of 131k (6%)" && /8,214 of 131,072/.test(C.room(used, 131072).title),
+  C.room(used, 131072),
+);
+ok("without a known size only the tokens", C.room(used, 0).text === "Context: 8.2k tokens" && !C.room(used, 0).full);
+ok(
+  "nothing before the first answer or when it was left out",
+  !C.room(null, 100) && !C.room({ messages: [] }, 100) && !C.room({ from: 1, messages: [{ used: 5 }] }, 100),
+);
 ok(
   "a finished answer has no note",
   C.endText("stop") === "" && C.endText("cut") !== "" && C.endText("toString") === "",
@@ -219,7 +238,7 @@ ok(
 );
 ok("links of a search are checked", /linkCheck\(s\.url/.test(ui) && /check\.kind === "web"/.test(ui));
 ok("the globe needs a real click or key", /!trusted\(e\)/.test(body("toggleWeb")));
-ok("a search that was removed is not asked for", (ui.match(/settings: toSend\(\)/g) || []).length === 3);
+ok("a search that was removed is not asked for", (ui.match(/settings: toSend\(\)/g) || []).length === 4);
 ok("nothing polls", !/setInterval/.test(ui));
 console.log(bad ? bad + " failed" : "all passed");
 process.exit(bad ? 1 : 0);

@@ -26,6 +26,7 @@ sealed class ChatWebChoice
     public string Tavily { get; set; } = "";
     public string Brave { get; set; } = "";
     public string Url { get; set; } = ""; // of SearXNG
+    public bool Always { get; set; } // new chats start with the globe on
 }
 
 sealed class ChatServiceData
@@ -183,6 +184,12 @@ static class ChatServices
             Key = given.Key.Length > 0 || old == null ? given.Key : old.Key,
             Models = given.Models.Distinct().ToList(),
         };
+    }
+
+    // Does a new chat begin with the search on?
+    public static bool WebAtStart(ChatWebChoice w)
+    {
+        return w.Always && WebProblem(w) == null;
     }
 
     // null = fine

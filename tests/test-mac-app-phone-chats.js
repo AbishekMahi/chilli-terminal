@@ -194,6 +194,32 @@ t.run(async () => {
       asked.length,
     ]);
   });
+  await step("compact and the settings of the chat", async () => {
+    ok("Compact is offered", await sees("document.getElementById('compact').getClientRects().length"), await text());
+    await press("document.getElementById('compact')");
+    ok(
+      "the summary is on the phone, the messages stay",
+      (await sees(
+        "/reads a summary instead/.test(document.getElementById('talk').innerText)&&!document.querySelector('#talk .busy')",
+      )) && /Answer to: two plus two/.test(await text()),
+      await text(),
+    );
+    const c = saved()[0];
+    ok("and saved on the computer", c.from === 2 && c.summary.length > 0 && c.messages.length === 4, c);
+    ok("then there is nothing more to compact", await sees("document.getElementById('compact').hidden"));
+    await picture("compact");
+    const choose = async (what, name) => {
+      const tap = x =>
+        press(`[...document.querySelectorAll("#sheetB button")].find(b=>b.textContent.startsWith(${J(x)}))`);
+      await press("document.getElementById('more')");
+      await tap(what);
+      await tap(name);
+    };
+    await choose("Answer length", "Medium");
+    ok("answer length", await t.waitFor(() => saved()[0].settings.longest === 2048, 5000), saved()[0].settings);
+    await choose("Creativity", "Exact");
+    ok("creativity", await t.waitFor(() => saved()[0].settings.temperature === 0.2, 5000), saved()[0].settings);
+  });
   await step("stop", async () => {
     slow = 20000;
     await write("a long one");

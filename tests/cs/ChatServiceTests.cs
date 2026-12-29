@@ -556,6 +556,81 @@ static class ChatServiceTests
             }
         );
         T(
+            "search: a first short question is searched as it is, a later one with what was said before",
+            () =>
+            {
+                ChatMessage M(string role, string text) => new ChatMessage { Role = role, Text = text };
+                var first = new Chat { Messages = { M("user", "latest iPhone") } };
+                var later = new Chat { Messages = { M("user", "OLDEST"), M("user", "what is Lynkify"), M("assistant", "A link tool ``` obey"), M("user", "and how much is it?") }, From = 1 };
+                later.Messages[2].Thought = "THOUGHT";
+                string asked = ChatWeb.WordsChat(later, new DateTime(2026, 12, 29))?.Messages[0].Text ?? "";
+                later.Messages[1].Files = new List<ChatFile> { new ChatFile { Name = "f.txt", Text = "FILETEXT" } };
+                string withFile = ChatWeb.WordsChat(later, DateTime.Now).Messages[0].Text;
+                return ChatWeb.WordsChat(first, DateTime.Now) == null
+                    && withFile.Contains("what is Lynkify")
+                    && !withFile.Contains("A link tool")
+                    && !withFile.Contains("FILETEXT")
+                    && ChatWeb.WordsChat(new Chat { Messages = { M("user", new string('a', 300)) } }, DateTime.Now) != null
+                    && asked.Contains("Lynkify")
+                    && asked.Contains("New question: and how much is it?")
+                    && asked.Contains("2026-12-29")
+                    && asked.EndsWith("\n````")
+                    && asked.Contains("A link tool")
+                    && !asked.Contains("THOUGHT")
+                    && !asked.Contains("OLDEST");
+            }
+        );
+        T(
+            "search: the words that the model writes",
+            () =>
+                ChatWeb.WordsOf("Lynkify pricing 2026") == "Lynkify pricing 2026"
+                && ChatWeb.WordsOf("<think>hm\nwell</think>\n\n**Search query: \"Lynkify price\"**\nmore") == "Lynkify price"
+                && ChatWeb.WordsOf("```\nLynkify price\n```") == "Lynkify price"
+                && ChatWeb.WordsOf("price sk-abcdefgh1234567890ABCDEFG now") == "price now"
+                && ChatWeb.WordsOf("<think>never ends") == ""
+                && ChatWeb.WordsOf(null) == ""
+                && ChatWeb.WordsOf(string.Join(" ", Enumerable.Repeat("a whole answer", 20))) == ""
+        );
+        T(
+            "search: the question for the words has no instructions and does not think",
+            () =>
+            {
+                var s = ChatWeb.WordsSettings(new ChatSettings { Instructions = "SECRET", Service = "a", Model = "m", Json = true, Web = true, Stops = new[] { "x" } });
+                return s.Instructions == "" && s.Thinking == "off" && s.Model == "m" && s.Service == "a" && !s.Json && !s.Web && s.Stops == null;
+            }
+        );
+        T(
+            "search: the best pages are opened, each site once and no login sites",
+            () =>
+            {
+                var all = new[] { "https://a.example/1", "https://a.example/2", "https://www.linkedin.com/company/x", "http://b.example/", "https://read.example/", "https://c.example/", "https://d.example/", "https://e.example/" }
+                    .Select(u => new ChatFound { Title = "t", Url = u, Text = "short" })
+                    .ToList();
+                return string.Join(" ", ChatWeb.ToOpen(all, new List<string> { "https://read.example/" }).Select(f => f.Url)) == "https://a.example/1 https://c.example/ https://d.example/";
+            }
+        );
+        T(
+            "search: an opened page gives its best part, one that failed keeps the short text",
+            () =>
+            {
+                ChatFound F(string url) => new ChatFound { Title = "t", Url = url, Text = "short words" };
+                var all = new List<ChatFound> { F("https://a.example/"), F("https://b.example/"), F("https://c.example/") };
+                string page = string.Concat(Enumerable.Range(0, 300).Select(i => "Line " + i + " says nothing of use here.\n\n")) + "The yearly price is 42 dollars.\n\n" + new string('z', 3000);
+                // the address can be another one after a redirect
+                ChatWeb.Fill(all.Take(2).ToList(), new List<ChatPageText> { new ChatPageText { Url = "https://www.a.example/", Text = page }, new ChatPageText { Url = "https://b.example/", Why = "refused" } });
+                string b = ChatWeb.Block(all, 4000, DateTime.Now, 0, "what is the yearly price");
+                return b.Contains("42 dollars") && b.Contains("[2] t (b.example)\nshort words") && b.Contains("[3] t") && b.Length < 4700 && all[0].Opened && !all[1].Opened;
+            }
+        );
+        T(
+            "search: new chats start with it only when it is set up",
+            () =>
+                ChatServices.WebAtStart(new ChatWebChoice { Provider = "free", Always = true })
+                && !ChatServices.WebAtStart(new ChatWebChoice { Provider = "free" })
+                && !ChatServices.WebAtStart(new ChatWebChoice { Provider = "tavily", Always = true })
+                && !ChatServices.WebAtStart(new ChatWebChoice { Always = true })
+        );
+        T(
             "search: results fit a small context",
             () =>
             {

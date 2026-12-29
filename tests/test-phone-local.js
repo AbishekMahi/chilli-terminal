@@ -37,7 +37,7 @@ function rules() {
     "the words of the computer's page",
     C.localWait(-2) === "Searching the web…" && /40%/.test(C.localWait(40)) && C.localWait(100) === "Thinking…",
   );
-  for (const why of "off not_allowed gone busy loading model engine long full disk files message svcgone svcanswer inuse late unsure lost".split(
+  for (const why of "off not_allowed gone busy loading model engine long full disk files message svcgone svcanswer inuse late unsure lost nottext large olddoc locked scan notext broken slow short nosummary".split(
     " ",
   ))
     ok("says what to do: " + why, C.localSays(why).length > 25 && C.localSays(why) !== C.localSays("?"), why);
@@ -49,7 +49,26 @@ function rules() {
     "a link is announced before it is opened",
     /Jina AI/.test(C.localLinks("see https://a.org/x")) && !C.localLinks("http://a.org") && !C.localLinks("no link"),
   );
-  ok("only text files", C.TEXT_FILE.test("a.MD") && !C.TEXT_FILE.test("a.png") && !C.TEXT_FILE.test("a.docx"));
+  ok(
+    "files the computer can read",
+    ["a.MD", "b.pdf", "c.docx", "d.xlsx", "e.PPTX", "f.csv"].every(n => C.CHAT_FILE.test(n)) &&
+      !["a.png", "b.zip", "c.doc", "pdf"].some(n => C.CHAT_FILE.test(n)),
+  );
+  ok("making it shorter has its own words", C.localWait(-7) === "Making the chat shorter…");
+  ok(
+    "how full the context is",
+    C.localRoom(8200, 131072).text === "Context: 8.2k of 131k (6%)" &&
+      C.localRoom(8200, 0).text === "Context: 8.2k tokens" &&
+      C.localRoom(9000, 8192).full === 100 &&
+      !C.localRoom(0, 8192),
+  );
+  ok(
+    "values without a name of their own are shown too",
+    C.choiceName(C.LONGEST, 0) === "No limit" &&
+      C.choiceName(C.LONGEST, 3000) === "3000 tokens" &&
+      C.choiceName(C.MOODS, null) === "Model's own" &&
+      C.choiceName(C.MOODS, 0.95) === "0.95",
+  );
 }
 
 /* ---- the stand-in computer, inside the page ---- */
@@ -92,7 +111,7 @@ function computer() {
     const no = why => ({ ok: false, why });
     if (!PC.on) return no("off");
     if (PC.refuse[m.op]) return no(PC.refuse[m.op]);
-    const write = ["send", "edit", "again", "stop", "rename", "delete", "set", "model"].includes(m.op);
+    const write = ["send", "edit", "again", "compact", "stop", "rename", "delete", "set", "model"].includes(m.op);
     if (write && !PC.can) return no("not_allowed");
     const c = find(m.id);
     if (m.op === "list")
@@ -122,8 +141,7 @@ function computer() {
       return { ok: true, id: n.id };
     }
     if (m.op === "set" || m.op === "model") {
-      if (c && m.op === "set")
-        Object.assign(c, { web: m.web === undefined ? c.web : m.web, thinking: m.thinking || c.thinking });
+      if (c && m.op === "set") for (const k of ["web", "thinking", "longest", "temperature"]) if (k in m) c[k] = m[k];
       if (m.op === "model") {
         if (m.service) (c || {}).model = { service: m.service, name: m.name };
         else {
@@ -153,6 +171,12 @@ function computer() {
         first: items.length ? items[0].at : 0,
         items: items.map(({ whole, ...i }) => i),
         live,
+        used: c.used || 0,
+        context: c.context || 0,
+        compact: !!c.long,
+        summary: c.summary || null,
+        longest: c.longest || 0,
+        temperature: c.temperature === undefined ? null : c.temperature,
         instructions: false,
         error: c.error || null,
       };
@@ -161,12 +185,22 @@ function computer() {
     if (m.op === "live")
       return {
         ok: true,
-        live: live && { text: live.text.slice(m.text), thought: live.thought.slice(m.thought), read: live.read },
+        live: live && {
+          text: live.text.slice(m.text),
+          thought: live.thought.slice(m.thought),
+          read: live.read,
+          compact: !!live.compact,
+        },
       };
     if (m.op === "stop") return (PC.end("cut"), { ok: true });
     if (m.op === "rename") return ((c.title = m.text), c.ver++, { ok: true });
     if (m.op === "delete") return ((PC.chats = PC.chats.filter(x => x !== c)), { ok: true });
     if (PC.busy) return no("busy");
+    if (m.op === "compact") {
+      PC.busy = c.id;
+      PC.live = { text: "", thought: "", read: -7, compact: true };
+      return { ok: true, id: c.id };
+    }
     if (m.op === "send")
       c.items.push({
         at: c.items.length,
@@ -519,7 +553,10 @@ async function tour({ ev, send, size }) {
   await ev(
     `(()=>{const d=new DataTransfer();d.items.add(new File(["hello"],"notes.txt"));d.items.add(new File(["x"],"a.zip"));const i=document.getElementById("pick");i.files=d.files;i.onchange();return true})()`,
   );
-  ok("only text files", await until(`/Only text files/.test(document.getElementById("files").innerText)`));
+  ok(
+    "not every kind of file",
+    await until(`/cannot read this kind of file/.test(document.getElementById("files").innerText)`),
+  );
   await ev(
     `([...document.querySelectorAll("#files li")].find(x=>/zip/.test(x.innerText)).querySelector("button").click(),true)`,
   );
@@ -584,6 +621,55 @@ async function tour({ ev, send, size }) {
   await press("#sheetB", "Thinking");
   await press("#sheetB", "Short");
   ok("thinking", await until(`PC.chats[0].thinking==="short"`));
+
+  await click("#more");
+  await press("#sheetB", "Answer length");
+  await picture("answer-length");
+  await press("#sheetB", "Medium");
+  ok("answer length", await until("PC.chats[0].longest===2048"));
+  await click("#more");
+  await press("#sheetB", "Creativity");
+  await press("#sheetB", "Exact");
+  ok("creativity", await until("PC.chats[0].temperature===0.2"));
+  await click("#more");
+  await press("#sheetB", "Creativity");
+  await press("#sheetB", "Model's own");
+  ok("and back to the model's own", await until("PC.chats[0].temperature===null"));
+
+  // how full it is, and compact
+  ok("nothing to say, nothing to compact: no row", !(await seen("#talkRoom")));
+  await ev("(Object.assign(PC.chats[0],{used:7000,context:8192,long:true}),PC.chats[0].ver++,true)");
+  ok(
+    "how full the context is, with a warning",
+    (await until(`document.getElementById("roomText").textContent==="Context: 7.0k of 8.2k (85%)"`)) &&
+      (await ev(`document.getElementById("talkRoom").classList.contains("full")`)),
+  );
+  await picture("context");
+  await type("typed before");
+  const lastWords = await ev(`PC.chats[0].items.slice(-1)[0].text`);
+  await click("#compact");
+  ok(
+    "compact: says what it does, and the last answer stays",
+    (await talk("Making the chat shorter…")) &&
+      (await text("#talk")).includes(lastWords) &&
+      !(await seen("#compact")) &&
+      (await seen("#stop")),
+  );
+  await ev(
+    `(PC.busy=PC.live=null,Object.assign(PC.chats[0],{from:PC.chats[0].items.length-2,summary:"We spoke of <b>tides</b>.",long:false,used:300}),PC.chats[0].ver++,true)`,
+  );
+  ok("the summary stands where the model begins to read", await talk("The model reads a summary instead"));
+  ok(
+    "closed, and only text",
+    await ev(
+      `(d=>!!d&&!d.open&&d.textContent.includes("<b>tides</b>")&&!d.querySelector("b"))([...document.querySelectorAll("#talk details")].find(d=>/reads a summary/.test(d.textContent)))`,
+    ),
+  );
+  ok(
+    "what was typed stays, and Compact is gone",
+    (await ev(`document.getElementById("text").value`)) === "typed before" && !(await seen("#compact")),
+  );
+  await type("");
 
   // name, delete
   await click("#more");

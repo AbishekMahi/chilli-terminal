@@ -167,7 +167,8 @@ sealed class ChatStore
             }
             chat.Messages.RemoveRange(at, chat.Messages.Count - at);
             chat.Messages.Add(question);
-            chat.From = Math.Min(chat.From, at);
+            // a summary tells of what came after this question too
+            (chat.From, chat.Summary) = at >= chat.From ? (chat.From, chat.Summary) : chat.Summary == null ? (at, null) : (0, null);
             chat.Settings = settings;
             chat.Changed = now;
             problem = Room(chat) >= AnswerBytes && Save(chat) ? null : "full";

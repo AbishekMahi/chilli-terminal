@@ -114,7 +114,19 @@
     long: "This chat is longer than the model can hold. Start a new chat, or choose a larger context size on your computer.",
     full: "This chat is full. Start a new one.",
     disk: "The chat could not be saved. Check that your computer has free space.",
-    files: "Only text files can be attached, up to 200,000 characters together. Remove the others and send again.",
+    files:
+      "The files cannot go along: they are too long together, or one is gone from your computer. Remove them and attach fewer.",
+    nottext: "A file is of a kind that cannot be read. Text, CSV, PDF, Word, Excel and PowerPoint files work.",
+    large: "A file is too large. A file may have up to 15 MB.",
+    olddoc:
+      "A file is from an old version of Office, or has a password. Save it as .docx, .xlsx or .pptx and attach it again.",
+    locked: "A PDF is protected. Save a copy without the protection, then attach that.",
+    scan: "A PDF has no text, only pictures of pages. Use a copy with text recognition (OCR).",
+    notext: "There is no text in a file. Remove it and send again.",
+    broken: "A file is damaged or too complex to read. Open it in its own program and save it again.",
+    slow: "Reading the files takes too long. Attach fewer or smaller ones, or attach them in Chilli on your computer.",
+    short: "There is nothing to compact yet: the model keeps the last question and its answer.",
+    nosummary: "The model wrote no summary. The chat is as it was. Try again, or choose another model.",
     message: "This message is too long. Send it in smaller parts.",
     svcgone: "The service of this chat was deleted. Choose another model.",
     svcanswer: "The service did not give a usable answer. Try again, or choose another model.",
@@ -139,15 +151,21 @@
   const localWait = read =>
     read === -2
       ? "Searching the web…"
-      : read === -4
-        ? "Reading the page…"
-        : read === -3
-          ? "Waiting for the service…"
-          : read < 0
-            ? "Loading the model…"
-            : read < 100
-              ? "Reading the chat… " + Math.round(read) + "%"
-              : "Thinking…";
+      : read === -5
+        ? "Choosing the search words…"
+        : read === -6
+          ? "Reading the best pages…"
+          : read === -4
+            ? "Reading the page…"
+            : read === -7
+              ? "Making the chat shorter…"
+              : read === -3
+                ? "Waiting for the service…"
+                : read < 0
+                  ? "Loading the model…"
+                  : read < 100
+                    ? "Reading the chat… " + Math.round(read) + "%"
+                    : "Thinking…";
   // said before a question goes out: the computer opens what stands in it
   const localLinks = text =>
     /https:\/\/[^\s<>"'`\\]/i.test(text)
@@ -166,6 +184,34 @@
     ["short", "Short"],
     ["off", "Off"],
   ];
+  // the choices of the computer's page: what is saved, its name, what it means
+  const LONGEST = [
+    [0, "No limit", "The model stops when it is done"],
+    [512, "Short", "Stops after about 350 words"],
+    [2048, "Medium", "Stops after about 1,500 words"],
+    [8192, "Long", "Stops after about 6,000 words"],
+  ];
+  const MOODS = [
+    [null, "Model's own", "As its maker suggests"],
+    [0.2, "Exact", "For facts, numbers and code"],
+    [0.7, "Balanced", "For most questions"],
+    [1.1, "Creative", "For stories and ideas"],
+  ];
+  // the computer can choose values that have no name here
+  const choiceName = (list, value) => {
+    const x = list.find(x => x[0] === value);
+    return x ? x[1] : list === LONGEST ? value + " tokens" : String(value);
+  };
+  // how full the context is after the last answer. null = nothing to say yet; context 0 = the size is not known
+  function localRoom(used, context) {
+    if (!(used > 0)) return null;
+    const count = n => (n < 1000 ? String(n) : (n / 1000).toFixed(n < 100000 ? 1 : 0) + "k"),
+      full = context > 0 ? Math.min(100, Math.round((used / context) * 100)) : 0;
+    return {
+      full,
+      text: context > 0 ? `Context: ${count(used)} of ${count(context)} (${full}%)` : `Context: ${count(used)} tokens`,
+    };
+  }
   const DAY = 86400000;
   function groupOf(changed, now) {
     const today = new Date(now).setHours(0, 0, 0, 0);
@@ -180,8 +226,9 @@
   // the computer takes 8192 bytes in one message; the rest is for the seal around it
   const MOST_BYTES = 8000,
     bytes = o => new TextEncoder().encode(JSON.stringify(o)).length;
-  const TEXT_FILE =
-    /\.(txt|md|csv|json|log|xml|ya?ml|toml|html|css|jsx?|tsx?|py|cs|java|kt|swift|go|rs|rb|php|sql|c|h|cpp)$/i;
+  // what PhoneFiles.cs takes and DocText.cs can read
+  const CHAT_FILE =
+    /\.(pdf|docx|xlsx|pptx|odt|ods|odp|epub|rtf|tsv|txt|md|csv|json|log|xml|ya?ml|toml|html|css|jsx?|tsx?|py|cs|java|kt|swift|go|rs|rb|php|sql|c|h|cpp)$/i;
   // the newest messages take the place of the end of what is held. A gap or a shorter chat: older ones are let go
   function joinLocal(held, items) {
     if (!items.length) return [];
@@ -199,10 +246,14 @@
     localLinks,
     localEnd,
     THINKING,
+    LONGEST,
+    MOODS,
+    choiceName,
+    localRoom,
     groupOf,
     MOST_BYTES,
     bytes,
-    TEXT_FILE,
+    CHAT_FILE,
     joinLocal,
     olderLocal,
     holdsQuestion,

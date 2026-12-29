@@ -230,7 +230,12 @@ static class ChatPage
         var page = new ChatPageText { Url = at.AbsoluteUri };
         type = (type ?? "").Trim().ToLowerInvariant();
         if (type == "application/pdf" || bytes.AsSpan().StartsWith("%PDF-"u8))
-            return Missing(page, "pdf");
+        {
+            // its own text; when it has none, or is protected, the next way may read it
+            page.Text = DocText.Read("page.pdf", bytes, MaxText, out _) ?? "";
+            page.Title = Uri.UnescapeDataString(at.Segments[^1]);
+            return page.Text.Length > 0 ? Judged(page) : Missing(page, "pdf");
+        }
         bool html = type is "text/html" or "application/xhtml+xml",
             plain =
                 type.StartsWith("text/", StringComparison.Ordinal)
@@ -506,7 +511,7 @@ static class ChatPage
 
     // ---------------- HTML ----------------
     // Reads the page once from start to end, as forgiving as a browser: what is hidden, scripts, menus and forms are left out
-    sealed class HtmlText
+    internal sealed class HtmlText
     {
         const int Near = 24; // how far a tag looks for the one it ends
         static readonly HashSet<string> Empty = Set("area base br col embed hr img input link meta param source track wbr"),

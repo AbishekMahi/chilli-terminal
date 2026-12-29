@@ -90,14 +90,15 @@ How to use:
 5. Save settings as a preset to use them again, or click Use for new chats.
 6. The pencil below a question changes it and asks again. An earlier question goes on in a copy of the chat.
 7. Use the open page, under the paper clip, attaches the text of the page you have open in the browser of Chilli, also where you signed in, such as X or LinkedIn. It happens only when you click it, and what you typed into the page stays out.
-8. The paper clip attaches text files, or drop them on the page. Up to 8 files with 200,000 characters together.
+8. The paper clip attaches files, or drop them on the page: PDF, Word, Excel, PowerPoint, OpenDocument, EPUB, RTF, CSV, code and other text. Chilli reads them on this computer. Up to 8 files with 200,000 characters together; of a longer one the model gets the start. A PDF that is only pictures of pages has no text to read.
 9. Write a link, and the model reads the page: articles, documentation, PDF files, and public posts on X, Reddit, YouTube, Instagram, Facebook, Bluesky and Mastodon. Up to 3 links in a question; the x beside "Opens …" leaves one out. Chilli opens the page itself. If it cannot read it, Jina AI (r.jina.ai) gets the address, never your question; addresses that look secret are not given to it. For a page that needs a login, open it in the browser of Chilli and choose Use the open page under the paper clip.
-10. Search looks in titles and messages. At the end of the settings you can save a chat as text or as a file; the folder beside New chat imports such a file.
-11. A smaller context size needs less memory. While sessions use the model, a change waits until they are closed.
-12. The model sees only what you write or attach, and runs no commands. For work in a folder, start a session with an agent.
-13. Chats are saved on this computer, up to 500. Point at one in the list to rename or delete it.
-14. When a chat gets longer than the model can hold, the oldest messages are left out. A line shows from where on the model still reads.
-15. Ollama, LM Studio and services on the internet work as your own service. For the phone, see Local chats on the phone.
+10. Search looks in titles and messages. At the end of the settings you can save a chat as text or as a file; Import a chat… below the list opens such a file. The button left of the chat's name hides and shows the list.
+11. Below the message field you see how much of the context is used, as of the last answer. Click it to change the size. Compact beside it lets the model write a summary of the older messages and read that instead; you still see the whole chat.
+12. A smaller context size needs less memory. While sessions use the model, a change waits until they are closed.
+13. The model sees only what you write or attach, and runs no commands. For work in a folder, start a session with an agent.
+14. Chats are saved on this computer, up to 500. Point at one in the list to rename or delete it.
+15. When a chat gets longer than the model can hold, the oldest messages are left out. A line shows from where on the model still reads.
+16. Ollama, LM Studio and services on the internet work as your own service. For the phone, see Local chats on the phone.
 
 **Where:** + > Chat with a local model; Home; palette "Chat with a local model"  
 **Palette:** *Chat with a local model*  
@@ -109,14 +110,15 @@ Let the chat search the web, or chat with a model of a service you have a key fo
 
 How to use:
 
-1. The globe beside the message turns web search on for this chat; it is off in every new chat. Your question goes to the search service, never the chat or its files. The pages found stand below the answer.
-2. The first click on the globe offers the free search, without a key: your question goes to You.com first, and if there is no answer also to Exa, then to Wikipedia. You can also use a key of Tavily or Brave Search, or your own SearXNG, which needs json in its search formats.
-3. Your own service: click the model's name > Add your own service, then enter its address, your key and the model names. Any OpenAI-compatible address works, such as OpenRouter, or Ollama at http://localhost:11434.
-4. With a service on the internet the whole chat with its files goes there, also what you wrote before to a local model. No local model has to be installed or loaded.
-5. The model you choose counts for this chat and for new ones. Other chats keep theirs.
-6. Keys are kept sealed for your user account and go only to the address they were saved for. An address without https works only on this computer and in your own network.
-7. Thinking, context size, Top K, Min P and the repeat penalty are for local models. A setting that the service does not know is left out.
-8. Web pages can hold wrong or hostile text. The model can only write text in the chat: it opens only the links you write yourself, and runs no command. Check the sources.
+1. The globe beside the message turns web search on for this chat; it is off in new chats until you choose Start new chats with web search on in the form of the search. Your question and a few words from the chat go to the search service, never its files.
+2. For a later question such as “and how much is it?” the model writes the search words itself, from what was said before. Chilli then opens up to 3 of the pages found and gives their best parts to the model. The words that were searched for and the pages stand below the answer.
+3. The first click on the globe offers the free search, without a key: your question goes to You.com first, and if there is no answer also to Exa, then to Wikipedia. You can also use a key of Tavily or Brave Search, or your own SearXNG, which needs json in its search formats.
+4. Your own service: click the model's name > Add your own service, then enter its address, your key and the model names. Any OpenAI-compatible address works, such as OpenRouter, or Ollama at http://localhost:11434.
+5. With a service on the internet the whole chat with its files goes there, also what you wrote before to a local model. No local model has to be installed or loaded.
+6. The model you choose counts for this chat and for new ones. Other chats keep theirs.
+7. Keys are kept sealed for your user account and go only to the address they were saved for. An address without https works only on this computer and in your own network.
+8. Thinking, context size, Top K, Min P and the repeat penalty are for local models. A setting that the service does not know is left out.
+9. Web pages can hold wrong or hostile text. The model can only write text in the chat: it cannot open links itself, and runs no command. Check the sources.
 
 **Where:** Chat: the globe, the model's name, or the gear > Your own services  
 **Help link:** `help:chat-services`
@@ -489,7 +491,7 @@ Read and continue your chats with local models from a paired phone. The model wo
 How to use:
 
 1. Settings > Phone > Chats with models on this computer: Turn on. Every paired phone can then read these chats.
-2. On the phone, press Chats: open a chat, start a new one, search, choose the model, attach text files, change a question or stop an answer.
+2. On the phone, press Chats: open a chat, start a new one, search, choose the model, attach files (up to 15 MB each), change a question or stop an answer. You also see how full the context is, can compact a long chat, and choose answer length and creativity.
 3. Writing needs Allow answers for that phone, as for a Claude session.
 
 **Where:** Settings > Phone  
@@ -2214,7 +2216,7 @@ Pane focus, resize and zoom keys only act inside a split; elsewhere they reach y
 - Moods: change colours, text and background in one click, or ask Claude: "make Chilli feel like a rainy evening". Settings > Appearance.
 - Chat with a local model: ask a built-in model something without an agent. + menu or Home.
 - Every chat has its own settings, and you can save them as presets: thinking, longest answer, creativity, instructions and more.
-- Chats have cards below your sessions. Attach text files, change a question, search, export and import.
+- Chats have cards below your sessions. Attach files, change a question, search, export and import.
 - Settings > Keep awake: keep the screen on too, and let agents go on with the lid closed.
 - API keys: save the keys of Coolify, PostHog and others in Settings. Agents use them without seeing them, and you are asked first.
 - Ask Claude to set up an API key, for example for Umami: a box opens with everything filled in, and you only paste the key.

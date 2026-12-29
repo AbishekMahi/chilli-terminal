@@ -21,6 +21,20 @@ static class PreviewWords
 
     static readonly Regex RoleName = new Regex("^([A-Za-z]{2,30})=(.+)$", RegexOptions.Singleline | RegexOptions.CultureInvariant);
 
+    static readonly string[][] Landmarks =
+    {
+        new[] { "main", "main" },
+        new[] { "nav", "navigation" },
+        new[] { "header", "banner" },
+        new[] { "footer", "contentinfo" },
+        new[] { "aside", "complementary" },
+        new[] { "form", "form" },
+        new[] { "table", "table" },
+        new[] { "dialog", "dialog" },
+        new[] { "article", "article" },
+    };
+    static readonly Regex PartWithMore = new Regex("^(main|nav|header|footer|aside|form|table|dialog|article|section|body)([.#\\[:]|\\s*>|\\s+[.#\\[])", RegexOptions.CultureInvariant);
+
     // How an element is named when it has no number: #id, .class, [name=x], css=..., testid=..., text=Words, button=Save.
     // Null when it is none of these.
     public static Target Find(string s)
@@ -29,6 +43,11 @@ static class PreviewWords
         if (s.Length < 2 || s.Length > MaxTarget)
             return null;
         if (s[0] == '#' || s[0] == '.' || s[0] == '[')
+            return new Target { Css = s };
+        // the big parts of a page, as preview.text names them
+        if (Array.Find(Landmarks, p => Array.IndexOf(p, s.ToLowerInvariant()) >= 0) is { } part)
+            return new Target { Css = part[0] + ",[role=" + part[1] + "]" };
+        if (PartWithMore.IsMatch(s))
             return new Target { Css = s };
         var m = RoleName.Match(s);
         if (!m.Success)

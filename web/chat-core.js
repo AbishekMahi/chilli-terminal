@@ -9,6 +9,7 @@
     MAX_MESSAGE = 64000, // these four as in app/ChatCore.cs
     MAX_FILES = 8,
     MAX_FILE_TEXT = 200000,
+    MAX_FILE_BYTES = 32 * 1024 * 1024, // as in app/DocText.cs
     MAX_PRESETS = 30;
 
   // codes of this page; the other ones are in models-core.js
@@ -24,7 +25,15 @@
     files: "Too much text in the files. Attach up to 8 files with 200,000 characters together.",
     busypage: "The open page does not answer. Wait until it has loaded, or select its text and copy it.",
     nopage: "No page with text is open. Open one in the browser of Chilli first (Ctrl+Shift+U), then try again.",
-    nottext: "Only text files can be attached, such as code, notes or tables saved as CSV.",
+    nottext:
+      "Chilli cannot read this kind of file. It reads text, CSV, PDF, Word, Excel, PowerPoint, OpenDocument, EPUB and RTF.",
+    large: "This file is too large. A file may have up to 32 MB.",
+    olddoc:
+      "This file is from an old version of Office, or has a password. Save it as .docx, .xlsx or .pptx and attach it again.",
+    locked: "This PDF is protected. Save a copy without the protection, then attach that.",
+    scan: "This PDF has no text, only pictures of pages. Use a copy with text recognition (OCR).",
+    notext: "There is no text in this file.",
+    broken: "This file is damaged or too complex to read. Open it in its own program and save it again.",
     unread: "A file could not be read. Check that it is still there and that you may open it.",
     import: "This file is not a chat saved with Chilli.",
     svcgone: "The service of this chat was deleted. Choose another model.",
@@ -48,6 +57,8 @@
     svcmany: "You have 20 services. Delete one first.",
     svcnolist: "The service gives no list of its models. Type the names as they stand in its manual.",
     svcsave: "The key could not be sealed, so nothing was saved. Try again.",
+    short: "There is nothing to compact yet: the model keeps the last question and its answer.",
+    nosummary: "The model wrote no summary. The chat is as it was. Try again, or choose another model.",
     webset: "Set up web search first.",
     webkeytext: "Paste the key of the search service.",
     webaddress:
@@ -160,9 +171,16 @@
       name = found ? found.goes || found.name.split(",")[0] : "",
       where = service && !service.here ? service.name + " (" + service.host + ")" : "";
     if (where && name)
-      return "This chat with its files goes to " + where + ". Your question also goes to " + name + ".";
+      return (
+        "This chat with its files goes to " +
+        where +
+        ". Your question and words from this chat also go to " +
+        name +
+        "."
+      );
     if (where) return "This chat with its files goes to " + where + ".";
-    if (name) return "Your question goes to " + name + ". The rest of the chat stays on this computer.";
+    if (name)
+      return "Your question and words from this chat go to " + name + ". The rest of the chat stays on this computer.";
     return "";
   }
   // a preset does not decide who gets the text
@@ -182,17 +200,30 @@
   }
 
   const THINKING = [
-    { value: "auto", text: "As the model likes" },
-    { value: "on", text: "On" },
-    { value: "short", text: "Short" },
-    { value: "off", text: "Off, faster answers" },
+    { value: "auto", text: "Auto", note: "The model decides if it thinks before it answers." },
+    { value: "on", text: "On", note: "Thinks before it answers: better, but slower." },
+    { value: "short", text: "Short", note: "Thinks only a little before it answers." },
+    { value: "off", text: "Off", note: "Answers at once: the fastest." },
   ];
   const LONGEST = [
-    { value: 0, text: "No limit" },
-    { value: 512, text: "Short, about 350 words" },
-    { value: 2048, text: "Medium, about 1,500 words" },
-    { value: 8192, text: "Long, about 6,000 words" },
+    { value: 0, text: "No limit", note: "The model stops when it is done." },
+    { value: 512, text: "Short", note: "Stops after about 350 words." },
+    { value: 2048, text: "Medium", note: "Stops after about 1,500 words." },
+    { value: 8192, text: "Long", note: "Stops after about 6,000 words." },
   ];
+  // the words beside the slider
+  const moodOf = t =>
+    t == null
+      ? "Model's own"
+      : t < 0.3
+        ? "Exact"
+        : t < 0.6
+          ? "Careful"
+          : t <= 0.9
+            ? "Balanced"
+            : t <= 1.3
+              ? "Creative"
+              : "Wild";
   // empty = what the model suggests. The limits are the ones of app/ChatCore.cs
   const NUMBERS = [
     { key: "topP", name: "Top P", least: 0, most: 1, step: 0.05, tip: "Leaves out unlikely words. Lower is stricter." },
@@ -267,6 +298,24 @@
     return out.join(", ");
   }
 
+  // How full the context of a chat is, as of its last answer. null = nothing to say yet. context 0 = the size is not known
+  function room(c, context) {
+    const m = ((c && c.messages) || []).filter((x, i) => i >= (c.from || 0) && x.used > 0).pop();
+    if (!m) return null;
+    const count = n => (n < 1000 ? String(n) : (n / 1000).toFixed(n < 100000 ? 1 : 0) + "k"),
+      full = context > 0 ? Math.min(100, Math.round((m.used / context) * 100)) : 0,
+      exact = n => n.toLocaleString("en-US");
+    return {
+      full,
+      text:
+        context > 0 ? `Context: ${count(m.used)} of ${count(context)} (${full}%)` : `Context: ${count(m.used)} tokens`,
+      title:
+        (context > 0 ? `${exact(m.used)} of ${exact(context)} tokens used` : `${exact(m.used)} tokens used`) +
+        " after the last answer." +
+        (context > 0 ? " When it gets full, the oldest messages are left out. Click to change the size." : ""),
+    };
+  }
+
   // the headings of the list, newest chats first
   function groupOf(changed, now) {
     const start = new Date(now);
@@ -278,24 +327,31 @@
     return "Older";
   }
 
-  // -2 and -3 as in app/ChatHost.cs
+  // the numbers below 0 as in app/ChatHost.cs
   const waitText = read =>
     read === -2
       ? "Searching the web…"
-      : read === -4
-        ? "Reading the page…"
-        : read === -3
-          ? "Waiting for the service…"
-          : read < 0
-            ? "Loading the model…"
-            : read < 100
-              ? "Reading the chat… " + read + "%"
-              : "Thinking…";
+      : read === -7
+        ? "Making the chat shorter…"
+        : read === -5
+          ? "Choosing the search words…"
+          : read === -6
+            ? "Reading the best pages…"
+            : read === -4
+              ? "Reading the page…"
+              : read === -3
+                ? "Waiting for the service…"
+                : read < 0
+                  ? "Loading the model…"
+                  : read < 100
+                    ? "Reading the chat… " + read + "%"
+                    : "Thinking…";
 
   return {
     MAX_MESSAGE,
     MAX_FILES,
     MAX_FILE_TEXT,
+    MAX_FILE_BYTES,
     MAX_PRESETS,
     stops,
     sameSettings,
@@ -307,6 +363,7 @@
     PROBLEMS,
     THINKING,
     LONGEST,
+    moodOf,
     NUMBERS,
     problemText,
     endText,
@@ -314,6 +371,7 @@
     sizeOptions,
     number,
     facts,
+    room,
     groupOf,
     waitText,
     linksIn,

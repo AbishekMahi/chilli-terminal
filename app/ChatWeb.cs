@@ -20,6 +20,7 @@ sealed class ChatFound
     public string Title,
         Url,
         Text;
+    public bool Opened; // Text holds the page, not only what the search said
 }
 
 static class ChatWeb
@@ -38,6 +39,110 @@ static class ChatWeb
     {
         var words = Regex.Split(TextClean.Clean(text, ChatCore.MaxMessage), "\\s+").Where(w => w.Length > 0).Take(MostWords);
         return ChatCore.Cut(string.Join(" ", words), MaxQuestion).Trim();
+    }
+
+    // ---------------- the words to search for ----------------
+    // "And how much is it?" finds nothing by itself, so the model that answers writes the words, from what was said before.
+    // Files and thoughts are never part of what it reads for this. An answer can quote a file, so answers after one are left out too.
+    const int MostBefore = 6, // messages
+        MaxBefore = 600, // characters of each
+        LongQuestion = 160;
+    public const int MaxWordsAnswer = 1000, // characters; a model that goes on is stopped
+        MaxWordsThought = 40000;
+
+    // null = the question is good as it is
+    public static Chat WordsChat(Chat chat, DateTime day)
+    {
+        var last = chat.Messages[^1];
+        int file = chat.Messages.FindIndex(m => m.Files is { Count: > 0 });
+        var before = chat
+            .Messages.Take(chat.Messages.Count - 1)
+            .Where((m, i) => i >= chat.From && i >= chat.Messages.Count - 1 - MostBefore && (m.Role == "user" || file < 0 || i < file) && m.Text.Trim().Length > 0)
+            .ToList();
+        if (before.Count == 0 && last.Text.Length <= LongQuestion)
+            return null;
+        var b = new StringBuilder();
+        foreach (var m in before)
+            b.Append(m.Role == "user" ? "User: " : "Answer: ").Append(Words(m.Text, MaxBefore)).Append('\n');
+        b.Append("New question: ").Append(Words(last.Text, MaxMessageWords));
+        string text = b.ToString(),
+            fence = ChatCore.Fence(text);
+        return new Chat
+        {
+            Messages = new List<ChatMessage>
+            {
+                new ChatMessage
+                {
+                    Role = "user",
+                    Text =
+                        "Write the words for a web search that finds the answer to the new question. Use the conversation to know what it is about, "
+                        + "and name that thing. Leave out names of private people, addresses, numbers of accounts and passwords. Today is "
+                        + day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
+                        + ". Answer with one line of 2 to 12 words and nothing else.\n"
+                        + fence
+                        + "\n"
+                        + text
+                        + "\n"
+                        + fence,
+                },
+            },
+        };
+    }
+
+    const int MaxMessageWords = 2000;
+
+    // Its own small question: nothing of the user's instructions, no thinking, the same words each time
+    public static ChatSettings WordsSettings(ChatSettings s)
+    {
+        return new ChatSettings
+        {
+            Service = s.Service,
+            Model = s.Model,
+            Thinking = "off",
+            Temperature = 0,
+        };
+    }
+
+    static readonly Regex Thought = new Regex("^\\s*<(think|thinking|thought|reasoning)>.*?(</\\1>|\\z)", RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant),
+        Label = new Regex("^(web )?(search( words| terms| query)?|query|words)\\s*:\\s*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant),
+        LongSecret = new Regex("(?=\\S*\\d)(?=\\S*\\p{L})\\S{24,}", RegexOptions.CultureInvariant);
+
+    public static string NoThought(string said)
+    {
+        return Thought.Replace(said ?? "", "").Trim();
+    }
+
+    // What the model wrote, as words to search for. "" = not usable, then the question itself is asked
+    public static string WordsOf(string said)
+    {
+        string line = NoThought(said).Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0 && !l.StartsWith("```", StringComparison.Ordinal)) ?? "";
+        line = Label.Replace(line.Trim('*', '`', '"', '\'', '“', '”', ' ', '-'), "");
+        line = Question(LongSecret.Replace(line, " ")).Trim('*', '`', '"', '\'', '“', '”', ' ');
+        // a whole answer instead of words
+        return line.Length < 2 || line.Length > 200 ? "" : line;
+    }
+
+    // ---------------- the best pages ----------------
+    public const int MostOpened = 3;
+
+    // Shows only a login to a program; its short text of the search is all there is
+    static bool WantsLogin(Uri u)
+    {
+        return ChatPageRoutes.IsClosed(u) || u.Host == "linkedin.com" || u.Host.EndsWith(".linkedin.com", StringComparison.Ordinal);
+    }
+
+    // Which of the results are opened: not those that the user linked, and each site once
+    public static List<ChatFound> ToOpen(List<ChatFound> found, ICollection<string> read)
+    {
+        return found.Where(f => ChatPage.LinkOk(f.Url) is { } u && !WantsLogin(u) && !read.Contains(f.Url)).DistinctBy(f => new Uri(f.Url).Host).Take(MostOpened).ToList();
+    }
+
+    // What was read stands behind the short text of the search; pages: in the order of opened. Block chooses the best parts
+    public static void Fill(List<ChatFound> opened, List<ChatPageText> pages)
+    {
+        foreach (var (f, p) in opened.Zip(pages))
+            if (p.Why == null && !p.Part && p.Text.Length > f.Text.Length)
+                (f.Text, f.Opened) = (f.Text + "\n\n" + p.Text, true);
     }
 
     public static string TavilyBody(string question)
@@ -275,19 +380,21 @@ static class ChatWeb
         + "Write the number of a result you use, like [1].";
 
     // What stands before the question. before: numbers that are already given to pages
-    public static string Block(List<ChatFound> found, int room, DateTime day, int before = 0)
+    public static string Block(List<ChatFound> found, int room, DateTime day, int before = 0, string question = "")
     {
         string date = day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
         if (found.Count == 0)
             return "Chilli searched the web for this question on " + date + " and found nothing. Say so if it matters.";
         // a small model loses the question between many short pieces
-        int count = Math.Clamp(room / 400, 1, found.Count),
-            each = room / count;
+        int count = Math.Clamp(room / 400, 1, found.Count);
+        // a page that was opened gets three times the room of a short text
+        int shares = found.Take(count).Sum(f => f.Opened ? 3 : 1);
         var b = new StringBuilder();
         for (int i = 0; i < count; i++)
         {
             string head = "[" + (before + i + 1) + "] " + found[i].Title + " (" + new Uri(found[i].Url).Host + ")\n";
-            b.Append(head).Append(ChatCore.Cut(found[i].Text, Math.Max(100, each - head.Length))).Append("\n\n");
+            int most = Math.Max(100, room * (found[i].Opened ? 3 : 1) / shares - head.Length);
+            b.Append(head).Append(found[i].Opened ? ChatPage.Fit(found[i].Text, most, question) : ChatCore.Cut(found[i].Text, most)).Append("\n\n");
         }
         string text = b.ToString().TrimEnd(),
             fence = ChatCore.Fence(text);
