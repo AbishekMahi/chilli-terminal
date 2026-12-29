@@ -253,8 +253,19 @@ static class PreviewInputTests
                 return PreviewInput.ScaleNote(PreviewInput.PngScale(png, 1000)).Contains(" 1.11 pixels")
                     && PreviewInput.ScaleNote(PreviewInput.PngScale(png, 1110)) == null
                     && PreviewInput.PngScale(new byte[3], 10) == 0
-                    && PreviewInput.PngScale(png, 0) == 0;
+                    && PreviewInput.PngScale(png, 0) == 0
+                    && PreviewInput.ScaleNote(1189 / 1440.0).Contains(" 0.826 pixels")
+                    && PreviewInput.ScaleNote(1.01) != null;
             }
+        );
+        T(
+            "the bar for scrolling is part of the picture, other numbers of the page do not count",
+            () =>
+                PreviewInput.ShownWidth(1425, 1440) == 1440
+                && PreviewInput.ShownWidth(1440, 1440) == 1440
+                && PreviewInput.ShownWidth(1440, 9000) == 1440
+                && PreviewInput.ShownWidth(1440, 3) == 1440
+                && PreviewInput.ShownWidth(1440, double.NaN) == 1440
         );
         T(
             "cli: screenshot sizes",

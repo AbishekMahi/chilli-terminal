@@ -544,6 +544,9 @@ The profile comes from CHILLI_PROFILE (same as the app). The CLI never starts Ch
                 if (!json)
                 {
                     Console.WriteLine(Path.GetFullPath(save));
+                    // beside the path, so that a script still reads the path alone
+                    if (data.TryGetProperty("note", out var note) && note.ValueKind == JsonValueKind.String)
+                        Console.Error.WriteLine("note: " + UiCli.Clean(note.GetString(), 500));
                     return 0;
                 }
             }
@@ -645,7 +648,7 @@ The profile comes from CHILLI_PROFILE (same as the app). The CLI never starts Ch
                 )
             );
         else
-            Console.Error.WriteLine("chilli-cli: " + code + ": " + message);
+            Console.Error.WriteLine(UiCli.Problem(code, message));
         return UiCli.ExitFor(code);
     }
 
@@ -660,14 +663,12 @@ The profile comes from CHILLI_PROFILE (same as the app). The CLI never starts Ch
                 Console.WriteLine(resp);
             else if (!ok)
                 Console.Error.WriteLine(
-                    "chilli-cli: "
-                        + UiCli.Clean(code, 40)
-                        + ": "
-                        + (
-                            r.GetProperty("data").TryGetProperty("message", out var m) && m.ValueKind == JsonValueKind.String
-                                ? UiCli.Clean(m.GetString(), 1000)
-                                : ""
-                        )
+                    UiCli.Problem(
+                        UiCli.Clean(code, 40),
+                        r.GetProperty("data").TryGetProperty("message", out var m) && m.ValueKind == JsonValueKind.String
+                            ? UiCli.Clean(m.GetString(), 1000)
+                            : ""
+                    )
                 );
             else
                 Human(cmd, r.GetProperty("data"));

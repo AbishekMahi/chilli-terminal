@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Text;
@@ -556,7 +557,14 @@ partial class MainForm
                         throw new InvalidOperationException("image too large (over 15 MB)");
                     byte[] made = Convert.FromBase64String(b64);
                     if (w == 0 && !full && how.Element == 0 && how.Area == null)
-                        pvShotScale = PreviewInput.PngScale(made, vw);
+                    {
+                        var ask = c.ExecuteScriptAsync("window.innerWidth");
+                        bool said = await Task.WhenAny(ask, Task.Delay(500)) == ask && ask.IsCompletedSuccessfully;
+                        double inner = 0;
+                        if (said)
+                            double.TryParse(ask.Result, NumberStyles.Float, CultureInfo.InvariantCulture, out inner);
+                        pvShotScale = PreviewInput.PngScale(made, PreviewInput.ShownWidth(vw, inner));
+                    }
                     return made;
                 }
                 finally

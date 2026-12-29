@@ -748,6 +748,12 @@ Your own session id is in $env:CHILLI_SESSION_ID (sessions started by Chilli 1.4
             return d.RootElement.Clone();
     }
 
+    // many messages of the window already begin with their code
+    public static string Problem(string code, string message)
+    {
+        return "chilli-cli: " + ((message ?? "").StartsWith(code + ": ", StringComparison.Ordinal) ? message : code + ": " + message);
+    }
+
     // Names and paths come from other programs: as one printable line of limited length they cannot steer the console.
     public static string Clean(string s, int max = MaxName)
     {

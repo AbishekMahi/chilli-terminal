@@ -215,13 +215,21 @@ static class PreviewInput
         return (double)System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16)) / points;
     }
 
+    // The width that the picture shows: the page's own, and beside it the bar for scrolling (inner = innerWidth of the page).
+    // The page can say anything there, so only a number that a bar explains counts
+    public static int ShownWidth(int client, double inner)
+    {
+        const int WidestBar = 40;
+        return inner > client && inner <= client + WidestBar ? (int)Math.Round(inner) : client;
+    }
+
     // A place that an agent reads from the picture is not the place for a click, with a scaled display or a zoomed page
     public static string ScaleNote(double scale)
     {
-        return scale <= 0 || Math.Abs(scale - 1) < 0.02
+        return scale <= 0 || Math.Abs(scale - 1) < 0.005
             ? null
             : "1 point of the page is "
-                + scale.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)
+                + scale.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)
                 + " pixels of this picture. Divide by that for mouse click X Y";
     }
 
