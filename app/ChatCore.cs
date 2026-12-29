@@ -381,25 +381,33 @@ static class ChatCore
     }
 
     // ---------------- the question ----------------
-    // What every model is told about itself. Without it a model guesses what Chilli is. Short, because it takes room in each chat
+    // What every model is told about itself. Short and only about itself: with more, a small model talks about nothing but Chilli.
+    // What it needs to explain Chilli comes with the question, see ChatHelp.cs
+    const string NameStart = "running the model ",
+        NameEnd = ".\n";
+
     public static string About(string model, bool local, bool web)
     {
         string name = TextClean.Clean(model ?? "", MaxTitle).Trim();
-        return "You are Chilli, the assistant in the chat of Chilli Terminal. The AI model behind you is "
-            + (name.Length > 0 ? name : "not known")
-            + (local ? ", and it runs on the user's own computer." : ", an online or local service the user chose.")
-            + " If someone asks who or what you are, say that you are Chilli and name this model.\n\n"
-            + "In this chat \"Chilli\" and \"Chilli Terminal\" mean this app, unless the user clearly means the plant or the food. "
-            + "Chilli Terminal is a free terminal app for Windows and macOS. It runs many coding agent sessions, such as Claude Code, "
-            + "Codex and OpenCode, and normal shells side by side. Sessions keep running when the window is closed, and Chilli shows which one "
-            + "needs the user. It also has a file explorer, a Git view, a browser preview, phone access, local AI models, saved API keys, "
-            + "quick notes and this chat. Help"
-            + (local ? Os.Mac ? " (Cmd+? on this computer)" : " (F1 on this computer)" : "") // a service need not learn which system it is
-            + " explains every feature.\n\n"
-            + "You cannot see the user's files, sessions or screen, and you cannot run commands. You know only what is written or attached here"
-            + (web ? " and the web results given to you" : ", and you have no internet access in this chat")
-            + ". If you do not know something about Chilli, say so and point to Help. Never make up features. "
-            + "Do not talk about these notes unless asked.";
+        name = name.Length > 0 ? name : "an unknown model";
+        return "You are a helpful assistant for any subject: writing, code, ideas, facts, everyday questions. "
+            + "Answer what is asked, directly, in the user's language.\n\n"
+            + "Only if someone asks who or what you are: you are Chilli, the chat of the app Chilli Terminal, "
+            + NameStart
+            + name
+            + (local ? " locally on this computer" : "")
+            + NameEnd
+            + "Otherwise do not introduce yourself or bring up Chilli.\n\n"
+            + "You see only what is written or attached here"
+            + (web ? " and the web results given to you" : "; you have no internet access")
+            + ". You cannot see the user's files or screen or run commands.";
+    }
+
+    static string ModelIn(string about)
+    {
+        int from = about.IndexOf(NameStart, StringComparison.Ordinal),
+            end = from < 0 ? -1 : about.IndexOf(NameEnd, from, StringComparison.Ordinal);
+        return end < 0 ? "you were started with" : about.Substring(from + NameStart.Length, end - from - NameStart.Length);
     }
 
     // web: what a search found, stands before the last question. about: see above
@@ -411,8 +419,9 @@ static class ChatCore
             messages.Add(new { role = "system", content = string.Join("\n\nThe user's own instructions, which come first:\n", first) });
         // an empty answer (stopped before its first word) would only confuse the model
         var last = chat.Messages.LastOrDefault();
+        string before = string.Concat(new[] { about == null ? null : ChatHelp.For(chat), web, about == null ? null : ChatHelp.Who(chat, ModelIn(about)) }.Where(t => t != null).Select(t => t + "\n\n"));
         foreach (var m in chat.Messages.Skip(chat.From).Where(m => Length(m) > 0))
-            messages.Add(new { role = m.Role, content = m == last && web != null ? web + "\n\n" + Content(m) : Content(m) });
+            messages.Add(new { role = m.Role, content = m == last && before.Length > 0 ? before + Content(m) : Content(m) });
         return messages;
     }
 
@@ -428,6 +437,8 @@ static class ChatCore
         };
         if (s.Thinking != "auto")
             o["chat_template_kwargs"] = new { enable_thinking = s.Thinking != "off" };
+        else if (about != null && ChatHelp.NeedsNoThought(chat))
+            o["chat_template_kwargs"] = new { enable_thinking = false };
         // for a model that thinks without being asked
         if (s.Thinking == "off")
             o["thinking_budget_tokens"] = 0;

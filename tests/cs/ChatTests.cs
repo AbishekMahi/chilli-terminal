@@ -205,7 +205,7 @@ static class ChatTests
             }
         );
         T(
-            "chat: every model is told that it is Chilli, its name and what it cannot see",
+            "chat: a model is a general assistant that knows its name and what it cannot see",
             () =>
             {
                 string First(string own, string about) =>
@@ -216,19 +216,91 @@ static class ChatTests
                         .GetString();
                 string here = First("Be kind", ChatCore.About("gemma\u202E \n4", true, false)),
                     away = ChatCore.About("big-model", false, true);
-                return here.StartsWith("You are Chilli")
+                return here.StartsWith("You are a helpful assistant for any subject")
+                    && here.Contains("you are Chilli")
                     && here.Contains("gemma")
                     && !here.Contains('\u202E')
                     && here.EndsWith("Be kind")
                     && here.Contains("no internet")
-                    && here.Contains("own computer")
+                    && here.Contains("locally on this computer")
                     && away.Contains("big-model")
-                    && !away.Contains("own computer")
+                    && !away.Contains("locally on this computer")
                     && !away.Contains("no internet")
-                    && away.Length < 1600
-                    && First("", ChatCore.About("x", true, false)).StartsWith("You are Chilli");
+                    && away.Length < 900
+                    && First("", ChatCore.About("x", true, false)).StartsWith("You are a helpful");
             }
         );
+        T(
+            "chat: help about Chilli comes only with a question about Chilli",
+            () =>
+            {
+                string Help(params string[] asked)
+                {
+                    var c = new Chat();
+                    foreach (string q in asked)
+                    {
+                        c.Messages.Add(new ChatMessage { Role = "user", Text = q });
+                        c.Messages.Add(new ChatMessage { Role = "assistant", Text = "An answer about Chilli" });
+                    }
+                    c.Messages.RemoveAt(c.Messages.Count - 1);
+                    return ChatHelp.For(c);
+                }
+                string theme = Help("How do I change the theme in Chilli?"),
+                    what = Help("what is chilli terminal");
+                return Help("hi") == null
+                    && Help("a chilli con carne recipe") == null
+                    && Help("how do I grow chilli plants") == null
+                    && Help("write a poem about the sea") == null
+                    && Help("how do I exit the terminal in vim") == null
+                    && theme.Contains("theme", StringComparison.OrdinalIgnoreCase)
+                    && theme.Contains("\n## ")
+                    && what.Contains("free terminal app")
+                    && Help("what is chilli", "and does it have notes?").Contains("Quick notes")
+                    && Help("what is chilli", "thanks", "2+2") == null
+                    && Help("what is chilli", "write a quicksort") == null
+                    && Help("fix this program") == null
+                    && theme.Length < 3800
+                    && Help(new string('x', 100000) + " chilli") == null;
+            }
+        );
+        T(
+            "chat: a question about itself is answered without thinking, unless the user wants it",
+            () =>
+            {
+                bool Off(string q, string thinking = "auto")
+                {
+                    var c = new Chat();
+                    c.Messages.Add(new ChatMessage { Role = "user", Text = q });
+                    return ChatCore.Body(c, new ChatSettings { Thinking = thinking }, null, "x").Contains("\"enable_thinking\":false");
+                }
+                var me = new Chat();
+                me.Messages.Add(new ChatMessage { Role = "user", Text = "Who are you?" });
+                if (!ChatCore.Body(me, new ChatSettings(), null, ChatCore.About("gemma-9.5", true, false)).Contains("[You are Chilli, the chat of Chilli Terminal, running the model gemma-9.5 locally"))
+                    return false;
+                return Off("Who are you?") && Off("which model are you") && Off("what is chilli") && !Off("who are your heroes") && !Off("write a system prompt") && !Off("what model should I use") && Off("hi, who are you?") && !Off("2+2") && !Off("who are you", "on");
+            }
+        );
+        T(
+            "chat: the help stands before the question, and not in the chat itself",
+            () =>
+            {
+                var c = new Chat();
+                c.Messages.Add(new ChatMessage { Role = "user", Text = "what is chilli" });
+                string sent = JsonDocument
+                    .Parse(ChatCore.Body(c, new ChatSettings(), "WEB", ChatCore.About("x", true, true)))
+                    .RootElement.GetProperty("messages")[1]
+                    .GetProperty("content")
+                    .GetString();
+                return sent.StartsWith("[Notes for you") && sent.EndsWith("WEB\n\nwhat is chilli") && c.Messages[0].Text == "what is chilli";
+            }
+        );
+        if (Environment.GetEnvironmentVariable("CHILLI_DUMP") is string dump)
+            foreach (string q in System.IO.File.ReadAllLines(dump + ".in"))
+            {
+                var c = new Chat();
+                c.Messages.Add(new ChatMessage { Role = "user", Text = q });
+                System.IO.File.AppendAllText(dump, ChatCore.Body(c, new ChatSettings(), null, ChatCore.About("Huihui-gemma-4-E4B-abliterated-Q4_K", true, false)) + "\n");
+            }
         T("chat: what is left out is not sent", () => Body(With(Talk(3), 4), new ChatSettings()).GetProperty("messages").GetArrayLength() == 3);
 
         // the answer
