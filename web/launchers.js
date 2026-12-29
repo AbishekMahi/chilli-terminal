@@ -119,7 +119,9 @@
   // The two launcher-only options (web/launcher-opts.js) never go into "args", the strict list every other path uses. They
   // travel as "lopts" with the launcher's exact text and its seal, and the window checks them again (LauncherExtrasFor).
   // They need a real click, so nothing automated can start a session with them.
-  function runLauncher(l) {
+  // how.byItself: its time has come (schedule.js); then it opens in the background and never with those options.
+  function runLauncher(l, how) {
+    const byItself = !!(how && how.byItself);
     let lo = null,
       strict = (l.cmd || "").trim();
     if ((l.kind || "claude") === "claude") {
@@ -131,7 +133,7 @@
       }
       strict = p.strict;
       if (p.skip || p.dirs.length) {
-        if (!(navigator.userActivation && navigator.userActivation.isActive)) {
+        if (byItself || !(navigator.userActivation && navigator.userActivation.isActive)) {
           toast("Launcher not started: --dangerously-skip-permissions and --add-dir need a click on the launcher");
           return null;
         }
@@ -153,7 +155,7 @@
       return null;
     }
     let t;
-    const NT = window.openNew || newTab; // openNew follows Settings > Layout > "New sessions open as"
+    const NT = byItself ? (kind, opts) => newTab(kind, { ...opts, background: true }) : window.openNew || newTab; // openNew follows Settings > Layout > "New sessions open as"
     const acc = account ? { account, accountFor } : {};
     if (l.kind === "command" && account)
       // typed by the program itself, so the account is set in the same shell first
@@ -281,7 +283,7 @@
       e.preventDefault();
       picking = path => {
         input.value = path;
-        fn(path);
+        input.dispatchEvent(new Event("input", { bubbles: true })); // as if it was typed
         b.focus();
       };
       J({ t: "start", op: "pick", path: input.value, go: "launchPick" });
@@ -421,11 +423,13 @@
       mark = el("span", "lmark"),
       words = el("span", "lwords"),
       title = el("b", "", l.name || "New launcher"),
-      about = el("small");
+      about = el("small"),
+      next = el("small", "lnext");
+    next.hidden = true;
     tog.type = "button";
     mark.innerHTML = svg("right");
     mark.setAttribute("aria-hidden", "true");
-    words.append(title, about);
+    words.append(title, about, next);
     tog.append(mark, words);
     tog.onclick = () => {
       openId = openId === l.id ? null : l.id;
@@ -440,6 +444,7 @@
       if (del.dataset.sure) {
         list.splice(i, 1);
         save();
+        scheduleGone(l);
         render(box);
       } else {
         del.dataset.sure = "1";
@@ -604,7 +609,9 @@
       check();
     };
     sel.onchange = sync;
-    grid.append(cmd, hint, err, warn, pr, acc, accHint, grp);
+    grid.append(cmd, hint, err, warn, pr, acc, accHint, grp, scheduleSlot(l, next));
+    // after the field saved it
+    for (const kind of ["input", "change"]) grid.addEventListener(kind, () => scheduleTouched(l));
     sync();
     c.append(head, grid);
     return c;
@@ -757,6 +764,7 @@ body.tabs-top #cards .card:has(.skipb) .a{min-width:0}body.tabs-top #cards .card
           "No launchers yet. A launcher starts a Claude session, a shell or any command in a folder you choose with one click from the + menu.",
         ),
       );
+    box.append(schedulePause());
     list.forEach((l, i) => box.append(editor(l, i, box)));
     const add = el("button", "pill", "+ Add launcher");
     add.onclick = () => {

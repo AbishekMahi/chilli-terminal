@@ -66,6 +66,7 @@
     <Compile Include="..\..\app\PromptStyle.cs" Link="app\PromptStyle.cs" />
     <Compile Include="..\..\app\Pty.cs" Link="app\Pty.cs" />
     <Compile Include="..\..\app\QueueCore.cs" Link="app\QueueCore.cs" />
+    <Compile Include="..\..\app\ScheduleCore.cs" Link="app\ScheduleCore.cs" />
     <Compile Include="..\..\app\RemoteCore.cs" Link="app\RemoteCore.cs" />
     <Compile Include="..\..\app\RemoteCrypto.cs" Link="app\RemoteCrypto.cs" />
     <Compile Include="..\..\app\RemoteLink.cs" Link="app\RemoteLink.cs" />

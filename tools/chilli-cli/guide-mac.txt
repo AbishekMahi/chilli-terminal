@@ -225,6 +225,18 @@ Where: + menu; Settings > Launchers
 In the command palette: Claude in *, Shell in *
 Setting: projects, launchers
 
+=== launcher-schedule | Launchers that start by themselves | Sessions
+A launcher can start at a time you choose, for example a Claude session that tests your website every morning.
+- Settings > Launchers: open a launcher and choose under Start by itself: every day, Monday to Friday, on chosen days or every few hours. A Claude launcher needs a first message.
+- It opens in the background and a message says so. The row of the launcher shows the next time and what happened last.
+- Chilli must be open and the computer awake. If it was not, a launcher still starts up to 2 hours late; after that it is marked as missed.
+- It is skipped while its last session is still working or waits for your answer, or when 5 of its sessions are still open.
+- If it uses the browser while you are away, turn on Settings > Preview > Agents may use the browser in every session. Otherwise it waits for your click.
+- Pause all stops every schedule until you click Continue. Times that pass meanwhile are not caught up.
+- Only you set a time, by hand. Agents, config.json and suggestions cannot, and a launcher that something else changed does not start. Launchers that skip permissions or use --add-dir always need your click.
+- At most 20 launchers can have a time.
+Where: Settings > Launchers
+
 === account-folder | A second account for Claude Code or Codex | Sessions
 A launcher can keep an agent's sign-in, settings and conversations in a folder of its own, so two accounts run side by side.
 - Click + and choose "Claude with another account…". Type a name such as "work" and press Enter. For Codex: Settings > Launchers > Use another account.
@@ -1465,6 +1477,7 @@ Version Unreleased
 - Record what an agent does: chilli-cli preview video start --gif makes a moving GIF for a pull request or a chat.
 - Tests that can be done again: chilli-cli preview steps start keeps what the agent does as commands, and preview run FILE does them again. Passwords are never kept; there the page is handed to you.
 - Agents see small things: they can take a picture of one part of the page and enlarge it, scroll to an element, and mark a whole paragraph with a triple click.
+- Launchers that start by themselves: choose a time in Settings > Launchers, every day, on some days or every few hours, for example for a Claude session that tests your website each morning. Chilli must be open. Only you can set a time, and a launcher that skips permissions never starts without your click.
 - API keys with fewer questions: the box that asks about a key now also offers Always everything: the project does whatever the key may do, also changes, without asking again. Settings > API keys takes it back.
 - Keys without questions: one switch in Settings > API keys lets Claude and other agents use all your keys without asking, for example at night. Off until you turn it on.
 - Fixed on Windows: a command with a key in the background, or started by a program that has ended, was refused. Works in sessions started after the update.
