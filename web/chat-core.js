@@ -22,6 +22,7 @@
     long: "Your message is longer than the model can hold. Shorten it, or choose a larger context size in the settings.",
     message: "This message is too long. Send it in smaller parts.",
     files: "Too much text in the files. Attach up to 8 files with 200,000 characters together.",
+    nopage: "No page with text is open. Open one in the browser of Chilli first (Ctrl+Shift+U), then try again.",
     nottext: "Only text files can be attached, such as code, notes or tables saved as CSV.",
     unread: "A file could not be read. Check that it is still there and that you may open it.",
     import: "This file is not a chat saved with Chilli.",
@@ -133,7 +134,7 @@
         " and gives the text to the model. A page that Chilli cannot read itself is read by Jina AI (r.jina.ai), which then gets its address."
       : "";
   const MISSED = {
-    login: "it needs a login. Copy its text into your message",
+    login: "it needs a login. Open it in the browser of Chilli, then choose Use the open page under the clip",
     refused: "the site does not let programs in. Copy its text into your message",
     gone: "there is no such page",
     kind: "it is not a text page",

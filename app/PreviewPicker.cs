@@ -4,6 +4,7 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Microsoft.Web.WebView2.Core;
 using System.Windows.Forms;
 
 // "Pick" in the preview on Windows: runs web/preview-pick.js in a world of its own in the page and takes the picture.
@@ -32,6 +33,46 @@ partial class MainForm
         bool pvPicking;
         byte[] pvPickPng;
 
+        // A script world that the page cannot see or change
+        static async Task<int> PvOwnWorld(CoreWebView2 c, string name)
+        {
+            string frame;
+            using (var d = JsonDocument.Parse(await c.CallDevToolsProtocolMethodAsync("Page.getFrameTree", "{}")))
+                frame = Js(Jo(Jo(d.RootElement, "frameTree"), "frame"), "id");
+            using (
+                var d = JsonDocument.Parse(
+                    await c.CallDevToolsProtocolMethodAsync("Page.createIsolatedWorld", JsonSerializer.Serialize(new { frameId = frame, worldName = name }))
+                )
+            )
+                return Ji(d.RootElement, "executionContextId");
+        }
+
+        static async Task<string> PvInWorld(CoreWebView2 c, int world, string script)
+        {
+            string args = JsonSerializer.Serialize(
+                new
+                {
+                    expression = script,
+                    contextId = world,
+                    awaitPromise = true,
+                    returnByValue = true,
+                }
+            );
+            using (var d = JsonDocument.Parse(await c.CallDevToolsProtocolMethodAsync("Runtime.evaluate", args)))
+                return Js(Jo(d.RootElement, "result"), "value");
+        }
+
+        public bool MayBeRead => pcore != null && pvNavigated && !pvSecret && pvFail.Length == 0;
+
+        // For the chat, after a click of the user (app/PreviewRead.cs). A page that changed meanwhile is not the one they saw.
+        public async Task<(string Url, string Json)> PvReadPage(string script)
+        {
+            var c = pcore;
+            string url = c.Source,
+                json = await PvInWorld(c, await PvOwnWorld(c, "chilli-read"), script);
+            return pcore == c && c.Source == url ? (url, json) : (url, null);
+        }
+
         async void PvPick()
         {
             var c = pcore;
@@ -46,42 +87,13 @@ partial class MainForm
             pvPickPng = null;
             try
             {
-                string frame;
-                using (var d = JsonDocument.Parse(await c.CallDevToolsProtocolMethodAsync("Page.getFrameTree", "{}")))
-                    frame = Js(Jo(Jo(d.RootElement, "frameTree"), "frame"), "id");
-                int world;
-                using (
-                    var d = JsonDocument.Parse(
-                        await c.CallDevToolsProtocolMethodAsync(
-                            "Page.createIsolatedWorld",
-                            JsonSerializer.Serialize(new { frameId = frame, worldName = "chilli-pick" })
-                        )
-                    )
-                )
-                    world = Ji(d.RootElement, "executionContextId");
+                int world = await PvOwnWorld(c, "chilli-pick");
                 string script = await File.ReadAllTextAsync(Path.Combine(f.webDir, "preview-pick.js"));
                 if (gen != pvPickGen || pcore != c)
                     return;
                 pvPickWorld = world;
                 pv.Focus(); // Esc and the arrow keys go to the page
-                string json;
-                using (
-                    var d = JsonDocument.Parse(
-                        await c.CallDevToolsProtocolMethodAsync(
-                            "Runtime.evaluate",
-                            JsonSerializer.Serialize(
-                                new
-                                {
-                                    expression = script + "\nchilliPick.start()",
-                                    contextId = world,
-                                    awaitPromise = true,
-                                    returnByValue = true,
-                                }
-                            )
-                        )
-                    )
-                )
-                    json = Js(Jo(d.RootElement, "result"), "value");
+                string json = await PvInWorld(c, world, script + "\nchilliPick.start()");
                 if (gen != pvPickGen || pcore != c)
                     return;
                 var p = PreviewPick.Read(json);

@@ -145,6 +145,9 @@ partial class MainForm
             case "attach":
                 ChatAttach();
                 break;
+            case "page":
+                ChatAttachPage(r.TryGetProperty("session", out var beside) && beside.ValueKind == JsonValueKind.Number && beside.TryGetInt32(out int session) ? session : 0);
+                break;
             case "export":
                 ChatExport(id, IsTrue(r, "markdown"));
                 break;
@@ -795,6 +798,28 @@ partial class MainForm
                 )
             );
         });
+    }
+
+    // The page only asks after a click of the user (web/chat.js), like for the key of a service
+    async void ChatAttachPage(int session)
+    {
+        ChatFile page = null;
+        try
+        {
+            page = await PvReadOpenPage(session);
+        }
+        catch (Exception)
+        {
+            // the page or its view is gone
+        }
+        LocalPost(
+            new
+            {
+                t = "chatFiles",
+                files = JsonSerializer.SerializeToElement(page == null ? new List<ChatFile>() : new List<ChatFile> { page }, ChatCore.Json),
+                problem = page == null ? "nopage" : null,
+            }
+        );
     }
 
     void ChatExport(string id, bool markdown)

@@ -89,14 +89,15 @@ How to use:
 4. The gear has the settings of this chat: thinking on, short or off, longest answer, creativity and your own instructions. More has Top P, Top K, Min P, the penalties, seed, stop words and answers in JSON. The context size is the same for all chats. Sentences about instructions are taken out of the thoughts you see.
 5. Save settings as a preset to use them again, or click Use for new chats.
 6. The pencil below a question changes it and asks again. An earlier question goes on in a copy of the chat.
-7. The paper clip attaches text files, or drop them on the page. Up to 8 files with 200,000 characters together.
-8. Write a link, and the model reads the page: articles, documentation, PDF files, and public posts on X, Reddit, YouTube, Instagram, Facebook, Bluesky and Mastodon. Up to 3 links in a question; the x beside "Opens …" leaves one out. Chilli opens the page itself. If it cannot read it, Jina AI (r.jina.ai) gets the address, never your question; addresses that look secret are not given to it. Pages that need a login cannot be read: copy their text into your message.
-9. Search looks in titles and messages. At the end of the settings you can save a chat as text or as a file; the folder beside New chat imports such a file.
-10. A smaller context size needs less memory. While sessions use the model, a change waits until they are closed.
-11. The model sees only what you write or attach, and runs no commands. For work in a folder, start a session with an agent.
-12. Chats are saved on this computer, up to 500. Point at one in the list to rename or delete it.
-13. When a chat gets longer than the model can hold, the oldest messages are left out. A line shows from where on the model still reads.
-14. Ollama, LM Studio and services on the internet work as your own service. For the phone, see Local chats on the phone.
+7. Use the open page, under the paper clip, attaches the text of the page you have open in the browser of Chilli, also where you signed in, such as X or LinkedIn. It happens only when you click it, and what you typed into the page stays out.
+8. The paper clip attaches text files, or drop them on the page. Up to 8 files with 200,000 characters together.
+9. Write a link, and the model reads the page: articles, documentation, PDF files, and public posts on X, Reddit, YouTube, Instagram, Facebook, Bluesky and Mastodon. Up to 3 links in a question; the x beside "Opens …" leaves one out. Chilli opens the page itself. If it cannot read it, Jina AI (r.jina.ai) gets the address, never your question; addresses that look secret are not given to it. For a page that needs a login, open it in the browser of Chilli and choose Use the open page under the paper clip.
+10. Search looks in titles and messages. At the end of the settings you can save a chat as text or as a file; the folder beside New chat imports such a file.
+11. A smaller context size needs less memory. While sessions use the model, a change waits until they are closed.
+12. The model sees only what you write or attach, and runs no commands. For work in a folder, start a session with an agent.
+13. Chats are saved on this computer, up to 500. Point at one in the list to rename or delete it.
+14. When a chat gets longer than the model can hold, the oldest messages are left out. A line shows from where on the model still reads.
+15. Ollama, LM Studio and services on the internet work as your own service. For the phone, see Local chats on the phone.
 
 **Where:** + > Chat with a local model; Home; palette "Chat with a local model"  
 **Palette:** *Chat with a local model*  

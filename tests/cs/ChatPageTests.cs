@@ -424,6 +424,25 @@ static class ChatPageTests
                 })
         );
 
+        // "Use the open page"
+        T(
+            "page: the open page becomes a file of the message",
+            () =>
+            {
+                var p = PreviewRead.From("{\"title\":\"a/b\\nc\\u202e\",\"text\":\"one\\u0007\\n\\n\\n\\ntwo\"}");
+                var f = p.File("https://a.org/x?session=SECRET1234");
+                return f.Text.EndsWith("one\n\ntwo") && f.Name.EndsWith("a.org.txt") && !f.Name.Contains('/') && !f.Name.Contains('\n') && !f.Text.Contains("SECRET1234") && f.Text.Contains("Address: https://a.org/x");
+            }
+        );
+        T(
+            "page: an open page is as long as a message can carry",
+            () => PreviewRead.From("{\"title\":\"t\",\"text\":\"" + new string('x', 300000) + "\"}").File("https://a.org/").Text.Length <= ChatCore.MaxFileText
+        );
+        T(
+            "page: no text, no file",
+            () => new[] { null, "", "x", "[]", "{}", "{\"text\":5}", "{\"text\":\"  \"}" }.All(s => PreviewRead.From(s) == null)
+        );
+
         // saved chats
         T(
             "page: a saved chat opens nothing that is not in its question",

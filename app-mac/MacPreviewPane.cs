@@ -1772,14 +1772,31 @@ try{new PerformanceObserver(l=>{for(const e of l.getEntries()){if(window.__chill
         bool pvPicking;
         byte[] pvPickPng;
 
+        public bool MayBeRead => pv != null && pvNavigated && !pvSecret && !pvWaiting && pvFail.Length == 0;
+
+        // For the chat, after a click of the user (app/PreviewRead.cs). A page that changed meanwhile is not the one they saw.
+        public async Task<(string Url, string Json)> PvReadPage(string script)
+        {
+            var w = pv;
+            string url = PvUrl,
+                json = await PvInWorld("chilli-read", "return " + script.Substring(script.IndexOf("(() =>", StringComparison.Ordinal)));
+            return pv == w && PvUrl == url ? (url, json) : (url, null);
+        }
+
         Task<string> PvPickAsk(string body)
+        {
+            return PvInWorld("chilli-pick", body);
+        }
+
+        // Body of a function, in a script world that the page cannot see or change
+        Task<string> PvInWorld(string world, string body)
         {
             var done = new TaskCompletionSource<string>();
             pv.CallAsyncJavaScript(
                 body,
                 null,
                 null,
-                WKContentWorld.Create("chilli-pick"),
+                WKContentWorld.Create(world),
                 (v, e) =>
                 {
                     if (e != null)

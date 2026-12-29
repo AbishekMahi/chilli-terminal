@@ -455,6 +455,13 @@
     });
     if (st) drawBar();
   }
+  function showAttach(on) {
+    const had = parts.attach.contains(document.activeElement);
+    parts.attach.hidden = !on;
+    parts.clip.setAttribute("aria-expanded", String(on));
+    if (on) parts.attach.firstChild.focus();
+    else if (had) parts.clip.focus();
+  }
   function addFiles(files, code) {
     const all = [...given, ...files];
     if (all.length > C.MAX_FILES || all.reduce((n, f) => n + f.text.length, 0) > C.MAX_FILE_TEXT) code = "files";
@@ -1044,7 +1051,7 @@
     box.id = "chat";
     box.setAttribute("role", "region");
     box.setAttribute("aria-label", "Chat");
-    const attach = iconButton("clip", "Attach text files", () => send("attach"), "chattach"),
+    const attach = iconButton("clip", "Attach", () => showAttach(parts.attach.hidden), "chattach"),
       bring = iconButton("folder", "Import a chat", () => send("import")),
       first = el("div", "chfirst"),
       side = el("aside"),
@@ -1065,6 +1072,8 @@
       search: el("input", "chsearch"),
       files: el("div", "chfiles"),
       links: el("div", "chfiles"),
+      attach: el("div", "chfiles"),
+      clip: null,
       go: iconButton("send", "Send (Enter)", ask, "chgo"),
       web: iconButton("globe", "Search the web", toggleWeb, "chweb"),
       away: el("p", "chaway"),
@@ -1076,7 +1085,7 @@
     parts.search.placeholder = "Search chats";
     parts.search.setAttribute("aria-label", "Search your chats");
     parts.search.oninput = search;
-    parts.files.hidden = parts.links.hidden = true;
+    parts.files.hidden = parts.links.hidden = parts.attach.hidden = true;
     first.append(button("New chat", newChat, "pill chnew"), bring);
     side.append(first, parts.search, parts.chats);
     parts.model.id = "chModel";
@@ -1118,7 +1127,33 @@
     const line = el("div", "chline");
     parts.away.setAttribute("role", "status");
     line.append(attach, parts.web, parts.input, parts.go, parts.stop);
-    foot.append(parts.problem, parts.files, line, parts.links, parts.away);
+    const choice = (text, title, act) => {
+      const b = el("button", "chchoice", text);
+      b.type = "button";
+      b.title = title;
+      b.onclick = e => {
+        if (!trusted(e)) return;
+        showAttach(false);
+        act();
+      };
+      return b;
+    };
+    parts.clip = attach;
+    parts.attach.append(
+      choice("Text files…", "Choose files on this computer", () => send("attach")),
+      choice(
+        "Use the open page",
+        "The text of the page you have open in the browser of Chilli, also where you signed in",
+        () => send("page", { session: active ? active.id : 0 }),
+      ),
+    );
+    parts.attach.onkeydown = e => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      showAttach(false);
+    };
+    showAttach(false);
+    foot.append(parts.problem, parts.files, parts.attach, line, parts.links, parts.away);
     main.append(top, parts.scroll, foot);
     box.append(side, main, parts.settings);
     $("#main").append(box);

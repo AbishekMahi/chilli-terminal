@@ -73,6 +73,26 @@ partial class MainForm
         return pvPanes.TryGetValue((session, tab > 0 ? tab : PvTab(session)), out var p) ? p : null;
     }
 
+    // The page beside the session the user is in, otherwise the one they looked at last. Never an incognito tab of an agent.
+    PreviewPane PvForReading(int session)
+    {
+        var open = pvPanes.Values.Where(p => p.MayBeRead).ToList();
+        return open.FirstOrDefault(p => p.Session == session && p.Tab == PvTab(session))
+            ?? open.Where(p => p.Tab == PvTab(p.Session)).OrderByDescending(p => p.SleepItem().Hidden ? p.SleepItem().HiddenAt : long.MaxValue).FirstOrDefault();
+    }
+
+    // null = no page is open, or it has no text
+    async Task<ChatFile> PvReadOpenPage(int session)
+    {
+        var pane = PvForReading(session);
+        if (pane == null)
+            return null;
+        string script = await System.IO.File.ReadAllTextAsync(System.IO.Path.Combine(webDir, "page-text.js"));
+        var (url, json) = await pane.PvReadPage(script);
+        var page = await Task.Run(() => PreviewRead.From(json));
+        return page?.File(url);
+    }
+
     PreviewPane PvPaneOrNew(int session, int tab = 0)
     {
         if (tab <= 0)

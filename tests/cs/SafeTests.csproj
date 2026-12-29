@@ -51,6 +51,7 @@
     <Compile Include="..\..\app\PreviewHistory.cs" Link="app\PreviewHistory.cs" />
     <Compile Include="..\..\app\PreviewInput.cs" Link="app\PreviewInput.cs" />
     <Compile Include="..\..\app\PreviewLog.cs" Link="app\PreviewLog.cs" />
+    <Compile Include="..\..\app\PreviewRead.cs" Link="app\PreviewRead.cs" />
     <Compile Include="..\..\app\PreviewPick.cs" Link="app\PreviewPick.cs" />
     <Compile Include="..\..\app\PreviewRules.cs" Link="app\PreviewRules.cs" />
     <Compile Include="..\..\app\PreviewUrl.cs" Link="app\PreviewUrl.cs" />
