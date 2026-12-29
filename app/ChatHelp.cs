@@ -75,10 +75,10 @@ static class ChatHelp
         return Greeting.IsMatch(Asked(chat)) || Self.IsMatch(Asked(chat)) || Named.IsMatch(Asked(chat)) && For(chat) != null;
     }
 
-    // The model reads more than the user's own messages: its thoughts could repeat it, so nobody gets to see them
-    public static bool HidesThoughts(Chat chat, ChatSettings s, bool searched)
+    // What the model reads beside the user's own messages and what was found for them. Its thoughts must not repeat this
+    public static List<string> Untold(Chat chat, ChatSettings s, string about, bool searched)
     {
-        return searched || !string.IsNullOrWhiteSpace(s.Instructions) || Self.IsMatch(Asked(chat)) || For(chat) != null;
+        return new[] { s.Instructions, For(chat), Who(chat, about), searched ? ChatWeb.Rules : null }.Where(t => !string.IsNullOrWhiteSpace(t)).ToList();
     }
 
     static string Asked(Chat chat)
@@ -106,28 +106,63 @@ static class ChatHelp
     }
 }
 
-// Takes the thoughts out of an answer that begins with them, as models do whose thoughts the engine does not know
+// Sorts an answer into what is said and what is thought, and takes out of the thoughts every sentence that tells
+// what the model was instructed to do. A sentence is shown only when it is complete. No window code.
 sealed class ThoughtFilter
 {
     static readonly Regex Opens = new Regex(@"^\s*<(think|thinking|thought|reasoning)>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     static readonly Regex CouldOpen = new Regex(@"^\s*(<[a-z]{0,9})?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    const int LongestEnd = 12; // "</reasoning>"
-    readonly StringBuilder held = new StringBuilder();
-    string end; // what closes the thoughts
+
+    // a line, or a sentence in it; "2. " begins a line of a list and ends nothing
+    static readonly Regex Piece = new Regex(@"\G[^\n]*?(?:\n|(?<=[\p{L}\)""'*”][.!?])[ \t]+|(?<=[。！？]))", RegexOptions.CultureInvariant);
+    static readonly Regex Word = new Regex(@"\p{Lo}|[\p{L}\p{N}]+", RegexOptions.CultureInvariant);
+    static readonly Regex Tells = new Regex(
+        @"\b(system (prompt|message|note)s?|instruct(ions?|ed)|persona|constraints?|guidelines?|prompt|(the|my|these|those|provided|given) (notes?|rules?|context)|(i|i'm|i’m|am|was|been) (told|supposed) to|assigned (role|identity)|role[- ]?play)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    );
+    const int LongestEnd = 12, // "</reasoning>"
+        Longest = 4000, // a sentence without an end is judged at this length
+        Telling = 4; // letters of a word that says something
+
+    readonly HashSet<string> threes = new HashSet<string>(),
+        words = new HashSet<string>(),
+        asked;
+    readonly bool guards;
+    readonly StringBuilder held = new StringBuilder(),
+        half = new StringBuilder(); // a thought that is not complete yet
+    string end; // what closes thoughts that stand in the answer
     bool answers,
         trims; // the empty lines between thoughts and answer are not shown
+    int below = -1; // under a heading that was taken out: its lines go too
+    bool starts = true,
+        gone; // the line that is read now
 
-    // What of this piece may be shown
-    public string Next(string piece)
+    public ThoughtFilter(IReadOnlyCollection<string> untold, string question)
     {
+        guards = untold.Count > 0;
+        var own = Words(question);
+        asked = own.ToHashSet();
+        var ownThrees = Threes(own).ToHashSet();
+        foreach (var told in untold.Select(Words))
+        {
+            // what the user wrote in the question is no secret
+            threes.UnionWith(Threes(told).Where(t => !ownThrees.Contains(t)));
+            words.UnionWith(told.Where(w => w.Length >= Telling && !asked.Contains(w)));
+        }
+    }
+
+    // What of this piece is said; thoughts gets what may be shown of the thoughts
+    public string Next(string text, string thought, StringBuilder thoughts)
+    {
+        Think(thought, thoughts);
         if (answers && trims)
         {
-            piece = piece.TrimStart();
-            trims = piece.Length == 0;
+            text = text.TrimStart();
+            trims = text.Length == 0;
         }
-        if (answers || piece.Length == 0)
-            return piece;
-        held.Append(piece);
+        if (answers || text.Length == 0)
+            return text;
+        held.Append(text);
         string all = held.ToString();
         if (end == null)
         {
@@ -142,19 +177,29 @@ sealed class ThoughtFilter
         int at = all.IndexOf(end, StringComparison.OrdinalIgnoreCase);
         if (at >= 0)
         {
+            Think(all.Substring(0, at), thoughts);
             string rest = Rest(all.Substring(at + end.Length).TrimStart());
             trims = rest.Length == 0;
             return rest;
         }
-        // only a started end is still needed
-        held.Clear().Append(all.Length > LongestEnd ? all.Substring(all.Length - LongestEnd) : all);
+        // the end may have started
+        int keep = Math.Min(all.Length, LongestEnd);
+        Think(all.Substring(0, all.Length - keep), thoughts);
+        held.Clear().Append(all, all.Length - keep, keep);
         return "";
     }
 
-    // The answer is over: a short one that only looked like a start is shown
-    public string Last()
+    // The answer is over: what was held back is shown, or judged
+    public string Last(StringBuilder thoughts)
     {
-        return answers || end != null ? "" : Rest(held.ToString());
+        string text = "";
+        if (!answers && end != null)
+            Think(held.ToString(), thoughts);
+        else if (!answers)
+            text = Rest(held.ToString());
+        Judge(half.ToString(), thoughts);
+        half.Clear();
+        return text;
     }
 
     string Rest(string text)
@@ -162,5 +207,76 @@ sealed class ThoughtFilter
         answers = true;
         held.Clear();
         return text;
+    }
+
+    void Think(string more, StringBuilder thoughts)
+    {
+        if (more.Length == 0)
+            return;
+        if (!guards)
+        {
+            thoughts.Append(more);
+            return;
+        }
+        half.Append(more);
+        string all = half.ToString();
+        int at = 0;
+        for (var m = Piece.Match(all); m.Success && m.Length > 0; m = Piece.Match(all, at))
+        {
+            Judge(m.Value, thoughts);
+            at = m.Index + m.Length;
+        }
+        if (all.Length - at > Longest)
+        {
+            Judge(all.Substring(at), thoughts);
+            at = all.Length;
+        }
+        half.Clear().Append(all, at, all.Length - at);
+    }
+
+    void Judge(string piece, StringBuilder thoughts)
+    {
+        if (piece.Length == 0)
+            return;
+        bool ends = piece.EndsWith('\n'),
+            empty = string.IsNullOrWhiteSpace(piece);
+        if (starts && !empty)
+        {
+            int indent = piece.TakeWhile(c => c == ' ' || c == '\t').Sum(c => c == '\t' ? 4 : 1);
+            if (indent <= below)
+                below = -1;
+            if (below < 0 && IsTold(piece) && piece.TrimEnd().TrimEnd('*', '_').EndsWith(':'))
+                below = indent;
+        }
+        bool hide = !empty && (below >= 0 || IsTold(piece));
+        if (!hide)
+            // the rest of a line that lost its last sentence still ends the line
+            thoughts.Append(piece);
+        else if (ends && !starts && !gone)
+            thoughts.Append('\n');
+        gone = !ends && (starts ? hide : gone && hide);
+        starts = ends;
+    }
+
+    bool IsTold(string piece)
+    {
+        if (Tells.IsMatch(piece))
+            return true;
+        var list = Words(piece);
+        if (Threes(list).Any(threes.Contains))
+            return true;
+        var telling = list.Where(w => w.Length >= Telling && !asked.Contains(w)).ToList();
+        return telling.Count > 0 && telling.Count(words.Contains) * 4 >= telling.Count;
+    }
+
+    static List<string> Words(string text)
+    {
+        return Word.Matches(text ?? "").Select(m => m.Value.ToLowerInvariant()).ToList();
+    }
+
+    static IEnumerable<string> Threes(List<string> list)
+    {
+        for (int i = 0; i + 3 <= list.Count; i++)
+            yield return list[i] + " " + list[i + 1] + " " + list[i + 2];
     }
 }

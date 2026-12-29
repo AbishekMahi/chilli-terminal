@@ -4,11 +4,11 @@ Every feature of Chilli 1.8.0 (Chilli Terminal): what it is, how to use it, its 
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
-141 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
+142 features in 11 groups. Shortcuts are the defaults; every one can be changed under `keys` in `%APPDATA%\Chilli\config.json`. Features marked *(config / command line only)* have no button.
 
 ## Contents
 
-- [Sessions](#sessions) (31)
+- [Sessions](#sessions) (32)
 - [Claude](#claude) (14)
 - [Files & editor](#files--editor) (25)
 - [Splits](#splits) (8)
@@ -86,7 +86,7 @@ How to use:
 1. + > Chat with a local model. Enter sends, Shift+Enter makes a new line, and the stop button ends an answer.
 2. Click the model's name at the top to switch it. The chat stays. One built-in model is loaded at a time, so sessions with a local model change too.
 3. Open chats have their own cards below your sessions, also after a restart. The x or Ctrl+W closes a card; the chat stays in your chats.
-4. The gear has the settings of this chat: thinking on, short or off, longest answer, creativity and your own instructions. More has Top P, Top K, Min P, the penalties, seed, stop words and answers in JSON. The context size is the same for all chats. Thoughts are not shown when the model also reads your instructions, web results or notes about Chilli.
+4. The gear has the settings of this chat: thinking on, short or off, longest answer, creativity and your own instructions. More has Top P, Top K, Min P, the penalties, seed, stop words and answers in JSON. The context size is the same for all chats. Sentences about instructions are taken out of the thoughts you see.
 5. Save settings as a preset to use them again, or click Use for new chats.
 6. The pencil below a question changes it and asks again. An earlier question goes on in a copy of the chat.
 7. The paper clip attaches text files, or drop them on the page. Up to 8 files with 200,000 characters together.
@@ -95,7 +95,7 @@ How to use:
 10. The model sees only what you write or attach, and runs no commands. For work in a folder, start a session with an agent.
 11. Chats are saved on this computer, up to 500. Point at one in the list to rename or delete it.
 12. When a chat gets longer than the model can hold, the oldest messages are left out. A line shows from where on the model still reads.
-13. Ollama, LM Studio and services on the internet work as your own service. The chat is not on the phone yet.
+13. Ollama, LM Studio and services on the internet work as your own service. For the phone, see Local chats on the phone.
 
 **Where:** + > Chat with a local model; Home; palette "Chat with a local model"  
 **Palette:** *Chat with a local model*  
@@ -461,6 +461,19 @@ How to use:
 
 **Where:** Settings > Phone  
 **Help link:** `help:phone-shell`
+
+### Local chats on the phone
+
+Read and continue your chats with local models from a paired phone. The model works on the computer. Off by default.
+
+How to use:
+
+1. Settings > Phone > Chats with models on this computer: Turn on. Every paired phone can then read these chats.
+2. On the phone, press Chats: open a chat, start a new one, search, choose the model, attach text files, change a question or stop an answer.
+3. Writing needs Allow answers for that phone, as for a Claude session.
+
+**Where:** Settings > Phone  
+**Help link:** `help:phone-chats`
 
 ### Stay awake for the phone
 
@@ -2158,7 +2171,8 @@ Pane focus, resize and zoom keys only act inside a split; elsewhere they reach y
 
 ### Unreleased ()
 
-- Chat: the thoughts of a model never show instructions, and a short greeting is answered at once.
+- Chat: instructions are taken out of the thoughts of a model, and a short greeting is answered at once.
+- Phone: read and continue your chats with local models. Turn it on in Settings > Phone.
 
 ### 1.8.0 (2026-12-29)
 

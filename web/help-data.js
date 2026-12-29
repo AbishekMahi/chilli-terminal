@@ -119,7 +119,7 @@
         "+ > Chat with a local model. Enter sends, Shift+Enter makes a new line, and the stop button ends an answer.",
         "Click the model's name at the top to switch it. The chat stays. One built-in model is loaded at a time, so sessions with a local model change too.",
         "Open chats have their own cards below your sessions, also after a restart. The x or Ctrl+W closes a card; the chat stays in your chats.",
-        "The gear has the settings of this chat: thinking on, short or off, longest answer, creativity and your own instructions. More has Top P, Top K, Min P, the penalties, seed, stop words and answers in JSON. The context size is the same for all chats. Thoughts are not shown when the model also reads your instructions, web results or notes about Chilli.",
+        "The gear has the settings of this chat: thinking on, short or off, longest answer, creativity and your own instructions. More has Top P, Top K, Min P, the penalties, seed, stop words and answers in JSON. The context size is the same for all chats. Sentences about instructions are taken out of the thoughts you see.",
         "Save settings as a preset to use them again, or click Use for new chats.",
         "The pencil below a question changes it and asks again. An earlier question goes on in a copy of the chat.",
         "The paper clip attaches text files, or drop them on the page. Up to 8 files with 200,000 characters together.",
@@ -128,7 +128,7 @@
         "The model sees only what you write or attach, and runs no commands. For work in a folder, start a session with an agent.",
         "Chats are saved on this computer, up to 500. Point at one in the list to rename or delete it.",
         "When a chat gets longer than the model can hold, the oldest messages are left out. A line shows from where on the model still reads.",
-        "Ollama, LM Studio and services on the internet work as your own service. The chat is not on the phone yet.",
+        "Ollama, LM Studio and services on the internet work as your own service. For the phone, see Local chats on the phone.",
       ],
       where: '+ > Chat with a local model; Home; palette "Chat with a local model"',
       palette: ["Chat with a local model"],
@@ -548,6 +548,20 @@
       where: "Settings > Phone",
       settings: [["remote", "Type commands in shells"]],
       tryIt: { k: "settings", sec: "remote", row: "Type commands in shells" },
+    },
+    {
+      id: "phone-chats",
+      cat: "sessions",
+      name: "Local chats on the phone",
+      what: "Read and continue your chats with local models from a paired phone. The model works on the computer. Off by default.",
+      how: [
+        "Settings > Phone > Chats with models on this computer: Turn on. Every paired phone can then read these chats.",
+        "On the phone, press Chats: open a chat, start a new one, search, choose the model, attach text files, change a question or stop an answer.",
+        "Writing needs Allow answers for that phone, as for a Claude session.",
+      ],
+      where: "Settings > Phone",
+      settings: [["remote", "Chats with models on this computer"]],
+      tryIt: { k: "settings", sec: "remote", row: "Chats with models on this computer" },
     },
     {
       id: "phone-awake",
@@ -2262,7 +2276,10 @@
     {
       v: "Unreleased",
       date: "",
-      items: ["Chat: the thoughts of a model never show instructions, and a short greeting is answered at once."],
+      items: [
+        "Chat: instructions are taken out of the thoughts of a model, and a short greeting is answered at once.",
+        "Phone: read and continue your chats with local models. Turn it on in Settings > Phone.",
+      ],
     },
     {
       v: "1.8.0",

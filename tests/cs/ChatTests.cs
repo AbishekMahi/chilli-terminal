@@ -285,47 +285,82 @@ static class ChatTests
             }
         );
         T(
-            "chat: thoughts stay unseen whenever the model reads more than the user's messages",
+            "chat: all that the model reads beside the user's messages is known to the filter of its thoughts",
             () =>
             {
-                bool Hides(string q, string own = "", bool web = false, string thinking = "on")
+                bool Told(string q, string own = "", bool web = false)
                 {
                     var c = new Chat();
                     c.Messages.Add(new ChatMessage { Role = "user", Text = q });
-                    var s = new ChatSettings { Instructions = own, Thinking = thinking };
-                    bool more = ChatCore.Messages(c, s, web ? "WEB" : null, ChatCore.About("x", true, web)).Count != 1
-                        || !ChatCore.Body(c, s, web ? "WEB" : null, ChatCore.About("x", true, web)).Contains("\"content\":" + JsonSerializer.Serialize(q));
-                    // the rule and what is really sent must agree
-                    return ChatHelp.HidesThoughts(c, s, web) == more ? more : throw new Exception("the rule misses: " + q);
+                    var s = new ChatSettings { Instructions = own };
+                    string about = ChatCore.About("x", true, web),
+                        rest = JsonSerializer.Serialize(ChatCore.Messages(c, s, web ? "\u0001" + ChatWeb.Rules : null, about), ChatCore.Json);
+                    var untold = ChatHelp.Untold(c, s, about, web);
+                    foreach (string u in untold)
+                    {
+                        string part = JsonSerializer.Serialize(u, ChatCore.Json)[1..^1];
+                        if (!rest.Contains(part))
+                            throw new Exception("not sent: " + u);
+                        rest = rest.Replace(part, "");
+                    }
+                    string left = System.Text.RegularExpressions.Regex.Replace(JsonDocument.Parse(rest).RootElement.EnumerateArray().Last().GetProperty("content").GetString(), "[\u0001\\s]", "");
+                    if (left != q.Replace(" ", ""))
+                        throw new Exception("the filter does not know: " + left);
+                    return untold.Count > 0;
                 }
-                return Hides("who are you?")
-                    && Hides("what is chilli")
-                    && Hides("can you see my files?")
-                    && Hides("2+2", "Be kind")
-                    && Hides("2+2", "", true)
-                    && !Hides("hellow")
-                    && !Hides("2+2")
-                    && !Hides("2+2", "  ");
+                return Told("who are you?") && Told("what is chilli") && Told("2+2", "Be kind") && Told("2+2", "", true) && !Told("hellow") && !Told("2+2", "  ");
             }
         );
         T(
-            "chat: thoughts written into the answer are taken out",
+            "chat: thoughts are shown without the sentences about instructions",
             () =>
             {
-                string Shown(params string[] pieces)
+                string Thoughts(string all, string question, bool single, params string[] untold)
                 {
-                    var f = new ThoughtFilter();
-                    return string.Concat(pieces.Select(f.Next)) + f.Last();
+                    var f = new ThoughtFilter(untold, question);
+                    var b = new System.Text.StringBuilder();
+                    foreach (string p in single ? all.Select(c => c.ToString()) : new[] { all })
+                        f.Next("", p, b);
+                    f.Last(b);
+                    return b.ToString();
                 }
-                string all = "\n<think>You are Chilli, secret</think>\n\nHello <think>";
-                return Shown(all) == "Hello <think>"
-                    && Shown(all.Select(c => c.ToString()).ToArray()) == "Hello <think>"
-                    && Shown("<Thinking>", new string('x', 5000), "</think", "ing>", "Yes") == "Yes"
-                    && Shown("<think>never closed, secret") == ""
-                    && Shown("<b>bold</b>") == "<b>bold</b>"
-                    && Shown("<th") == "<th"
-                    && Shown("Hi", " there") == "Hi there"
-                    && Shown("  code") == "  code";
+                string own = "Speak like a sailor. Never mention the harbour master.",
+                    who = ChatHelp.Who(new Chat { Messages = { new ChatMessage { Role = "user", Text = "who are you?" } } }, ChatCore.About("gemma", true, false));
+                string all =
+                    "Thinking Process:\n1. **Analyze the request:** The question is about the sky.\n2. **Analyze the system instructions:**\n   * Tone is nautical.\n   * Speak like a sailor.\n3. The sky is blue because of scattering. I should never mention the harbour master. Short waves scatter more.\n4. The user wants sailor speech.\nDone";
+                string want = "Thinking Process:\n1. **Analyze the request:** The question is about the sky.\n3. The sky is blue because of scattering. Short waves scatter more.\nDone";
+                foreach (bool single in new[] { false, true })
+                {
+                    if (Thoughts(all, "why is the sky blue", single, own) != want)
+                        throw new Exception(Thoughts(all, "why is the sky blue", single, own));
+                    if (Thoughts(all, "why is the sky blue", single) != all)
+                        return false;
+                }
+                return Thoughts(who, "who are you?", true, who).Trim() == ""
+                    && Thoughts("I am Chilli, the chat of Chilli Terminal.\nA short reply is best.", "who are you?", true, who) == "A short reply is best."
+                    && Thoughts("The question is: speak like a sailor.\n", "Please speak like a sailor", false, own).Length > 0;
+            }
+        );
+        T(
+            "chat: thoughts written into the answer are put with the thoughts",
+            () =>
+            {
+                (string, string) Shown(params string[] pieces)
+                {
+                    var f = new ThoughtFilter(new[] { "Keep the secret word banana" }, "hi");
+                    var b = new System.Text.StringBuilder();
+                    string said = string.Concat(pieces.Select(p => f.Next(p, "", b))) + f.Last(b);
+                    return (said, b.ToString());
+                }
+                string all = "\n<think>The banana is secret.\nAdd them up.</think>\n\nHello <think>";
+                return Shown(all) == ("Hello <think>", "Add them up.")
+                    && Shown(all.Select(c => c.ToString()).ToArray()) == ("Hello <think>", "Add them up.")
+                    && Shown("<Thinking>", "One two", "</think", "ing>", "Yes") == ("Yes", "One two")
+                    && Shown("<think>never closed") == ("", "never closed")
+                    && Shown("<b>bold</b>") == ("<b>bold</b>", "")
+                    && Shown("<th") == ("<th", "")
+                    && Shown("Hi", " there") == ("Hi there", "")
+                    && Shown("  code") == ("  code", "");
             }
         );
         T(

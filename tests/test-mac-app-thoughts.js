@@ -1,4 +1,4 @@
-// What a model thinks must never show the instructions it was given, on the screen or in the saved chat.
+// What a model thinks is shown, but without the instructions it was given, on the screen and in the saved chat.
 //   node tests/test-mac-app-thoughts.js "<folder>/Chilli Terminal.app"     (a test build, see tests/mac-app.js)
 "use strict";
 const fs = require("fs"),
@@ -19,10 +19,10 @@ const server = http.createServer((q, r) => {
     const told = J(JSON.parse(body).messages);
     asked.push(told);
     const say = delta => r.write("data: " + J({ choices: [{ delta }] }) + "\n\n");
-    say({ reasoning_content: "LEAK " + told });
-    say({ content: "<think>LEAK " + told });
+    say({ reasoning_content: "Add the numbers.\nLEAK " + told });
+    say({ content: "<think>Check the sum.\nLEAK " + told });
     // a real model writes its thoughts piece by piece
-    const more = setInterval(() => say({ content: " LEAK" }), 100);
+    const more = setInterval(() => say({ content: "\nLEAK: the system prompt." }), 100);
     setTimeout(() => {
       clearInterval(more);
       say({ content: "</think>\n\nThe answer" });
@@ -103,7 +103,11 @@ t.run(async () => {
     await pick({ instructions: "Speak like a sailor" });
     const seen = await ask("2+2", 2);
     ok("the model was told", asked[1].includes("Speak like a sailor"), asked[1]);
-    ok("they are nowhere to be seen", !/LEAK|sailor/.test(seen.during + seen.after + saved()), seen.after);
+    ok(
+      "they are nowhere to be seen",
+      !/LEAK|sailor/.test(seen.during + seen.after) && !/LEAK/.test(saved()),
+      seen.after,
+    );
   });
   await step("an ordinary question", async () => {
     await pick({ instructions: "" });

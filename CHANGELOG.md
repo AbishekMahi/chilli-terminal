@@ -4,7 +4,8 @@ What changed for you in each version, newest first. Versions before 1.7.0 were n
 
 ## Unreleased
 
-- **Chat: thoughts never show instructions:** an ordinary question goes to the model as you wrote it. When the model reads more than your messages, such as your instructions for the chat, web results or notes about Chilli, its thoughts are neither shown nor saved. A short greeting is answered at once.
+- **Local chats on the phone:** read and continue your chats with local models from a paired phone: search, new chats, the model, text files, web search, change a question, stop. The model works on your computer. Off until you turn it on in Settings > Phone, and only a phone that may answer can write.
+- **Chat: thoughts without instructions:** an ordinary question goes to the model as you wrote it. When the model also reads instructions, for example the ones you wrote for the chat, sentences about them are taken out of its thoughts and the rest stays. A short greeting is answered at once.
 
 ## 1.8.0 - 2026-12-29
 
