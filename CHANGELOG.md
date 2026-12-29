@@ -4,7 +4,7 @@ What changed for you in each version, newest first. Versions before 1.7.0 were n
 
 ## Unreleased
 
-- **Chat: thoughts without Chilli's own notes:** an ordinary question goes to the model as you wrote it. Only a question about the chat itself or about Chilli gets notes with it. A short greeting is answered at once.
+- **Chat: thoughts never show instructions:** an ordinary question goes to the model as you wrote it. When the model reads more than your messages, such as your instructions for the chat, web results or notes about Chilli, its thoughts are neither shown nor saved. A short greeting is answered at once.
 
 ## 1.8.0 - 2026-12-29
 

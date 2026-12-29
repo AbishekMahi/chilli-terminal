@@ -86,7 +86,7 @@ How to use:
 1. + > Chat with a local model. Enter sends, Shift+Enter makes a new line, and the stop button ends an answer.
 2. Click the model's name at the top to switch it. The chat stays. One built-in model is loaded at a time, so sessions with a local model change too.
 3. Open chats have their own cards below your sessions, also after a restart. The x or Ctrl+W closes a card; the chat stays in your chats.
-4. The gear has the settings of this chat: thinking on, short or off, longest answer, creativity and your own instructions. More has Top P, Top K, Min P, the penalties, seed, stop words and answers in JSON. The context size is the same for all chats.
+4. The gear has the settings of this chat: thinking on, short or off, longest answer, creativity and your own instructions. More has Top P, Top K, Min P, the penalties, seed, stop words and answers in JSON. The context size is the same for all chats. Thoughts are not shown when the model also reads your instructions, web results or notes about Chilli.
 5. Save settings as a preset to use them again, or click Use for new chats.
 6. The pencil below a question changes it and asks again. An earlier question goes on in a copy of the chat.
 7. The paper clip attaches text files, or drop them on the page. Up to 8 files with 200,000 characters together.
@@ -2158,7 +2158,7 @@ Pane focus, resize and zoom keys only act inside a split; elsewhere they reach y
 
 ### Unreleased ()
 
-- Chat: the thoughts of a model no longer repeat Chilli's own notes, and a short greeting is answered at once.
+- Chat: the thoughts of a model never show instructions, and a short greeting is answered at once.
 
 ### 1.8.0 (2026-12-29)
 

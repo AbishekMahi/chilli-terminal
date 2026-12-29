@@ -67,7 +67,7 @@ Ask a built-in model something without an agent. It is quicker than an agent, an
 - + > Chat with a local model. Enter sends, Shift+Enter makes a new line, and the stop button ends an answer.
 - Click the model's name at the top to switch it. The chat stays. One built-in model is loaded at a time, so sessions with a local model change too.
 - Open chats have their own cards below your sessions, also after a restart. The x or Ctrl+W closes a card; the chat stays in your chats.
-- The gear has the settings of this chat: thinking on, short or off, longest answer, creativity and your own instructions. More has Top P, Top K, Min P, the penalties, seed, stop words and answers in JSON. The context size is the same for all chats.
+- The gear has the settings of this chat: thinking on, short or off, longest answer, creativity and your own instructions. More has Top P, Top K, Min P, the penalties, seed, stop words and answers in JSON. The context size is the same for all chats. Thoughts are not shown when the model also reads your instructions, web results or notes about Chilli.
 - Save settings as a preset to use them again, or click Use for new chats.
 - The pencil below a question changes it and asks again. An earlier question goes on in a copy of the chat.
 - The paper clip attaches text files, or drop them on the page. Up to 8 files with 200,000 characters together.
@@ -1427,7 +1427,7 @@ All take --json and --out FILE. Exit codes: 0 ok, 1 error, 2 timeout, 3 refused.
 === whats-new | What is new (this is version 1.8.0) | Start
 Version Unreleased
 
-- Chat: thoughts without Chilli's own notes: an ordinary question goes to the model as you wrote it. Only a question about the chat itself or about Chilli gets notes with it. A short greeting is answered at once.
+- Chat: thoughts never show instructions: an ordinary question goes to the model as you wrote it. When the model reads more than your messages, such as your instructions for the chat, web results or notes about Chilli, its thoughts are neither shown nor saved. A short greeting is answered at once.
 Version 1.8.0 - 2026-12-29
 
 - Moods: change the whole feeling of Chilli in one click: colours, text and a background together. Nine to choose from, such as northern lights, city at night, rainy evening and soft morning. Undo takes it back.

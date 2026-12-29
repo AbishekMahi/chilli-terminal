@@ -546,6 +546,8 @@ partial class MainForm
         int sentText = 0,
             sentThought = 0,
             read = stage;
+        ThoughtFilter filter = null; // set = the thoughts stay unseen
+        bool heard = false;
         long posted = 0,
             saved = Environment.TickCount64;
 
@@ -600,16 +602,26 @@ partial class MainForm
                 answer.End = "limit";
                 return false;
             }
-            text.Append(part.Text);
-            thought.Append(part.Thought);
+            heard |= part.Text.Length + part.Thought.Length > 0;
             read = part.Read >= 0 ? part.Read : read;
+            if (filter == null)
+            {
+                text.Append(part.Text);
+                thought.Append(part.Thought);
+            }
+            else
+            {
+                text.Append(filter.Next(part.Text));
+                if (heard)
+                    read = 100; // the page says that the model is thinking
+            }
             answer.Used = part.Used > 0 ? part.Used : answer.Used;
             answer.Speed = part.Speed > 0 ? part.Speed : answer.Speed;
             answer.End = part.End ?? answer.End;
             long t = Environment.TickCount64;
             if (t - posted >= ChatPostMs)
                 Show();
-            if (t - saved >= ChatSaveMs && text.Length + thought.Length > 0)
+            if (t - saved >= ChatSaveMs && heard)
             {
                 Save(); // a window that ends in the middle keeps the start of the answer
                 saved = t;
@@ -634,6 +646,8 @@ partial class MainForm
             }
             if (read < -1 || found != null)
                 Show();
+            if (ChatHelp.HidesThoughts(chat, settings, found != null))
+                filter = new ThoughtFilter();
             for (int turn = 0; ; turn++)
             {
                 int tooLong = await ask(found == null ? null : ChatWeb.Block(found, webRoom, DateTime.Now), Got);
@@ -657,7 +671,9 @@ partial class MainForm
         }
         finally
         {
-            if (text.Length + thought.Length > 0)
+            if (filter != null)
+                text.Append(filter.Last());
+            if (heard)
             {
                 Show();
                 if (!Save() && store.Find(chat.Id) != null)

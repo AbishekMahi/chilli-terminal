@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 
 // What a model in the chat reads about Chilli, from the help that ships with it, and only when a question is about Chilli.
@@ -74,6 +75,12 @@ static class ChatHelp
         return Greeting.IsMatch(Asked(chat)) || Self.IsMatch(Asked(chat)) || Named.IsMatch(Asked(chat)) && For(chat) != null;
     }
 
+    // The model reads more than the user's own messages: its thoughts could repeat it, so nobody gets to see them
+    public static bool HidesThoughts(Chat chat, ChatSettings s, bool searched)
+    {
+        return searched || !string.IsNullOrWhiteSpace(s.Instructions) || Self.IsMatch(Asked(chat)) || For(chat) != null;
+    }
+
     static string Asked(Chat chat)
     {
         return Short(chat.Messages.LastOrDefault(m => m.Role == "user")?.Text ?? "");
@@ -96,5 +103,64 @@ static class ChatHelp
             return body;
         int end = body.LastIndexOf('\n', MaxPart);
         return body.Substring(0, end > 0 ? end : MaxPart);
+    }
+}
+
+// Takes the thoughts out of an answer that begins with them, as models do whose thoughts the engine does not know
+sealed class ThoughtFilter
+{
+    static readonly Regex Opens = new Regex(@"^\s*<(think|thinking|thought|reasoning)>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    static readonly Regex CouldOpen = new Regex(@"^\s*(<[a-z]{0,9})?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    const int LongestEnd = 12; // "</reasoning>"
+    readonly StringBuilder held = new StringBuilder();
+    string end; // what closes the thoughts
+    bool answers,
+        trims; // the empty lines between thoughts and answer are not shown
+
+    // What of this piece may be shown
+    public string Next(string piece)
+    {
+        if (answers && trims)
+        {
+            piece = piece.TrimStart();
+            trims = piece.Length == 0;
+        }
+        if (answers || piece.Length == 0)
+            return piece;
+        held.Append(piece);
+        string all = held.ToString();
+        if (end == null)
+        {
+            if (CouldOpen.IsMatch(all))
+                return "";
+            var open = Opens.Match(all);
+            if (!open.Success)
+                return Rest(all);
+            end = "</" + open.Groups[1].Value + ">";
+            all = all.Substring(open.Length);
+        }
+        int at = all.IndexOf(end, StringComparison.OrdinalIgnoreCase);
+        if (at >= 0)
+        {
+            string rest = Rest(all.Substring(at + end.Length).TrimStart());
+            trims = rest.Length == 0;
+            return rest;
+        }
+        // only a started end is still needed
+        held.Clear().Append(all.Length > LongestEnd ? all.Substring(all.Length - LongestEnd) : all);
+        return "";
+    }
+
+    // The answer is over: a short one that only looked like a start is shown
+    public string Last()
+    {
+        return answers || end != null ? "" : Rest(held.ToString());
+    }
+
+    string Rest(string text)
+    {
+        answers = true;
+        held.Clear();
+        return text;
     }
 }

@@ -285,6 +285,50 @@ static class ChatTests
             }
         );
         T(
+            "chat: thoughts stay unseen whenever the model reads more than the user's messages",
+            () =>
+            {
+                bool Hides(string q, string own = "", bool web = false, string thinking = "on")
+                {
+                    var c = new Chat();
+                    c.Messages.Add(new ChatMessage { Role = "user", Text = q });
+                    var s = new ChatSettings { Instructions = own, Thinking = thinking };
+                    bool more = ChatCore.Messages(c, s, web ? "WEB" : null, ChatCore.About("x", true, web)).Count != 1
+                        || !ChatCore.Body(c, s, web ? "WEB" : null, ChatCore.About("x", true, web)).Contains("\"content\":" + JsonSerializer.Serialize(q));
+                    // the rule and what is really sent must agree
+                    return ChatHelp.HidesThoughts(c, s, web) == more ? more : throw new Exception("the rule misses: " + q);
+                }
+                return Hides("who are you?")
+                    && Hides("what is chilli")
+                    && Hides("can you see my files?")
+                    && Hides("2+2", "Be kind")
+                    && Hides("2+2", "", true)
+                    && !Hides("hellow")
+                    && !Hides("2+2")
+                    && !Hides("2+2", "  ");
+            }
+        );
+        T(
+            "chat: thoughts written into the answer are taken out",
+            () =>
+            {
+                string Shown(params string[] pieces)
+                {
+                    var f = new ThoughtFilter();
+                    return string.Concat(pieces.Select(f.Next)) + f.Last();
+                }
+                string all = "\n<think>You are Chilli, secret</think>\n\nHello <think>";
+                return Shown(all) == "Hello <think>"
+                    && Shown(all.Select(c => c.ToString()).ToArray()) == "Hello <think>"
+                    && Shown("<Thinking>", new string('x', 5000), "</think", "ing>", "Yes") == "Yes"
+                    && Shown("<think>never closed, secret") == ""
+                    && Shown("<b>bold</b>") == "<b>bold</b>"
+                    && Shown("<th") == "<th"
+                    && Shown("Hi", " there") == "Hi there"
+                    && Shown("  code") == "  code";
+            }
+        );
+        T(
             "chat: the help stands before the question, and not in the chat itself",
             () =>
             {
