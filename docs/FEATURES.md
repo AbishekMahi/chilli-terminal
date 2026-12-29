@@ -1,6 +1,6 @@
 # Chilli Terminal features
 
-Every feature of Chilli 1.8.0 (Chilli Terminal): what it is, how to use it, its shortcut and its setting.
+Every feature of Chilli 1.9.0 (Chilli Terminal): what it is, how to use it, its shortcut and its setting.
 This file is generated from `web/help-data.js`, the same data as the in-app help (press `F1` or the `?` button in the title bar).
 Do not edit it by hand: change `web/help-data.js`, then run `node scripts/gen-features.js`. `node tests/test-help.js` fails when a feature in the code has no entry.
 
@@ -2201,7 +2201,7 @@ Pane focus, resize and zoom keys only act inside a split; elsewhere they reach y
 
 ## What's new
 
-### Unreleased ()
+### 1.9.0 (2026-12-30)
 
 - Chat: instructions are taken out of the thoughts of a model, and a short greeting is answered at once.
 - Chat: write a link and the model reads the page, also PDF files and public posts of social sites.
@@ -2213,6 +2213,7 @@ Pane focus, resize and zoom keys only act inside a split; elsewhere they reach y
 - Models: Chilli finds the models that are on this computer, wherever they are, and you can add a whole folder.
 - Chat: a local model knows the date and the time.
 - Launchers can start by themselves: every day, on chosen days or every few hours. Settings > Launchers.
+- Fixed: messages and answers from the phone always reach Claude, and reopened sessions can use API keys again.
 
 ### 1.8.0 (2026-12-29)
 

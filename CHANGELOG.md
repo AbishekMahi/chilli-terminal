@@ -2,7 +2,7 @@
 
 What changed for you in each version, newest first. Versions before 1.7.0 were not published.
 
-## Unreleased
+## 1.9.0 - 2026-12-30
 
 - **The chat reads pages:** write a link in your question and the model gets the text of the page, also of PDF files and public posts on sites such as X, Reddit, YouTube and Instagram. Chilli opens the page itself; only if it cannot read it, Jina AI gets the address. You see it before you send and can leave a link out.
 - **Use the open page:** the paper clip in the chat attaches the text of the page you have open in the browser of Chilli, also one where you signed in.

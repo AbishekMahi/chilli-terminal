@@ -22,7 +22,7 @@
 (function (root) {
   "use strict";
   const Os = typeof module !== "undefined" && module.exports ? require("./os.js") : root.Os;
-  const VERSION = "1.8.0";
+  const VERSION = "1.9.0";
   const CATEGORIES = [
     ["sessions", "Sessions"],
     ["claude", "Claude"],
@@ -2311,8 +2311,8 @@
   // "What's new", from CHANGELOG.md
   const WHATS_NEW = [
     {
-      v: "Unreleased",
-      date: "",
+      v: "1.9.0",
+      date: "2026-12-30",
       items: [
         "Chat: instructions are taken out of the thoughts of a model, and a short greeting is answered at once.",
         "Chat: write a link and the model reads the page, also PDF files and public posts of social sites.",
@@ -2324,6 +2324,7 @@
         "Models: Chilli finds the models that are on this computer, wherever they are, and you can add a whole folder.",
         "Chat: a local model knows the date and the time.",
         "Launchers can start by themselves: every day, on chosen days or every few hours. Settings > Launchers.",
+        "Fixed: messages and answers from the phone always reach Claude, and reopened sessions can use API keys again.",
       ],
     },
     {
